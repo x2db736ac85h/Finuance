@@ -91,4 +91,9 @@ curl -fsS -b "$jar" -H 'X-Finuance-Client: web' -H "Origin: $web" "$web/api/v1/a
   jq -e '.links | map(.name) | index("Synthetic users console") != null' >/dev/null ||
   fail "the Developer section has no link to the synthetic users console"
 echo "   Administration → Developer links the synthetic users console"
+# the lab says what it runs (Phase 28): make sim-up passes the commit and version into the build
+build=$(curl -fsS -b "$jar" -H 'X-Finuance-Client: web' -H "Origin: $web" "$web/api/v1/admin/developer" | jq -c .build)
+jq -e '(.commit | test("^[0-9a-f]{7,40}$")) and .version != "dev" and (.date | test("^[0-9]{4}-"))' <<<"$build" >/dev/null ||
+  fail "the Developer section doesn't name the lab's build: $(jq -c '{version, commit, date}' <<<"$build")"
+echo "   build: $(jq -r '"\(.version) at \(.commit), \(.date)"' <<<"$build")"
 echo "check-lab: ok"
