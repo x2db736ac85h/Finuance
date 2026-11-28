@@ -186,6 +186,7 @@ describe('describeActivity', () => {
     const cases: [ActivityEvent, string][] = [
       [ev(1, 'auth.logout'), 'Signed out'],
       [ev(1, 'auth.session_revoked'), 'Signed out another browser'],
+      [ev(1, 'auth.sessions_revoked', { meta: { sessions: 3 } }), 'Signed out all other browsers (3)'],
       [
         ev(1, 'import.deleted', { meta: { file: 'a.csv', transactionsRemoved: 1 } }),
         'Deleted the import a.csv (1 transaction removed)',

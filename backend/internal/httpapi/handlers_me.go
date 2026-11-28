@@ -79,6 +79,16 @@ func (a *api) RevokeSession(ctx context.Context, req gen.RevokeSessionRequestObj
 	return gen.RevokeSession204Response{}, nil
 }
 
+// RevokeOtherSessions signs the user out of every browser except the one that asks.
+func (a *api) RevokeOtherSessions(ctx context.Context, _ gen.RevokeOtherSessionsRequestObject) (gen.RevokeOtherSessionsResponseObject, error) {
+	n, err := a.auth.RevokeOtherSessions(ctx, identity(ctx))
+	if err != nil {
+		return nil, err
+	}
+	a.auditMe(ctx, ledger.AuditSessionsRevoked, "", map[string]any{"sessions": n})
+	return gen.RevokeOtherSessions200JSONResponse{Revoked: int(n)}, nil
+}
+
 // GetPreferences returns the UI preferences document.
 func (a *api) GetPreferences(ctx context.Context, _ gen.GetPreferencesRequestObject) (gen.GetPreferencesResponseObject, error) {
 	p, err := a.auth.GetPreferences(ctx, identity(ctx))

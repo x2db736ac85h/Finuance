@@ -24,6 +24,8 @@ const (
 	AuditLogout          = "auth.logout"
 	AuditPasswordChanged = "auth.password_changed"
 	AuditSessionRevoked  = "auth.session_revoked"
+	// AuditSessionsRevoked: the person signed out every browser but the one they used (Phase 28).
+	AuditSessionsRevoked = "auth.sessions_revoked"
 	AuditTokenCreated    = "auth.token_created" //nolint:gosec // an action name: a personal access token was made (ADR 0036)
 	AuditTokenRevoked    = "auth.token_revoked" //nolint:gosec // an action name
 	// Two-step sign-in (ADR 0040). A failed second step means the password was right.
@@ -85,7 +87,7 @@ const (
 )
 
 // AuditActions lists every action above.
-var AuditActions = []string{AuditLogin, AuditLoginFailed, AuditLogout, AuditPasswordChanged, AuditSessionRevoked, AuditTokenCreated, AuditTokenRevoked,
+var AuditActions = []string{AuditLogin, AuditLoginFailed, AuditLogout, AuditPasswordChanged, AuditSessionRevoked, AuditSessionsRevoked, AuditTokenCreated, AuditTokenRevoked,
 	AuditSecondFactorEnabled, AuditSecondFactorDisabled, AuditSecondStepFailed, AuditRecoveryCodeUsed, AuditRecoveryCodesReplaced,
 	AuditImportCommitted, AuditImportDeleted, AuditAccountDeleted, AuditExportCSV, AuditExportData,
 	AuditRulesApplied, AuditLegacyImport, AuditDuplicateDecided, AuditDuplicateReset, AuditAssistantApplied, AuditAssistantReverted,

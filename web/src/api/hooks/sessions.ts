@@ -18,3 +18,12 @@ export function useRevokeSession() {
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.sessions }),
   });
 }
+
+/** Signs out every browser except this one (Phase 28); resolves to how many were signed out. */
+export function useRevokeOtherSessions() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => data(await api.POST('/me/sessions/revoke-others')).revoked,
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.sessions }),
+  });
+}

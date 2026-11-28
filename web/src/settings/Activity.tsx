@@ -43,6 +43,7 @@ const DESCRIBE: Record<ActivityAction, (m: Meta) => string> = {
   'auth.logout': () => 'Signed out',
   'auth.password_changed': () => 'Changed the password (other browsers were signed out)',
   'auth.session_revoked': () => 'Signed out another browser',
+  'auth.sessions_revoked': (m) => `Signed out all other browsers (${String(int(m, 'sessions'))})`,
   'import.committed': (m) =>
     `Imported ${str(m, 'file') || 'a file'}: ${plural(int(m, 'new'), 'new transaction')}` +
     (int(m, 'duplicates') ? `, ${fmtInt(int(m, 'duplicates'))} already there` : ''),

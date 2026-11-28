@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 28 — Corrections and control: the assistant, Settings, Administration · **Branch:** none yet · **Status:** planned on 2026-11-28 (PLAN Rev 6), not started (`/phase-start 28`). The new interface and phone are Phase 29 now, Release 1.0 is Phase 30. Phase 27 is closed: `v0.7.1` and `v0.8.0` released (2026-11-26; the release's reviewer step was off by the maintainer's decision), verified from outside (both digests' provenance from the tag at `9f6a5c2`) and on the homelab by digest (pull request 120): every application synced and healthy, `finuance 0.8.0`, no error line, no alert besides `Watchdog`, and no start-up restart of the api or the worker. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and the gate are the maintainer's, on demand.
+**Current phase:** 28 — Corrections and control: the assistant, Settings, Administration · **Branch:** `phase/28-small-fixes` · **Status:** in progress (confirmed with `/phase-start 28` on 2026-11-29; pull request 1). The new interface and phone are Phase 29 now, Release 1.0 is Phase 30. Phase 27 is closed: `v0.7.1` and `v0.8.0` released (2026-11-26; the release's reviewer step was off by the maintainer's decision), verified from outside (both digests' provenance from the tag at `9f6a5c2`) and on the homelab by digest (pull request 120): every application synced and healthy, `finuance 0.8.0`, no error line, no alert besides `Watchdog`, and no start-up restart of the api or the worker. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and the gate are the maintainer's, on demand.
 
 **Released:** `v0.8.0` (2026-11-26). Phases 0–27 are complete; what each delivered is in [ROADMAP.md](ROADMAP.md) and the [CHANGELOG](../CHANGELOG.md). The detailed record of Phases 0–20 (every task, decision, deviation and session) is kept outside this repository; this file starts again with Phase 21.
 
@@ -48,9 +48,9 @@ Deployment
 
 ## Current phase tasks
 
-Phase 28 — Corrections and control: the assistant, Settings, Administration (PLAN §9, 28.0–28.17). Planned on 2026-11-28 from the maintainer's list of that day; to be confirmed with `/phase-start 28`.
+Phase 28 — Corrections and control: the assistant, Settings, Administration (PLAN §9, 28.0–28.17). Planned on 2026-11-28 from the maintainer's list of that day; confirmed with `/phase-start 28` on 2026-11-29.
 
-Pull requests (each merged on the maintainer's OK):
+Pull requests (merged by the agent when CI and the local checks are green; the maintainer approves the releases):
 - **1** `phase/28-small-fixes`: 28.0–28.7.
 - **2** `phase/28-admin`: 28.8, 28.9.
 - **3** `phase/28-assistant-modes`: 28.10–28.12.
@@ -59,13 +59,15 @@ Pull requests (each merged on the maintainer's OK):
 - **6** `phase/28-unmerge`: 28.17.
 - **Release:** `v0.9.0-rc.1`, the homelab by digest. Then the maintainer's second batch (28.18 on) and `v0.9.0` at the close.
 
-Decisions with the plan (the maintainer, 2026-11-28): AUTO and MANUAL are one switch per person, and AUTO applies categories, groups, rules, budgets, goals, added transactions and receipt notes, while shared-group expenses, splits, removals and proposals over 50 rows wait for a click in both modes (the list of kinds goes); an administrator can set the mode for everyone; the administrator's daily token limit wins and `FINUANCE_AI_TOKENS_PER_DAY` is only the default (the connection's budget guards the cost); a profile picture is seen by the person, their friends and the members of their shared groups; chats are kept seven days by default and people at two days are moved to seven; `Alt+A` changes the mode. No new dependency. Merges and tags need the maintainer's OK each (the approval in advance ended with Phase 27).
+Decisions with the plan (the maintainer, 2026-11-28): AUTO and MANUAL are one switch per person, and AUTO applies categories, groups, rules, budgets, goals, added transactions and receipt notes, while shared-group expenses, splits, removals and proposals over 50 rows wait for a click in both modes (the list of kinds goes); an administrator can set the mode for everyone; the administrator's daily token limit wins and `FINUANCE_AI_TOKENS_PER_DAY` is only the default (the connection's budget guards the cost); a profile picture is seen by the person, their friends and the members of their shared groups; chats are kept seven days by default and people at two days are moved to seven; `Alt+A` changes the mode. No new dependency.
 
-- [ ] 28.0 `.trivyignore` read (the standing first task)
-- [ ] 28.1 `C` opens Settings and returns to the last view
-- [ ] 28.2 Appearance: *Export theme* and *Import theme* on the heading's line
-- [ ] 28.3 Profile is compact
-- [ ] 28.4 Sessions: sign out all other browsers; the list in fives with *Show more*
+Decisions at the phase start (the maintainer, 2026-11-29): merges as in Phase 27 (the agent merges each pull request of this phase once every CI check is green and the local checks pass, checks the homelab after each, reports as it goes and may tag `v0.9.0-rc.1`; approving the `release` environment stays the maintainer's; a failed rollout or anything risky stops the work); the evals of 28.13 run on Claude Haiku 5.5 with the maintainer's key, set before pull request 4.
+
+- [x] 28.0 `.trivyignore` read (the standing first task) — 2026-11-29: empty, nothing to revisit
+- [x] 28.1 `C` opens Settings and returns — 2026-11-29 (pull request 1): from any page, and pressed in Settings or Administration it returns to the page it was pressed on (the Shared page too, not only a view); never with Ctrl/⌘ (copy) or Shift, never while typing. In the shortcuts window, on *All settings* in the quick settings, in `docs/a11y.md` and PLAN §7.11. `keys.test.ts`, a shell test (there and back from the overview and from Shared)
+- [x] 28.2 Appearance: *Export theme* and *Import theme* on the heading's line — 2026-11-29 (pull request 1): small buttons beside the heading (`.set-head`); the sentence about theme files is the Import button's tooltip; what an import reports and the imported themes still show under the theme picker, only when there is something to show
+- [x] 28.3 Profile is compact — 2026-11-29 (pull request 1): each form's fields and its button on one line (`.set-row`: e-mail, name, *Save name*; the three password fields, *Change password*), wrapping in a narrow window; an error shows under the line
+- [x] 28.4 Sessions — 2026-11-29 (pull request 1): `POST /me/sessions/revoke-others` on `auth.RevokeOtherSessions` (this session stays; access tokens are left; closed to access tokens; the activity event `auth.sessions_revoked` with the count); *Sign out all other browsers* on the card's heading line with a dialog that says how many; the list shows this browser first and five at a time, *Show more (N)* adds five. Confirming two-step sign-in now refreshes the list (the server ends the other sessions then). `TestRevokeOtherSessionsHTTP`, the token-route golden file, a settings test (twelve browsers, Cancel sends nothing)
 - [ ] 28.5 the lab's Developer page shows its commit and version (build arguments in the Compose files)
 - [ ] 28.6 the daily token limit: reproduced on the lab, the silent ceiling removed, the limit in effect shown, a plain message
 - [ ] 28.7 chats kept seven days by default; *Show AI in Transactions*, *Mass undo*

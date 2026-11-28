@@ -387,6 +387,29 @@ paths:
                   $ref: "#/components/schemas/Session"
         default:
           $ref: "#/components/responses/Problem"
+  /me/sessions/revoke-others:
+    post:
+      operationId: revokeOtherSessions
+      summary: Sign out every session except this one
+      description: >
+        Ends all of the user's other sessions; the one that asks stays signed in. Access tokens are
+        not sessions and are left alone. Closed to access tokens, like the other session routes.
+      tags: [me]
+      responses:
+        "200":
+          description: How many sessions were ended.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revoked]
+                additionalProperties: false
+                properties:
+                  revoked:
+                    type: integer
+                    minimum: 0
+        default:
+          $ref: "#/components/responses/Problem"
   /me/sessions/{id}:
     delete:
       operationId: revokeSession
@@ -3924,6 +3947,7 @@ components:
             - auth.logout
             - auth.password_changed
             - auth.session_revoked
+            - auth.sessions_revoked
             - auth.token_created
             - auth.token_revoked
             - auth.second_factor_enabled

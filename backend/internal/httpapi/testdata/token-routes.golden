@@ -41,6 +41,7 @@ never	POST /api/v1/me/second-factor
 never	POST /api/v1/me/second-factor/confirm
 never	POST /api/v1/me/second-factor/disable
 never	POST /api/v1/me/second-factor/recovery-codes
+never	POST /api/v1/me/sessions/revoke-others
 never	POST /api/v1/me/tokens
 never	PUT /api/v1/admin/advice/{id}
 never	PUT /api/v1/admin/assistant/connections/{name}
