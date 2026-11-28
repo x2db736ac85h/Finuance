@@ -13,7 +13,6 @@ export function GeneralSettings() {
   return (
     <>
       <div className="set-card" id="appearance">
-        <div className="lbl">Appearance</div>
         <AppearanceControls />
       </div>
       <div className="set-card">
