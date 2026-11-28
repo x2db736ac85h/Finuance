@@ -296,7 +296,7 @@ function AssistantChanges() {
             void navigate(txPath());
           }}
         >
-          Show what the assistant changed
+          Show AI in Transactions
         </Button>
         <Button
           size="sm"
@@ -305,7 +305,7 @@ function AssistantChanges() {
             setBulk(true);
           }}
         >
-          Undo several…
+          Mass undo
         </Button>
         {bulk && (
           <UndoSeveral

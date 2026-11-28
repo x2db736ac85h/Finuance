@@ -151,7 +151,7 @@ func TestAssistantChatHTTP(t *testing.T) {
 
 	st := b.do("GET", "/assistant/settings", nil)
 	expect(t, st, 200, "")
-	if num(st.body["retentionDays"]) != 2 || len(st.body["cloudConsent"].([]any)) != 0 {
+	if num(st.body["retentionDays"]) != 7 || len(st.body["cloudConsent"].([]any)) != 0 { // seven days by default (Phase 28)
 		t.Errorf("settings = %s", st.raw)
 	}
 	chat := b.do("POST", "/assistant/chats", nil)
@@ -302,7 +302,7 @@ func TestAssistantInDataExport(t *testing.T) {
 	if err := json.Unmarshal(files["assistant.json"], &doc); err != nil {
 		t.Fatalf("assistant.json: %v", err)
 	}
-	if num(doc.Settings["retentionDays"]) != 2 || len(doc.Chats) != 1 || doc.Chats[0]["title"] != `Show "kino"` ||
+	if num(doc.Settings["retentionDays"]) != 7 || len(doc.Chats) != 1 || doc.Chats[0]["title"] != `Show "kino"` ||
 		len(doc.Chats[0]["turns"].([]any)) != 2 {
 		t.Errorf("assistant.json = %s", files["assistant.json"])
 	}

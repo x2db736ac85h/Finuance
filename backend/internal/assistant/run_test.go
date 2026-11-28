@@ -435,13 +435,21 @@ func TestRetentionAndChatLimit(t *testing.T) {
 	if err != nil || *s.RetentionDays != DefaultRetentionDays || len(s.CloudConsent) != 0 {
 		t.Fatalf("defaults = %+v %v", s, err)
 	}
+	if DefaultRetentionDays != 7 {
+		t.Fatalf("the default is %d days; seven since Phase 28 (migration 00035 sets the column's)", DefaultRetentionDays)
+	}
 	old := re.newChat()
-	re.clock.add(36 * time.Hour)
+	re.clock.add(6 * 24 * time.Hour)
 	fresh := re.newChat()
-	re.clock.add(13 * time.Hour) // old: 49 h, fresh: 13 h
+	// both are kept while the older one is younger than seven days
+	re.clock.add(23 * time.Hour) // old: 6 days 23 h, fresh: 23 h
+	if list, _ := re.chats.List(re.ctx, re.user); len(list) != 2 {
+		t.Fatalf("after 6 days 23 h: %+v", list)
+	}
+	re.clock.add(2 * time.Hour) // old: 7 days 1 h, fresh: 25 h
 	list, _ := re.chats.List(re.ctx, re.user)
 	if len(list) != 1 || list[0].ID != fresh {
-		t.Fatalf("after 49 h: %+v", list)
+		t.Fatalf("after 7 days 1 h: %+v", list)
 	}
 	if _, _, err := re.chats.Get(re.ctx, re.user, old); !errors.Is(err, platform.ErrNotFound) {
 		t.Errorf("expired chat: %v", err)
