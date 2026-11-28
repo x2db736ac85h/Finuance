@@ -23,6 +23,8 @@ export type KeyActions = {
   goTo: (mode: 'table' | 'ov') => boolean;
   /** `S`: the Shared tab (back to the list from there); false when shared groups are off. */
   toggleShared: () => boolean;
+  /** `C`: Settings (back to the page before from there). */
+  toggleSettings: () => boolean;
   /** Esc after popovers and search: clear the selection; false when there was none. */
   escape: () => boolean;
 };
@@ -60,6 +62,8 @@ export function handleKey(e: KeyboardEvent, a: KeyActions, layers: { modal: numb
     if (a.goTo(k === 't' ? 'table' : 'ov')) e.preventDefault();
   } else if (k === 's' && !e.shiftKey) {
     if (a.toggleShared()) e.preventDefault();
+  } else if (k === 'c' && !e.shiftKey) {
+    if (a.toggleSettings()) e.preventDefault();
   } else if (e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || k === 'j' || k === 'k')) {
     if (a.extend(e.key === 'ArrowDown' || k === 'j' ? 1 : -1)) e.preventDefault();
   } else if (e.key === 'ArrowDown' || k === 'j') {
