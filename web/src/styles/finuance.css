@@ -220,13 +220,13 @@ button.mini-drop {
 }
 /* a form's fields and its button on one line, close together (Phase 28: Profile); the cells wrap
    when the window is narrow, the button then starts its own line at the left */
-.set-row {
+.set-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
   align-items: end;
   gap: 0.5rem 0.625rem;
 }
-.set-row > .btn {
+.set-fields > .btn {
   justify-self: start;
 }
 .set-card > .set-err:empty {

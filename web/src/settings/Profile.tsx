@@ -40,7 +40,7 @@ function NameForm() {
     >
       <div className="lbl">Profile</div>
       {/* the fields and their button on one line (Phase 28); they wrap in a narrow window */}
-      <div className="set-row">
+      <div className="set-fields">
         <label className="st-col">
           Email
           <TextInput value={me.data?.email ?? ''} readOnly disabled />
@@ -110,7 +110,7 @@ function PasswordForm() {
       <div className="lbl">Password</div>
       {/* lets password managers pair the new password with the account */}
       <input type="text" autoComplete="username" hidden readOnly />
-      <div className="set-row">
+      <div className="set-fields">
         <label className="st-col">
           Current password
           <TextInput
