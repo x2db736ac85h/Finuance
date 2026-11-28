@@ -92,19 +92,34 @@ reload (`409`).
 
 ### Limits
 
-| Limit | Meaning | Outer bound |
+| Limit | Meaning | The server's own value |
 |---|---|---|
 | Accounts | at most this many accounts | — |
 | Groups | at most this many groups | — |
 | Shared groups | at most this many shared groups owned (archived ones don't count) | — |
 | Imports | uploads in the last 24 hours | — |
-| Largest file | the biggest CSV upload | `FINUANCE_MAX_UPLOAD_BYTES` |
-| Assistant questions | per hour | `FINUANCE_AI_RATE_PER_HOUR` |
-| Assistant tokens | per UTC day, questions and digests together | `FINUANCE_AI_TOKENS_PER_DAY` (200,000) |
+| Largest file | the biggest CSV upload | `FINUANCE_MAX_UPLOAD_BYTES`, a ceiling |
+| Assistant questions | per hour | `FINUANCE_AI_RATE_PER_HOUR`, a ceiling |
+| Assistant tokens | per UTC day, questions and digests together | `FINUANCE_AI_TOKENS_PER_DAY` (200,000), a default |
 
-An account's own limit wins over the instance default, and both are capped by the server's
-environment, so an administrator can only lower those two. A request over a limit gets
-`422 limit_reached`, which the app shows as "Your account allows … Ask an administrator if you need more."
+An account's own limit wins over the instance default. For the largest file and the assistant's
+questions an hour the server's value is a ceiling: an administrator can only lower them, and a
+higher number is cut back. For the assistant's tokens a day the server's value is only the default
+while nobody set a number: **the administrator's number is what applies**, above it or below it
+(since 0.9.0; before that a number above the server's value was cut back without a word). The
+page shows the server's values in the empty fields, and an account's dialog under *Users* shows
+the limits in effect for it and the tokens it used today.
+
+The assistant has **two daily token limits**, and they are changed in different places:
+
+- **each person's own** (this table; `assistantTokensPerDay`), on every connection together;
+- **a connection's budget** for everyone together (Assistant → the connection's *Models*;
+  `connectionTokensPerDay`), which is what bounds a cloud provider's bill.
+
+Raising one does nothing for a person stopped by the other; the refusal says which one it was and
+where it is changed.
+
+A request over a limit gets `422 limit_reached`, which the app shows as "Your account allows … Ask an administrator if you need more."
 
 ### Colour themes
 

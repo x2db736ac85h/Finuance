@@ -98,6 +98,8 @@ SELECT
   -- the assistant since a day (ADR 0035): runs (questions and digests) and their tokens
   (SELECT coalesce(sum(u.runs), 0)::bigint FROM assistant_usage u WHERE u.user_id = @user_id AND u.day >= @since::date) AS assistant_runs,
   (SELECT coalesce(sum(u.tokens), 0)::bigint FROM assistant_usage u WHERE u.user_id = @user_id AND u.day >= @since::date) AS assistant_tokens,
+  -- today's tokens (UTC), which the daily limit is held against
+  (SELECT coalesce(sum(u.tokens), 0)::bigint FROM assistant_usage u WHERE u.user_id = @user_id AND u.day = @today::date) AS assistant_tokens_today,
   -- the epoch stands for "no activity recorded" (pgx can't scan NULL into a time)
   coalesce((SELECT max(e.at) FROM audit_log e WHERE e.user_id = @user_id), 'epoch'::timestamptz)::timestamptz AS last_activity;
 

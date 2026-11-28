@@ -24,12 +24,15 @@ type Limits struct {
 	AssistantTokensPerDay *int64 `json:"assistantTokensPerDay,omitempty"`
 }
 
-// Bounds are the environment's outer limits (FINUANCE_MAX_UPLOAD_BYTES, FINUANCE_AI_RATE_PER_HOUR,
-// FINUANCE_AI_TOKENS_PER_DAY): an administrator can only tighten them.
+// Bounds are the environment's values. Two are outer limits an administrator can only tighten:
+// FINUANCE_MAX_UPLOAD_BYTES (the web server's body size follows it) and FINUANCE_AI_RATE_PER_HOUR.
+// FINUANCE_AI_TOKENS_PER_DAY is a default, not a ceiling (Phase 28): it applies while neither the
+// instance nor the user has a number, and an administrator's number wins whichever way it differs.
+// What bounds the cost of a cloud model is the connection's daily budget (ADR 0045).
 type Bounds struct {
 	MaxUploadBytes        int64
 	AssistantPerHour      int64
-	AssistantTokensPerDay int64
+	AssistantTokensPerDay int64 // the default
 }
 
 // Effective is what applies to one user; 0 means no limit (counts only).
@@ -68,8 +71,8 @@ func Resolve(user, inst Limits, b Bounds) Effective {
 		MaxGroups:        pick(user.MaxGroups, inst.MaxGroups, 0),
 		MaxSharedGroups:  pick(user.MaxSharedGroups, inst.MaxSharedGroups, 0),
 		AssistantPerHour: capped(pick(user.AssistantPerHour, inst.AssistantPerHour, b.AssistantPerHour), b.AssistantPerHour),
-		AssistantTokensPerDay: capped(pick(user.AssistantTokensPerDay, inst.AssistantTokensPerDay, b.AssistantTokensPerDay),
-			b.AssistantTokensPerDay),
+		// not capped: a ceiling nobody could see made a raised limit do nothing (Phase 28)
+		AssistantTokensPerDay: pick(user.AssistantTokensPerDay, inst.AssistantTokensPerDay, b.AssistantTokensPerDay),
 	}
 }
 

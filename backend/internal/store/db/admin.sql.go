@@ -621,6 +621,8 @@ SELECT
   -- the assistant since a day (ADR 0035): runs (questions and digests) and their tokens
   (SELECT coalesce(sum(u.runs), 0)::bigint FROM assistant_usage u WHERE u.user_id = $1 AND u.day >= $2::date) AS assistant_runs,
   (SELECT coalesce(sum(u.tokens), 0)::bigint FROM assistant_usage u WHERE u.user_id = $1 AND u.day >= $2::date) AS assistant_tokens,
+  -- today's tokens (UTC), which the daily limit is held against
+  (SELECT coalesce(sum(u.tokens), 0)::bigint FROM assistant_usage u WHERE u.user_id = $1 AND u.day = $3::date) AS assistant_tokens_today,
   -- the epoch stands for "no activity recorded" (pgx can't scan NULL into a time)
   coalesce((SELECT max(e.at) FROM audit_log e WHERE e.user_id = $1), 'epoch'::timestamptz)::timestamptz AS last_activity
 `
@@ -628,22 +630,24 @@ SELECT
 type UserUsageParams struct {
 	UserID uuid.UUID
 	Since  platform.Date
+	Today  platform.Date
 }
 
 type UserUsageRow struct {
-	Accounts        int64
-	Transactions    int64
-	Imports         int64
-	StoredBytes     int64
-	Chats           int64
-	AssistantRuns   int64
-	AssistantTokens int64
-	LastActivity    time.Time
+	Accounts             int64
+	Transactions         int64
+	Imports              int64
+	StoredBytes          int64
+	Chats                int64
+	AssistantRuns        int64
+	AssistantTokens      int64
+	AssistantTokensToday int64
+	LastActivity         time.Time
 }
 
 // Run under the user's own RLS context: counts only.
 func (q *Queries) UserUsage(ctx context.Context, arg UserUsageParams) (UserUsageRow, error) {
-	row := q.db.QueryRow(ctx, userUsage, arg.UserID, arg.Since)
+	row := q.db.QueryRow(ctx, userUsage, arg.UserID, arg.Since, arg.Today)
 	var i UserUsageRow
 	err := row.Scan(
 		&i.Accounts,
@@ -653,6 +657,7 @@ func (q *Queries) UserUsage(ctx context.Context, arg UserUsageParams) (UserUsage
 		&i.Chats,
 		&i.AssistantRuns,
 		&i.AssistantTokens,
+		&i.AssistantTokensToday,
 		&i.LastActivity,
 	)
 	return i, err

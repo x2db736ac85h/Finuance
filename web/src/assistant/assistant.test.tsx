@@ -748,6 +748,22 @@ describe('ChatPanel', () => {
     expect(alert.textContent).toContain('Choose Plan mode in the assistant settings.');
   });
 
+  it('says which daily token limit refused a question and where it is changed (Phase 28)', async () => {
+    // the person's own limit, not the connection's budget: the server's detail alone
+    // ("limit assistantTokensPerDay (200000) reached") didn't tell the two apart
+    st.answer = () =>
+      problem(422, 'limit_reached', 'limit assistantTokensPerDay (200000) reached', {
+        limit: { name: 'assistantTokensPerDay', value: 200_000 },
+      });
+    renderApp('/transactions/all');
+    const p = await panel();
+    fireEvent.click(await within(p).findByText('Which subscriptions or regular bills do I pay?'));
+    const said = await within(p).findByText(/You have used your assistant tokens for today/);
+    expect(said.textContent).toContain('your limit is 200,000 a day, on every connection together');
+    expect(said.textContent).toContain('Administration → Users');
+    expect(within(p).queryByText(/assistantTokensPerDay/)).toBeNull();
+  });
+
   it('shows a problem that keeps the question from starting', async () => {
     st.answer = () => problem(409, 'run_in_progress', 'A reply is still being written in another chat or tab');
     renderApp('/transactions/all');

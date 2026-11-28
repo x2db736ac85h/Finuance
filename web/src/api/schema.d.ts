@@ -5026,10 +5026,20 @@ export interface components {
                 sharedGroups?: boolean;
             };
             limits: components["schemas"]["LimitOverrides"];
+            serverLimits?: components["schemas"]["ServerLimits"];
             assistant?: components["schemas"]["InstanceAssistant"];
             security?: components["schemas"]["InstanceSecurity"];
             /** Format: date-time */
             updatedAt?: string;
+        };
+        /** @description The server's own values, from its environment, for an administrator to see beside the limits (in answers only; ignored when sent). The upload size and the assistant's questions an hour are ceilings: a higher limit is cut back to them. The assistant's tokens a day are the default that applies while neither the instance nor the account has a number; an administrator's number wins. */
+        ServerLimits: {
+            /** Format: int64 */
+            maxUploadBytes: number;
+            /** Format: int64 */
+            assistantPerHour: number;
+            /** Format: int64 */
+            assistantTokensPerDay: number;
         };
         AdminConnection: {
             name: string;
@@ -5305,6 +5315,11 @@ export interface components {
         UserUsage: {
             /**
              * Format: int64
+             * @description The assistant's tokens today (UTC), which the daily token limit is held against.
+             */
+            assistantTokensToday: number;
+            /**
+             * Format: int64
              * @description Assistant questions and digests in the last 30 days (UTC).
              */
             assistantRuns: number;
@@ -5344,6 +5359,8 @@ export interface components {
             /** Format: date-time */
             lastLoginAt?: string;
             limits: components["schemas"]["LimitOverrides"];
+            /** @description What applies to the account: its own limits over the instance's defaults over the server's values. The number a refusal names. */
+            effectiveLimits: components["schemas"]["EffectiveLimits"];
             usage: components["schemas"]["UserUsage"];
         };
         UserTotals: {

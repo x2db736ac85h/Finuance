@@ -147,6 +147,39 @@ func TestResolveLimits(t *testing.T) {
 	}
 }
 
+// TestResolveTokensPerDay: the environment's daily tokens are a default, not a ceiling (Phase 28):
+// an administrator's number wins above it and below it, the user's over the instance's.
+func TestResolveTokensPerDay(t *testing.T) {
+	b := Bounds{MaxUploadBytes: 20 << 20, AssistantPerHour: 30, AssistantTokensPerDay: 200_000}
+	n := func(v int64) *int64 { return &v }
+	for _, tc := range []struct {
+		name       string
+		user, inst Limits
+		want       int64
+	}{
+		{"nobody set one: the environment's default", Limits{}, Limits{}, 200_000},
+		{"the instance above the default", Limits{}, Limits{AssistantTokensPerDay: n(1_000_000)}, 1_000_000},
+		{"the instance below the default", Limits{}, Limits{AssistantTokensPerDay: n(50_000)}, 50_000},
+		{"the user above the default", Limits{AssistantTokensPerDay: n(300_000)}, Limits{}, 300_000},
+		{"the user over a higher instance", Limits{AssistantTokensPerDay: n(10_000)}, Limits{AssistantTokensPerDay: n(1_000_000)}, 10_000},
+		{"the user over a lower instance", Limits{AssistantTokensPerDay: n(2_000_000)}, Limits{AssistantTokensPerDay: n(50_000)}, 2_000_000},
+	} {
+		got := Resolve(tc.user, tc.inst, b)
+		if got.AssistantTokensPerDay != tc.want {
+			t.Errorf("%s: %d, want %d", tc.name, got.AssistantTokensPerDay, tc.want)
+		}
+		// the two real ceilings are untouched by it
+		if got.MaxUploadBytes != 20<<20 || got.AssistantPerHour != 30 {
+			t.Errorf("%s: the ceilings moved: %+v", tc.name, got)
+		}
+	}
+	// and they stay ceilings
+	over := Resolve(Limits{MaxUploadBytes: n(1 << 30), AssistantPerHour: n(500)}, Limits{}, b)
+	if over.MaxUploadBytes != 20<<20 || over.AssistantPerHour != 30 {
+		t.Errorf("upload size and questions an hour are capped by the environment: %+v", over)
+	}
+}
+
 func TestParseLimits(t *testing.T) {
 	l, err := ParseLimits([]byte(`{"maxAccounts": 2}`))
 	if err != nil || l.MaxAccounts == nil || *l.MaxAccounts != 2 {

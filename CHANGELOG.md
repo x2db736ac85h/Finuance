@@ -4,6 +4,46 @@ All notable changes to Finuance. The format follows [Keep a Changelog](https://k
 and the project uses [Semantic Versioning](https://semver.org/). Release candidates (`vX.Y.Z-rc.N`) use the
 notes of their version.
 
+## [Unreleased]
+
+Phase 28, the corrections after 0.8.0. One migration so far (00035: chats are kept seven days by
+default). The API gains `POST /me/sessions/revoke-others`; an account as an administrator sees it
+has `effectiveLimits` and `usage.assistantTokensToday`; the instance settings answer with
+`serverLimits`.
+
+### Added
+
+- **`C` opens Settings** from any page; pressed again it returns to the page you came from.
+- **Sign out all other browsers** in Settings → Security, with a question first. This browser
+  stays signed in; access tokens are left alone. The list shows five browsers at a time.
+- **The limits in effect** on an account's panel in Administration → Users, with the assistant
+  tokens it used today; the default limits' empty fields show the server's own values.
+
+### Changed
+
+- **The assistant's daily token limit per person follows the administrator.**
+  `FINUANCE_AI_TOKENS_PER_DAY` (200,000) is the default while nobody set a number, no longer a
+  ceiling: a higher number under Administration used to be cut back to it without a word. What
+  bounds a cloud provider's bill is the connection's daily budget.
+- **A refused question says which daily token limit stopped it and where it is changed**: your own
+  (Administration → Users, or the default for everyone) or the connection's budget (Administration
+  → Assistant). It used to show `limit assistantTokensPerDay (200000) reached`, which reads like
+  the connection's budget and isn't.
+- **Chats are kept seven days by default** (it was two). People whose setting says two days are
+  moved to seven; the choice of one to seven days, or until deleted, is where it was.
+- Settings: *Export theme* and *Import theme* sit on Appearance's heading line; the Profile forms
+  have their fields and button on one line.
+- Activity: *Show AI in Transactions* (was "Show what the assistant changed"), *Mass undo* (was
+  "Undo several…").
+
+### Fixed
+
+- **A local stack and the lab say what they run**: `make up` and `make sim-up` pass the version,
+  the commit and its date into the build, so Administration → Developer no longer reads `dev` and
+  `unknown` there. A build between two tags links its commit and no release page.
+- The list of signed-in browsers follows when two-step sign-in is switched on (which signs the
+  other browsers out).
+
 ## [0.8.0] - 2026-11-26
 
 The assistant's part of the maintainer's list of 2026-11-26: ask again, edit a question, a prompt

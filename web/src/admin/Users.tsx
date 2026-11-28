@@ -323,14 +323,23 @@ export function parseLimits(text: Record<string, string>): LimitOverrides | stri
   return out;
 }
 
+/** A limit's value as its field shows it (file size in MiB). */
+export function limitShown(key: keyof LimitOverrides, v: number): string {
+  const f = LIMIT_FIELDS.find((x) => x.key === key);
+  return fmtInt(f?.scale ? Math.round((v / f.scale) * 100) / 100 : v);
+}
+
 export function LimitFields({
   text,
   onChange,
   placeholder,
+  placeholders,
 }: {
   text: Record<string, string>;
   onChange: (t: Record<string, string>) => void;
   placeholder: string;
+  /** What an empty field means where it isn't `placeholder` (the server's own value, Phase 28). */
+  placeholders?: Partial<Record<keyof LimitOverrides, string>>;
 }) {
   return (
     <div className="adm-limits">
@@ -339,7 +348,7 @@ export function LimitFields({
           {f.label} <span className="hint">({f.hint})</span>
           <TextInput
             inputMode="decimal"
-            placeholder={placeholder}
+            placeholder={placeholders?.[f.key] ?? placeholder}
             value={text[f.key] ?? ''}
             onChange={(e) => {
               onChange({ ...text, [f.key]: e.target.value });
@@ -511,6 +520,14 @@ function UserDetail({ id, onGone }: { id: string; onGone: () => void }) {
       {oneTime && <OneTime password={oneTime} />}
       <div className="lbl sub">Limits</div>
       <p className="hint">Empty fields use the instance default (Defaults and features).</p>
+      {/* the numbers a refusal would name, so a raised limit can be seen to apply (Phase 28) */}
+      <p className="hint" aria-label="Limits in effect">
+        In effect now: {limitShown('assistantTokensPerDay', u.effectiveLimits.assistantTokensPerDay)} assistant tokens a
+        day, {fmtInt(u.usage.assistantTokensToday)} used today (UTC) ·{' '}
+        {limitShown('assistantPerHour', u.effectiveLimits.assistantPerHour)} questions an hour · files up to{' '}
+        {fmtBytes(u.effectiveLimits.maxUploadBytes)}. A connection's own daily budget, for everyone together, is set
+        under Assistant.
+      </p>
       <LimitFields text={text} onChange={setLimits} placeholder="default" />
       <div className="set-actions">
         <Button

@@ -331,7 +331,9 @@ function ConnectionControls({ connection, onDone }: { connection: AdminConnectio
       <p className="hint">
         Used today (UTC): {fmtInt(ctl.tokensToday)} tokens
         {ctl.dailyTokens ? ` of ${fmtInt(ctl.dailyTokens)}` : ''}. Once a budget is used up, questions on this
-        connection are refused until the next day; a cloud service bills whoever runs the instance.
+        connection are refused until the next day; a cloud service bills whoever runs the instance. Each person also has
+        a daily token limit of their own, on every connection together: it is set under Defaults and features, or on an
+        account under Users, and raising this budget doesn't raise it.
         {budgetBad && ' A budget is a whole number of at least 1,000 tokens.'}
       </p>
       <p className="hint">

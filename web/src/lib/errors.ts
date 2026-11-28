@@ -11,11 +11,18 @@ const LIMIT_TEXT: Record<string, (v: number) => string> = {
   assistantPerHour: (v) => `${fmtInt(v)} assistant questions an hour`,
 };
 
-/** Limits that are not the account's own: the whole sentence. */
+/**
+ * Limits that need the whole sentence. The assistant has two daily token limits, and a refusal has
+ * to say which one it is and where it is changed (Phase 28: a raised connection budget does nothing
+ * for a person who used up their own).
+ */
 const LIMIT_SENTENCE: Record<string, (v: number) => string> = {
   // a connection's budget, across everyone (ADR 0045)
   connectionTokensPerDay: (v) =>
-    `This connection's budget for today (${fmtInt(v)} tokens, for everyone) is used up. It starts again tomorrow (UTC); another connection may still answer.`,
+    `This connection's budget for today (${fmtInt(v)} tokens, for everyone) is used up. It starts again tomorrow (UTC); another connection may still answer. An administrator sets it under Administration → Assistant, in the connection's models.`,
+  // the person's own, whichever connection answers (ADR 0033)
+  assistantTokensPerDay: (v) =>
+    `You have used your assistant tokens for today (your limit is ${fmtInt(v)} a day, on every connection together). It starts again tomorrow (UTC). An administrator can raise it under Administration → Users, on your account, or for everyone under Defaults and features.`,
 };
 
 /** A sentence for the user: the server's explanation, or what to do about a network failure. */
