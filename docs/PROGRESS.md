@@ -1,10 +1,10 @@
 # Progress
 
-**Current phase:** 28 — New interface and phone · **Branch:** none yet · **Status:** not started (`/phase-start 28`). Phase 27 is closed: `v0.7.1` and `v0.8.0` released (2026-11-26; the release's reviewer step was off by the maintainer's decision), verified from outside (both digests' provenance from the tag at `9f6a5c2`) and on the homelab by digest (pull request 120): every application synced and healthy, `finuance 0.8.0`, no error line, no alert besides `Watchdog`, and no start-up restart of the api or the worker. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and the gate are the maintainer's, on demand.
+**Current phase:** 28 — Corrections and control: the assistant, Settings, Administration · **Branch:** none yet · **Status:** planned on 2026-11-28 (PLAN Rev 6), not started (`/phase-start 28`). The new interface and phone are Phase 29 now, Release 1.0 is Phase 30. Phase 27 is closed: `v0.7.1` and `v0.8.0` released (2026-11-26; the release's reviewer step was off by the maintainer's decision), verified from outside (both digests' provenance from the tag at `9f6a5c2`) and on the homelab by digest (pull request 120): every application synced and healthy, `finuance 0.8.0`, no error line, no alert besides `Watchdog`, and no start-up restart of the api or the worker. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and the gate are the maintainer's, on demand.
 
 **Released:** `v0.8.0` (2026-11-26). Phases 0–27 are complete; what each delivered is in [ROADMAP.md](ROADMAP.md) and the [CHANGELOG](../CHANGELOG.md). The detailed record of Phases 0–20 (every task, decision, deviation and session) is kept outside this repository; this file starts again with Phase 21.
 
-**The plan from here:** `docs/PLAN.md` §9, "Rev 5 — the plan after going public" and Phases 22–29. A map of the system as built: [COMPONENTS.md](COMPONENTS.md).
+**The plan from here:** `docs/PLAN.md` §9, "Rev 5 — the plan after going public" and Phases 22–30 (Rev 6 of 2026-11-28 added Phase 28 and moved the two after it). A map of the system as built: [COMPONENTS.md](COMPONENTS.md).
 
 ## Decisions that still apply
 
@@ -16,7 +16,8 @@ Project
 
 Order of work (the maintainer, 2026-11-16)
 - **Security first:** Phases 22 and 23 before anything else, because the repository is public.
-- Then observability (24), the traffic simulator (25), cloud AI (26), the Google Cloud lab (27), the new interface and phone (28, design-led, its own large phase), Release 1.0 (29).
+- Then observability (24), the traffic simulator (25), cloud AI (26), the Google Cloud lab (27), the new interface and phone (29, design-led, its own large phase), Release 1.0 (30).
+- **Corrections before the new interface** (the maintainer, 2026-11-28): the list of 2026-11-28 is Phase 28, shipped as `v0.9.0-rc.1`; a second batch follows in the same phase, which closes with `v0.9.0`. In records written before that day "Phase 28" means the new interface and "Phase 29" the release.
 - The simulator runs against a **separate lab instance**, never the instance with real data.
 - A cloud model sees **synthetic data only** at first; the instance with real data keeps its local model.
 - The Google Cloud environment is an **on-demand lab** with synthetic data, created and destroyed with Terraform. The public demo stays on a small VPS (decision of 2026-11-03).
@@ -46,6 +47,40 @@ Deployment
 - `make check` before every commit; `make test-integration` and the E2E suite before a pull request.
 
 ## Current phase tasks
+
+Phase 28 — Corrections and control: the assistant, Settings, Administration (PLAN §9, 28.0–28.17). Planned on 2026-11-28 from the maintainer's list of that day; to be confirmed with `/phase-start 28`.
+
+Pull requests (each merged on the maintainer's OK):
+- **1** `phase/28-small-fixes`: 28.0–28.7.
+- **2** `phase/28-admin`: 28.8, 28.9.
+- **3** `phase/28-assistant-modes`: 28.10–28.12.
+- **4** `phase/28-notes-memory`: 28.13, 28.14.
+- **5** `phase/28-profile-activity`: 28.15, 28.16.
+- **6** `phase/28-unmerge`: 28.17.
+- **Release:** `v0.9.0-rc.1`, the homelab by digest. Then the maintainer's second batch (28.18 on) and `v0.9.0` at the close.
+
+Decisions with the plan (the maintainer, 2026-11-28): AUTO and MANUAL are one switch per person, and AUTO applies categories, groups, rules, budgets, goals, added transactions and receipt notes, while shared-group expenses, splits, removals and proposals over 50 rows wait for a click in both modes (the list of kinds goes); an administrator can set the mode for everyone; the administrator's daily token limit wins and `FINUANCE_AI_TOKENS_PER_DAY` is only the default (the connection's budget guards the cost); a profile picture is seen by the person, their friends and the members of their shared groups; chats are kept seven days by default and people at two days are moved to seven; `Alt+A` changes the mode. No new dependency. Merges and tags need the maintainer's OK each (the approval in advance ended with Phase 27).
+
+- [ ] 28.0 `.trivyignore` read (the standing first task)
+- [ ] 28.1 `C` opens Settings and returns to the last view
+- [ ] 28.2 Appearance: *Export theme* and *Import theme* on the heading's line
+- [ ] 28.3 Profile is compact
+- [ ] 28.4 Sessions: sign out all other browsers; the list in fives with *Show more*
+- [ ] 28.5 the lab's Developer page shows its commit and version (build arguments in the Compose files)
+- [ ] 28.6 the daily token limit: reproduced on the lab, the silent ceiling removed, the limit in effect shown, a plain message
+- [ ] 28.7 chats kept seven days by default; *Show AI in Transactions*, *Mass undo*
+- [ ] 28.8 Administration → Users: sortable columns, pages of ten with a pager, an account's dialog, synthetic users in the totals
+- [ ] 28.9 Administration → Usage: a table of daily counts, a daily job, a chart per figure
+- [ ] 28.10 AUTO and MANUAL: the person's switch, the administrator's setting, the line under the question field, the server's check
+- [ ] 28.11 *Approve all*, *Undo all*, *Review one by one* on an answer with several proposals; a card finds its change by its chat
+- [ ] 28.12 Activity: one block per question, undo all or some, reapply, a removed chat's block, the list in *Mass undo*
+- [ ] 28.13 the assistant reads notes and writes a new transaction's words into its description
+- [ ] 28.14 memory files, chosen per question without a model call; the settings in Profile
+- [ ] 28.15 a profile picture, seen by friends and fellow members
+- [ ] 28.16 account activity as bars for 7, 30 or 90 days
+- [ ] 28.17 unmerge a category
+- [ ] `v0.9.0-rc.1`
+- [ ] Gate (the maintainer): an evening with `v0.9.0-rc.1` on the homelab; then the second batch
 
 Phase 27 — The corrections first, then the Google Cloud lab, prepared (PLAN §9, "27.F" and 27.1–27.11). Confirmed on 2026-11-26.
 
@@ -411,8 +446,8 @@ Phase 21 — Going public (closed)
 
 In `docs/PLAN.md` §9, each with its findings, decisions, tasks, acceptance criteria and gate.
 
-- **Phase 28 — New interface and phone**: several design directions and prototypes first, then the build; `v0.9.0` (Phase 27 took `v0.7.1` and `v0.8.0`).
-- **Phase 29 — Release 1.0**: the demo host, write-ups, screenshots, `v1.0.0`.
+- **Phase 29 — New interface and phone** (was 28): several design directions and prototypes first, then the build; `v0.10.0` (Phase 28 takes `v0.9.0`).
+- **Phase 30 — Release 1.0** (was 29): the demo host, write-ups, screenshots, `v1.0.0`.
 
 ## Deviations from the plan (with reason)
 
@@ -486,6 +521,7 @@ In `docs/PLAN.md` §9, each with its findings, decisions, tasks, acceptance crit
 - 22.6: Trivy's results for the rendered charts are not uploaded to code scanning (their files exist only on the runner); the charts keep their HIGH/CRITICAL gate. CodeQL also covers the Python helpers. The dependency review's licence list grew by eight licences already in use (the maintainer, 2026-11-19).
 - 22.12: saving one of the two removed auto-apply kinds is a validation error (and the table refuses it) instead of being dropped quietly; the amount checks are `NOT VALID`, so the migration cannot fail on existing rows.
 - Phase 22 shipped as pull requests 39 (A), 40 (B), 41 (C), 42 (the changelog, signed release assets, CodeQL's first findings) and 44 (D), with the homelab deploys 43 and 45; `v0.4.2-rc.1` ran on the homelab before `v0.4.2`.
+- Rev 6 (2026-11-28, the maintainer): a new Phase 28 for the corrections listed that day comes before the new interface; the phases planned as 28 and 29 are 29 and 30, and the new interface's release is `v0.10.0`. Closed phases' records keep the numbers they were written with.
 - Rev 5 (2026-11-16): the old Phase 22 (Phone and touch) and Phase 23 (Release 1.0) are now Phases 28 and 29, and the security tasks of the old Phase 23 moved forward into Phases 22 and 23.
 
 ## Follow-ups (must be done in a later phase)
@@ -501,7 +537,7 @@ In `docs/PLAN.md` §9, each with its findings, decisions, tasks, acceptance crit
 - **Every phase, first task:** read `.trivyignore`. For each entry, check whether a fixed version exists now and apply it; remove the entry. Today (2026-11-19): empty.
 - **The intermittent accessibility check in `web/e2e/admin/admin.spec.ts`** ("the Developer section is for administrators only", `color-contrast` on `.toast`, light pass): explained on 2026-11-18 by the diagnostics added the day before. axe measured the toast half-way through the theme switch's colour fade (`#7f7f83` on `#8c8c8e`) although no animation was running when the wait returned; right afterwards the toast was settled and passes. `web/e2e/axe.ts` now waits for five consecutive frames without an animation. If it fails again, the diagnostics are still there: read them, do not re-run it away.
 - **Heartbeat outside the machine (24.9):** the maintainer chooses the service; options were listed on 2026-11-17.
-- **Left from the repository review of 2026-11-17** (the rest was fixed on 2026-11-18): the three Helm charts live in two places (`deploy/helm/finuance`, `deploy/k8s/db`, `deploy/k8s/observability`); `web/src/shared` means shared groups and `web/src/legacy` the migration wizard; `scripts/` and `tools/` have no stated rule; PLAN §3.3 and its Appendices A and F have drifted from the tree; the unused `todo` macro in the `Makefile`; `web/CLAUDE.md` asks for visual parity with the legacy app, which Phase 28 will change. Renames wait for a phase that touches those files. The RUNBOOK and ADR 0022 still describe the reference environment's software in detail; it is the project's install guide, kept on purpose.
+- **Left from the repository review of 2026-11-17** (the rest was fixed on 2026-11-18): the three Helm charts live in two places (`deploy/helm/finuance`, `deploy/k8s/db`, `deploy/k8s/observability`); `web/src/shared` means shared groups and `web/src/legacy` the migration wizard; `scripts/` and `tools/` have no stated rule; PLAN §3.3 and its Appendices A and F have drifted from the tree; the unused `todo` macro in the `Makefile`; `web/CLAUDE.md` asks for visual parity with the legacy app, which Phase 29 will change. Renames wait for a phase that touches those files. The RUNBOOK and ADR 0022 still describe the reference environment's software in detail; it is the project's install guide, kept on purpose.
 - **OpenVAS and an outside port scan of the reference environment** (the maintainer, `tools/openvas-scan.sh`): not run for 0.5; add the result to `docs/security-scan.md`.
 - **Phase 23: the remaining sealed values rotated** (the private repository's README, "To do 5"; put off by the maintainer on 2026-11-19 as not urgent). The values reachable from the internet (the alert mail's app password, the registry pull token) were changed or removed on 2026-11-19; the rest need access to the cluster. Checked at the Phase 23 gate.
 - **Renovate (the maintainer):** the Mend portal holds every update for approval on the Dependency Dashboard, although `renovate.json` asks that only for majors; check that security updates still come at once, and decide whether the portal setting should follow the file. A bump of a tool in `tools/bin-tools.sh` or of gitleaks needs its checksums updated by hand in the same pull request.
@@ -512,7 +548,7 @@ In `docs/PLAN.md` §9, each with its findings, decisions, tasks, acceptance crit
 - **River's index maintenance fails every midnight** (found 2026-11-21 in the database's log): `REINDEX` of River's tables by the app role ends with SQLSTATE 42501, because the owner role owns them (`DB-7`). Nothing breaks, but it is an error line a day: switch River's reindexer off for the app role, or let the owner role run it.
 - **Alloy's and Loki's own metrics** (dropped spans, refused pushes) are not scraped; a PodMonitor and an alert when the project allows the kind.
 - **Argo CD sign-in through an identity provider** as soon as its UI is reachable beyond a port-forward.
-- **A Vitest test that waits too briefly under load** (found 2026-11-21 in `make check` before the `v0.6.0-rc.1` bump): `src/import/ImportWindow.test.tsx` "uploads into the account in view" did not find the Import dialog within `findByRole`'s one second (the test took 1.5 s, and MSW reported an unhandled `GET /api/v1/categories` in it). That run had 53 workers on a machine also running the 24-hour lab. The file passed alone three times and the next full run passed 511 of 511. If it fails again: see whether the dialog waits on that request, and make the test wait for what it needs rather than raising the timeout. It failed again on 2026-11-23 (twice in a full `make check`, each passing on the next run): the categories request comes from the table view the test renders and has no handler there; the dialog waits on the upload's answer. The fix is a categories handler and waiting for the upload to be sent before looking for the dialog (with the other first-render tests, Phase 28). On 2026-11-25 three full runs in a row each failed one different test (`rules.test.tsx` "lists the counts…", this one, `groups/report.test.tsx` "the menu shows the budget left…") while the homelab on the same machine rolled out a release (load average 15 on 8 cores); each file passes alone, and the full run passed once the machine was quiet. The same cause: one-second waits on a first render.
+- **A Vitest test that waits too briefly under load** (found 2026-11-21 in `make check` before the `v0.6.0-rc.1` bump): `src/import/ImportWindow.test.tsx` "uploads into the account in view" did not find the Import dialog within `findByRole`'s one second (the test took 1.5 s, and MSW reported an unhandled `GET /api/v1/categories` in it). That run had 53 workers on a machine also running the 24-hour lab. The file passed alone three times and the next full run passed 511 of 511. If it fails again: see whether the dialog waits on that request, and make the test wait for what it needs rather than raising the timeout. It failed again on 2026-11-23 (twice in a full `make check`, each passing on the next run): the categories request comes from the table view the test renders and has no handler there; the dialog waits on the upload's answer. The fix is a categories handler and waiting for the upload to be sent before looking for the dialog (with the other first-render tests, Phase 29). On 2026-11-25 three full runs in a row each failed one different test (`rules.test.tsx` "lists the counts…", this one, `groups/report.test.tsx` "the menu shows the budget left…") while the homelab on the same machine rolled out a release (load average 15 on 8 cores); each file passes alone, and the full run passed once the machine was quiet. The same cause: one-second waits on a first render.
 
 ## Backlog (ideas, not scheduled)
 
@@ -524,14 +560,14 @@ Scheduled by Rev 5
 - Compose: nginx re-resolves the api upstream after the api container is recreated → 25.8.
 - The api and worker retry their first database connection instead of restarting once → 27.10.
 - Evals on the model server actually used and on candidate models → 26.7.
-- A thinking toggle next to the question field; the duplicates window's first render of many groups (with 26,403 duplicates about 2 s to draw the first 60 groups, 25.17) and its list paged on the server (1.1–1.3 s to list them; the maintainer, 2026-11-24); a cheaper first render for the Vitest files that time out → Phase 28.
+- A thinking toggle next to the question field; the duplicates window's first render of many groups (with 26,403 duplicates about 2 s to draw the first 60 groups, 25.17) and its list paged on the server (1.1–1.3 s to list them; the maintainer, 2026-11-24); a cheaper first render for the Vitest files that time out → Phase 29 (was 28).
 
 Still ideas
 - **The Google Cloud lab beyond its first run** (Phase 27's deviations): a manually started plan/apply workflow with workload identity federation; a scheduled reminder when the lab has been up for more than a day; monitoring and policy-controller on Autopilot; the Barman Cloud plugin and cert-manager on the lab, and the restore drill from the bucket in the rehearsal's target mode.
 - **The Vertex AI evals** (26.7, moved here by the maintainer on 2026-11-25): one run of `make eval-assistant` against a Gemini model with a Google login, then a Claude id through a connection with `"api": "anthropic"` (the first real run of 26.9), the cost read from the billing report, `docs/evals.md` rebuilt, and the "not yet run against Google" notes taken out of the README, the changelog and `docs/assistant.md`. It fits Phase 27, whose lab needs a Google Cloud project anyway. Its cost: one billable service (Vertex AI model requests, about 1–2 million input tokens for the 72 questions), nothing created.
 - **An append-only conversation for the assistant** (issue 109's "later"; wants an ADR): a fixed system prompt per chat, the date, facts and scope as a block per question, masking applied once when a message is stored, trimming left to the provider's context editing. The model would keep its earlier reasoning, and prompt caching would work across questions. Until then earlier questions' thinking blocks are not sent back.
 - Answers that outlive the browser tab (from 26.U, U10; the maintainer chose the browser-only note on 2026-11-25): a run detached from its request, a stored notification kind for a finished answer, an ADR. Today an answer exists only while the page that asked is open.
-- Below 1100 px the assistant's panel lies over the content (seen in U11): at half a screen it covers most of the page. A narrower panel or a bottom sheet belongs to Phase 28's phone work.
+- Below 1100 px the assistant's panel lies over the content (seen in U11): at half a screen it covers most of the page. A narrower panel or a bottom sheet belongs to Phase 29's phone work.
 - Commits into large accounts (25.17): a statement into an account of 20,000 rows takes 4 s at the median and up to 25 s under load, and an edit of a row the commit updates waits for it (past 5 s, `409 account_busy`).
 - The Compose lab's PostgreSQL settings for heavier runs (25.17: at 2 million transactions its 128 MB of shared buffers are the limit; the homelab has 1 GB since Phase 18).
 - Argo CD verifies commit signatures for both repositories and `main` requires signed commits (`OPS-1`, `OPS-4`; the maintainer, 2026-11-20: not now). Merges made on GitHub are signed with GitHub's own key, so the check would still rest on the GitHub account; it needs key management in the cluster and a signing path for the release bot.
@@ -545,9 +581,11 @@ Still ideas
 - A cloud model for the instance with real data: a token source from a cluster outside Google, stronger masking (after Phase 26, a separate decision).
 - FX conversion with central-bank rates; the assistant names the category of a suggested rule.
 - Restore a data export into a new instance; per-month budgets with rollover; balance reconciliation against the bank's balance column.
-- Interface languages (Polish): decided in Phase 28, stage A.
+- Interface languages (Polish): decided in Phase 29, stage A.
 
 ## Session log
+
+- 2026-11-28 — Planning session, no code changed. The maintainer listed about twenty fixes and features and asked for a new Phase 28 in front of the interface phase. The code was read for each item (the token limit's silent ceiling, notes the assistant can't read, a merge that records nothing, the lab's missing build arguments among the findings) and four decisions were taken (the modes, the token limit, who sees a picture, the unmerge item). PLAN Rev 6: Phase 28 with tasks 28.0–28.17 in six pull requests; the new interface is Phase 29 (`v0.10.0`), Release 1.0 is Phase 30. Next: `/phase-start 28`.
 
 - 2026-11-26 (night) — The maintainer couldn't open the homelab from the phone over the tailnet (Safari: the server stopped responding; Ollama on the host answered). The host's `k3s_lan` table dropped Traefik's answers to tailnet addresses (its counter rose by 20 sixty-byte packets during one try): its last rule, pods to private ranges, sees an answer before its address is turned back into the host's. Since when is not known (the table is unchanged since 2026-10-31, when a phone worked; Tailscale 1.104.7 was installed on 2026-11-25). One rule lets the answers of the ingress connections out; the maintainer applied it on the host, and the phone opens the app. The template and the RUNBOOK follow.
 - 2026-11-26 (afternoon) — Pull request 116 (the chart's Gateway, the GKE lab's values, Terraform) merged; pull request 117: the rehearsal's Gateway and egress steps (green on their first run on kind), the lab's Argo CD folder and Gateway, `make gcp-install`, the clean-up before `down`, the NAT's address in Cloud Armor, backups by workload identity, the locks under test; its first CI run found a checksum variable that gitleaks read as a key. The maintainer added issue 109 to the phase: reproduced on the lab against Anthropic's API, fixed (pull request 118), checked again on the lab. `v0.8.0-rc.1` and `v0.8.0` released and on the homelab (119, 120). Phase 27 closed; its approval in advance ends with it. Next: `/phase-start 28`.
