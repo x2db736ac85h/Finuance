@@ -4,7 +4,7 @@
 > **Purpose:** rebuild the single-file `finuance.html` MVP (formerly CSV Inspector) as a separated frontend/backend, multi-user, self-hostable personal-finance application that is production-grade and portfolio-worthy.
 > **Scope:** web app only. **No desktop app** in this plan (see §1.4).
 > **Name:** **Finuance** (formerly CSV Inspector; purple book-with-$ logo). Code identifiers, env vars and DB roles use `finuance` / `FINUANCE_`.
-> **Revision 5 (2026-11-16):** the plan after the repository became public: Phases 22–29, security first. §1–§8 describe Phases 0–18 as specified; what was built later is in the ADRs and in `docs/COMPONENTS.md`. See [Revision history](#revision-history).
+> **Revision 6 (2026-11-28):** a new Phase 28 (corrections and control) before the new interface, which becomes Phase 29; Release 1.0 becomes Phase 30. Revision 5 (2026-11-16) is the plan after the repository became public: Phases 22–30, security first. §1–§8 describe Phases 0–18 as specified; what was built later is in the ADRs and in `docs/COMPONENTS.md`. See [Revision history](#revision-history).
 
 ---
 
@@ -24,12 +24,29 @@
    - Phases 0–21: done ([overview](#overview))
    - [Rev 5: the plan after going public](#rev-5--the-plan-after-going-public-2026-11-16)
    - [22 Security I](#phase-22--security-i-patches-pins-and-scanners--size-m) · [23 Security II](#phase-23--security-ii-runtime-cluster-and-privacy-hardening--size-l) · [24 Observability](#phase-24--observability-correlated-logs-complete-traces-the-synthetic-marker--size-m) · [25 Simulator](#phase-25--the-traffic-simulator-ten-animals-on-a-lab-instance--size-l)
-   - [26 Cloud AI](#phase-26--cloud-ai-a-vertex-ai-connection-for-the-assistant--size-m) · [27 Google Cloud lab](#phase-27--google-cloud-lab-terraform-and-gke-autopilot-on-demand--size-l) · [28 New interface and phone](#phase-28--new-interface-and-phone--size-xl-was-phase-22-phone-and-touch) · [29 Release 1.0](#phase-29--release-10--size-m-was-phase-23)
+   - [26 Cloud AI](#phase-26--cloud-ai-a-vertex-ai-connection-for-the-assistant--size-m) · [27 Google Cloud lab](#phase-27--google-cloud-lab-terraform-and-gke-autopilot-on-demand--size-l)
+   - [28 Corrections and control](#phase-28--corrections-and-control-the-assistant-settings-administration--size-l) · [29 New interface and phone](#phase-29--new-interface-and-phone--size-xl-was-phase-28-before-that-22) · [30 Release 1.0](#phase-30--release-10--size-m-was-phase-29-before-that-23)
 10. [Appendices](#10-appendices)
 
 ---
 
 ## Revision history
+
+### Rev 6 — 2026-11-28 · corrections before the new interface
+
+After `v0.8.0` the maintainer listed about twenty fixes and features (the assistant's control over
+what it applies, Activity, Settings, Administration). They become a phase of their own, in front of
+the design-led interface phase, and the two phases behind it move by one:
+
+| Phase | Content |
+|---|---|
+| **28** (new) | Corrections and control: AUTO and MANUAL modes for the assistant, its changes as blocks that can be undone and reapplied, notes it can read, memory files, a profile picture, account activity as bars, sessions, sortable users, usage with history, unmerging categories; `v0.9.0` |
+| **29** (was 28) | New interface and phone; `v0.10.0` (was `v0.9.0`) |
+| **30** (was 29) | Release 1.0; `v1.0.0` |
+
+Where an older part of this document or a closed phase's record says "Phase 28" for the new
+interface or "Phase 29" for the release, it means today's Phases 29 and 30. The table of Rev 5
+below is left as it was written.
 
 ### Rev 5 — 2026-11-16 · regrouping after going public
 
@@ -2112,7 +2129,7 @@ Write `docs/THREAT-MODEL.md` in Phase 5 and update it in Phase 16. Baseline cont
 | **M7 Going public** | 21 Synthetic test data, neutral wording, fail-closed defaults, README | The repository is public |
 | **M8 Secure and observable** (Rev 5) | 22 Security I: patches, pins, scanners · 23 Security II: runtime, cluster, privacy, two-step sign-in · 24 Observability and the synthetic marker | Every known finding closed; signed images enforced; one request can be followed through logs, traces and jobs (`v0.5.0`) |
 | **M9 Lab and cloud** (Rev 5) | 25 Traffic simulator · 26 Cloud AI (Vertex AI) · 27 Google Cloud lab (Terraform, GKE) | A lab instance with ten synthetic users, also on GKE on demand, with a cloud model on synthetic data (`v0.7.0`) |
-| **M10 Interface and release** (Rev 5) | 28 New interface and phone · 29 Release 1.0 | A redesigned interface that works on a phone (`v0.9.0`), then `v1.0.0` with a public demo |
+| **M10 Interface and release** (Rev 5, renumbered by Rev 6) | 28 Corrections and control · 29 New interface and phone · 30 Release 1.0 | The corrections after `v0.8.0` (`v0.9.0`), a redesigned interface that works on a phone (`v0.10.0`), then `v1.0.0` with a public demo |
 
 Each phase below lists: **Goal · Size · Read first · Tasks · Acceptance criteria · Gate**. Tasks are ordered. Each numbered task should be its own commit, or a few commits.
 
@@ -3636,6 +3653,9 @@ the Backlog.
 > **Renumbered by Rev 5 (2026-11-16).** Phone and touch is now part of **Phase 28** and Release 1.0
 > is **Phase 29**; tasks 21.5–21.7 below (security in CI, the security documents, signed images
 > only) are done in **Phases 22 and 23**. The sections after this one are the current plan.
+>
+> **Renumbered again by Rev 6 (2026-11-28).** A new Phase 28 came in front: the new interface and
+> phone are **Phase 29** and Release 1.0 is **Phase 30**.
 
 **Goal:** a public repository and something a recruiter can click on, plus documents that make the
 engineering visible.
@@ -3725,18 +3745,21 @@ private vulnerability reporting, packages made public).
 
 ### Rev 5 — the plan after going public (2026-11-16)
 
-Phases 22–29 below replace the remaining tasks of Phase 21 above. They were planned in one
-session from an audit of the tree at `4815f59` (the merge of Phase 21) and from the maintainer's
-answers. Each phase starts the usual way (`/phase-start NN`): read its section, check the facts
-marked *re-check* against the current state, propose the task breakdown, wait for approval.
+Phases 22–30 below replace the remaining tasks of Phase 21 above. Phases 22–27 and today's 29
+and 30 were planned in one session from an audit of the tree at `4815f59` (the merge of Phase 21)
+and from the maintainer's answers; Phase 28 was added on 2026-11-28 (Rev 6), which moved the two
+phases after it by one. Each phase starts the usual way (`/phase-start NN`): read its section,
+check the facts marked *re-check* against the current state, propose the task breakdown, wait for
+approval.
 
 **Decisions of the maintainer (2026-11-16)**
 
 1. **Security first.** The repository is public, so everything security-related comes before any
    other work: Phase 22, then Phase 23. Nothing else starts before both gates.
 2. **Order after that:** observability (24), the traffic simulator (25), cloud AI (26), the Google
-   Cloud lab (27), the new interface and phone (28), Release 1.0 (29).
-3. **The new interface is its own large phase** (28). It begins with brainstorming, several design
+   Cloud lab (27), the new interface and phone (29, was 28), Release 1.0 (30, was 29). Since
+   2026-11-28 the corrections of Phase 28 come between the lab and the new interface.
+3. **The new interface is its own large phase** (29). It begins with brainstorming, several design
    directions and prototypes; the build follows what is chosen. The phone work of the old Phase 22
    is part of it.
 4. **The simulator runs against a separate lab instance**, never the instance with real data.
@@ -4090,7 +4113,7 @@ providers is replaced in Phase 26.
 23.6 **Limits at the ingress.** The application's limiters are per replica and in memory
 (ADR 0012, an accepted risk). Add optional Traefik middlewares to the chart: a rate limit per
 client address for `/api/v1/auth/` (strict) and for the rest (generous), and a cap on requests in
-flight per address. Off by default, on in `deploy/environments/demo` (Phase 29) and documented for
+flight per address. Off by default, on in `deploy/environments/demo` (Phase 30) and documented for
 any instance reachable from the internet. The rehearsal proves that a burst gets `429` at the
 ingress and that normal use, the k6 smoke profile and streamed answers are not affected.
 
@@ -4683,7 +4706,8 @@ identities, the lab instance, the simulator, monitoring, the Vertex AI connectio
 
 1. **27.F, the corrections first.** A list of twenty fixes and features (below), shipped as
    `v0.7.1` (the interface) and `v0.8.0` (the assistant, with this phase's lab work). Phase 28's
-   release becomes `v0.9.0`.
+   release becomes `v0.9.0`. (Since Rev 6 that phase is Phase 29 and its release `v0.10.0`;
+   `v0.9.0` is the new Phase 28's.)
 2. **The lab is prepared, its rollout is optional.** Everything of 27.1–27.11 that can be built and
    proven without a Google account is done; running it against a real project (`make gcp-up`, the
    rehearsal on GKE, the Vertex AI evals of 26.7, the cost) is the maintainer's, on demand, and the
@@ -4832,7 +4856,264 @@ cloud environment and its identities), `docs/COMPONENTS.md`.
 
 ---
 
-### Phase 28 — New interface and phone · Size XL (was Phase 22, "Phone and touch")
+### Phase 28 — Corrections and control: the assistant, Settings, Administration · Size L
+
+**Goal:** the person decides what the assistant applies by itself, sees what it changed as one
+block per question and can take that back or put it back; the assistant can find what it wrote;
+Settings and Administration get the corrections of the maintainer's list of 2026-11-28. The list
+ships as `v0.9.0-rc.1`; the maintainer then adds a second batch to this phase (tasks from 28.18
+on), and the phase closes with `v0.9.0`.
+
+**What was found (2026-11-28, by reading the tree at `949ad08`; all *re-check* at the phase start)**
+
+- **The daily token limit has a silent ceiling.** `instance.Resolve`
+  (`backend/internal/instance/limits.go`) cuts `assistantTokensPerDay` back to the environment's
+  bound (`FINUANCE_AI_TOKENS_PER_DAY`, 200,000 by default, set in no chart). Administration
+  accepts values up to 10⁹ and shows the override only, never the limit in effect, so raising the
+  number changes nothing and a new chat doesn't help (use is counted per person and UTC day). No
+  cache lasts longer than a minute (settings 10 s, a connection's controls 60 s). The refusal has
+  no plain message in `web/src/lib/errors.ts`. This is the likely cause of the maintainer's
+  report; 28.6 reproduces it on the lab before changing anything.
+- **The assistant can't read what it wrote.** `add_expense` sends `payee` and `note`; the panel
+  posts the note, the description stays empty. No tool returns a note (`query.ToolRow`) or filters
+  by one, and the search reads `search_text`, which has no note; the system prompt still lists a
+  Note column with a sample value.
+- **Applying by itself** is a list of kinds per person (`assistant_settings.auto_apply`), checked
+  on the server by `assistant.MayAutoApply` (the kind, 50 rows at most, not a digest chat, no
+  removal). The instance has no say in it. The pattern for an instance setting that fixes a
+  person's choice exists: `assistant.lockThinking` (27.F, F14).
+- **Assistant changes** (`ai_changes`, migration 00015) are keyed by chat and proposal and know
+  nothing of the question that made them. They have no foreign key to the chat, so they survive
+  it, and Undo from Activity keeps working; *Apply again* exists only on the chat's card and
+  needs the chat. Activity lists one line per change. A proposal's card looks for its change in
+  the first page of `GET /ai-changes` only, so Undo can be missing on an older card.
+- **Chats** are kept two days by default (`assistant.DefaultRetentionDays`, the column's default),
+  one to seven or without an end by choice.
+- **The memory** (ADR 0046) is one note that goes into every system prompt whole.
+- **A merge deletes** the merged category (`ledger.MergeCategory`) and records nothing; only an
+  alias on the target is left. The archive (26.U, U7) records a category's sources in
+  `category_archive_items` and restores them.
+- **Account activity:** `GET /me/activity` pages by id; nothing is counted per day or per kind.
+- **Sessions:** `auth.RevokeOtherSessions` exists and no route calls it.
+- **Usage:** every figure of Administration → Usage is counted when the page asks; only the
+  assistant's tokens have a history (`assistant_usage`, `assistant_connection_usage`). A count by
+  creation date sees only the rows that still exist.
+- **The users list** pages by cursor, fifty at a time, newest first, without a sort; its totals
+  leave synthetic users out (`admin/admin.go`, a bug: the usage page counts them).
+- **The lab's Developer page** shows `dev` and `unknown`: `deploy/compose/compose.yaml` builds
+  without `VERSION`, `COMMIT` and `DATE`, and Compose doesn't pass shell variables into a build.
+  Nothing hides the rows and nothing about them is secret. `make`'s version has a leading `v` and
+  a `-N-g<sha>` ending between tags, which the release link must not follow.
+- `C` is free as a shortcut. No picture of a person exists; the assistant's photos are stored as
+  `bytea` after `images.Normalize`.
+
+**Decisions** (the maintainer, 2026-11-28)
+
+| Question | Decision | Why |
+|---|---|---|
+| What AUTO applies | One switch per person, AUTO or MANUAL. AUTO applies categories, groups, rules, budgets, goals, added transactions and receipt notes. Shared-group expenses, splits, removals (out of a group, a cleared category) and proposals over 50 rows wait for a click in both modes. The list of kinds goes | One thing to understand and to show under the question field; what waits is what moves money between people (`AI-1`) or takes something away (27.F, F12) |
+| Who sets the mode | The person, unless the administrator set AUTO or MANUAL for everyone; then the person sees the mode and can't change it | As the thinking level (F14) |
+| The token ceiling | The administrator's number wins: the environment's value is the default of an instance where nobody set a limit, not a ceiling | A ceiling nobody can see reads as a bug. What guards the cost is the connection's daily budget for everybody (26.4) |
+| Who sees a picture | The person, their friends and the members of a shared group they are in | Everywhere initials show today; nobody else can fetch it |
+| Chat history | Seven days by default; people at two days are moved to seven | A chosen two can't be told from the old default |
+| A block's link to a chat that is gone | The block stays with its changes, Undo and Reapply; the chat is named "(removed)" in grey; no text of the chat is kept | Retention removes the conversation, not the record of what changed |
+| Which memory files a question gets | Chosen on the server by matching words, without a model call; the other files cost one line of titles and can be fetched by a read-only tool | Fast, no tokens spent on choosing, and a miss can be repaired by the model |
+| Releases | `v0.9.0-rc.1` after the first batch, `v0.9.0` at the close; the new interface becomes `v0.10.0` | Rev 6 |
+| Dependencies | None new | |
+
+New ADRs (numbered when written): the memory files (replaces the single note of ADR 0046), the
+profile picture, the records of an archive and a merge, the usage history (or an addendum to
+ADR 0025); an addendum to ADR 0030 for the modes, the blocks and Reapply.
+
+**Read first:** ADR 0030 with its addenda, ADR 0033, ADR 0046, ADR 0025, ADR 0027, ADR 0028,
+ADR 0017, ADR 0021; `docs/assistant.md`, `docs/admin.md`; `backend/internal/assistant/`
+(`store.go`, `tools_actions.go`, `tooldefs.go`, `prompt.go`, `run.go`), `backend/internal/aichanges/`,
+`backend/internal/ledger/` (`ai_changes.go`, `categories.go`, `manual.go`, `audit.go`),
+`backend/internal/instance/`, `backend/internal/admin/`; `web/src/assistant/`, `web/src/settings/`,
+`web/src/admin/`, `web/src/shell/keys.ts`; `web/CLAUDE.md` (a new preference, a new chart).
+
+**Tasks** (six pull requests; every one with its tests)
+
+28.0 **`.trivyignore` read** (the standing first task).
+
+*Pull request 1, `phase/28-small-fixes`*
+
+28.1 **`C` opens Settings.** From any page; pressed again it returns to the last view, as `S`
+does. In the shortcuts window, on the cog's tooltip, in `docs/a11y.md` and §7.11.
+
+28.2 **Appearance.** *Export theme* and *Import theme* sit on the heading's line.
+
+28.3 **Profile is compact.** Name and e-mail in one card, the password in another, the fields and
+buttons close together. (The memory moves here in 28.14, the picture in 28.15.)
+
+28.4 **Sessions.**
+* `POST /me/sessions/revoke-others` on `auth.RevokeOtherSessions`, closed to access tokens, with
+  an activity event of its own.
+* *Sign out all other browsers* with a confirmation.
+* The list shows five browsers, this one first; *Show more* adds five.
+
+28.5 **The lab says what it runs.** `build.args` for `VERSION`, `COMMIT` and `DATE` in the
+Compose files, exported by the `Makefile` for `up`, `sim-up` and the E2E stack; the version
+without its `v`; a release link only for a version that is exactly a tag.
+
+28.6 **The daily token limit.**
+* Reproduce the report on the lab (a limit raised above 200,000, the refusal's number).
+* `Resolve` no longer cuts `assistantTokensPerDay` back; the environment's value is the last
+  default. The other two bounds (upload size, questions an hour) stay ceilings, and
+  Administration shows them next to their fields.
+* A person's dialog in Administration shows the limit in effect and what was used today.
+* The refusal reads as a sentence (how much, when it starts again, who can raise it).
+* `docs/admin.md`, THREAT-MODEL (the cost guard is the connection's budget).
+
+28.7 **Seven days, and two names.** A migration sets the default and moves people at two days;
+*Show AI in Transactions* for "Show what the assistant changed", *Mass undo* for "Undo several…".
+
+*Pull request 2, `phase/28-admin`*
+
+28.8 **Users.**
+* `GET /admin/users` takes `sort` (account, role, status, last sign-in, transactions, files),
+  `dir`, `page` and `limit` (ten in the page) and answers with the total. The two usage sorts
+  count every account when asked for; the others are the database's.
+* Column headings sort; under the list previous and next as icon buttons with the page numbers.
+* An account's e-mail opens a dialog like *Create account* with everything the panel under the
+  list has today (role, disable, reset password, sign out everywhere, remove two-step sign-in,
+  delete, the limits).
+* The totals count synthetic users.
+
+28.9 **Usage with history.**
+* A table of one row per day with the instance's counts (accounts, active in 7 and 30 days,
+  transactions, imports, stored bytes, questions, tokens): counts only, outside row-level
+  security with its reason in the schema test (ADR 0025).
+* A daily job writes it. Its first run fills the past from what can be counted by date (rows that
+  still exist; the assistant's real history), marked as estimated.
+* `GET /admin/usage/history` for one figure over 30, 90 or 365 days.
+* The page: a chart on top (an area drawn by hand, as the overview's balance), *The instance*
+  right under it with its tiles as the choice of what the chart shows, the day table as the
+  chart's table twin.
+
+*Pull request 3, `phase/28-assistant-modes`* (ADR 0030 addendum)
+
+28.10 **AUTO and MANUAL.**
+* `assistant_settings.apply_mode` in place of `auto_apply`: a person with any kind ticked starts
+  in AUTO, everybody else and every new person in MANUAL. Receipt notes join what AUTO applies.
+  Memory lines keep their own switch (*Automatic memories*): they are not a change to data.
+* The instance setting `assistant.applyMode` (people choose, AUTO for everyone, MANUAL for
+  everyone) in Administration → Assistant; the status says the mode in effect and whether it is
+  fixed; `assistant.MayAutoApply` holds to it, so an instance in MANUAL refuses an automatic apply
+  whatever the browser sends.
+* Under the question field: "You are in **AUTO** mode" (AUTO in green) or MANUAL. A click or
+  `Alt+A` changes it; fixed by the administrator it says so and does nothing. Also in the
+  assistant's settings and the shortcuts window.
+* A proposal that waits in AUTO says why (a shared group, a removal, more than 50 rows).
+
+28.11 **Approve all, Undo all.** An answer with two or more proposals gets one bar: how many wait
+and how many are applied, *Approve all*, *Undo all*, *Review one by one* (to the first card that
+waits). A card finds its change by its chat, not in the list's first page.
+
+28.12 **One block per question in Activity.**
+* `ai_changes` records the answer that held the proposal (found by the server from the proposal's
+  key; no foreign key, as for the chat).
+* `GET /ai-changes/blocks`: per question its time, the chat (a link while it exists, "(removed)"
+  in grey afterwards), what it changed in counts by kind, and its changes with a short text each
+  (an added row's amount and payee, a category's name).
+* A block closed shows one line; opened, its changes with tick boxes: *Undo all*, *Undo
+  selected*, *Reapply* for what was undone.
+* `POST /ai-changes/{id}/reapply`, the mirror of the revert: refused when anything is not as the
+  undo left it; otherwise it writes the recorded "after" and makes again what the change had made
+  (a typed row, a group, a category, a rule, a goal). The recorded states grow where they don't
+  hold enough to make the thing again. It is the person's request from Settings, never the
+  assistant's, and works without the chat.
+* Changes from before this release form one block per chat.
+* *Mass undo*: after the range is chosen, a small scrolling list of its changes with tick boxes,
+  all ticked at first, in place of "N changes in effect in this period".
+
+*Pull request 4, `phase/28-notes-memory`*
+
+28.13 **The assistant reads notes.**
+* `note` in the rows the tools return; the tools' `query` also matches the note.
+* `add_expense` gets `description`, stored as the typed row's description (so it is in the search
+  text); `note` stays for a remark.
+* The rules and tool descriptions say what it can read and where its words go. For a cloud model
+  notes are masked like other text and named in the agreement and `docs/assistant.md`.
+* The system prompt's snapshot changes on purpose. Two eval questions (find a row by its note;
+  add a row, then find it by the words given).
+
+28.14 **Memory files** (a new ADR).
+* Table `assistant_memories` under row-level security, in the export, gone with the account: at
+  most ten files, each a title, a line "when to use", a body of at most 2,000 characters and
+  *always include*. The note of ADR 0046 becomes the file "General", always included.
+* **Choosing without a model:** the question's words (normalised as the search does, stop words
+  left out; a short follow-up question takes the one before it along) are matched against each
+  file. A word found in the title or the "when to use" line counts three, in the body one; words
+  match on their first five letters, which covers Polish endings. The three best files above a
+  threshold go into the prompt, within a fixed size, after the files marked *always include*.
+* The files left out cost one line with their titles. A read-only tool, `read_memory`, returns
+  one by its title, for when the choice missed.
+* `remember` names the file its line goes to (one that exists, or a new title).
+* Settings → Profile → *Assistant memory*: the files with their size, edit, remove, add, the two
+  switches. `/settings/general#memory` leads there.
+* A fixture of questions with the files each should get, in English and Polish, tests the
+  choice; a question that matches nothing adds the title line only.
+
+*Pull request 5, `phase/28-profile-activity`*
+
+28.15 **A profile picture** (a new ADR).
+* Settings → Profile: choose, change, remove. Cropped to a square and re-encoded in the browser
+  (which drops the file's metadata), checked and re-encoded again on the server
+  (`images.Normalize`): JPEG, 256 px, at most 64 KiB.
+* `PUT` and `DELETE /me/picture` (closed to access tokens); `GET /users/{id}/picture` for the
+  person, a friend and a member of a common shared group, with the same `404` for "has none" and
+  "not yours to see".
+* Table `user_pictures`; in the export, gone with the account; off on a demo instance.
+* One `Avatar` component for the title bar, the account menu, friends and group members; initials
+  where there is no picture.
+* THREAT-MODEL row; tenancy tests for each of the three kinds of viewer and for a stranger.
+
+28.16 **Account activity as bars.**
+* `GET /me/activity/days` for 7, 30 or 90 days in the browser's time zone: per kind of event and
+  day a count and the newest events.
+* Each kind of event once, with a bar of days; a choice of 7, 30 or 90 days beside the heading.
+* A day's dot shows on hover and on focus "Nov 25, 2026, 8:14 PM · 172.19.0.1 · Other browser"
+  (and how many more), and opens that day's events. Failed sign-ins keep their warning colour.
+* Reachable by keyboard, with a table for screen readers; axe in both themes; the E2E case
+  rewritten.
+
+*Pull request 6, `phase/28-unmerge`*
+
+28.17 **Unmerge a category** (a new ADR, for the archive's records too).
+* A merge keeps the merged category's row (`merged_into`, `merged_at`; as removed everywhere,
+  like an archived one) and writes down its sources as the archive does (labels, rules, bank
+  names, its own name, the budget, goals).
+* *Merged* under the categories: what was merged into what and when, *Unmerge*, *Delete for
+  good*.
+* Unmerge gives back each source that still points at the target (a label changed since stays),
+  then the rules run again; `409` while a category in use has the name.
+* A merge made before this release can't be unmerged: nothing was written down.
+* The simulator gets `rules.unmerge`.
+
+**Release:** `v0.9.0-rc.1` after pull request 6, on the homelab by digest.
+
+**Acceptance criteria** (the first batch)
+
+- [ ] A person's daily tokens raised in Administration let their next question through (a test,
+  and on the lab).
+- [ ] In MANUAL nothing is applied without a click, and an instance set to MANUAL refuses an
+  automatic apply on the server.
+- [ ] Fifty changes of one question are one block in Activity; all of them are undone and
+  reapplied there after their chat is gone.
+- [ ] The assistant finds a transaction it added by the words it was given.
+- [ ] The memory fixture passes; a question that matches no file adds only the title line.
+- [ ] Somebody who is neither a friend nor a fellow member can't fetch a picture.
+- [ ] A merge followed by an unmerge leaves every category's counts as they were.
+- [ ] The lab's Developer page names its commit.
+- [ ] `make check`, `make test-integration`, the E2E suites; axe on every new screen in both
+  themes.
+
+**Gate (the maintainer):** an evening with `v0.9.0-rc.1` on the homelab; then the second batch.
+
+---
+
+### Phase 29 — New interface and phone · Size XL (was Phase 28, before that 22)
 
 **Goal:** an interface designed on purpose, for a phone as much as for a desk, chosen from
 several directions the maintainer has seen and tried. The interface today is the legacy
@@ -4865,7 +5146,7 @@ screen without offline data) inside the new design.
 
 **E — Prove.** The E2E suite at phone and desk sizes, touch included; axe on every screen, theme
 and mode; the performance budgets of §7.12 on a mid-range phone profile; screenshots; release
-**`v0.9.0`**.
+**`v0.10.0`**.
 
 **Backlog items that belong here:** a thinking toggle next to the question field; the duplicates
 window's first render of many groups; a cheaper first render for the Vitest files that time out.
@@ -4875,7 +5156,7 @@ their own phone.
 
 ---
 
-### Phase 29 — Release 1.0 · Size M (was Phase 23)
+### Phase 30 — Release 1.0 · Size M (was Phase 29, before that 23)
 
 **Goal:** `v1.0.0`, a public demo and documents that make the engineering visible.
 
@@ -5173,6 +5454,6 @@ Template `docs/adr/0000-template.md`:
 * Import from email attachments, e.g. an n8n workflow posting statements to `POST /imports`, with an API token. *(API tokens: Phase 20.)*
 * Anomaly alerts (unusual spend, new subscription detected), email/ntfy notifications. *(In-app notifications: Phase 19; assistant digests: Phase 20.)*
 * Re-import of `GET /me/export` archives (full restore).
-* PWA / offline read-only cache; mobile layout. *(The phone layout and installing without offline data: Phase 28.)*
+* PWA / offline read-only cache; mobile layout. *(The phone layout and installing without offline data: Phase 29.)*
 * Desktop app (Wails v3) reusing the SPA. Explicitly out of scope for this plan.
-* UI i18n (Polish). *(Decided in Phase 28, stage A: a redesign is the cheap moment for it.)*
+* UI i18n (Polish). *(Decided in Phase 29, stage A: a redesign is the cheap moment for it.)*

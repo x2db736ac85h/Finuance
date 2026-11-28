@@ -24,10 +24,11 @@ The repository became public in November 2026 with synthetic test data only and 
 
 ## Now
 
-**A new interface that works on a phone (0.9.0).** Several design directions and prototypes first, then the build: a bottom tab bar, a two-line transaction list, windows that fit small screens, installing the app on a home screen.
+**Corrections and control (0.9.0).** The assistant in AUTO or MANUAL mode, its changes as one block per question that can be undone and reapplied, notes it can read, several memory files of which a question gets only the ones that fit; a profile picture, account activity as bars, signing out every other browser; in Administration a sortable users list, usage with history and a token limit that does what it says; categories unmerged again.
 
 ## Next
 
+**A new interface that works on a phone (0.10.0).** Several design directions and prototypes first, then the build: a bottom tab bar, a two-line transaction list, windows that fit small screens, installing the app on a home screen.
 
 ## Later
 
