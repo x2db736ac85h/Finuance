@@ -19,8 +19,8 @@ var testDB *testutil.DB
 func TestMain(m *testing.M) { testutil.Main(m, &testDB) }
 
 func TestExpectedVersion(t *testing.T) {
-	if v := store.ExpectedVersion(); v != 35 {
-		t.Errorf("ExpectedVersion = %d, want 35 (00035_chat_retention_default.sql)", v)
+	if v := store.ExpectedVersion(); v != 36 {
+		t.Errorf("ExpectedVersion = %d, want 36 (00036_instance_usage_days.sql)", v)
 	}
 }
 
@@ -73,7 +73,7 @@ func TestChatRetentionDefaultMigration(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v < 35 {
+		if v < 35 { // down to the schema before migration 00035, whatever came after it
 			break
 		}
 		if _, err := mig.Down(ctx); err != nil {

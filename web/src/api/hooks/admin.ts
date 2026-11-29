@@ -1,7 +1,7 @@
 // The admin panel's API (Phase 19, ADR 0025). Every route answers 404 for anyone but an
 // administrator; the panel is only linked for them.
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, data, type Schemas } from '../client';
 import { keys } from '../keys';
@@ -12,15 +12,28 @@ export type AdminTheme = Schemas['Theme'];
 export type LimitOverrides = Schemas['LimitOverrides'];
 export type DeveloperInfo = Schemas['DeveloperInfo'];
 
-export function useAdminUsers(search: string, cursor: string) {
+/** A column the accounts list can be ordered by (Phase 28). */
+export type UserSort = 'created' | 'account' | 'role' | 'status' | 'lastSignIn' | 'transactions' | 'files';
+
+/** One page of accounts: `sort` undefined is the newest first; `desc` undefined the column's own direction. */
+export function useAdminUsers(q: { search: string; sort?: UserSort; desc?: boolean; page: number }) {
   return useQuery({
-    queryKey: [...keys.admin, 'users', search, cursor],
+    queryKey: [...keys.admin, 'users', q.search, q.sort ?? '', q.desc ?? null, q.page],
     queryFn: async () =>
       data(
         await api.GET('/admin/users', {
-          params: { query: { ...(search ? { search } : {}), ...(cursor ? { cursor } : {}) } },
+          params: {
+            query: {
+              ...(q.search ? { search: q.search } : {}),
+              ...(q.sort ? { sort: q.sort } : {}),
+              ...(q.desc === undefined ? {} : { dir: q.desc ? 'desc' : 'asc' }),
+              page: q.page,
+            },
+          },
         }),
       ),
+    // the rows of the page before stay up while the next one loads, so the table doesn't jump
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -114,6 +127,17 @@ export function useInstanceUsage(days: number) {
   return useQuery({
     queryKey: [...keys.admin, 'usage', days],
     queryFn: async () => data(await api.GET('/admin/usage', { params: { query: { days } } })),
+  });
+}
+
+export type UsageHistoryDay = Schemas['UsageHistoryDay'];
+
+/** The instance's counts day by day (Phase 28); the job behind it writes today's every hour. */
+export function useUsageHistory(days: number) {
+  return useQuery({
+    queryKey: [...keys.admin, 'usage', 'history', days],
+    queryFn: async () => data(await api.GET('/admin/usage/history', { params: { query: { days } } })),
+    placeholderData: keepPreviousData,
   });
 }
 

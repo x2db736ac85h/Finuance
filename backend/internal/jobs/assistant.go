@@ -14,7 +14,7 @@ type ChatCleaner interface {
 	Cleanup(ctx context.Context) (int64, error)
 }
 
-// CleanupAssistantChatsArgs deletes chats older than their user's retention (48 h by default,
+// CleanupAssistantChatsArgs deletes chats older than their user's retention (seven days by default,
 // 1–7 days or never by choice; PLAN §4.8). It runs hourly and when a worker becomes leader. Reads
 // also skip expired chats, so a late run never shows an expired chat.
 type CleanupAssistantChatsArgs struct{}

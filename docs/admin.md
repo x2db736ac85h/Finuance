@@ -69,6 +69,13 @@ account menu (the initial in the top-right corner) has only Profile and Sign out
 Each account shows counts only: accounts, transactions, imports, stored file size, chats and the
 last recorded activity.
 
+The list shows ten accounts at a time, the newest first, with page numbers under it. A column
+heading sorts the whole list by that column, not only the page in view; a second click turns the
+order round. Sorting by *Transactions* or *Files* counts every account the search finds first
+(those numbers live in each person's own data), which takes a moment on an instance with
+thousands of accounts. An account's e-mail opens its dialog: what it holds in counts, the limits in
+effect for it, the actions above and its own limits.
+
 Every action appears in your Settings → Activity (with the account's e-mail) and in the
 person's own Activity as "An administrator …", without your name.
 
@@ -194,6 +201,16 @@ the same in every theme.
 Instance totals (accounts, active people, transactions, imports, stored files, the assistant's
 tokens) and the last 30 days of imports, assistant questions and tokens. A user's detail shows
 their assistant runs and tokens over the last 30 days, never what they asked.
+
+On top is **a chart of one figure over time**, for 30 days, 90 days or a year; the tiles under it
+choose the figure, and *The chart as a table* lists the same days. The worker writes the
+instance's counts once an hour into one row per day (`instance_usage_days`: counts across all
+accounts, nothing of any one person), so the newest point is at most an hour old. When that record
+starts (the first hour after an upgrade to 0.9, or on a new instance) the year before is filled in
+as **estimates**, drawn dashed: an account, a transaction and a file are counted from the day they
+were created, the assistant's runs and tokens are its own history, and who was active comes from
+the sign-ins in the activity log. What was deleted before the record began is in none of it, so the
+dashed part can only be too low.
 
 ### Developer
 

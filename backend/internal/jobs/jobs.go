@@ -53,6 +53,7 @@ type Deps struct {
 	Friends  Cleaner        // expired friend codes
 	Notify   Cleaner        // old notifications
 	Digests  DigestWriter   // nil: the assistant isn't configured
+	Usage    UsageRecorder  // the instance's daily counts (Administration → Usage)
 	Metrics  *ImportMetrics // nil: unregistered metrics
 }
 
@@ -77,6 +78,7 @@ func Workers(d Deps) *river.Workers {
 	river.AddWorker(w, &CleanupNotificationsWorker{Notifications: d.Notify})
 	river.AddWorker(w, &AssistantDigestScanWorker{Digests: d.Digests})
 	river.AddWorker(w, &AssistantDigestWorker{Digests: d.Digests})
+	river.AddWorker(w, &RecordInstanceUsageWorker{Usage: d.Usage})
 	return w
 }
 
@@ -103,6 +105,9 @@ func PeriodicJobs() []*river.PeriodicJob {
 			&river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(15*time.Minute),
 			func() (river.JobArgs, *river.InsertOpts) { return AssistantDigestScanArgs{}, nil },
+			&river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(time.Hour),
+			func() (river.JobArgs, *river.InsertOpts) { return RecordInstanceUsageArgs{}, nil },
 			&river.PeriodicJobOpts{RunOnStart: true}),
 	}
 }

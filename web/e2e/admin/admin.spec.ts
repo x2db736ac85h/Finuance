@@ -69,10 +69,24 @@ test('an administrator runs the instance; a new user follows it', async ({ page,
   const oneTime = (await dialog.locator('code').textContent()) ?? '';
   expect(oneTime).toMatch(/^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/);
   await dialog.getByRole('button', { name: 'Done' }).click();
-  const detail = page.getByLabel(`Account ${userEmail}`);
+  // the account opens in a dialog (Phase 28), with the limits in effect and the limits to set
+  const detail = page.getByRole('dialog', { name: `Account ${userEmail}` });
+  await expect(detail.getByLabel('Limits in effect')).toContainText('assistant tokens a day');
   await detail.getByLabel(/Accounts/).fill('1');
   await detail.getByRole('button', { name: 'Save limits' }).click();
   await expect(page.getByText(`Saved the limits of ${userEmail}`)).toBeVisible();
+  await detail.getByRole('button', { name: 'Close (Esc)' }).click();
+  await expect(detail).toBeHidden();
+  // the list: found by a search, sorted by a column, and opened again from its row
+  await page.getByLabel('Search by e-mail').fill(userEmail);
+  const row = page.getByRole('row').filter({ hasText: userEmail });
+  await expect(row).toHaveCount(1);
+  await page.getByRole('table').getByRole('button', { name: 'Account', exact: true }).click();
+  await expect(page.getByRole('columnheader', { name: 'Account' })).toHaveAttribute('aria-sort', 'ascending');
+  await row.getByRole('button', { name: userEmail }).click();
+  await expect(detail.getByLabel(/Accounts/)).toHaveValue('1');
+  await page.keyboard.press('Escape');
+  await expect(detail).toBeHidden();
 
   // new users start without the daily spending chart
   await page.getByRole('link', { name: 'Defaults and features' }).click();

@@ -15,6 +15,7 @@ never	GET /api/v1/admin/developer
 never	GET /api/v1/admin/settings
 never	GET /api/v1/admin/themes
 never	GET /api/v1/admin/usage
+never	GET /api/v1/admin/usage/history
 never	GET /api/v1/admin/users
 never	GET /api/v1/admin/users/{id}
 never	GET /api/v1/me/second-factor

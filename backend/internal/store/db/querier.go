@@ -27,11 +27,17 @@ type Querier interface {
 	AddFriendship(ctx context.Context, arg AddFriendshipParams) (int64, error)
 	AddLegacyImportFile(ctx context.Context, arg AddLegacyImportFileParams) error
 	AdminCountUsers(ctx context.Context, arg AdminCountUsersParams) (AdminCountUsersRow, error)
+	// How many accounts a search finds (for the page numbers).
+	AdminCountUsersMatching(ctx context.Context, search string) (int64, error)
 	// Instance administration (ADR 0025). users, instance_settings and themes are outside RLS and are
 	// reached through store.WithoutUser by the auth and admin packages only. The usage counts at the
 	// end read user-owned tables and run under each user's own context (store.WithUserReadOnly), one
 	// user at a time; they return numbers, never rows.
-	// One page of accounts, newest first, optionally filtered by part of the e-mail address.
+	// One page of accounts in the order of one of the Users page's columns, optionally filtered by part
+	// of the e-mail address. The sort key is compared with a fixed list here, never put into the
+	// statement; an unknown one leaves the newest first. Role and status sort by the words the page
+	// shows. The two usage columns (transactions, files) are not in this table: the service counts and
+	// sorts those itself.
 	AdminListUsers(ctx context.Context, arg AdminListUsersParams) ([]User, error)
 	AdviceSlugs(ctx context.Context) ([]AdviceSlugsRow, error)
 	// The data export: every row of the user, oldest first.
@@ -82,6 +88,7 @@ type Querier interface {
 	CountImportRows(ctx context.Context, arg CountImportRowsParams) (CountImportRowsRow, error)
 	// For the imports-per-day limit (run under the user's context).
 	CountImportsSince(ctx context.Context, arg CountImportsSinceParams) (int64, error)
+	CountInstanceUsageDaysBefore(ctx context.Context, day platform.Date) (int64, error)
 	CountLiveAccessTokens(ctx context.Context, arg CountLiveAccessTokensParams) (int64, error)
 	CountOwnedSharedGroups(ctx context.Context, ownerID *uuid.UUID) (int64, error)
 	CountRules(ctx context.Context, userID uuid.UUID) (int64, error)
@@ -329,6 +336,8 @@ type Querier interface {
 	InsertAuditEvent(ctx context.Context, arg InsertAuditEventParams) error
 	// The first save; no row when another one was saved first (the caller answers stale_version).
 	InsertConnectionControls(ctx context.Context, arg InsertConnectionControlsParams) (AssistantConnectionControl, error)
+	// A day before the first recorded one. Never replaces a row that is there.
+	InsertEstimatedUsageDay(ctx context.Context, arg InsertEstimatedUsageDayParams) error
 	// Goals (Phase 20, ADR 0031). User-owned with forced RLS.
 	InsertGoal(ctx context.Context, arg InsertGoalParams) (Goal, error)
 	InsertImportFile(ctx context.Context, arg InsertImportFileParams) error
@@ -399,6 +408,7 @@ type Querier interface {
 	// (fingerprint, occurrence) — the preview's per-row estimate.
 	ListImportRows(ctx context.Context, arg ListImportRowsParams) ([]ListImportRowsRow, error)
 	ListImports(ctx context.Context, arg ListImportsParams) ([]Import, error)
+	ListInstanceUsageDays(ctx context.Context, since platform.Date) ([]InstanceUsageDay, error)
 	ListInvestmentPositions(ctx context.Context, userID uuid.UUID) ([]InvestmentPosition, error)
 	ListLegacyImports(ctx context.Context, userID uuid.UUID) ([]ListLegacyImportsRow, error)
 	ListModelSettings(ctx context.Context) ([]AssistantModelSetting, error)
@@ -548,6 +558,8 @@ type Querier interface {
 	// so two concurrent commits can't both start. committed_at is the first commit time and survives a
 	// reprocess: it orders value sources ("the earliest import wins").
 	SetImportStatus(ctx context.Context, arg SetImportStatusParams) (Import, error)
+	// A finished day's runs and tokens: the last hourly row of a day is written before the day ends.
+	SetInstanceUsageFlows(ctx context.Context, arg SetInstanceUsageFlowsParams) error
 	SetLegacyImportProgress(ctx context.Context, arg SetLegacyImportProgressParams) error
 	// The user decides: is_transfer true or false (transfer_source 'manual'), or NULL for automatic
 	// again (unmarked until the next reclassify). Returns the dedupe identities for tx_annotations.
@@ -663,14 +675,25 @@ type Querier interface {
 	// check category_aliases first (ResolveBankCategory).
 	UpsertCategory(ctx context.Context, arg UpsertCategoryParams) (uuid.UUID, error)
 	UpsertImportProfile(ctx context.Context, arg UpsertImportProfileParams) error
+	// The instance's history (Phase 28, 28.9): instance_usage_days holds one row of counts per UTC day.
+	// Today's row, written again every hour: a recorded day replaces an estimate of it.
+	UpsertInstanceUsageDay(ctx context.Context, arg UpsertInstanceUsageDayParams) error
 	UpsertModelSettings(ctx context.Context, arg UpsertModelSettingsParams) (AssistantModelSetting, error)
 	UpsertSharedLink(ctx context.Context, arg UpsertSharedLinkParams) error
 	// Marks one of the user's unused codes as used; 0 rows: not theirs, unknown or used before.
 	UseRecoveryCode(ctx context.Context, arg UseRecoveryCodeParams) (int64, error)
 	// Imports, assistant questions and assistant tokens per day since a date, for the instance usage page.
 	UserActivityByDay(ctx context.Context, arg UserActivityByDayParams) ([]UserActivityByDayRow, error)
+	UserAssistantByDay(ctx context.Context, arg UserAssistantByDayParams) ([]UserAssistantByDayRow, error)
+	UserImportsByDay(ctx context.Context, userID uuid.UUID) ([]UserImportsByDayRow, error)
+	// The days a user signed in on (the activity log keeps a year).
+	UserSignInDays(ctx context.Context, arg UserSignInDaysParams) ([]platform.Date, error)
+	// The four below run under the user's own RLS context: counts per UTC day, never rows.
+	UserTransactionsByDay(ctx context.Context, userID uuid.UUID) ([]UserTransactionsByDayRow, error)
 	// Run under the user's own RLS context: counts only.
 	UserUsage(ctx context.Context, arg UserUsageParams) (UserUsageRow, error)
+	// How many of today's accounts were created on each UTC day (for the estimated past).
+	UsersCreatedByDay(ctx context.Context) ([]UsersCreatedByDayRow, error)
 	// Which of the given users have two-step sign-in on (the administration's user list).
 	UsersWithSecondFactor(ctx context.Context, userIds []uuid.UUID) ([]uuid.UUID, error)
 }

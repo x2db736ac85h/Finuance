@@ -2854,10 +2854,11 @@ paths:
   /admin/users:
     get:
       operationId: adminListUsers
-      summary: Accounts, newest first (administrators)
+      summary: Accounts, a page at a time, in the order of a column (administrators)
       description: |
         Administrators only; anyone else gets `404`. Each account carries counts of its data, never
-        the data itself (ADR 0025).
+        the data itself (ADR 0025). Pages are numbered from 1; a page past the end answers with the
+        last one. Sorting by `transactions` or `files` counts every account the search finds first.
       tags: [admin]
       parameters:
         - name: search
@@ -2867,13 +2868,33 @@ paths:
           schema:
             type: string
             maxLength: 254
-        - name: cursor
+        - name: sort
           in: query
           required: false
-          description: The `next` value of the previous page.
+          description: The column to order by; `created` (the newest first) when left out.
           schema:
             type: string
-            maxLength: 100
+            enum: [created, account, role, status, lastSignIn, transactions, files]
+        - name: dir
+          in: query
+          required: false
+          description: >
+            The direction. Left out, it is the column's natural one: `asc` for account, role and
+            status, `desc` for the others (the newest, the most recent, the largest first).
+          schema:
+            # a pattern, not a second enum of asc and desc: the generated Go constants of the table's
+            # sort direction keep their names that way
+            type: string
+            pattern: "^(asc|desc)$"
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100000
+            default: 1
         - name: limit
           in: query
           required: false
@@ -2882,7 +2903,7 @@ paths:
             format: int32
             minimum: 1
             maximum: 200
-            default: 50
+            default: 10
       responses:
         "200":
           description: One page of accounts.
@@ -3071,6 +3092,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InstanceUsage"
+        default:
+          $ref: "#/components/responses/Problem"
+  /admin/usage/history:
+    get:
+      operationId: adminUsageHistory
+      summary: The instance's counts day by day (counts only)
+      description: |
+        Administrators only. One entry per UTC day that was recorded, oldest first: the totals at the
+        end of the day, who was active, and the assistant's runs and tokens of that day. A job
+        records today every hour. Days before the first recorded one are estimates (`estimated`),
+        worked out from what still existed then: anything deleted earlier is not in them.
+      tags: [admin]
+      parameters:
+        - name: days
+          in: query
+          required: false
+          description: How many days back from today.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 366
+            default: 90
+      responses:
+        "200":
+          description: The days, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [days]
+                properties:
+                  days:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/UsageHistoryDay"
         default:
           $ref: "#/components/responses/Problem"
   /me/tokens:
@@ -8662,15 +8719,20 @@ components:
     AdminUsersPage:
       type: object
       additionalProperties: false
-      required: [users, totals]
+      required: [users, total, page, totals]
       properties:
         users:
           type: array
           items:
             $ref: "#/components/schemas/AdminUser"
-        next:
-          type: string
-          description: Cursor of the next page; absent on the last one.
+        total:
+          type: integer
+          format: int64
+          description: How many accounts the search finds, on every page together.
+        page:
+          type: integer
+          format: int32
+          description: The page returned, from 1 (the last page when a later one was asked for).
         totals:
           $ref: "#/components/schemas/UserTotals"
     AdminCreateUserRequest:
@@ -8741,6 +8803,50 @@ components:
         revoked:
           type: integer
           format: int64
+    UsageHistoryDay:
+      type: object
+      additionalProperties: false
+      description: The instance on one UTC day, in counts.
+      required: [day, accounts, synthetic, active7, active30, transactions, imports, storedBytes, assistantRuns, assistantTokens, estimated]
+      properties:
+        day:
+          type: string
+          format: date
+        accounts:
+          type: integer
+          format: int64
+          description: Accounts at the end of the day.
+        synthetic:
+          type: integer
+          format: int64
+          description: Of those, the traffic simulator's.
+        active7:
+          type: integer
+          format: int64
+          description: Accounts that signed in during the 7 days ending that day.
+        active30:
+          type: integer
+          format: int64
+        transactions:
+          type: integer
+          format: int64
+          description: Transactions at the end of the day, across all accounts.
+        imports:
+          type: integer
+          format: int64
+        storedBytes:
+          type: integer
+          format: int64
+        assistantRuns:
+          type: integer
+          format: int64
+          description: The assistant's questions and digests of that day.
+        assistantTokens:
+          type: integer
+          format: int64
+        estimated:
+          type: boolean
+          description: True for a day before the first recorded one.
     DayUsage:
       type: object
       additionalProperties: false

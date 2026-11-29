@@ -147,6 +147,9 @@ export const ICONS = {
  * 1.75 stroke, round caps. Kept apart so ICONS stays the exact legacy set (Icon.test.tsx).
  */
 export const APP_ICONS = {
+  // previous and next page (Phase 28)
+  chevl: [['path', { d: 'm15 6-6 6 6 6' }]],
+  chevr: [['path', { d: 'm9 6 6 6-6 6' }]],
   // a circle with an arrow: run again (Phase 27, a failed question)
   retry: [
     ['path', { d: 'M20 12a8 8 0 1 1-2.6-5.9' }],

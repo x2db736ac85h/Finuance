@@ -60,6 +60,13 @@ const adminUser = (over: Partial<Schemas['AdminUser']> = {}): Schemas['AdminUser
   ...over,
 });
 const totals = { users: 2, admins: 1, disabled: 0, demo: 0, synthetic: 0, active7: 1, active30: 2 };
+/** One page of the accounts list as the server answers it. */
+const usersPage = (users: Schemas['AdminUser'][], total = users.length, page = 1): Schemas['AdminUsersPage'] => ({
+  users,
+  total,
+  page,
+  totals,
+});
 
 describe('administration', () => {
   it('is only for administrators', async () => {
@@ -185,7 +192,7 @@ describe('administration', () => {
     let created: Schemas['AdminCreateUserRequest'] | undefined;
     const sam = adminUser();
     server.use(
-      http.get(`${API}/admin/users`, () => HttpResponse.json({ users: [sam], totals })),
+      http.get(`${API}/admin/users`, () => HttpResponse.json(usersPage([sam]))),
       http.get(`${API}/admin/users/:id`, () => HttpResponse.json(sam)),
       http.post(`${API}/admin/users`, async ({ request }) => {
         created = (await request.json()) as Schemas['AdminCreateUserRequest'];
@@ -205,7 +212,7 @@ describe('administration', () => {
     renderApp('/admin/users');
     const row = await screen.findByRole('button', { name: 'sam@example.com' });
     expect(screen.getByText('917')).toBeTruthy();
-    expect(screen.getByText(/2 accounts · 1 administrators/)).toBeTruthy();
+    expect(screen.getByText(/2 accounts · 1 administrator ·/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('E-mail'), 'new@example.com');
@@ -221,7 +228,7 @@ describe('administration', () => {
       email: 'otter@example.com',
       isSynthetic: true,
     });
-    server.use(http.get(`${API}/admin/users`, () => HttpResponse.json({ users: [adminUser(), robot], totals })));
+    server.use(http.get(`${API}/admin/users`, () => HttpResponse.json(usersPage([adminUser(), robot]))));
     renderApp('/admin/users');
     const row = (await screen.findByRole('button', { name: 'otter@example.com' })).closest('tr');
     expect(row && within(row).getByText('Synthetic')).toBeTruthy();
@@ -235,7 +242,7 @@ describe('administration', () => {
     // at the daily token limit, as in the report behind 28.6
     let sam = adminUser({ usage: { ...usage, assistantTokensToday: 206_838 } });
     server.use(
-      http.get(`${API}/admin/users`, () => HttpResponse.json({ users: [sam], totals })),
+      http.get(`${API}/admin/users`, () => HttpResponse.json(usersPage([sam]))),
       http.get(`${API}/admin/users/:id`, () => HttpResponse.json(sam)),
       http.patch(`${API}/admin/users/:id`, async ({ request }) => {
         const body = (await request.json()) as Schemas['AdminUpdateUserRequest'];
@@ -301,7 +308,7 @@ describe('administration', () => {
     const removed: string[] = [];
     let sam = adminUser({ secondFactor: true });
     server.use(
-      http.get(`${API}/admin/users`, () => HttpResponse.json({ users: [sam], totals })),
+      http.get(`${API}/admin/users`, () => HttpResponse.json(usersPage([sam]))),
       http.get(`${API}/admin/users/:id`, () => HttpResponse.json(sam)),
       http.patch(`${API}/admin/users/:id`, async ({ request }) => {
         const body = (await request.json()) as Schemas['AdminUpdateUserRequest'];
@@ -353,6 +360,88 @@ describe('administration', () => {
       expect(patches).toEqual([{ admin: true, password: 'my password' }]);
     });
     expect(within(card).queryByRole('form', { name: 'Confirm the role change' })).toBeNull();
+  });
+
+  it('sorts by a column and pages through the accounts ten at a time (Phase 28)', async () => {
+    const everyone = Array.from({ length: 23 }, (_, i) =>
+      adminUser({
+        id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+        email: `u${String(i).padStart(2, '0')}@example.com`,
+        usage: { ...usage, transactions: i * 10 },
+      }),
+    );
+    const asked: string[] = [];
+    server.use(
+      http.get(`${API}/admin/users`, ({ request }) => {
+        const q = new URL(request.url).searchParams;
+        asked.push(q.toString());
+        const sort = q.get('sort');
+        const rows = [...everyone];
+        if (sort === 'transactions') rows.sort((a, b) => a.usage.transactions - b.usage.transactions);
+        if (sort === 'account') rows.sort((a, b) => a.email.localeCompare(b.email));
+        if (q.get('dir') === 'desc') rows.reverse();
+        const found = rows.filter((u) => u.email.includes(q.get('search') ?? ''));
+        // like the server: a page past the end is the last one
+        const page = Math.max(1, Math.min(Number(q.get('page') ?? 1), Math.ceil(found.length / 10)));
+        return HttpResponse.json(usersPage(found.slice((page - 1) * 10, page * 10), found.length, page));
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/admin/users');
+    const table = await screen.findByRole('table');
+    const rows = () => within(table).getAllByRole('row').slice(1);
+    await within(table).findByText('u00@example.com');
+    expect(rows()).toHaveLength(10);
+    expect(screen.getByText('1–10 of 23')).toBeTruthy();
+    // no column leads until one is clicked
+    for (const th of within(table).getAllByRole('columnheader')) expect(th.getAttribute('aria-sort')).toBe('none');
+
+    // the pager: three pages, the current one marked, the ends disabled
+    const pager = screen.getByRole('navigation', { name: 'Accounts: pages' });
+    expect(within(pager).getByRole('button', { name: 'Page 1' }).getAttribute('aria-current')).toBe('page');
+    expect(within(pager).getByRole('button', { name: 'Previous page' }).hasAttribute('disabled')).toBe(true);
+    await user.click(within(pager).getByRole('button', { name: 'Next page' }));
+    await within(table).findByText('u10@example.com');
+    await user.click(within(pager).getByRole('button', { name: 'Page 3' }));
+    await within(table).findByText('u22@example.com');
+    expect(rows()).toHaveLength(3);
+    expect(screen.getByText('21–23 of 23')).toBeTruthy();
+    expect(within(pager).getByRole('button', { name: 'Next page' }).hasAttribute('disabled')).toBe(true);
+
+    // a numeric column starts with the most; a second click turns it round; the list starts again at page 1
+    await user.click(within(table).getByRole('button', { name: 'Transactions' }));
+    await within(table).findByText('u22@example.com');
+    expect(within(rows()[0] as HTMLElement).getByText('u22@example.com')).toBeTruthy();
+    expect(asked.at(-1)).toBe('sort=transactions&dir=desc&page=1');
+    expect(within(table).getByRole('columnheader', { name: 'Transactions' }).getAttribute('aria-sort')).toBe(
+      'descending',
+    );
+    await user.click(within(table).getByRole('button', { name: 'Transactions' }));
+    await waitFor(() => {
+      expect(asked.at(-1)).toBe('sort=transactions&dir=asc&page=1');
+    });
+    await waitFor(() => {
+      expect(within(rows()[0] as HTMLElement).queryByText('u00@example.com')).toBeTruthy();
+    });
+    // a text column starts from A
+    await user.click(within(table).getByRole('button', { name: 'Account' }));
+    await waitFor(() => {
+      expect(asked.at(-1)).toBe('sort=account&dir=asc&page=1');
+    });
+    expect(within(table).getByRole('columnheader', { name: 'Transactions' }).getAttribute('aria-sort')).toBe('none');
+
+    // a search starts at page 1 again and keeps the order; nothing found says so and has no pager
+    await user.click(screen.getByRole('button', { name: 'Page 2' }));
+    await within(table).findByText('u10@example.com');
+    await user.type(screen.getByLabelText('Search by e-mail'), 'u2');
+    await waitFor(() => {
+      expect(asked.at(-1)).toBe('search=u2&sort=account&dir=asc&page=1');
+    });
+    // u20, u21 and u22
+    await screen.findByText('1–3 of 3');
+    expect(screen.queryByRole('navigation', { name: 'Accounts: pages' })).toBeNull();
+    await user.type(screen.getByLabelText('Search by e-mail'), 'zzz');
+    expect(await screen.findByText('No account matches.')).toBeTruthy();
   });
 
   it('saves the instance defaults and switches', async () => {

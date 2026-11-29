@@ -9,11 +9,13 @@
 package admin
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -69,10 +71,11 @@ func userOf(u db.User) User {
 		LastLoginAt: u.LastLoginAt, Limits: limits}
 }
 
-// UsersPage is one page of ListUsers. Next is the cursor of the following page ("" at the end).
+// UsersPage is one page of ListUsers.
 type UsersPage struct {
 	Users  []User
-	Next   string
+	Total  int64 // accounts the search finds, on every page together
+	Page   int   // the page returned, from 1
 	Totals Totals
 }
 
@@ -81,73 +84,148 @@ type Totals struct {
 	Users, Admins, Disabled, Demo, Synthetic, Active7, Active30 int64
 }
 
-// ListUsers returns up to limit accounts, newest first, whose e-mail contains search.
-func (s *Service) ListUsers(ctx context.Context, search, cursor string, limit int32) (UsersPage, error) {
+// Sort keys of the accounts list: the Users page's columns, and the creation date it starts with.
+const (
+	SortCreated      = "created"
+	SortAccount      = "account"
+	SortRole         = "role"
+	SortStatus       = "status"
+	SortLastSignIn   = "lastSignIn"
+	SortTransactions = "transactions"
+	SortFiles        = "files"
+)
+
+// ListInput asks for one page of accounts.
+type ListInput struct {
+	Search string // part of the e-mail address
+	Sort   string // a Sort… key; empty is SortCreated
+	// Desc is the direction; nil is the column's natural one (newest, most recent, largest first;
+	// names from A).
+	Desc  *bool
+	Page  int   // from 1; a page past the end is the last one
+	Limit int32 // 1 to 200; anything else is DefaultPageSize
+}
+
+// DefaultPageSize is how many accounts the Users page shows at a time (Phase 28).
+const DefaultPageSize = 10
+
+// usageSortMax bounds the two sorts that have to count every matching account first.
+const usageSortMax = 5000
+
+// ListUsers returns one page of accounts in the order asked for, each with its usage counts, and
+// the instance totals. Sorting by transactions or by files counts every account the search finds
+// (one small read-only transaction each, under that account's own row-level security), because
+// those numbers are in no table an administrator can read; the other sorts are the database's.
+func (s *Service) ListUsers(ctx context.Context, in ListInput) (UsersPage, error) {
+	limit := in.Limit
 	if limit < 1 || limit > 200 {
-		limit = 50
+		limit = DefaultPageSize
 	}
-	search = strings.TrimSpace(search)
+	search := strings.TrimSpace(in.Search)
 	if len(search) > 254 || strings.ContainsRune(search, 0) {
 		return UsersPage{}, invalid("search", "is not a valid search")
 	}
-	before, beforeID, err := parseCursor(cursor)
-	if err != nil {
-		return UsersPage{}, err
+	sortKey := in.Sort
+	if sortKey == "" {
+		sortKey = SortCreated
 	}
-	var page UsersPage
+	byUsage := sortKey == SortTransactions || sortKey == SortFiles
+	switch sortKey {
+	case SortCreated, SortAccount, SortRole, SortStatus, SortLastSignIn, SortTransactions, SortFiles:
+	default:
+		return UsersPage{}, invalid("sort", "is not a column of the accounts list")
+	}
+	desc := sortKey != SortAccount && sortKey != SortRole && sortKey != SortStatus
+	if in.Desc != nil {
+		desc = *in.Desc
+	}
+	page := UsersPage{Page: max(in.Page, 1)}
 	now := s.clock.Now()
-	err = s.st.WithoutUser(ctx, func(q *db.Queries, _ pgx.Tx) error {
-		// the search is part of an address, not a pattern (API-9)
-		rows, err := q.AdminListUsers(ctx, db.AdminListUsersParams{Search: platform.LikeEscape(search), BeforeCreated: before, BeforeID: beforeID, PageSize: limit + 1})
-		if err != nil {
-			return err
-		}
+	like := platform.LikeEscape(search) // the search is part of an address, not a pattern (API-9)
+	var all []db.User                   // every match, for the usage sorts
+	err := s.st.WithoutUser(ctx, func(q *db.Queries, _ pgx.Tx) error {
 		t, err := q.AdminCountUsers(ctx, db.AdminCountUsersParams{Active7: now.AddDate(0, 0, -7), Active30: now.AddDate(0, 0, -30)})
 		if err != nil {
 			return err
 		}
-		page.Totals = Totals{Users: t.Total, Admins: t.Admins, Disabled: t.Disabled, Demo: t.Demo, Active7: t.Active7, Active30: t.Active30}
-		if len(rows) > int(limit) {
-			rows = rows[:limit]
-			last := rows[len(rows)-1]
-			page.Next = last.CreatedAt.UTC().Format(time.RFC3339Nano) + "_" + last.ID.String()
+		page.Totals = Totals{Users: t.Total, Admins: t.Admins, Disabled: t.Disabled, Demo: t.Demo, Synthetic: t.Synthetic,
+			Active7: t.Active7, Active30: t.Active30}
+		if page.Total, err = q.AdminCountUsersMatching(ctx, like); err != nil {
+			return err
 		}
-		ids := make([]uuid.UUID, len(rows))
+		// a page past the end (the list shrank, or the search narrowed it) is the last page
+		if last := int((page.Total + int64(limit) - 1) / int64(limit)); page.Page > max(last, 1) {
+			page.Page = max(last, 1)
+		}
+		if byUsage {
+			if page.Total > usageSortMax {
+				return invalid("sort", fmt.Sprintf("needs a count of every account; narrow the search to at most %d accounts first", usageSortMax))
+			}
+			all, err = q.AdminListUsers(ctx, db.AdminListUsersParams{Search: like, Sort: SortCreated, Descending: true, PageSize: usageSortMax})
+			return err
+		}
+		offset := int64(page.Page-1) * int64(limit)
+		if offset > math.MaxInt32 {
+			return invalid("page", "is past the end of the list")
+		}
+		rows, err := q.AdminListUsers(ctx, db.AdminListUsersParams{Search: like, Sort: sortKey, Descending: desc,
+			PageSize: limit, PageOffset: int32(offset)}) //nolint:gosec // at most MaxInt32, checked above
 		for i := range rows {
 			page.Users = append(page.Users, userOf(rows[i]))
-			ids[i] = rows[i].ID
-		}
-		with, err := q.UsersWithSecondFactor(ctx, ids)
-		for i := range page.Users {
-			page.Users[i].SecondFactor = slices.Contains(with, page.Users[i].ID)
 		}
 		return err
 	})
 	if err != nil {
 		return UsersPage{}, err
 	}
-	for i := range page.Users {
-		if page.Users[i].Usage, err = s.usage(ctx, page.Users[i].ID); err != nil {
-			return UsersPage{}, err
+	if byUsage {
+		users := make([]User, len(all))
+		for i := range all {
+			users[i] = userOf(all[i])
+			if users[i].Usage, err = s.usage(ctx, users[i].ID); err != nil {
+				return UsersPage{}, err
+			}
 		}
-		if page.Users[i].Effective, err = s.effective(ctx, page.Users[i].Limits); err != nil {
+		key := func(u User) int64 {
+			if sortKey == SortFiles {
+				return u.Usage.StoredBytes
+			}
+			return u.Usage.Transactions
+		}
+		// stable: accounts with the same count stay newest first, in either direction
+		slices.SortStableFunc(users, func(a, b User) int {
+			if desc {
+				return cmp.Compare(key(b), key(a))
+			}
+			return cmp.Compare(key(a), key(b))
+		})
+		from := min((page.Page-1)*int(limit), len(users))
+		page.Users = users[from:min(from+int(limit), len(users))]
+	}
+	ids := make([]uuid.UUID, len(page.Users))
+	for i := range page.Users {
+		ids[i] = page.Users[i].ID
+	}
+	var with []uuid.UUID
+	if err := s.st.WithoutUser(ctx, func(q *db.Queries, _ pgx.Tx) (err error) {
+		with, err = q.UsersWithSecondFactor(ctx, ids)
+		return err
+	}); err != nil {
+		return UsersPage{}, err
+	}
+	for i := range page.Users {
+		u := &page.Users[i]
+		u.SecondFactor = slices.Contains(with, u.ID)
+		if !byUsage {
+			if u.Usage, err = s.usage(ctx, u.ID); err != nil {
+				return UsersPage{}, err
+			}
+		}
+		if u.Effective, err = s.effective(ctx, u.Limits); err != nil {
 			return UsersPage{}, err
 		}
 	}
 	return page, nil
-}
-
-func parseCursor(c string) (*time.Time, uuid.UUID, error) {
-	if c == "" {
-		return nil, uuid.Nil, nil
-	}
-	at, id, ok := strings.Cut(c, "_")
-	t, err1 := time.Parse(time.RFC3339Nano, at)
-	u, err2 := uuid.Parse(id)
-	if !ok || err1 != nil || err2 != nil {
-		return nil, uuid.Nil, invalid("cursor", "is not a page cursor")
-	}
-	return &t, u, nil
 }
 
 // GetUser returns one account with its usage.

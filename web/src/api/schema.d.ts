@@ -2147,9 +2147,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Accounts, newest first (administrators)
+         * Accounts, a page at a time, in the order of a column (administrators)
          * @description Administrators only; anyone else gets `404`. Each account carries counts of its data, never
-         *     the data itself (ADR 0025).
+         *     the data itself (ADR 0025). Pages are numbered from 1; a page past the end answers with the
+         *     last one. Sorting by `transactions` or `files` counts every account the search finds first.
          */
         get: operations["adminListUsers"];
         put?: never;
@@ -2285,6 +2286,29 @@ export interface paths {
         };
         /** How the instance is used (counts only) */
         get: operations["adminUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/usage/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The instance's counts day by day (counts only)
+         * @description Administrators only. One entry per UTC day that was recorded, oldest first: the totals at the
+         *     end of the day, who was active, and the assistant's runs and tokens of that day. A job
+         *     records today every hour. Days before the first recorded one are estimates (`estimated`),
+         *     worked out from what still existed then: anything deleted earlier is not in them.
+         */
+        get: operations["adminUsageHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5387,8 +5411,16 @@ export interface components {
         };
         AdminUsersPage: {
             users: components["schemas"]["AdminUser"][];
-            /** @description Cursor of the next page; absent on the last one. */
-            next?: string;
+            /**
+             * Format: int64
+             * @description How many accounts the search finds, on every page together.
+             */
+            total: number;
+            /**
+             * Format: int32
+             * @description The page returned, from 1 (the last page when a later one was asked for).
+             */
+            page: number;
             totals: components["schemas"]["UserTotals"];
         };
         AdminCreateUserRequest: {
@@ -5421,6 +5453,46 @@ export interface components {
         RevokedSessions: {
             /** Format: int64 */
             revoked: number;
+        };
+        /** @description The instance on one UTC day, in counts. */
+        UsageHistoryDay: {
+            /** Format: date */
+            day: string;
+            /**
+             * Format: int64
+             * @description Accounts at the end of the day.
+             */
+            accounts: number;
+            /**
+             * Format: int64
+             * @description Of those, the traffic simulator's.
+             */
+            synthetic: number;
+            /**
+             * Format: int64
+             * @description Accounts that signed in during the 7 days ending that day.
+             */
+            active7: number;
+            /** Format: int64 */
+            active30: number;
+            /**
+             * Format: int64
+             * @description Transactions at the end of the day, across all accounts.
+             */
+            transactions: number;
+            /** Format: int64 */
+            imports: number;
+            /** Format: int64 */
+            storedBytes: number;
+            /**
+             * Format: int64
+             * @description The assistant's questions and digests of that day.
+             */
+            assistantRuns: number;
+            /** Format: int64 */
+            assistantTokens: number;
+            /** @description True for a day before the first recorded one. */
+            estimated: boolean;
         };
         DayUsage: {
             /** Format: date */
@@ -8910,8 +8982,11 @@ export interface operations {
             query?: {
                 /** @description Part of the e-mail address. */
                 search?: string;
-                /** @description The `next` value of the previous page. */
-                cursor?: string;
+                /** @description The column to order by; `created` (the newest first) when left out. */
+                sort?: "created" | "account" | "role" | "status" | "lastSignIn" | "transactions" | "files";
+                /** @description The direction. Left out, it is the column's natural one: `asc` for account, role and status, `desc` for the others (the newest, the most recent, the largest first). */
+                dir?: string;
+                page?: number;
                 limit?: number;
             };
             header?: never;
@@ -9163,6 +9238,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstanceUsage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    adminUsageHistory: {
+        parameters: {
+            query?: {
+                /** @description How many days back from today. */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        days: components["schemas"]["UsageHistoryDay"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];

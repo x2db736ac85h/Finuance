@@ -6,10 +6,12 @@ notes of their version.
 
 ## [Unreleased]
 
-Phase 28, the corrections after 0.8.0. One migration so far (00035: chats are kept seven days by
-default). The API gains `POST /me/sessions/revoke-others`; an account as an administrator sees it
-has `effectiveLimits` and `usage.assistantTokensToday`; the instance settings answer with
-`serverLimits`.
+Phase 28, the corrections after 0.8.0. Two migrations so far (00035: chats are kept seven days by
+default; 00036: `instance_usage_days`). The API gains `POST /me/sessions/revoke-others` and
+`GET /admin/usage/history`; an account as an administrator sees it has `effectiveLimits` and
+`usage.assistantTokensToday`; the instance settings answer with `serverLimits`. **Changed for API
+clients:** `GET /admin/users` takes `sort`, `dir` and `page` and answers with `total` and `page`;
+its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` says otherwise.
 
 ### Added
 
@@ -18,6 +20,13 @@ has `effectiveLimits` and `usage.assistantTokensToday`; the instance settings an
   stays signed in; access tokens are left alone. The list shows five browsers at a time.
 - **The limits in effect** on an account's panel in Administration → Users, with the assistant
   tokens it used today; the default limits' empty fields show the server's own values.
+- **Administration → Users sorts and pages.** A column heading sorts the whole list; ten accounts a
+  page with page numbers; an account's e-mail opens a dialog with its counts, its actions and its
+  limits (it was a card under the list).
+- **Administration → Usage draws a figure over time**: accounts, active people, transactions,
+  imports, stored files or the assistant's tokens, for 30 days, 90 days or a year, chosen by the
+  tiles, with the same days as a table. The worker records the instance's counts every hour; the
+  year before the record began is an estimate from what still exists, drawn dashed.
 
 ### Changed
 
@@ -43,6 +52,7 @@ has `effectiveLimits` and `usage.assistantTokensToday`; the instance settings an
   `unknown` there. A build between two tags links its commit and no release page.
 - The list of signed-in browsers follows when two-step sign-in is switched on (which signs the
   other browsers out).
+- The accounts list's own totals count the simulator's users (they were left out there).
 
 ## [0.8.0] - 2026-11-26
 
