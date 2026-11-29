@@ -1798,6 +1798,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistant/memories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The person's memory files for the assistant */
+        get: operations["listMemoryFiles"];
+        put?: never;
+        /** Add a memory file (at most ten) */
+        post: operations["createMemoryFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/memories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a memory file */
+        put: operations["updateMemoryFile"];
+        post?: never;
+        /** Remove a memory file */
+        delete: operations["deleteMemoryFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assistant/settings": {
         parameters: {
             query?: never;
@@ -4623,12 +4659,30 @@ export interface components {
              */
             tokensToday?: number;
         };
-        /** @description The assistant's memory (ADR 0046): one note of the person's, added to the system prompt of their questions while `enabled`. With `auto` a line the assistant proposes to remember is added without a click. Left out of a PUT, the stored memory stays. */
+        /** @description The two switches of the assistant's memory. While `enabled`, the person's memory files that fit a question go into its system prompt (`/assistant/memories`; until 0.9 this held one note as `text`). With `auto` a line the assistant proposes to remember is added without a click. Left out of a PUT, the stored switches stay. */
         AssistantMemory: {
             enabled: boolean;
             auto: boolean;
-            /** @description At most 4,000 characters (about 1,000 tokens); '' for none. */
-            text: string;
+        };
+        /** @description One of a person's notes for the assistant. A question's prompt gets the pinned files and the ones whose words fit the question; of the others only the titles, which the model can read on demand. */
+        MemoryFile: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            whenToUse: string;
+            body: string;
+            pinned: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MemoryFileInput: {
+            /** @description What the file is about; unique among the person's files, whatever the capitals. */
+            title: string;
+            /** @description One line saying which questions the file is for. Its words count most when files are chosen. */
+            whenToUse?: string;
+            body: string;
+            /** @description Goes into every question's prompt. */
+            pinned?: boolean;
         };
         /** @description The digest schedule (ADR 0033): off, daily, or weekly on a weekday, at an hour of the time zone, written with the connection and model named (else the instance's default). Left out of a PUT, the stored schedule stays. */
         AssistantDigest: {
@@ -4772,6 +4826,8 @@ export interface components {
             receiptLine?: string;
             /** @description remember: the line to add to the person's memory. */
             memoryLine?: string;
+            /** @description remember: the title of the memory file the line goes into; absent for General. */
+            memoryFile?: string;
             /** @description set_group: take the transactions out of the group they are in, instead of putting them into one (never applied automatically). */
             removeGroup?: boolean;
             /** @description set_category: take a category set by hand off again, back to the bank's or a rule's (never applied automatically). */
@@ -8603,6 +8659,103 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AssistantStatus"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMemoryFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The files, the pinned ones first, and how many a person may keep. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        files: components["schemas"]["MemoryFile"][];
+                        max: number;
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createMemoryFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemoryFileInput"];
+            };
+        };
+        responses: {
+            /** @description Added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryFile"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateMemoryFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemoryFileInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryFile"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteMemoryFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

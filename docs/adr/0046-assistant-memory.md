@@ -1,6 +1,6 @@
 # 0046. The assistant's memory: one note per person, theirs to read and change
 
-- Status: accepted
+- Status: accepted; its first decision (one note) is superseded by [0048](0048-assistant-memory-files.md), the rest stands
 - Date: 2026-11-26
 
 ## Context

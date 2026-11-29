@@ -268,69 +268,138 @@ describe('colour themes', () => {
     ).toBe('true');
   });
 
-  it('keeps the assistant’s memory: a note to write, switch off and clear (Phase 27)', async () => {
-    let stored: Schemas['AssistantSettings'] = {
-      retentionDays: 2,
+  it('keeps the assistant’s memory as files in Profile: add, change, switch off, remove (Phase 28)', async () => {
+    let settings: Schemas['AssistantSettings'] = {
+      retentionDays: 7,
       cloudConsent: ['claude'],
-      memory: { enabled: true, auto: true, text: 'Paid on the 10th.' },
+      memory: { enabled: true, auto: true },
     };
-    const puts: Schemas['AssistantSettings'][] = [];
+    const file = (id: string, f: Schemas['MemoryFileInput']): Schemas['MemoryFile'] => ({
+      id,
+      title: f.title,
+      whenToUse: f.whenToUse ?? '',
+      body: f.body,
+      pinned: f.pinned ?? false,
+      updatedAt: '2026-11-29T10:00:00Z',
+    });
+    let files = [file('m1', { title: 'General', body: 'Paid on the 10th.', pinned: true })];
+    const sent: { method: string; body: unknown }[] = [];
     server.use(
-      http.get(`${API}/assistant/settings`, () => HttpResponse.json(stored)),
+      http.get(`${API}/assistant/settings`, () => HttpResponse.json(settings)),
       http.put(`${API}/assistant/settings`, async ({ request }) => {
-        stored = (await request.json()) as Schemas['AssistantSettings'];
-        puts.push(stored);
-        return HttpResponse.json(stored);
+        settings = (await request.json()) as Schemas['AssistantSettings'];
+        sent.push({ method: 'PUT settings', body: settings });
+        return HttpResponse.json(settings);
+      }),
+      http.get(`${API}/assistant/memories`, () => HttpResponse.json({ files, max: 2 })),
+      http.post(`${API}/assistant/memories`, async ({ request }) => {
+        const body = (await request.json()) as Schemas['MemoryFileInput'];
+        sent.push({ method: 'POST', body });
+        if (body.title === 'General')
+          return HttpResponse.json(
+            {
+              type: '/problems/validation_failed',
+              code: 'validation_failed',
+              status: 422,
+              title: 'Validation failed',
+              detail: 'you already have a memory file with this title',
+            },
+            { status: 422 },
+          );
+        const f = file('m2', body);
+        files = [...files, f];
+        return HttpResponse.json(f, { status: 201 });
+      }),
+      http.put(`${API}/assistant/memories/:id`, async ({ request, params }) => {
+        const body = (await request.json()) as Schemas['MemoryFileInput'];
+        sent.push({ method: `PUT ${String(params.id)}`, body });
+        const f = file(String(params.id), body);
+        files = files.map((x) => (x.id === f.id ? f : x));
+        return HttpResponse.json(f);
+      }),
+      http.delete(`${API}/assistant/memories/:id`, ({ params }) => {
+        sent.push({ method: `DELETE ${String(params.id)}`, body: null });
+        files = files.filter((x) => x.id !== params.id);
+        return new HttpResponse(null, { status: 204 });
       }),
     );
     const user = userEvent.setup();
-    renderApp('/settings/general');
-    // the form starts again from what is stored after every save, so everything is looked up each time
-    const note = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: /^The note/ });
-    const card = () => note().closest('.set-card') as HTMLElement;
-    const save = () => within(card()).getByRole<HTMLButtonElement>('button', { name: 'Save' });
-    await screen.findByRole('textbox', { name: /^The note/ });
-    expect(note().value).toBe('Paid on the 10th.');
-    expect(card().textContent).toContain('17 of 4,000 characters, about 5 tokens');
-    expect(save().disabled).toBe(true);
-    // a longer note: saved with everything else of the settings as it was
-    await user.type(note(), ' Answer in Polish.');
-    await user.click(save());
-    await waitFor(() => {
-      expect(puts).toHaveLength(1);
+    renderApp('/settings/profile');
+    const card = async () => (await screen.findByText('Assistant memory')).closest('.set-card') as HTMLElement;
+    // what is stored: the file, that it goes with every question, its size
+    await waitFor(async () => {
+      expect((await card()).textContent).toContain('1 of 2 files');
     });
-    expect(puts[0]).toEqual({
-      retentionDays: 2,
-      cloudConsent: ['claude'],
-      memory: { enabled: true, auto: true, text: 'Paid on the 10th. Answer in Polish.' },
-    });
-    await waitFor(() => {
-      expect(note().value).toBe('Paid on the 10th. Answer in Polish.');
-    });
+    expect((await card()).textContent).toContain('With every question · 17 characters, about 5 tokens');
+    // a new file: a title that is taken is said in the dialog, which stays open
+    await user.click(within(await card()).getByRole('button', { name: 'Add a file' }));
+    const dialog = () => screen.getByRole('dialog');
+    const saveButton = () => within(dialog()).getByRole<HTMLButtonElement>('button', { name: 'Save' });
+    expect(saveButton().disabled).toBe(true); // no title yet
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Title' }), 'General');
+    await user.click(saveButton());
+    expect((await within(dialog()).findByRole('alert')).textContent).toContain('already have a memory file');
+    await user.clear(within(dialog()).getByRole('textbox', { name: 'Title' }));
+    await user.type(within(dialog()).getByRole('textbox', { name: 'Title' }), ' Household ');
+    await user.type(within(dialog()).getByRole('textbox', { name: 'When to use it' }), 'rent, bills');
+    const notes = () => within(dialog()).getByRole<HTMLTextAreaElement>('textbox', { name: /^The notes/ });
     // too long: said, and Save is closed
-    fireEvent.change(note(), { target: { value: 'x'.repeat(4001) } });
-    expect(save().disabled).toBe(true);
-    expect(note().getAttribute('aria-invalid')).toBe('true');
-    fireEvent.change(note(), { target: { value: 'Paid on the 10th. Answer in Polish.' } });
-    // switched off: kept, not used
-    await user.click(within(card()).getByRole('checkbox', { name: 'Use this note in my questions' }));
+    fireEvent.change(notes(), { target: { value: 'x'.repeat(4001) } });
+    expect(saveButton().disabled).toBe(true);
+    expect(notes().getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(notes(), { target: { value: 'The rent is split with Kasia. ' } });
+    await user.click(saveButton());
     await waitFor(() => {
-      expect(puts.at(-1)?.memory).toEqual({ enabled: false, auto: true, text: 'Paid on the 10th. Answer in Polish.' });
+      expect(sent.at(-1)).toEqual({
+        method: 'POST',
+        body: { title: 'Household', whenToUse: 'rent, bills', body: 'The rent is split with Kasia.', pinned: false },
+      });
     });
     await waitFor(() => {
-      expect(
-        within(card()).getByRole<HTMLInputElement>('checkbox', { name: 'Use this note in my questions' }).checked,
-      ).toBe(false);
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
-    // cleared
-    await user.click(within(card()).getByRole('button', { name: 'Clear' }));
+    // listed, with what it is for; the list is full now
+    await waitFor(async () => {
+      expect((await card()).textContent).toContain('For: rent, bills');
+    });
+    expect(within(await card()).getByRole<HTMLButtonElement>('button', { name: 'Add a file' }).disabled).toBe(true);
+    // changed: marked "always", which closes the "when" line
+    await user.click(within(await card()).getByRole('button', { name: 'Change Household' }));
+    expect(notes().value).toBe('The rent is split with Kasia.');
+    await user.click(within(dialog()).getByRole('checkbox', { name: /Always include/ }));
+    expect(within(dialog()).getByRole<HTMLInputElement>('textbox', { name: 'When to use it' }).disabled).toBe(true);
+    await user.click(saveButton());
     await waitFor(() => {
-      expect(puts.at(-1)?.memory?.text).toBe('');
+      expect(sent.at(-1)).toEqual({
+        method: 'PUT m2',
+        body: { title: 'Household', whenToUse: 'rent, bills', body: 'The rent is split with Kasia.', pinned: true },
+      });
     });
-    // each step said so (toasts come one at a time, so the queue is read, not the screen)
     await waitFor(() => {
-      expect(useToasts.getState().queue.map((t) => t.msg)).toContain('Memory cleared');
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
+    // switched off: kept, not used; the other settings travel as they were
+    await user.click(within(await card()).getByRole('checkbox', { name: 'Use my memory in my questions' }));
+    await waitFor(() => {
+      expect(sent.at(-1)).toEqual({
+        method: 'PUT settings',
+        body: { retentionDays: 7, cloudConsent: ['claude'], memory: { enabled: false, auto: true } },
+      });
+    });
+    // removed, after a question; Cancel sends nothing
+    await user.click(within(await card()).getByRole('button', { name: 'Remove General' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    expect(sent.some((s) => s.method.startsWith('DELETE'))).toBe(false);
+    await user.click(within(await card()).getByRole('button', { name: 'Remove General' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => {
+      expect(sent.at(-1)?.method).toBe('DELETE m1');
+    });
+    await waitFor(async () => {
+      expect((await card()).textContent).toContain('1 of 2 files');
+    });
+    // General has no memory card any more
+    expect(useToasts.getState().queue.map((t) => t.msg)).toContain('Saved Household');
   });
 
   it('starts from the instance default theme', async () => {

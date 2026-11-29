@@ -58,6 +58,7 @@ read	GET /api/v1/ai-changes/blocks
 read	GET /api/v1/assistant/chats
 read	GET /api/v1/assistant/chats/{id}
 read	GET /api/v1/assistant/chats/{id}/attachments/{attachmentId}
+read	GET /api/v1/assistant/memories
 read	GET /api/v1/assistant/settings
 read	GET /api/v1/assistant/status
 read	GET /api/v1/budgets
@@ -106,6 +107,7 @@ read	POST /api/v1/transactions/ids
 read	POST /api/v1/transactions/query
 write	DELETE /api/v1/accounts/{id}
 write	DELETE /api/v1/assistant/chats/{id}
+write	DELETE /api/v1/assistant/memories/{id}
 write	DELETE /api/v1/categories/{id}
 write	DELETE /api/v1/duplicates/{accountId}/{fingerprint}
 write	DELETE /api/v1/friends/{id}
@@ -135,6 +137,7 @@ write	POST /api/v1/assistant/chats/{id}/attachments
 write	POST /api/v1/assistant/chats/{id}/messages
 write	POST /api/v1/assistant/chats/{id}/stop
 write	POST /api/v1/assistant/digest
+write	POST /api/v1/assistant/memories
 write	POST /api/v1/categories
 write	POST /api/v1/categories/{id}/archive
 write	POST /api/v1/categories/{id}/merge
@@ -161,6 +164,7 @@ write	POST /api/v1/shared-groups/{id}/settlements
 write	POST /api/v1/transactions
 write	POST /api/v1/transactions/bulk
 write	POST /api/v1/transactions/{id}/merge
+write	PUT /api/v1/assistant/memories/{id}
 write	PUT /api/v1/assistant/settings
 write	PUT /api/v1/budgets/{categoryId}
 write	PUT /api/v1/duplicates/{accountId}/{fingerprint}

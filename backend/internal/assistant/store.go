@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -43,17 +41,14 @@ type Settings struct {
 	TokensToday  int64
 }
 
-// Memory is what a person asked the assistant to keep in mind: one note, added to the system
-// prompt of their questions while Enabled. With Auto a line the assistant proposes to remember is
-// added by the panel without a click.
+// Memory is the two switches of what a person asked the assistant to keep in mind: while Enabled,
+// the memory files that fit a question go into its system prompt (the files themselves are
+// MemoryFile, Phase 28; until then this held one note). With Auto a line the assistant proposes to
+// remember is added by the panel without a click.
 type Memory struct {
 	Enabled bool
 	Auto    bool
-	Text    string
 }
-
-// MaxMemoryChars bounds the note: about 1,000 tokens, which is what it costs every question.
-const MaxMemoryChars = 4000
 
 // The two modes of applying proposals (Phase 28).
 const (
@@ -251,7 +246,7 @@ func settings(ctx context.Context, q *db.Queries, userID uuid.UUID) (Settings, e
 	}
 	s := Settings{CloudConsent: row.CloudConsent, ApplyMode: row.ApplyMode, Digest: &DigestSettings{Schedule: row.Digest,
 		Hour: int(row.DigestHour), Weekday: int(row.DigestWeekday), TimeZone: row.DigestTimeZone, Connection: row.DigestConnection,
-		Model: row.DigestModel}, Memory: &Memory{Enabled: row.MemoryEnabled, Auto: row.MemoryAuto, Text: row.Memory}}
+		Model: row.DigestModel}, Memory: &Memory{Enabled: row.MemoryEnabled, Auto: row.MemoryAuto}}
 	if row.RetentionDays != nil {
 		d := int(*row.RetentionDays)
 		s.RetentionDays = &d
@@ -282,12 +277,6 @@ func (c *Chats) SaveSettings(ctx context.Context, userID uuid.UUID, s Settings) 
 	}
 	if s.Digest != nil {
 		s.Digest.validate(ve)
-	}
-	if m := s.Memory; m != nil {
-		m.Text = strings.TrimSpace(strings.ReplaceAll(m.Text, "\r\n", "\n"))
-		if utf8.RuneCountInString(m.Text) > MaxMemoryChars || strings.ContainsRune(m.Text, 0) {
-			ve.Add("memory.text", fmt.Sprintf("must be at most %d characters", MaxMemoryChars))
-		}
 	}
 	if err := ve.Err(); err != nil {
 		return Settings{}, err
@@ -322,7 +311,7 @@ func (c *Chats) SaveSettings(ctx context.Context, userID uuid.UUID, s Settings) 
 			}
 		}
 		if m := s.Memory; m != nil { // sent: replace it (after the row exists)
-			if err := q.SetAssistantMemory(ctx, db.SetAssistantMemoryParams{UserID: userID, Memory: m.Text, MemoryEnabled: m.Enabled,
+			if err := q.SetAssistantMemorySwitches(ctx, db.SetAssistantMemorySwitchesParams{UserID: userID, MemoryEnabled: m.Enabled,
 				MemoryAuto: m.Auto, Now: c.clock.Now()}); err != nil {
 				return err
 			}

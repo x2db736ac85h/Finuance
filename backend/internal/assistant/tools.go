@@ -66,6 +66,8 @@ type Tools struct {
 	ins    *insights.Service
 	goals  *goals.Service  // goal_status and the goal proposals (WithGoals)
 	advice *advice.Service // search_advice (WithAdvice)
+	// read_memory (WithMemories)
+	memories *Chats
 }
 
 // NewTools returns the tools on eng.
@@ -100,6 +102,8 @@ func (t *Tools) Run(ctx context.Context, userID uuid.UUID, sc Scope, name, rawAr
 		out, err = t.receipt(ctx, userID, sc, a)
 	case ToolAdvice:
 		out, err = t.searchAdvice(ctx, userID, a)
+	case ToolMemory:
+		out, err = t.readMemory(ctx, userID, sc, a)
 	case ToolPropose:
 		out, err = t.propose(ctx, userID, sc, a)
 	default:

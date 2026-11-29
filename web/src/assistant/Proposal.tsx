@@ -81,7 +81,7 @@ export function proposalTitle(p: Proposal): string {
       return `Change the goal “${b.name}”: ${changes.join(', ')}`;
     }
     case 'remember':
-      return `Remember: “${p.memoryLine ?? ''}”`;
+      return `Remember${p.memoryFile ? ` in ${p.memoryFile}` : ''}: “${p.memoryLine ?? ''}”`;
     case 'attach_receipt':
       return (
         `Add the receipt to “${p.payee ?? ''}” (${fmtDay(p.date)}${p.amount ? `, ${fmtMoney(p.amount)}` : ''}) in ${p.accountName ?? ''}: ` +
@@ -118,7 +118,7 @@ function appliedText(p: Proposal, n: number): string {
     case 'attach_receipt':
       return `Receipt added to “${p.payee ?? 'the transaction'}”`;
     case 'remember':
-      return 'Added to your memory (Settings → General)';
+      return 'Added to your memory (Settings → Profile)';
     default:
       return `Applied to ${plural(n, 'transaction')}`;
   }

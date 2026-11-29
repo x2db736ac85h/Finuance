@@ -416,10 +416,10 @@ describe('the assistant’s memory (ADR 0046)', () => {
       'Paid on the 10th.\nPrefers Polish',
     );
     expect(addMemoryLine('Kept', '   ')).toBe('Kept');
-    expect(() => addMemoryLine('x'.repeat(MEMORY_MAX_CHARS - 3), 'too long')).toThrow(/memory is full/);
+    expect(() => addMemoryLine('x'.repeat(MEMORY_MAX_CHARS - 3), 'too long')).toThrow(/memory file is full/);
   });
 
-  it('a remember proposal is named by its line and goes into the settings, not through a data request', async () => {
+  it('a remember proposal is named by its line and goes into a memory file, not through a data request', async () => {
     const p = base({
       key: '00000000000000c1',
       action: 'remember',
@@ -429,35 +429,76 @@ describe('the assistant’s memory (ADR 0046)', () => {
     expect(proposalTitle(p)).toBe('Remember: “Prefers answers in Polish”');
     expect(missingTarget(p)).toBeNull();
     expect(missingTarget(base({ action: 'remember', memoryLine: ' ' }))).toBe('the line to remember');
-    let stored: Schemas['AssistantSettings'] = {
-      retentionDays: 2,
-      cloudConsent: [],
-      memory: { enabled: true, auto: false, text: 'Paid on the 10th.' },
+    const general: Schemas['MemoryFile'] = {
+      id: 'm1',
+      title: 'General',
+      whenToUse: '',
+      body: 'Paid on the 10th.',
+      pinned: true,
+      updatedAt: '2026-11-29T10:00:00Z',
     };
-    const puts: { headers: (string | null)[]; body: Schemas['AssistantSettings'] }[] = [];
+    let files = [general];
+    const sent: { method: string; headers: (string | null)[]; body: Schemas['MemoryFileInput'] }[] = [];
+    const record = async (method: string, request: Request) => {
+      const body = (await request.json()) as Schemas['MemoryFileInput'];
+      sent.push({
+        method,
+        headers: [request.headers.get('X-Assistant-Chat'), request.headers.get('X-Assistant-Auto')],
+        body,
+      });
+      return body;
+    };
     server.use(
-      http.get(`${API}/assistant/settings`, () => HttpResponse.json(stored)),
-      http.put(`${API}/assistant/settings`, async ({ request }) => {
-        const body = (await request.json()) as Schemas['AssistantSettings'];
-        puts.push({
-          headers: [request.headers.get('X-Assistant-Chat'), request.headers.get('X-Assistant-Auto')],
-          body,
-        });
-        stored = body;
-        return HttpResponse.json(stored);
+      http.get(`${API}/assistant/memories`, () => HttpResponse.json({ files, max: 3 })),
+      http.put(`${API}/assistant/memories/:id`, async ({ request, params }) => {
+        const body = await record(`PUT ${String(params.id)}`, request);
+        const f = { ...general, ...body, id: String(params.id) };
+        files = files.map((x) => (x.id === f.id ? f : x));
+        return HttpResponse.json(f);
+      }),
+      http.post(`${API}/assistant/memories`, async ({ request }) => {
+        const body = await record('POST', request);
+        const f = { ...general, ...body, id: `m${String(files.length + 1)}` };
+        files = [...files, f];
+        return HttpResponse.json(f, { status: 201 });
       }),
     );
+    // without a file named: into General, whose other fields travel unchanged; no header marks it
+    // as a change to their data
     await applyProposal(p, CHAT, true);
-    expect(puts).toHaveLength(1);
-    // the person's other settings travel unchanged; no header marks it as a change to their data
-    expect(puts[0]?.body).toEqual({
-      retentionDays: 2,
-      cloudConsent: [],
-      memory: { enabled: true, auto: false, text: 'Paid on the 10th.\nPrefers answers in Polish' },
-    });
-    expect(puts[0]?.headers).toEqual([null, null]);
+    expect(sent).toEqual([
+      {
+        method: 'PUT m1',
+        headers: [null, null],
+        body: { title: 'General', whenToUse: '', body: 'Paid on the 10th.\nPrefers answers in Polish', pinned: true },
+      },
+    ]);
     // applied again: nothing is sent
     await applyProposal(p, CHAT);
-    expect(puts).toHaveLength(1);
+    expect(sent).toHaveLength(1);
+    // a file named that doesn't exist yet is made, chosen by its words and not pinned
+    const car = base({
+      action: 'remember',
+      memoryLine: 'The insurance renews in March',
+      memoryFile: 'Car',
+      matched: 1,
+    });
+    expect(proposalTitle(car)).toBe('Remember in Car: “The insurance renews in March”');
+    await applyProposal(car, CHAT);
+    expect(sent.at(-1)).toEqual({
+      method: 'POST',
+      headers: [null, null],
+      body: { title: 'Car', whenToUse: '', body: 'The insurance renews in March', pinned: false },
+    });
+    // a file named whatever the capitals: its line is added
+    await applyProposal(base({ action: 'remember', memoryLine: 'Fuel goes under Transport', memoryFile: 'car' }), CHAT);
+    expect(sent.at(-1)?.method).toBe('PUT m2');
+    expect(sent.at(-1)?.body.body).toBe('The insurance renews in March\nFuel goes under Transport');
+    // the list is full: said, with where to make room; nothing is sent
+    files = [...files, { ...general, id: 'm3', title: 'Holidays' }];
+    await expect(
+      applyProposal(base({ action: 'remember', memoryLine: 'x', memoryFile: 'Subscriptions' }), CHAT),
+    ).rejects.toThrow(/at most 3 memory files/);
+    expect(sent).toHaveLength(3);
   });
 });

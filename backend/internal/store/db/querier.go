@@ -74,6 +74,7 @@ type Querier interface {
 	CountAccounts(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Locks the administrators' rows, so two requests can't demote the last two at the same time.
 	CountActiveAdmins(ctx context.Context) (int64, error)
+	CountAssistantMemories(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Whether a category the assistant created is used (a revert deletes it only when unused).
 	CountCategoryUse(ctx context.Context, arg CountCategoryUseParams) (int64, error)
 	// Valid staged rows whose (fingerprint, occurrence) the account already has: the preview's
@@ -134,6 +135,7 @@ type Querier interface {
 	DeleteAssistantChat(ctx context.Context, arg DeleteAssistantChatParams) (int64, error)
 	// Retention: chats whose last message is older than the cutoff.
 	DeleteAssistantChatsBefore(ctx context.Context, arg DeleteAssistantChatsBeforeParams) (int64, error)
+	DeleteAssistantMemory(ctx context.Context, arg DeleteAssistantMemoryParams) (int64, error)
 	// A question asked again or edited (Phase 27): it, its answer and everything after leave the chat.
 	DeleteAssistantMessagesFrom(ctx context.Context, arg DeleteAssistantMessagesFromParams) (int64, error)
 	DeleteBudget(ctx context.Context, arg DeleteBudgetParams) (int64, error)
@@ -330,6 +332,7 @@ type Querier interface {
 	InsertAccessToken(ctx context.Context, arg InsertAccessTokenParams) (AccessToken, error)
 	InsertAdviceArticle(ctx context.Context, arg InsertAdviceArticleParams) (InsertAdviceArticleRow, error)
 	InsertAssistantAttachment(ctx context.Context, arg InsertAssistantAttachmentParams) error
+	InsertAssistantMemory(ctx context.Context, arg InsertAssistantMemoryParams) (AssistantMemory, error)
 	InsertAssistantMessage(ctx context.Context, arg InsertAssistantMessageParams) (InsertAssistantMessageRow, error)
 	// The audit log (PLAN task 17.6, migration 00010). Rows are only ever inserted, listed and, after
 	// the retention, deleted (the table's policies allow nothing else).
@@ -388,6 +391,8 @@ type Querier interface {
 	// What the chat shows: each sent photo's question and size, never the bytes.
 	ListAssistantAttachmentRefs(ctx context.Context, arg ListAssistantAttachmentRefsParams) ([]ListAssistantAttachmentRefsRow, error)
 	ListAssistantChats(ctx context.Context, userID uuid.UUID) ([]AssistantChat, error)
+	// A person's memory files: the pinned ones first, then by title.
+	ListAssistantMemories(ctx context.Context, userID uuid.UUID) ([]AssistantMemory, error)
 	ListAssistantMessages(ctx context.Context, arg ListAssistantMessagesParams) ([]AssistantMessage, error)
 	// Newest first, a page at a time: rows with an id below before_id (0 = from the newest).
 	ListAuditEvents(ctx context.Context, arg ListAuditEventsParams) ([]ListAuditEventsRow, error)
@@ -541,8 +546,10 @@ type Querier interface {
 	SearchAdvice(ctx context.Context, arg SearchAdviceParams) ([]SearchAdviceRow, error)
 	// Mirror a manual transfer decision into tx_annotations (it survives delete + re-import).
 	SetAnnotationTransfer(ctx context.Context, arg SetAnnotationTransferParams) error
-	// The memory alone (Phase 27): the other settings of a new row take their defaults.
-	SetAssistantMemory(ctx context.Context, arg SetAssistantMemoryParams) error
+	// Whether the memory files go into the prompt and whether a proposed line is added without a click
+	// (Phase 27; the files themselves are in assistant_memories since Phase 28). The other settings of
+	// a new row take their defaults.
+	SetAssistantMemorySwitches(ctx context.Context, arg SetAssistantMemorySwitchesParams) error
 	// Budgets are global per category (legacy behaviour).
 	SetBudget(ctx context.Context, arg SetBudgetParams) error
 	// name_n now means category_id (NULL: uncategorised).
@@ -642,6 +649,7 @@ type Querier interface {
 	// After a turn: the last activity, the connection and model used, and the title (the first
 	// question) when the chat had none.
 	UpdateAssistantChat(ctx context.Context, arg UpdateAssistantChatParams) error
+	UpdateAssistantMemory(ctx context.Context, arg UpdateAssistantMemoryParams) (AssistantMemory, error)
 	// Versioned: no row when the version read is no longer the stored one.
 	UpdateConnectionControls(ctx context.Context, arg UpdateConnectionControlsParams) (AssistantConnectionControl, error)
 	// The kind, currency and start stay; version must be the one the caller read.

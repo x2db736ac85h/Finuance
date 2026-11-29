@@ -30,6 +30,7 @@ export const keys = {
   overview: ['overview'] as const,
   assistantStatus: ['assistantStatus'] as const,
   assistantSettings: ['assistantSettings'] as const,
+  memoryFiles: ['memoryFiles'] as const,
   chats: ['chats'] as const,
   chat: (id: string) => ['chat', id] as const,
   legacyImports: ['legacyImports'] as const,

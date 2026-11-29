@@ -2455,6 +2455,80 @@ paths:
                 $ref: "#/components/schemas/AssistantStatus"
         default:
           $ref: "#/components/responses/Problem"
+  /assistant/memories:
+    get:
+      operationId: listMemoryFiles
+      summary: The person's memory files for the assistant
+      tags: [assistant]
+      responses:
+        "200":
+          description: The files, the pinned ones first, and how many a person may keep.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [files, max]
+                properties:
+                  files:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MemoryFile"
+                  max: { type: integer }
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createMemoryFile
+      summary: Add a memory file (at most ten)
+      tags: [assistant]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemoryFileInput"
+      responses:
+        "201":
+          description: Added.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemoryFile"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assistant/memories/{id}:
+    put:
+      operationId: updateMemoryFile
+      summary: Replace a memory file
+      tags: [assistant]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MemoryFileInput"
+      responses:
+        "200":
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemoryFile"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteMemoryFile
+      summary: Remove a memory file
+      tags: [assistant]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Removed.
+        default:
+          $ref: "#/components/responses/Problem"
   /assistant/settings:
     get:
       operationId: getAssistantSettings
@@ -7263,20 +7337,51 @@ components:
     AssistantMemory:
       type: object
       additionalProperties: false
-      required: [enabled, auto, text]
+      required: [enabled, auto]
       description: >-
-        The assistant's memory (ADR 0046): one note of the person's, added to the system prompt of their
-        questions while `enabled`. With `auto` a line the assistant proposes to remember is added without
-        a click. Left out of a PUT, the stored memory stays.
+        The two switches of the assistant's memory. While `enabled`, the person's memory files that fit a
+        question go into its system prompt (`/assistant/memories`; until 0.9 this held one note as
+        `text`). With `auto` a line the assistant proposes to remember is added without a click. Left out
+        of a PUT, the stored switches stay.
       properties:
         enabled:
           type: boolean
         auto:
           type: boolean
-        text:
+    MemoryFile:
+      type: object
+      additionalProperties: false
+      description: >-
+        One of a person's notes for the assistant. A question's prompt gets the pinned files and the ones
+        whose words fit the question; of the others only the titles, which the model can read on demand.
+      required: [id, title, whenToUse, body, pinned, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        whenToUse: { type: string }
+        body: { type: string }
+        pinned: { type: boolean }
+        updatedAt: { type: string, format: date-time }
+    MemoryFileInput:
+      type: object
+      additionalProperties: false
+      required: [title, body]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: What the file is about; unique among the person's files, whatever the capitals.
+        whenToUse:
+          type: string
+          maxLength: 200
+          description: One line saying which questions the file is for. Its words count most when files are chosen.
+        body:
           type: string
           maxLength: 4000
-          description: At most 4,000 characters (about 1,000 tokens); '' for none.
+        pinned:
+          type: boolean
+          description: Goes into every question's prompt.
     AssistantDigest:
       type: object
       additionalProperties: false
@@ -7541,6 +7646,10 @@ components:
           type: string
           maxLength: 300
           description: "remember: the line to add to the person's memory."
+        memoryFile:
+          type: string
+          maxLength: 60
+          description: "remember: the title of the memory file the line goes into; absent for General."
         removeGroup:
           type: boolean
           description: "set_group: take the transactions out of the group they are in, instead of putting them into one (never applied automatically)."

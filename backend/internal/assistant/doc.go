@@ -48,7 +48,7 @@ type Config struct {
 // New builds the assistant.
 func New(c Config) *Assistant {
 	chats := NewChats(c.Store, c.Clock, c.MaxChats)
-	tools := NewTools(c.Query).WithGoals(goals.New(c.Store, c.Clock)).WithAdvice(advice.New(c.Store, c.Clock))
+	tools := NewTools(c.Query).WithGoals(goals.New(c.Store, c.Clock)).WithAdvice(advice.New(c.Store, c.Clock)).WithMemories(chats)
 	return &Assistant{Connections: c.Connections, Chats: chats, Tools: tools, Runner: NewRunner(RunnerConfig{Connections: c.Connections,
 		Tools: tools, Chats: chats, Clock: c.Clock, MaxConcurrent: c.MaxConcurrent, Metrics: c.Metrics, Tracer: c.Tracer, Logger: c.Logger,
 		Instructions: c.Instructions, Choice: c.Choice, IsSynthetic: syntheticFrom(c.Store)})}

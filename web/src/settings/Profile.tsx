@@ -1,17 +1,20 @@
 import { useState } from 'react';
 
-import { useChangePassword, useMe, useUpdateMe } from '../api/hooks/me';
+import { useChangePassword, useMe, useMeta, useUpdateMe } from '../api/hooks/me';
 import { MIN_PASSWORD } from '../auth/Signup';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { toast } from '../ui/toastStore';
+import { MemoryCard } from './Memory';
 
 export function ProfileSettings() {
+  const assistantOn = useMeta().data?.features.assistant !== false;
   return (
     <>
       <NameForm />
       <PasswordForm />
+      {assistantOn && <MemoryCard />}
     </>
   );
 }
