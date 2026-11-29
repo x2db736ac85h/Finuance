@@ -538,8 +538,8 @@ describe('import settings', () => {
     expect((await screen.findByRole('button', { name: /Drop CSV files or browse/ })).getAttribute('data-drop')).toBe(
       'files',
     );
-    const box = await screen.findByRole('checkbox', { name: 'Import known layouts without review' });
-    expect((box as HTMLInputElement).checked).toBe(true);
+    const box = await screen.findByRole('switch', { name: 'Import known layouts without review' });
+    expect(box.getAttribute('aria-checked')).toBe('true');
     await user.click(box);
     await waitFor(
       () => {

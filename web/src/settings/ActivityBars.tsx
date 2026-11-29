@@ -18,7 +18,7 @@ import { fmtDateTime, fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { fmtInt, plural } from '../lib/format';
 import { Button } from '../ui/Button';
-import { Select } from '../ui/inputs';
+import { Segmented } from '../ui/Controls';
 import { hideTip, showTip } from '../ui/Tooltip';
 
 /** A kind of event as a heading: what happened, without one event's details. */
@@ -234,8 +234,9 @@ export function ActivityBars({ describe }: { describe: (e: ActivityEvent) => str
     <div className="set-card">
       <div className="set-head">
         <div className="lbl">Account activity</div>
-        <Select
-          aria-label="Days shown"
+        <Segmented
+          compact
+          label="Days shown"
           value={`${span}`}
           options={SPANS}
           onChange={(v) => {

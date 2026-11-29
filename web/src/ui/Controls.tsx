@@ -95,24 +95,29 @@ export function StepSlider<T extends string>({
   );
 }
 
-/** A few named options side by side; each may carry a tooltip that says what it does. */
+/**
+ * A few named options side by side; each may carry a tooltip that says what it does. `compact`: the
+ * label is for screen readers only, and the choice sits on a card's heading line.
+ */
 export function Segmented<T extends string>({
   label,
   options,
   value,
   disabled,
+  compact,
   onChange,
 }: {
   label: string;
   options: readonly { value: T; label: string; title?: string }[];
   value: T;
   disabled?: boolean;
+  compact?: boolean;
   onChange: (v: T) => void;
 }) {
   const id = useId();
   return (
-    <div className="ctl-row">
-      <span className="ctl-text" id={id}>
+    <div className={compact ? 'ctl-row compact' : 'ctl-row'}>
+      <span className={compact ? 'sr-only' : 'ctl-text'} id={id}>
         {label}
       </span>
       <span className="seg seg-l" role="group" aria-labelledby={id}>

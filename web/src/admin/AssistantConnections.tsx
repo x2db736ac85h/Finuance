@@ -28,7 +28,8 @@ import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { fmtBytes, fmtInt } from '../lib/format';
 import { Button } from '../ui/Button';
-import { Checkbox, Select, TextInput, type Option } from '../ui/inputs';
+import { Switch } from '../ui/Controls';
+import { Select, TextInput, type Option } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
 
@@ -270,7 +271,7 @@ function ConnectionControls({ connection, onDone }: { connection: AdminConnectio
       }}
     >
       <div className="lbl">{connection.label}: models and use</div>
-      <Checkbox checked={enabled} onChange={setEnabled} label="On: people can use this connection" />
+      <Switch label="On" hint="People can use this connection" checked={enabled} onChange={setEnabled} />
       <div className="conn-test" role="status">
         {server.isLoading || test.isPending ? (
           <span className="hint">Checking…</span>
@@ -844,8 +845,9 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
             />
           </label>
           {addressField}
-          <Checkbox
-            label="A cloud service (public address; people agree before their data is sent; https only)"
+          <Switch
+            label="A cloud service"
+            hint="A public address over https; people agree before their data is sent"
             checked={c.cloud}
             onChange={(cloud) => {
               setC({ ...c, cloud });

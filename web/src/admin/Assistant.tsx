@@ -24,7 +24,8 @@ import { Connections, Tuning } from './AssistantConnections';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
-import { Checkbox, Select, TextInput } from '../ui/inputs';
+import { Segmented, Switch } from '../ui/Controls';
+import { Select, TextInput } from '../ui/inputs';
 import { toast } from '../ui/toastStore';
 
 const MAX_INSTRUCTIONS = 2000;
@@ -71,61 +72,49 @@ function ModelChoiceForm({ doc }: { doc: InstanceSettings }) {
     applyMode === (doc.assistant?.applyMode ?? '');
   return (
     <div className="set-card">
-      <div className="lbl">Who picks the model</div>
-      <p className="hint">
-        The administrator: everyone's questions use the default connection and its default model, and photos its model
-        for photos; people see which one but can't change it. Each person: people pick among the connections that are on
-        and the models they offer.
-      </p>
-      <div className="form-row">
-        <label className="st-col">
-          Who picks
-          <Select
-            value={choice}
-            options={[
-              { value: 'admin', label: 'The administrator' },
-              { value: 'people', label: 'Each person' },
-            ]}
-            onChange={setChoice}
-          />
-        </label>
-        <label className="st-col">
-          Default connection
-          <Select
-            value={conn}
-            options={[
-              { value: '', label: 'The first one that is on' },
-              ...on.map((c) => ({ value: c.name, label: c.label })),
-            ]}
-            onChange={setConn}
-          />
-        </label>
-      </div>
-      <Checkbox
-        label="People may change the thinking level (the button beside Send)"
+      <div className="lbl">Models and changes</div>
+      <Segmented
+        label="Who picks the model"
+        value={choice}
+        options={[
+          {
+            value: 'admin',
+            label: 'Administrator',
+            title: 'Everyone uses the default connection and its default model; people see which one',
+          },
+          { value: 'people', label: 'Each person', title: 'People pick among the connections that are on' },
+        ]}
+        onChange={setChoice}
+      />
+      <label className="st-col">
+        Default connection
+        <Select
+          value={conn}
+          options={[
+            { value: '', label: 'The first one that is on' },
+            ...on.map((c) => ({ value: c.name, label: c.label })),
+          ]}
+          onChange={setConn}
+        />
+      </label>
+      <Switch
+        label="People may change the thinking level"
+        hint="Off: every question runs at the model’s default (set per model under a connection’s Models)."
         checked={freeThinking}
         onChange={setFreeThinking}
       />
+      <Segmented
+        label="Applying changes"
+        value={applyMode}
+        options={[
+          { value: '', label: 'Each person', title: 'Each person chooses auto or manual' },
+          { value: 'manual', label: 'Manual', title: 'Every change waits for a click' },
+          { value: 'auto', label: 'Auto', title: 'Changes are applied when the answer is complete' },
+        ]}
+        onChange={setApplyMode}
+      />
       <p className="hint">
-        Off: every question runs at the model’s default, which you set per model under a connection’s Models (Tune a
-        model). More thinking is slower and, on a paid model, costs more.
-      </p>
-      <label className="st-col">
-        How the assistant’s changes are applied
-        <Select
-          value={applyMode}
-          options={[
-            { value: '', label: 'Each person chooses auto or manual' },
-            { value: 'manual', label: 'Manual for everyone: every change waits for a click' },
-            { value: 'auto', label: 'Auto for everyone: changes are applied when the answer is complete' },
-          ]}
-          onChange={setApplyMode}
-        />
-      </label>
-      <p className="hint">
-        With a mode for everyone, people see it under the question field and can’t change it; the server refuses an
-        automatic change in manual mode whatever a browser sends. Sharing with a shared group, a changed split and
-        anything that takes a group or a category away wait for a click in both modes.
+        Sharing, splits and removals always wait for a click; in manual the server refuses an automatic change.
       </p>
       <div className="set-actions">
         <Button

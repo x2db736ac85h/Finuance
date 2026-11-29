@@ -53,6 +53,10 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
   approved)* or *manual (changes require approval)*, without a toast, and the line under it went.
   In the assistant's settings *Test* and its result share one line, a failure is an *Error* button
   whose bubble holds the whole message to read and copy, and every description is a sentence.
+- **Settings and Administration redesigned** like the assistant's settings: switches for on and
+  off, side-by-side choices for a few options, a slider for a token's lifetime, roomier cards with
+  their headings in words, and an icon of its own for every section (Administration's is an "A" in
+  a gear). Both side lists have one width, and folded to icons an item opens to its name on hover.
 - **The assistant's settings, rebuilt:** four parts (Model, Answers, Changes, Memory and chats),
   switches for on and off, sliders for rows per lookup and how long chats are kept, and short
   side-by-side choices for how it looks things up, thinking and data. Its button has an icon of its

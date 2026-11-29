@@ -9,7 +9,7 @@ import { plural } from '../lib/format';
 import { openFilePicker } from '../shell/files';
 import { useUi } from '../stores/uiStore';
 import { Icon } from '../ui/Icon';
-import { Checkbox } from '../ui/inputs';
+import { Switch } from '../ui/Controls';
 import { modKey } from '../ui/Kbd';
 import { ImportHistory } from './ImportHistory';
 
@@ -37,16 +37,14 @@ export function ImportSettings() {
         <p className="hint">
           Files can also be dropped on the transactions list, or opened with {modKey('O')} from anywhere.
         </p>
-        <Checkbox
+        <Switch
+          label="Import known layouts without review"
+          hint="Files laid out like one you imported before go straight in; the toast offers Review and Undo."
           checked={fastPath}
           onChange={(on) => {
             useUi.getState().setImportFastPath(on);
           }}
-          label="Import known layouts without review"
         />
-        <p className="hint">
-          Files laid out like one you imported before go straight in; the toast offers Review and Undo.
-        </p>
       </div>
       <div className="set-card" id="imported">
         <div className="lbl">Imported files</div>

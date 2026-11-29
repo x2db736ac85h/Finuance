@@ -2,7 +2,7 @@
 // page at three window widths, alone and with the assistant open at its widest (half the room),
 // which is where buttons and selects used to run out of their cards. The Administration pages are
 // in e2e/admin/fit.spec.ts. What is measured: e2e/fit.ts.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { check } from './axe';
 import { fitProblems, widenAssistant } from './fit';
@@ -11,6 +11,13 @@ import { importViaApi, signUp } from './helpers';
 const PAGES = ['general', 'profile', 'security', 'activity', 'categories', 'rules', 'data'];
 
 test('Settings: every control stays inside its card at any width, with the assistant open too', async ({ page }) => {
+  const width = await settingsPart(page);
+  // one width for both side lists (28.37): 11rem, the longest name's room; admin/fit.spec.ts checks it too
+  const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  expect(Math.abs(width - 11 * rem)).toBeLessThanOrEqual(1);
+});
+
+async function settingsPart(page: Page): Promise<number> {
   test.setTimeout(360_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await signUp(page);
@@ -68,7 +75,19 @@ test('Settings: every control stays inside its card at any width, with the assis
   };
   expect(await lined(), 'folded').toEqual({ x: expect.any(Number), w: 0, h: 0 });
   expect((await lined()).x, 'folded: the icons line up').toBeLessThanOrEqual(1);
+  // folded, an item opens to its whole name while the pointer is on it (28.37)
+  const security = nav.getByRole('link', { name: 'Security' });
+  await security.hover();
+  await expect(security.locator('.nav-l')).toHaveCSS('opacity', '1');
+  expect((await security.boundingBox())?.width ?? 0).toBeGreaterThan(60);
+  await page.mouse.move(900, 600);
+  await expect(security.locator('.nav-l')).toHaveCSS('opacity', '0');
   await button.click(); // the choice is kept: leave it open for the specs after this one
   await expect(nav).not.toHaveClass(/icons/);
   expect((await lined()).x, 'open: the icons line up').toBeLessThanOrEqual(1);
-});
+  // open, the list is as wide as Administration's, and every name fits it
+  const width = (await nav.boundingBox())?.width ?? 0;
+  for (const name of await nav.locator('.nav-l').all())
+    expect(await name.evaluate((l) => l.scrollWidth <= l.clientWidth), await name.innerText()).toBe(true);
+  return width;
+}

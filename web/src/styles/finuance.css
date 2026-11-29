@@ -2943,3 +2943,109 @@ textarea.inp.memory-text {
   width: 100%;
   margin: 0;
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Phase 28 (28.37): Settings and Administration redesigned like the assistant's settings.
+   --------------------------------------------------------------------------------------------- */
+/* one width for both side lists: the longest name ("Defaults and features", 7.7rem of text) with its
+   icon, gap and padding; e2e/fit.spec.ts checks that it fits and that both lists are this wide */
+.set-nav {
+  width: var(--nav-w, 11rem);
+  overflow: visible;
+}
+.set-nav .mi {
+  white-space: nowrap;
+  gap: 0.5rem;
+}
+/* folded to icons: an item opens to its whole name while the pointer or the focus is on it */
+.set-nav.icons .mi {
+  position: relative;
+  justify-content: flex-start;
+  width: max-content;
+  max-width: 2rem;
+  padding-left: 0.5625rem;
+  padding-right: 0.625rem;
+  overflow: hidden;
+  transition:
+    max-width 0.18s ease,
+    background-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.set-nav.icons .mi .nav-l {
+  display: inline;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.set-nav.icons .mi:hover,
+.set-nav.icons .mi:focus-visible {
+  z-index: 15;
+  max-width: 16rem;
+  background: var(--elev);
+  box-shadow: var(--shadow);
+}
+.set-nav.icons .mi.on:hover,
+.set-nav.icons .mi.on:focus-visible {
+  background: color-mix(in srgb, var(--accent) 18%, var(--elev));
+}
+.set-nav.icons .mi:hover .nav-l,
+.set-nav.icons .mi:focus-visible .nav-l {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .set-nav.icons .mi,
+  .set-nav.icons .mi .nav-l {
+    transition: none;
+  }
+}
+/* a page's heading and a part's heading carry their section's icon */
+.set-body h1,
+.set-part > h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.set-body h1 .ico {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--accent);
+}
+.set-part > h2 .ico {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  color: var(--accent);
+}
+/* the cards: quiet, roomy, a heading in words, one control a row (the assistant settings' look) */
+.set-card {
+  gap: 0.75rem;
+  padding: 0.875rem 1rem 1rem;
+  border-radius: 0.75rem;
+}
+.set-card > .lbl,
+.set-head > .lbl {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+.set-card .ctl-row + .ctl-row {
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--line);
+}
+/* a few switches that belong together (the charts a new user starts with) */
+.ctl-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+}
+.ctl-group-h {
+  font-size: 0.6875rem;
+  color: var(--muted);
+}
+/* a segmented choice on a card's heading line: no words of its own */
+.ctl-row.compact {
+  flex: none;
+}

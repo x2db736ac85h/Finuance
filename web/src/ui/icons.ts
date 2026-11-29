@@ -235,6 +235,79 @@ export const APP_ICONS = {
     ['rect', { x: '3', y: '4', width: '18', height: '4.5', rx: '1' }],
     ['path', { d: 'M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5M10 12.5h4' }],
   ],
+  // Phase 28 (28.37): one icon per section of Settings and Administration, used nowhere else
+  admin: [
+    ['circle', { cx: '12', cy: '12', r: '7' }],
+    [
+      'path',
+      {
+        d: 'M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1',
+      },
+    ],
+    ['path', { d: 'M9 16 12 8l3 8M10.1 13.2h3.8' }],
+  ],
+  window: [
+    ['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2' }],
+    ['path', { d: 'M3 9h18M6.5 6.5h.01M9 6.5h.01M11.5 6.5h.01' }],
+  ],
+  person: [
+    ['circle', { cx: '12', cy: '8', r: '3.5' }],
+    ['path', { d: 'M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6' }],
+  ],
+  pulse: [['path', { d: 'M3 12h4l2.5-6 4 12 2.5-6H21' }]],
+  shapes: [
+    ['circle', { cx: '7.5', cy: '7.5', r: '3.5' }],
+    ['rect', { x: '13', y: '4', width: '7', height: '7', rx: '1' }],
+    ['path', { d: 'M7.5 13.5 11.5 20h-8Z' }],
+    ['circle', { cx: '16.5', cy: '16.5', r: '3.5' }],
+  ],
+  branch: [['path', { d: 'M6 4v16M6 9c0 3 2 4 5 4h7M15 10l3 3-3 3' }]],
+  harddrive: [
+    ['rect', { x: '3', y: '13', width: '18', height: '7', rx: '2' }],
+    ['path', { d: 'M5 13 7.5 5h9l2.5 8M7 16.5h.01M10 16.5h.01' }],
+  ],
+  devices: [
+    ['rect', { x: '2.5', y: '5', width: '13', height: '10', rx: '1.5' }],
+    ['path', { d: 'M6 18.5h6M9 15v3.5' }],
+    ['rect', { x: '17.5', y: '8', width: '4', height: '11', rx: '1' }],
+  ],
+  key: [
+    ['circle', { cx: '8', cy: '15', r: '4' }],
+    ['path', { d: 'm11 12 8.5-8.5M16 7l2.5 2.5M13.5 9.5l2 2' }],
+  ],
+  idcard: [
+    ['rect', { x: '3', y: '5', width: '18', height: '14', rx: '2' }],
+    ['circle', { cx: '9', cy: '11', r: '2.2' }],
+    ['path', { d: 'M5.8 16c.6-1.5 1.8-2.3 3.2-2.3s2.6.8 3.2 2.3M14.5 10h4M14.5 13.5h4' }],
+  ],
+  toggles: [
+    ['rect', { x: '3', y: '4.5', width: '18', height: '6.5', rx: '3.25' }],
+    ['circle', { cx: '16.5', cy: '7.75', r: '1.6' }],
+    ['rect', { x: '3', y: '13', width: '18', height: '6.5', rx: '3.25' }],
+    ['circle', { cx: '7.5', cy: '16.25', r: '1.6' }],
+  ],
+  palette: [
+    [
+      'path',
+      {
+        d: 'M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2s-.5-.7-.5-1.2c0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2Z',
+      },
+    ],
+    ['path', { d: 'M7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01' }],
+  ],
+  robot: [
+    ['rect', { x: '5', y: '8', width: '14', height: '11', rx: '2.5' }],
+    ['path', { d: 'M12 4.5V8M9.5 16h5M3 12.5v2.5M21 12.5v2.5M9.5 12.5h.01M14.5 12.5h.01' }],
+    ['circle', { cx: '12', cy: '3.5', r: '1' }],
+  ],
+  meter: [
+    ['path', { d: 'M4.5 17.5a8 8 0 1 1 15 0M12 13.5l3.5-4' }],
+    ['circle', { cx: '12', cy: '13.5', r: '1.2' }],
+  ],
+  terminal: [
+    ['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2' }],
+    ['path', { d: 'm7 9 3 3-3 3M12.5 15H17' }],
+  ],
 } as const satisfies Record<string, readonly Shape[]>;
 
 export const ALL_ICONS = { ...ICONS, ...APP_ICONS };

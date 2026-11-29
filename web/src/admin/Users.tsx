@@ -24,7 +24,8 @@ import { errorMessage } from '../lib/errors';
 import { fmtBytes, fmtInt, plural } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
-import { Checkbox, TextInput } from '../ui/inputs';
+import { Switch } from '../ui/Controls';
+import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { Pager } from '../ui/Pager';
 import { toast } from '../ui/toastStore';
@@ -319,7 +320,7 @@ function CreateUser({
               }}
             />
           </label>
-          <Checkbox label="Administrator" checked={admin} onChange={setAdmin} />
+          <Switch label="Administrator" checked={admin} onChange={setAdmin} />
           <p className="set-err" role="alert">
             {error}
           </p>

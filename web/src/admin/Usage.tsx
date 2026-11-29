@@ -7,7 +7,8 @@ import { useInstanceUsage, useUsageHistory, type UsageHistoryDay } from '../api/
 import { fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { fmtBytes, fmtInt } from '../lib/format';
-import { Select, type Option } from '../ui/inputs';
+import { Segmented } from '../ui/Controls';
+import { type Option } from '../ui/inputs';
 import { UsageChart, type ChartDay } from './UsageChart';
 
 type Metric = {
@@ -104,7 +105,7 @@ export function UsageAdmin() {
             {metric.label}
             {metric.perDay ? ' a day' : ' over time'}
           </div>
-          <Select aria-label="Period of the chart" value={range} options={RANGES} onChange={setRange} />
+          <Segmented compact label="Period of the chart" value={range} options={RANGES} onChange={setRange} />
         </div>
         {history.isError ? (
           <p className="set-err">{errorMessage(history.error)}</p>

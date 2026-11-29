@@ -221,7 +221,7 @@ describe('settings', () => {
       expect(router.state.location.pathname).toBe('/settings/general');
     });
     expect(await screen.findByText('Appearance')).toBeTruthy();
-    expect(screen.queryByRole('checkbox', { name: 'Import known layouts without review' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Import known layouts without review' })).toBeNull();
   });
 });
 
@@ -448,7 +448,7 @@ describe('colour themes', () => {
     // changed: marked "always", which closes the "when" line
     await user.click(within(await card()).getByRole('button', { name: 'Change Household' }));
     expect(notes().value).toBe('The rent is split with Kasia.');
-    await user.click(within(dialog()).getByRole('checkbox', { name: /Always include/ }));
+    await user.click(within(dialog()).getByRole('switch', { name: /Always include/ }));
     expect(within(dialog()).getByRole<HTMLInputElement>('textbox', { name: 'When to use it' }).disabled).toBe(true);
     await user.click(saveButton());
     await waitFor(() => {
@@ -461,7 +461,7 @@ describe('colour themes', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
     // switched off: kept, not used; the other settings travel as they were
-    await user.click(within(await card()).getByRole('checkbox', { name: 'Use my memory in my questions' }));
+    await user.click(within(await card()).getByRole('switch', { name: 'Use my memory in my questions' }));
     await waitFor(() => {
       expect(sent.at(-1)).toEqual({
         method: 'PUT settings',

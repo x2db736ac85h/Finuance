@@ -11,7 +11,8 @@ import { errorMessage } from '../lib/errors';
 import { CARD_KEYS } from '../stores/prefs';
 import { BUILTIN_THEMES } from '../styles/themes';
 import { Button } from '../ui/Button';
-import { Checkbox, Select, type Option } from '../ui/inputs';
+import { Segmented, Switch } from '../ui/Controls';
+import { Select, type Option } from '../ui/inputs';
 import { toast } from '../ui/toastStore';
 import { LimitFields, limitShown, parseLimits } from './Users';
 
@@ -29,11 +30,11 @@ const FEATURES: {
   label: string;
   hint: string;
 }[] = [
-  { key: 'overview', label: 'Overview', hint: 'the monthly overview page' },
-  { key: 'assistant', label: 'Assistant', hint: 'the AI assistant panel (also needs a connection)' },
-  { key: 'assistantDigests', label: 'Assistant digests', hint: 'daily or weekly summaries written in the background' },
-  { key: 'friends', label: 'Friends', hint: 'friend codes and the friends list' },
-  { key: 'sharedGroups', label: 'Shared groups', hint: 'sharing expenses with friends' },
+  { key: 'overview', label: 'Overview', hint: 'The monthly overview page' },
+  { key: 'assistant', label: 'Assistant', hint: 'The AI assistant panel (also needs a connection)' },
+  { key: 'assistantDigests', label: 'Assistant digests', hint: 'Daily or weekly summaries written in the background' },
+  { key: 'friends', label: 'Friends', hint: 'Friend codes and the friends list' },
+  { key: 'sharedGroups', label: 'Shared groups', hint: 'Sharing expenses with friends' },
 ];
 
 /** obj without key (an unset default or switch is absent, not undefined). */
@@ -105,31 +106,29 @@ function SettingsForm({ doc }: { doc: Doc }) {
             }}
           />
         </label>
-        <label className="st-col">
-          Mode
-          <Select
-            value={d.theme ?? 'system'}
-            options={[
-              { value: 'system', label: 'Follow the system' },
-              { value: 'dark', label: 'Dark' },
-              { value: 'light', label: 'Light' },
-            ]}
-            onChange={(v) => {
-              setD({ ...d, theme: v });
-            }}
-          />
-        </label>
-        <Checkbox
+        <Segmented
+          label="Mode"
+          value={d.theme ?? 'system'}
+          options={[
+            { value: 'system', label: 'System', title: 'Follow the system' },
+            { value: 'dark', label: 'Dark' },
+            { value: 'light', label: 'Light' },
+          ]}
+          onChange={(v) => {
+            setD({ ...d, theme: v });
+          }}
+        />
+        <Switch
           label="Show the charts above the table"
           checked={d.noViz !== true}
           onChange={(on) => {
             setD({ ...d, noViz: !on });
           }}
         />
-        <fieldset className="adm-cards">
-          <legend>Charts shown</legend>
+        <div className="ctl-group" role="group" aria-label="Charts shown">
+          <span className="ctl-group-h">Charts shown</span>
           {CARD_KEYS.map((k) => (
-            <Checkbox
+            <Switch
               key={k}
               label={CARD_LABEL[k]}
               checked={cards.includes(k)}
@@ -141,19 +140,16 @@ function SettingsForm({ doc }: { doc: Doc }) {
               }}
             />
           ))}
-        </fieldset>
+        </div>
       </div>
       <div className="set-card">
         <div className="lbl">Features</div>
         <p className="hint">A feature that is off disappears for everyone, and its parts of the API answer 404.</p>
         {FEATURES.map((x) => (
-          <Checkbox
+          <Switch
             key={x.key}
-            label={
-              <>
-                {x.label} <span className="hint">— {x.hint}</span>
-              </>
-            }
+            label={x.label}
+            hint={x.hint}
             checked={f[x.key] !== false}
             onChange={(on) => {
               setF(on ? without(f, x.key) : { ...f, [x.key]: false });
@@ -161,47 +157,36 @@ function SettingsForm({ doc }: { doc: Doc }) {
           />
         ))}
         {/* who makes colour themes (28.33): only administrators (the default), or everyone for themselves */}
-        <div className="st-line">
-          <span id="themes-who">Colour themes</span>
-          <span className="seg seg-l" role="group" aria-labelledby="themes-who">
-            {(
-              [
-                [false, 'Centrally managed themes'],
-                [true, 'Allow to create/edit themes'],
-              ] as const
-            ).map(([on, label]) => (
-              <button
-                key={label}
-                type="button"
-                className={(f.personalThemes === true) === on ? 'on' : undefined}
-                aria-pressed={(f.personalThemes === true) === on}
-                onClick={() => {
-                  setF(on ? { ...f, personalThemes: true } : without(f, 'personalThemes'));
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </span>
-        </div>
+        <Segmented
+          label="Colour themes"
+          value={f.personalThemes === true ? 'personal' : 'central'}
+          options={[
+            {
+              value: 'central',
+              label: 'Centrally managed themes',
+              title: 'Only administrators create themes, and approve them for everyone',
+            },
+            {
+              value: 'personal',
+              label: 'Allow to create/edit themes',
+              title: 'Everyone can create themes in Settings → General; each sees only their own',
+            },
+          ]}
+          onChange={(v) => {
+            setF(v === 'personal' ? { ...f, personalThemes: true } : without(f, 'personalThemes'));
+          }}
+        />
         <p className="hint">
           {f.personalThemes === true
-            ? 'Everyone can create themes in Settings → General; each sees only their own. Yours, approved, are for everyone.'
+            ? 'Everyone can create themes in Settings → General; each sees only their own.'
             : 'Only administrators create themes, and approve them for everyone.'}
         </p>
       </div>
       <div className="set-card">
         <div className="lbl">Signing in</div>
-        <Checkbox
-          label={
-            <>
-              Administrators must use two-step sign-in{' '}
-              <span className="hint">
-                — one who hasn't set it up can sign in, but Administration stays closed until they do. You can switch
-                this on once you use it yourself (Settings → Security).
-              </span>
-            </>
-          }
+        <Switch
+          label="Administrators must use two-step sign-in"
+          hint="Until they set it up, Administration stays closed to them. Set it up yourself first (Settings → Security)."
           checked={adminsNeedSecondFactor}
           onChange={setAdminsNeedSecondFactor}
         />
