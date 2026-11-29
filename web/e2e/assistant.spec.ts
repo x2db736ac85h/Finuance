@@ -5,6 +5,7 @@
 // its own origin. The mock (testutil/llmmock) turns a "quoted" word into a search for it.
 import { expect, test, type Page } from '@playwright/test';
 
+import { check } from './axe';
 import { API_HEADERS, importViaApi, letPeoplePickModels, signUp } from './helpers';
 
 // these tests switch the mock's models (plan mode, photos); the instance's default is that the
@@ -387,4 +388,36 @@ test('a PDF and a picture dropped on the transactions reach the assistant as pic
 
   await ask(page, 'receipt 98.07 "Piekarnia Ziarno" on 2025-03-17');
   await expect(panel.getByAltText('Attached photo')).toHaveCount(3);
+});
+
+test('the prompt gallery lies over the panel and scrolls to its last prompt; a blank is typed over (Phase 28)', async ({
+  page,
+}) => {
+  const panel = await setup(page);
+  await panel.getByRole('button', { name: 'Prompt gallery' }).click();
+  const gallery = page.getByRole('dialog', { name: 'Prompt gallery' });
+  await expect(gallery).toBeVisible();
+  // over the panel, not the window
+  const p = await panel.boundingBox();
+  const g = await gallery.boundingBox();
+  expect(g && p && g.x >= p.x - 1 && g.x + g.width <= p.x + p.width + 1).toBe(true);
+  await check(page, 'the prompt gallery', '[role=dialog]');
+  // the last prompt is reached by scrolling the gallery's body
+  const last = gallery.getByRole('button', { name: /A leaner month/ });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  await last.click();
+  await expect(gallery).toBeHidden();
+  const box = panel.getByRole('textbox', { name: 'Question' });
+  await expect(box).toHaveValue(/live on \[4 000\] next month/);
+  await expect(panel.locator('.q-mirror mark')).toHaveText('[4 000]');
+  // a click on the blank takes it away, and the new amount goes in its place
+  const at = ((await box.inputValue()).indexOf('[4 000]') + 2).toString();
+  await box.evaluate((el: HTMLTextAreaElement, n) => {
+    el.setSelectionRange(Number(n), Number(n));
+  }, at);
+  await box.dispatchEvent('click');
+  await page.keyboard.type('3 500');
+  await expect(box).toHaveValue(/live on 3 500 next month/);
+  await expect(panel.locator('.q-mirror')).toHaveCount(0);
 });

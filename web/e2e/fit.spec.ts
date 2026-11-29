@@ -54,6 +54,21 @@ test('Settings: every control stays inside its card at any width, with the assis
   const folded = await button.boundingBox();
   expect(Math.abs((open?.x ?? 0) - (folded?.x ?? 99)), 'the fold button moved sideways').toBeLessThanOrEqual(1);
   expect(Math.abs((open?.y ?? 0) - (folded?.y ?? 99)), 'the fold button moved up or down').toBeLessThanOrEqual(1);
+  // the button is a section's size and its icon lines up with theirs, folded and open (28.35)
+  const lined = async () => {
+    const b = await button.locator('.ico').boundingBox();
+    const first = await nav.getByRole('link').first().locator('.ico').boundingBox();
+    const row = await nav.getByRole('link').first().boundingBox();
+    const own = await button.boundingBox();
+    return {
+      x: Math.abs((b?.x ?? 0) - (first?.x ?? 99)),
+      w: Math.abs((b?.width ?? 0) - (first?.width ?? 99)),
+      h: Math.abs((own?.height ?? 0) - (row?.height ?? 99)),
+    };
+  };
+  expect(await lined(), 'folded').toEqual({ x: expect.any(Number), w: 0, h: 0 });
+  expect((await lined()).x, 'folded: the icons line up').toBeLessThanOrEqual(1);
   await button.click(); // the choice is kept: leave it open for the specs after this one
   await expect(nav).not.toHaveClass(/icons/);
+  expect((await lined()).x, 'open: the icons line up').toBeLessThanOrEqual(1);
 });

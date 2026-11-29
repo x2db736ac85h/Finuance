@@ -306,7 +306,7 @@ function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
             setMaker({});
           }}
         >
-          Create theme
+          Create new
         </Button>
       )}
       <Button

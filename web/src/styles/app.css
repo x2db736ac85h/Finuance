@@ -3744,14 +3744,25 @@ body.has-qbar .toast {
 .prompt-gallery {
   display: flex;
   flex-direction: column;
-  gap: 1.125rem;
+  gap: 1.5rem;
+}
+/* wider margins, and the groups apart (28.35) */
+.modal-card > .modal-form.prompt-gallery {
+  padding: 1.25rem 1.75rem 1.75rem;
+}
+.prompt-gallery > .hint {
+  margin: 0;
+}
+.prompt-gallery section + section {
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
 }
 .prompt-gallery h3 {
   margin: 0;
   font-size: 0.8125rem;
 }
 .prompt-gallery .hint {
-  margin: 0.125rem 0 0.5rem;
+  margin: 0.125rem 0 0.625rem;
 }
 .prompt-gallery ul {
   list-style: none;
@@ -3759,7 +3770,7 @@ body.has-qbar .toast {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
-  gap: 0.5rem;
+  gap: 0.625rem;
 }
 .prompt-gallery li button {
   display: flex;
