@@ -218,6 +218,8 @@ function CreateUser({
   const [password, setPassword] = useState('');
   const [admin, setAdmin] = useState(false);
   const [oneTime, setOneTime] = useState('');
+  // the account just made: its dialog opens when this one closes, never over the one-time password
+  const [created, setCreated] = useState('');
   const [error, setError] = useState('');
   const close = () => {
     setEmail('');
@@ -226,7 +228,9 @@ function CreateUser({
     setAdmin(false);
     setOneTime('');
     setError('');
+    setCreated('');
     onClose();
+    if (created) onCreated(created);
   };
   const submit = () => {
     if (password && password.length < MIN_PASSWORD) {
@@ -238,10 +242,14 @@ function CreateUser({
       { email: email.trim(), displayName: name.trim(), ...(password ? { password } : {}), admin },
       {
         onSuccess: (r) => {
-          onCreated(r.user.id);
           toast(`Created the account ${r.user.email}`);
-          if (r.oneTimePassword) setOneTime(r.oneTimePassword);
-          else close();
+          if (r.oneTimePassword) {
+            setCreated(r.user.id);
+            setOneTime(r.oneTimePassword);
+          } else {
+            close();
+            onCreated(r.user.id);
+          }
         },
         onError: (e) => {
           setError(errorMessage(e));

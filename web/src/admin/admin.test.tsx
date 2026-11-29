@@ -220,6 +220,13 @@ describe('administration', () => {
     expect(await within(dialog).findByText('abcd-efgh-jkmn-pqrs')).toBeTruthy();
     expect(created).toEqual({ email: 'new@example.com', displayName: '', admin: false });
     expect(row).toBeTruthy();
+    // one dialog at a time: the new account's opens when the one-time password's is done with,
+    // not over it (the E2E run met a Done button under the account's dialog)
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    const account = await screen.findByRole('dialog', { name: 'Account sam@example.com' });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(within(account).getByLabelText('Limits in effect')).toBeTruthy();
   });
 
   it('marks the traffic simulator’s users in the list (ADR 0041)', async () => {
