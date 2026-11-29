@@ -1,6 +1,6 @@
 // Package ingest turns the raw bytes of a bank CSV export into typed, canonical rows. It is a pure
-// package: no database, no HTTP, no clock. Every rule is a port of the legacy single-file app
-// (legacy/finuance.html) and is tested against the legacy oracle in testdata/oracle/.
+// package: no database, no HTTP, no clock. Every rule began as a port of the single-file app
+// (retired in Phase 28) and is tested against its recorded results in testdata/oracle/.
 //
 // The pipeline, in order (see Parse):
 //

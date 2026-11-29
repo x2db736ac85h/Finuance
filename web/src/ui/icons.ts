@@ -1,4 +1,4 @@
-// Ported from the legacy ICONS set (legacy/finuance.html): the same 24×24 stroke paths, as data so
+// Ported from the single-file app's ICONS set (retired in Phase 28; the names are frozen in Icon.test.tsx): the same 24×24 stroke paths, as data so
 // <Icon> builds SVG elements without HTML strings (PLAN §7.1). Drawn with currentColor; see .ico in base.css.
 
 export type Shape = readonly [

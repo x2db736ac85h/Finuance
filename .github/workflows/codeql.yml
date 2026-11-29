@@ -1,7 +1,7 @@
 # CodeQL (PLAN task 22.6): Go, JavaScript/TypeScript, the workflows themselves and the Python
 # helpers, on pull requests, on pushes to main and weekly. Every alert is triaged: fixed, or
-# dismissed with a reason that docs/security-scan.md repeats. Generated code, the legacy single-file
-# app and test data are left out.
+# dismissed with a reason that docs/security-scan.md repeats. Generated code and test data
+# are left out.
 name: CodeQL
 
 on:
@@ -49,7 +49,6 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
           config: |
             paths-ignore:
-              - legacy
               - testdata
               - backend/internal/httpapi/gen
               - backend/internal/client/gen

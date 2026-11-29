@@ -48,7 +48,7 @@ commands:
                     transactions each
   users -count=N -out=FILE
                     write the first N animals' e-mail addresses and passwords as JSON (mode 0600),
-                    for k6 (loadtest/finuance.js, USERS_FILE)
+                    for k6 (tools/loadtest/finuance.js, USERS_FILE)
   password <animal> print one persona's password (to sign in as it and look at its screens)
   version           print the version
 

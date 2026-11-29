@@ -3,7 +3,7 @@
 #   import the legacy demo year → filters, search, period, sort, distinct values, categories,
 #   detail → a CSV export saved for opening in Excel / LibreOffice.
 #
-#   make up && scripts/query-smoke.sh
+#   make up && tools/query-smoke.sh
 #
 # BASE_URL defaults to the Compose API (http://localhost:8080); ORIGIN must equal the stack's
 # FINUANCE_PUBLIC_ORIGIN (CSRF check). The export lands in $EXPORT (default ./query-smoke-export.csv).
@@ -17,7 +17,7 @@ API="$BASE_URL/api/v1"
 EMAIL="query-smoke-$(date +%s)-$RANDOM@example.test"
 # a new password per run: a run that stops half-way leaves no account with a known one
 PASS="smoke-$(openssl rand -hex 16)"
-# An existing user instead of a sign-up, for instances with sign-up off (scripts/smoke-k8s.sh makes
+# An existing user instead of a sign-up, for instances with sign-up off (tools/smoke-k8s.sh makes
 # a throwaway user per script); the password comes from the environment only.
 if [[ -n ${SMOKE_EMAIL:-} ]]; then EMAIL=$SMOKE_EMAIL; PASS=${SMOKE_PASSWORD:?set SMOKE_PASSWORD with SMOKE_EMAIL}; fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

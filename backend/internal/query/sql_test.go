@@ -102,7 +102,7 @@ func demoUser(t *testing.T) (*env, uuid.UUID) {
 		for _, l := range lines {
 			demo.refs = append(demo.refs, strings.Split(l, ";")[9])
 		}
-		// The assistant oracle's groups (tools/legacy-oracle/page-helpers.js assignDemoGroups): every
+		// The assistant oracle's groups (the retired oracle's page-helpers.js assignDemoGroups): every
 		// 17th row of the file in "Wakacje nad morzem", the other "Ogród" rows in "Remont".
 		byRef := map[string]query.Row{}
 		rows := e.all(demo.user, query.Context{}, nil)
@@ -162,7 +162,7 @@ func (e *env) all(u uuid.UUID, c query.Context, s *query.Sort) []query.Row {
 	}
 }
 
-// legacyColumns maps the demo CSV headers of the oracle to API columns (tools/legacy-oracle/column-map.json).
+// legacyColumns maps the demo CSV headers of the oracle to API columns (testdata/oracle/column-map.json).
 var legacyColumns = map[string]string{
 	"Data księgowania": "bookedOn", "Data waluty": "valueOn", "Nadawca / Odbiorca": "payee", "Tytułem": "description",
 	"Kwota operacji": "amount", "Waluta": "currency", "Numer referencyjny": "reference", "Typ operacji": "txType", "Kategoria": "category",

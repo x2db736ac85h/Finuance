@@ -4,7 +4,7 @@
 # `finuance admin create-user` (random password, only in this process and the script's environment),
 # the script through the ingress as that user, and the script's own DELETE /me at the end.
 #
-#   BASE_URL=https://<host> scripts/smoke-k8s.sh
+#   BASE_URL=https://<host> tools/smoke-k8s.sh
 #
 # NAMESPACE (default finuance); ORIGIN (default BASE_URL) is the app's public origin, when the API is
 # reached another way (e.g. a port-forward to the api in the restore drill). Needs kubectl access to the namespace, curl and openssl.
@@ -44,7 +44,7 @@ for s in auth-smoke import-smoke query-smoke; do
   printf '%s' "$pass" | kubectl -n "$ns" exec -i deploy/finuance-api -- \
     /finuance admin create-user -email="$email" -display-name=Smoke -password-stdin >/dev/null
   SMOKE_EMAIL=$email SMOKE_PASSWORD=$pass SMOKE_PASSWORD_NEW=$pass2 BASE_URL=$BASE_URL ORIGIN=$ORIGIN \
-    METRICS_URL=http://localhost:${METRICS_PORT:-19091}/metrics "scripts/$s.sh"
+    METRICS_URL=http://localhost:${METRICS_PORT:-19091}/metrics "tools/$s.sh"
   email=""   # the script deleted its user
 done
 echo "smoke-k8s: all three smoke scripts passed against $BASE_URL"

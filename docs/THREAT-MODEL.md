@@ -239,7 +239,7 @@ Accepted in version 3 (Phase 23), each with the id of the private register's row
 | `npm audit` | web dependencies, production and all | every push | HIGH fails |
 | govulncheck | reachable Go vulnerabilities | every push | any fails |
 | gitleaks | the git history | every push | any fails |
-| OWASP ZAP | baseline (passive) on the web app, active API scan from `api/openapi.yaml` signed in as its own user | weekly and on demand (`weekly.yml`, `make zap`) | any WARN or FAIL not in `.zap/rules.tsv` fails |
+| OWASP ZAP | baseline (passive) on the web app, active API scan from `api/openapi.yaml` signed in as its own user | weekly and on demand (`weekly.yml`, `make zap`) | any WARN or FAIL not in `tools/zap/rules.tsv` fails |
 | OpenVAS / Nessus | the deployed instance | Phase 18 | findings fixed or documented |
 
 The current results and the reason for every finding that isn't fixed are in [security-scan.md](security-scan.md).

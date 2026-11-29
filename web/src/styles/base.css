@@ -1,4 +1,4 @@
-/* Ported from legacy/finuance.html <style> (PLAN §7.5). Keep in sync by porting, not redesigning. */
+/* Began as a port of the single-file app's styles (PLAN §7.5). That app was retired in Phase 28: this is the app's own style sheet now. */
 /* Interface scale (PLAN §7.5): every rem follows --ui-scale, set by src/styles/scale.ts. */
 html {
   font-size: calc(16px * var(--ui-scale, 1));

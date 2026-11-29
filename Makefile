@@ -7,7 +7,7 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 ENV_FILE ?= .env
-ORACLE   := tools/legacy-oracle
+FIXTURES := tools/fixtures
 COMPOSE  := docker compose --env-file $(ENV_FILE) -f deploy/compose/compose.yaml
 COMPOSE_CI := $(COMPOSE) -f deploy/compose/compose.ci.yaml
 # Load test (PLAN 17.5): k6 pinned like the rehearsal's; the plan's size is 50 users × 20,000 rows.
@@ -18,12 +18,12 @@ LOADTEST_ROWS ?= 20000
 LOADTEST_PASSWORD ?= load test password
 # On a lab (FINUANCE_SIMULATION=true make up) the load test's users are the simulator's animals
 # (ADR 0044): finuance-sim gives them their history over LOADTEST_YEARS and writes their passwords
-# for k6 (loadtest/users.json, from a seed of their own in loadtest/.sim-seed). Their traffic stays
+# for k6 (tools/loadtest/users.json, from a seed of their own in tools/loadtest/.sim-seed). Their traffic stays
 # out of the instance's service-level numbers. LOADTEST_PEOPLE=1 seeds people instead, for an
 # instance that is not a lab.
 LOADTEST_YEARS ?= 3
 LOADTEST_PEOPLE ?=
-LOADTEST_SEED := loadtest/.sim-seed
+LOADTEST_SEED := tools/loadtest/.sim-seed
 PROFILE ?= load
 FUZZTIME ?= 30s
 BIN      := backend/bin
@@ -76,7 +76,7 @@ check-pins: ## Every action by commit SHA and every image the repository doesn't
 
 .PHONY: check-zap-hooks
 check-zap-hooks: ## The ZAP baseline's hook drops the report-uri notice and keeps every other CSP finding
-	@out=$$(python3 -I -B .zap/baseline_hooks_test.py 2>&1) || { echo "$$out"; exit 1; }; echo "check-zap-hooks: ok"
+	@out=$$(python3 -I -B tools/zap/baseline_hooks_test.py 2>&1) || { echo "$$out"; exit 1; }; echo "check-zap-hooks: ok"
 
 .PHONY: check-workflows
 check-workflows: ## actionlint and zizmor (offline) over the workflows, when tools/bin-tools.sh installed them; CI always runs them, actionlint with shellcheck (have shellcheck on PATH to match)
@@ -221,16 +221,11 @@ gen-check: gen ## Regenerate and fail if generated code differs from what is com
 	  echo "gen-check: generated code is out of date; run 'make gen' and commit:"; echo "$$drift"; git --no-pager diff --stat -- $(GENERATED); exit 1; fi
 	@echo "gen-check: ok"
 
-.PHONY: oracle
-oracle: ## Run tools/legacy-oracle -> testdata/oracle/ (headless Chromium via Playwright)
-	@[ -d $(ORACLE)/node_modules ] || (cd $(ORACLE) && npm ci --no-audit --no-fund)
-	node $(ORACLE)/oracle.mjs
-
 .PHONY: fixtures fixtures-check
 fixtures: ## Regenerate testdata/fixtures/synthetic/ from make-fixtures.mjs
-	node $(ORACLE)/make-fixtures.mjs
+	node $(FIXTURES)/make-fixtures.mjs
 fixtures-check: ## Fail if the synthetic fixtures differ from the generator
-	@node $(ORACLE)/make-fixtures.mjs --check
+	@node $(FIXTURES)/make-fixtures.mjs --check
 
 ##@ Local database
 
@@ -404,17 +399,17 @@ gcp-verify-empty: ## After gcp-down: list anything of the lab that is left and w
 
 .PHONY: loadtest
 loadtest: ## k6 load test against the running stack (PROFILE=load|smoke|ramp, LOADTEST_BASE_URL, LOADTEST_USERS); needs make loadtest-seed
-	mkdir -p loadtest/results
+	mkdir -p tools/loadtest/results
 	@# k6 runs as this user, so the results folder needs no wider rights; the password is inherited
 	@# from the environment (-e PASSWORD without a value), not written on the command line
 	PASSWORD="$(LOADTEST_PASSWORD)" docker run --rm --network host --user "$$(id -u):$$(id -g)" \
-	  -v "$(CURDIR)/loadtest:/scripts:ro" -v "$(CURDIR)/loadtest/results:/out" \
+	  -v "$(CURDIR)/tools/loadtest:/scripts:ro" -v "$(CURDIR)/tools/loadtest/results:/out" \
 	  -e BASE_URL=$(LOADTEST_BASE_URL) -e USERS=$(LOADTEST_USERS) -e PASSWORD -e PROFILE=$(PROFILE) \
 	  $(if $(LOADTEST_PEOPLE),,-e USERS_FILE=/scripts/users.json) \
 	  $(K6_IMAGE) run --quiet --summary-export=/out/summary-$(PROFILE).json /scripts/finuance.js
 
 .PHONY: zap
-zap: ## OWASP ZAP baseline + API scan against the running stack (needs sign-ups; rules in .zap/rules.tsv, reports in zap-reports/)
+zap: ## OWASP ZAP baseline + API scan against the running stack (needs sign-ups; rules in tools/zap/rules.tsv, reports in zap-reports/)
 	BASE_URL=$(LOADTEST_BASE_URL) tools/zap-scan.sh
 
 .PHONY: loadtest-seed
@@ -424,7 +419,7 @@ ifeq ($(LOADTEST_PEOPLE),)
 	$(COMPOSE) exec -T api /finuance admin synthetic-users -count=$(LOADTEST_USERS) -seed-stdin < $(LOADTEST_SEED)
 	@export FINUANCE_SIM_SEED="$$(cat $(LOADTEST_SEED))"; cd backend && \
 	  go run ./cmd/finuance-sim seed -target=$(LOADTEST_BASE_URL) -count=$(LOADTEST_USERS) -rows=$(LOADTEST_ROWS) -years=$(LOADTEST_YEARS) && \
-	  go run ./cmd/finuance-sim users -count=$(LOADTEST_USERS) -out=../loadtest/users.json
+	  go run ./cmd/finuance-sim users -count=$(LOADTEST_USERS) -out=../tools/loadtest/users.json
 else
 	echo "$(LOADTEST_PASSWORD)" | $(COMPOSE) exec -T api /finuance seed-demo -email=loadtest@example.test \
 	  -users=$(LOADTEST_USERS) -rows=$(LOADTEST_ROWS) -password-stdin

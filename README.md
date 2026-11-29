@@ -117,7 +117,7 @@ Each of the main choices has a short record of the context, the decision and wha
 - **Jobs are enqueued in the same transaction as the change that needs them**, so an import can't be saved without its processing job ([ADR 0006](docs/adr/0006-river-background-jobs.md)).
 - **Server-side sessions with a custom-header CSRF check** instead of tokens in the browser ([ADR 0011](docs/adr/0011-sessions-and-csrf.md)).
 - **The assistant never writes.** Its tools run in read-only transactions; a change is a proposal the user applies through the normal API, recorded so it can be undone ([ADR 0030](docs/adr/0030-ai-changes-and-undo.md)).
-- **The new backend is tested against the prototype.** A harness runs the old app in a headless browser and records its results; the Go code must match them, except for a short list of [deliberate differences](testdata/oracle/ALLOWED_DIFFS.md).
+- **The importer, de-duplication, filters and charts are held to recorded results.** Finuance began as a rebuild of a single-file app; that app's results on the test files were recorded before it was retired, and the Go code must still match them, except for a short list of [deliberate differences](testdata/oracle/ALLOWED_DIFFS.md).
 
 ## Operations
 
@@ -140,7 +140,6 @@ Finuance runs on a single-node k3s cluster at home, deployed by Argo CD from thi
 | Fuzzing | The CSV parser, money and date parsing and the filter language, nightly |
 | Web | Component tests with Vitest and a mocked API |
 | End to end | Playwright against a fresh Compose stack, accessibility checks with axe |
-| Parity | The prototype and the new app on the same data, number by number ([report](docs/parity-report.md)) |
 | Cluster rehearsal | Weekly on a kind cluster: install the charts, kill pods under load, restore a backup, run the simulator against a lab |
 | Simulator | Every one of its 59 actions against a real stack in one test; its page in Playwright against the Compose lab |
 | Security | gitleaks, Trivy (images, repository, charts), `npm audit`, govulncheck on every push; ZAP weekly |
@@ -174,6 +173,22 @@ Nothing about that is hidden: the agent's instructions are in [`CLAUDE.md`](CLAU
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/welcome-dark.png"><img alt="The empty start screen with a drop zone and Load demo data" src="docs/screenshots/welcome-light.png"></picture> **First start**: drop files or load a demo year. | |
 
 </details>
+
+## Repository layout
+
+| Folder | What is in it |
+|---|---|
+| [`backend/`](backend) | The Go module: the API and worker (`finuance`), the command line (`fin`), the simulator and the mock model server |
+| [`web/`](web) | The React app, its unit tests and the Playwright specs |
+| [`api/`](api) | The OpenAPI contracts the server, the clients and the web types are generated from |
+| [`deploy/`](deploy) | Dockerfiles, Compose files, the Helm charts, Argo CD applications, environments and Terraform |
+| [`docs/`](docs) | Feature and operations documents, the decision records (`adr/`), the plan and the progress record |
+| [`tools/`](tools) | Every helper script: the checks behind `make check`, smoke tests, the cluster rehearsal, the load test, scanners' settings, the fixture generator |
+| [`testdata/`](testdata) | Synthetic bank exports and the recorded results the importer and charts are held to |
+| [`evals/`](evals) | The assistant's golden questions and receipts, with each model's results |
+| [`.github/`](.github) | CI workflows, issue templates, and the settings of Renovate and gitleaks |
+
+In the root itself: the `Makefile` (every command, `make help` lists them), `mise.toml` (tool versions), and the files GitHub and scanners look for there.
 
 ## Documentation, security, license
 

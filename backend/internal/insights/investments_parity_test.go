@@ -18,7 +18,7 @@ import (
 	"github.com/x2db736ac85h/finuance/backend/internal/query"
 )
 
-// investmentDatasets rebuilds the oracle's variants of the demo file (tools/legacy-oracle/oracle.mjs
+// investmentDatasets rebuilds the oracle's variants of the demo file (the retired oracle's oracle.mjs
 // investmentDatasets): with dividend and interest income, a short history, expenses only.
 func investmentDatasets(demo string) map[string]string {
 	lines := strings.Split(demo, "\n")

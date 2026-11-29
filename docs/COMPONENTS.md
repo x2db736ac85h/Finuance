@@ -238,10 +238,10 @@ Namespaces on the reference cluster: `finuance` (web, api, worker, database), `f
 |---|---|
 | `tools/check-private.sh`, `check-env-details.sh`, gitleaks | No private data, no environment details, no secrets |
 | `tools/check-toolchain.sh`, `check-no-float.sh`, `check-compose-prod.sh`, `check-db-bootstrap.sh`, `check-sealed.sh`, `check-port-forwards.sh`, `check-helm.sh`, `check-observability.sh` | One Go version; no floats for money; the copies of the bootstrap SQL agree; sealed secrets hold no plain values; ports, charts, dashboards and rules are consistent |
-| `tools/legacy-oracle/` | Drives the single-file app in a headless browser to produce expectations and the synthetic fixtures |
+| `tools/fixtures/` | Writes the synthetic CSV fixtures byte for byte (`make fixtures`) |
 | `tools/rehearsal.sh`, `homelab-drill.sh` | The deployment rehearsal on kind; backup and restore drills |
 | `make sim-up`, `tools/check-lab.sh` | The lab on one machine; a check of its actions, Prometheus and Loki from outside |
 | `tools/observe.sh` | The administration tools' port-forwards in one command |
 | `tools/zap-scan.sh`, `openvas-scan.sh` | Dynamic scans |
 | `tools/seal-secrets.sh`, `bump-homelab-tag.sh`, `publish-public.sh` | Secrets, the deploy bump, the alternative way to publish |
-| `loadtest/` (k6), `finuance-sim`, `evals/assistant/` | Load tests against the SLO thresholds; every feature all day on a lab (`loadtest/README.md` says which is for what); assistant quality per model |
+| `tools/loadtest/` (k6), `finuance-sim`, `evals/assistant/` | Load tests against the SLO thresholds; every feature all day on a lab (`tools/loadtest/README.md` says which is for what); assistant quality per model |

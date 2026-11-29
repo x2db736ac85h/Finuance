@@ -87,7 +87,7 @@ func (e *env) importFile(u uuid.UUID, name string, content []byte) ledger.Accoun
 	return acc
 }
 
-// legacyColumns maps the demo CSV headers of the oracle to API columns (tools/legacy-oracle/column-map.json).
+// legacyColumns maps the demo CSV headers of the oracle to API columns (testdata/oracle/column-map.json).
 var legacyColumns = map[string]string{
 	"Data księgowania": "bookedOn", "Data waluty": "valueOn", "Nadawca / Odbiorca": "payee", "Tytułem": "description",
 	"Kwota operacji": "amount", "Waluta": "currency", "Numer referencyjny": "reference", "Typ operacji": "txType", "Kategoria": "category",
@@ -111,7 +111,7 @@ type chartCase struct {
 	Charts map[string]chartOut `json:"charts"`
 }
 
-// The case definitions (tools/legacy-oracle/cases/charts.mjs) aren't in the output, so the view
+// The case definitions (the retired oracle's cases/charts.mjs) aren't in the output, so the view
 // of each case is repeated here.
 type view struct {
 	period  string

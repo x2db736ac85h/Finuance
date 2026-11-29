@@ -7,7 +7,8 @@ import (
 	"testing"
 )
 
-// oracleDir holds the legacy app's recorded behaviour (make oracle).
+// oracleDir holds the single-file app's recorded behaviour: frozen expectations since that app was
+// retired in Phase 28 (ADR 0051), no longer regenerated.
 var oracleDir = filepath.Join("..", "..", "..", "testdata", "oracle")
 
 // fixturesDir holds the CSV fixtures the oracle was run on.

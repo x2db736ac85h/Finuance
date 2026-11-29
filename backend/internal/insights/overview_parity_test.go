@@ -18,7 +18,7 @@ import (
 )
 
 // The overview cases of the legacy oracle (testdata/oracle/overview/demo.json), with the view of
-// each case repeated from tools/legacy-oracle/cases/overview.mjs.
+// each case repeated from the retired oracle's cases/overview.mjs.
 type ovCase struct {
 	month   string
 	months  int

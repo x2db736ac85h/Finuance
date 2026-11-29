@@ -4,7 +4,7 @@
 > **Purpose:** rebuild the single-file `finuance.html` MVP (formerly CSV Inspector) as a separated frontend/backend, multi-user, self-hostable personal-finance application that is production-grade and portfolio-worthy.
 > **Scope:** web app only. **No desktop app** in this plan (see §1.4).
 > **Name:** **Finuance** (formerly CSV Inspector; purple book-with-$ logo). Code identifiers, env vars and DB roles use `finuance` / `FINUANCE_`.
-> **Phase 28's second batch (2026-11-29)** is at the end of Phase 28 in §9.
+> **Phase 28's second batch (2026-11-29)** is at the end of Phase 28 in §9. **Legacy parity is retired** since that day (ADR 0051): §1–§8 and the phases up to 18 speak of the legacy app, its oracle and `docs/PARITY.md` as they were; none of that is a requirement any more.
 >
 > **Revision 6 (2026-11-28):** a new Phase 28 (corrections and control) before the new interface, which becomes Phase 29; Release 1.0 becomes Phase 30. Revision 5 (2026-11-16) is the plan after the repository became public: Phases 22–30, security first. §1–§8 describe Phases 0–18 as specified; what was built later is in the ADRs and in `docs/COMPONENTS.md`. See [Revision history](#revision-history).
 
@@ -5151,7 +5151,16 @@ opens on the big drop zone, and files dropped on the transactions list are impor
 28.24 **Documents**: features, accessibility, PARITY (the legacy pane is a deliberate
 difference), the README's pictures.
 
-**Release:** `v0.9.0-rc.2` after pull request 8, on the homelab by digest.
+Pull request 9 (`phase/28-tidy`), added by the maintainer on 2026-11-29:
+
+28.25 **The repository's root tidied**: Renovate's and gitleaks' settings into `.github/`; `.zap/`,
+`scripts/` and `loadtest/` into `tools/`; a "Repository layout" section in the README.
+
+28.26 **Legacy parity retired** (ADR 0051): the single-file app, its oracle, the parity checks
+and `docs/PARITY.md` are removed; `testdata/oracle/` stays as frozen test data. The import of the
+old app's backup stays in 0.9 and is removed in Phase 29.
+
+**Release:** `v0.9.0-rc.2` after pull request 9, on the homelab by digest.
 
 ---
 
@@ -5160,6 +5169,10 @@ difference), the README's pictures.
 **Goal:** an interface designed on purpose, for a phone as much as for a desk, chosen from
 several directions the maintainer has seen and tried. The interface today is the legacy
 prototype's, ported faithfully (§7.1); that was the right goal for parity and is not the goal now.
+
+**Also in this phase** (the maintainer, 2026-11-29; ADR 0051): the import of the single-file
+app's backup is removed: Settings → Data's card, `web/src/legacy`, `internal/legacyimport`, the
+`/legacy-imports` routes and their body-size setting, with a note for API clients in the changelog.
 
 **How this phase works.** It is design-led and planned in detail when it starts. The stages below
 are fixed; their contents come out of each stage's review with the maintainer.

@@ -6,7 +6,7 @@ argument-hint: <phase number, e.g. 3>
 Start Phase $ARGUMENTS of the Finuance rebuild.
 
 1. Read `docs/PROGRESS.md`. Confirm that the previous phase's gate has been approved. If not, stop and say so.
-2. Read the "Phase $ARGUMENTS" section of `docs/PLAN.md` §9 and every reference under its "Read first", including the `legacy/DESIGN.md` sections and the legacy functions it names.
+2. Read the "Phase $ARGUMENTS" section of `docs/PLAN.md` §9 and every reference under its "Read first".
 3. Enter plan mode. Propose:
    - a numbered task breakdown that matches the phase's tasks: files to create or touch, tests to write, commands to verify each task;
    - dependencies that need approval (anything not in PLAN §2 or §7.2);

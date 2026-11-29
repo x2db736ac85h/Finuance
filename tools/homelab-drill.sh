@@ -161,7 +161,7 @@ EOF
   wait_for 60 "the restored api" curl -fsS "$RAPI/readyz"
   [ "$(signin "$RAPI" "$RORIGIN" "$b" "$pb" "$work/b-jar")" = 200 ] \
     || { echo "marker B can't sign in on the restored database" >&2; return 1; }
-  BASE_URL=$RAPI ORIGIN=$RORIGIN NAMESPACE=$RNS METRICS_PORT=19092 scripts/smoke-k8s.sh | grep -E 'passed|FAIL'
+  BASE_URL=$RAPI ORIGIN=$RORIGIN NAMESPACE=$RNS METRICS_PORT=19092 tools/smoke-k8s.sh | grep -E 'passed|FAIL'
   result "RTO (restore started until the smoke scripts pass on it)" "$(($(date +%s) - t0)) s"
 }
 

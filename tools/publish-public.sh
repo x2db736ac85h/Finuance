@@ -120,7 +120,7 @@ if [ -x tools/check-sealed.sh ]; then
 fi
 if command -v gitleaks >/dev/null 2>&1; then
   if [ "$history" = 1 ]; then
-    gitleaks git --no-banner --redact . || die "gitleaks found something in the history"
+    gitleaks git --config .github/gitleaks.toml --no-banner --redact . || die "gitleaks found something in the history"
   else
     gitleaks dir --no-banner --redact . || die "gitleaks found something in the exported tree"
   fi

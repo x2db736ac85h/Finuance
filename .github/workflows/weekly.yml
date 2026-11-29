@@ -108,7 +108,7 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          f=loadtest/results/summary-smoke.json
+          f=tools/loadtest/results/summary-smoke.json
           [ -f "$f" ] || exit 0
           jq -r '"p95 of the SLO routes: \(.metrics["http_req_duration{slo:latency}"]["p(95)"] | floor) ms, failed: \(.metrics["http_req_failed{slo:latency}"].value * 100) %"' "$f" | tee -a "$GITHUB_STEP_SUMMARY" | sed 's/^/::notice title=k6 smoke::/'
 

@@ -7,8 +7,8 @@
 #   3. any e-mail address outside the reserved domains (example.com/.org/.net, *.test, *.invalid,
 #      *.example, *.localhost) and the no-reply addresses of GitHub and Anthropic;
 #   4. any tailnet host name (*.ts.net) other than the placeholders (example.ts.net, tailXXXXXX.ts.net);
-#   5. any postcode (NN-NNN) outside the invented 00-NNN form in test data and the legacy sample
-#      (paths with testdata/ or legacy/);
+#   5. any postcode (NN-NNN) outside the invented 00-NNN form in test data
+#      (paths with testdata/);
 #   6. any payment card number: 13-19 digits (alone, or in groups of four, or 4-6-5) with a card
 #      network's prefix and length that pass the Luhn check. Allowlisted: the networks' documented
 #      test numbers (4111 1111 1111 1111 and the like).
@@ -102,7 +102,7 @@ if [ "${#files[@]}" -gt 0 ]; then
         print STDERR "check-private: payment card number in $ARGV:$.: " . substr($d, 0, 4) . " ... (" . length($d) . " digits)\n";
         $bad = 1;
       }
-      if ($ARGV =~ m{(?:^|/)(?:testdata|legacy)/}) {
+      if ($ARGV =~ m{(?:^|/)testdata/}) {
         while (/(?<![0-9A-Za-z-])(\d{2})-\d{3}(?![0-9A-Za-z-])/g) {
           next if $1 eq "00";
           print STDERR "check-private: postcode outside the invented 00-NNN form in $ARGV:$.: $1-...\n";

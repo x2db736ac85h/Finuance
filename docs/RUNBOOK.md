@@ -30,7 +30,7 @@ Only the ingress is exposed. Argo CD, Grafana, Prometheus and Alertmanager are r
 | Prometheus | `kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 19090:9090` | http://localhost:19090 | Not Prometheus's usual 9090. The Compose stack publishes the api's admin port (metrics, pprof) on `127.0.0.1:9090`, the reason its own Prometheus (`make up-observability`) is on 9095. |
 | Grafana | `kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80` | http://localhost:3000 | Grafana's usual port. `make up-observability` uses it too, so run one of the two at a time. |
 | Alertmanager | `kubectl -n monitoring port-forward svc/kube-prometheus-stack-alertmanager 9093:9093` | http://localhost:9093 | Alertmanager's usual port; nothing else here uses it. |
-| api and worker of a drill | `tools/homelab-drill.sh` and `scripts/smoke-k8s.sh` forward 18081 and 19091 | — | The Compose stack holds 8080 (api) and 9091 (worker metrics). The restore drill by hand ([Restore drill](#restore-drill-scratch-namespace)) still uses 8080 and 9091: stop the Compose stack first. |
+| api and worker of a drill | `tools/homelab-drill.sh` and `tools/smoke-k8s.sh` forward 18081 and 19091 | — | The Compose stack holds 8080 (api) and 9091 (worker metrics). The restore drill by hand ([Restore drill](#restore-drill-scratch-namespace)) still uses 8080 and 9091: stop the Compose stack first. |
 
 **Why a clash is easy to miss.** `kubectl port-forward` tries both loopback addresses and **keeps going with one if the other is taken**, printing a warning once. With the Compose stack up, `port-forward … 9090:9090` got only `[::1]:9090`. `http://localhost:9090` then showed Prometheus in a browser that tries IPv6 first, `http://127.0.0.1:9090` showed the api's raw metrics, and a second port-forward failed with "unable to listen on any of the requested ports". Before choosing a port, check it with `ss -ltn 'sport = :9090'`. Traefik's host ports (80 and 443 on k3s) are NAT rules, not sockets, so `ss` doesn't list them. Don't give Tailscale Serve port 443 on such a machine: Traefik takes that traffic first.
 
@@ -355,7 +355,7 @@ The order that worked, with what to look at between the steps:
    printf '%s' "$PW" | kubectl -n finuance exec -i deploy/finuance-api -- /finuance admin create-user --email you@example.com --password-stdin; unset PW
    ```
 
-8. **Smoke tests through the ingress:** `BASE_URL=https://<host> scripts/smoke-k8s.sh` makes a throwaway user per script with `admin create-user`, runs the auth, import and query smoke scripts as that user over HTTPS and deletes it.
+8. **Smoke tests through the ingress:** `BASE_URL=https://<host> tools/smoke-k8s.sh` makes a throwaway user per script with `admin create-user`, runs the auth, import and query smoke scripts as that user over HTTPS and deletes it.
 
 **Check** (2026-10-31, `v0.2.0-rc.1`): every Argo CD application `Synced`/`Healthy`; schema version 11; `https://<host>` with the Let's Encrypt certificate (`curl` verifies it), CSP, HSTS, `nosniff`; smoke scripts 15 + 18 + 17 steps, no smoke user left; a pod with the api's NetworkPolicy reaches Ollama on `<tailnet-ip>:11434` and lists the model; api and worker restarted once at their first start (the kube-router race; Backlog).
 
@@ -818,7 +818,7 @@ A restore creates a **new** cluster from the bucket (CNPG never restores in plac
 
 ### Restore drill (scratch namespace)
 
-**On a cluster with sign-up off, run the scripted drill:** `tools/homelab-drill.sh restore` (marker users made with the admin CLI, an on-demand backup between them, the restore with the bucket's keys and the registry login copied inside the cluster and fresh role passwords sealed for the scratch namespace, a temporary app reached by port-forward, both markers, LEAKPROOF, marker B's sign-in, `scripts/smoke-k8s.sh` against it; then the markers and the namespace are deleted, `KEEP_RESTORE=1` keeps the namespace). The manual steps below are what it does.
+**On a cluster with sign-up off, run the scripted drill:** `tools/homelab-drill.sh restore` (marker users made with the admin CLI, an on-demand backup between them, the restore with the bucket's keys and the registry login copied inside the cluster and fresh role passwords sealed for the scratch namespace, a temporary app reached by port-forward, both markers, LEAKPROOF, marker B's sign-in, `tools/smoke-k8s.sh` against it; then the markers and the namespace are deleted, `KEEP_RESTORE=1` keeps the namespace). The manual steps below are what it does.
 
 ```sh
 kubectl create namespace finuance-restore
@@ -842,7 +842,7 @@ helm install finuance deploy/helm/finuance -n finuance-restore -f deploy/environ
   --set networkPolicy.enabled=false --set api.autoscaling.enabled=false --set api.replicas=1 --set web.replicas=1
 kubectl -n finuance-restore port-forward svc/finuance-api 8080:8080 &
 kubectl -n finuance-restore port-forward deploy/finuance-worker 9091:9090 &
-scripts/auth-smoke.sh && scripts/import-smoke.sh && scripts/query-smoke.sh
+tools/auth-smoke.sh && tools/import-smoke.sh && tools/query-smoke.sh
 ```
 
 Sign in with a real account, too. The data is the backup's: check that the last import before the backup is there. Then clean up: `kubectl delete namespace finuance-restore` (and the drill's folder in the bucket).
