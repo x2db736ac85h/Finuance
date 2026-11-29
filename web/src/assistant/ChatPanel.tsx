@@ -36,7 +36,9 @@ import { Modal } from '../ui/Modal';
 import { aiToast as toast } from '../ui/toastStore';
 import { questionIndex, questionNumber, useChat, type AiTurn } from './chatStore';
 import { ChatSettings, pick, readsPhotos } from './ChatSettings';
-import { AUTO_APPLY_MAX_ROWS, proposalTitle } from './Proposal';
+import { useLayers } from '../ui/layers';
+import { useApplyMode, waitsBecause } from './mode';
+import { proposalTitle } from './Proposal';
 import { dropKind, MAX_CHAT_FILE_BYTES, useChatDrops } from './drops';
 import { MAX_PDF_PAGES, pdfToImages } from './pdf';
 import { reencodePhoto } from './photos';
@@ -236,17 +238,35 @@ export function ChatPanel({ viewId }: { viewId: string }) {
     };
   }, [dropped, status.data]);
 
-  // the proposals of the kinds the user lets the panel apply by itself (ADR 0030): never one
-  // touching more than AUTO_APPLY_MAX_ROWS transactions, never one applied already
+  // AUTO mode (ADR 0030, Phase 28): the proposals of a finished answer are applied without a click,
+  // except the ones that always wait (waitsBecause; the server refuses those too) and the ones
+  // applied already. In MANUAL nothing is.
+  const applyMode = useApplyMode(ai.open);
+  // Alt+A switches the mode from anywhere while the panel is open, the question field included
+  // (the key's place on the keyboard, not the letter it types with Alt on a Mac)
+  const onModeKey = useEffectEvent((e: globalThis.KeyboardEvent) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyA') return;
+    if (useLayers.getState().modal > 0) return;
+    e.preventDefault();
+    applyMode.toggle();
+  });
+  useEffect(() => {
+    if (!ai.open) return;
+    const listener = (e: globalThis.KeyboardEvent) => {
+      onModeKey(e);
+    };
+    document.addEventListener('keydown', listener);
+    return () => {
+      document.removeEventListener('keydown', listener);
+    };
+  }, [ai.open]);
   const autoApply = async (t: AiTurn, chatId: string) => {
-    const kinds: readonly string[] = settings.data?.autoApply ?? [];
     for (const s of t.steps) {
       const p = s.proposal;
+      if (!p) continue;
       // a line to remember goes in by itself when automatic memories are on (its own switch)
-      const remembers = p?.action === 'remember' && settings.data?.memory?.auto === true;
-      if (!p || (!remembers && (!kinds.includes(p.action) || p.matched > AUTO_APPLY_MAX_ROWS))) continue;
-      // taking a group or a category away always waits for a click (the server refuses it too)
-      if (p.removeGroup || p.clearCategory) continue;
+      const remembers = p.action === 'remember' && settings.data?.memory?.auto === true;
+      if (!remembers && (p.action === 'remember' || applyMode.mode !== 'auto' || waitsBecause(p))) continue;
       if (useChat.getState().applied.includes(p.key)) continue;
       try {
         await apply.mutateAsync({ proposal: p, chatId, auto: true });
@@ -577,6 +597,28 @@ export function ChatPanel({ viewId }: { viewId: string }) {
             }}
           />
           <IconButton icon={busy ? 'stop' : 'send'} title={busy ? 'Stop' : 'Send (Enter)'} type="submit" />
+        </div>
+        {/* the mode changes are applied in, where it is always in view (Phase 28) */}
+        <div className="chat-mode">
+          You are in{' '}
+          <button
+            type="button"
+            className={applyMode.mode === 'auto' ? 'chat-mode-b auto' : 'chat-mode-b'}
+            disabled={!applyMode.ready}
+            title={
+              applyMode.locked
+                ? 'The administrator set the mode for everyone'
+                : `Switch to ${applyMode.mode === 'auto' ? 'MANUAL' : 'AUTO'} (Alt+A)`
+            }
+            onClick={applyMode.toggle}
+          >
+            {applyMode.mode === 'auto' ? 'AUTO' : 'MANUAL'}
+          </button>{' '}
+          mode now:{' '}
+          {applyMode.mode === 'auto'
+            ? 'the assistant applies its changes itself, and you can undo them.'
+            : 'each change waits for your Apply.'}
+          {applyMode.locked ? ' Set by the administrator.' : ''}
         </div>
         <div className="chat-hint">
           {editing !== null && (

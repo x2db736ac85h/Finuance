@@ -25,7 +25,7 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Select, type Option } from '../ui/inputs';
 import { fixFor } from './errors';
-import { AUTO_APPLY_MAX_ROWS } from './Proposal';
+import { AUTO_APPLY_MAX_ROWS, useApplyMode } from './mode';
 import { cloudWhere } from './cloud';
 
 /**
@@ -95,20 +95,6 @@ type Props = {
   onCloud: (c: AssistantConnection) => void;
   onDone: () => void;
 };
-
-/**
- * The kinds of proposals a user can let the panel apply by itself (ADR 0030). Sharing with a shared
- * group and changing a shared split always wait for a click: other people read the result.
- */
-const AUTO_KINDS: [NonNullable<Schemas['AssistantSettings']['autoApply']>[number], string][] = [
-  ['set_category', 'Set a category'],
-  ['set_group', 'Put transactions in a group'],
-  ['create_rule', 'Create a rule'],
-  ['set_budget', 'Set or remove a budget'],
-  ['add_expense', 'Add a cash expense'],
-  ['create_goal', 'Set a goal'],
-  ['update_goal', 'Change a goal'],
-];
 
 type Digest = Schemas['AssistantDigest'];
 const SCHEDULES: Option<string>[] = [
@@ -240,6 +226,7 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
   const { conn, model } = pick(status, ai);
   const locked = status?.choice === 'admin';
   const thinkingLocked = status?.thinkingLocked === true;
+  const applyMode = useApplyMode(true);
   const [tested, setTested] = useState(false);
   const line = conn ? testLine(conn) : undefined;
   const consented = !!conn && (settings.data?.cloudConsent ?? []).includes(conn.name);
@@ -398,29 +385,31 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
           }}
         />
       </label>
-      <fieldset className="auto-apply" disabled={!settings.data || save.isPending}>
-        <legend>Apply by itself</legend>
-        <p className="hint">
-          Proposals of these kinds are applied as soon as the answer is complete, at most {AUTO_APPLY_MAX_ROWS}{' '}
-          transactions at a time. Each can be undone on its card or in Settings → Activity.
-        </p>
-        {AUTO_KINDS.map(([kind, label]) => (
-          <label key={kind} className="chk">
-            <input
-              type="checkbox"
-              checked={settings.data?.autoApply?.includes(kind) ?? false}
-              onChange={(e) => {
-                if (!settings.data) return;
-                const cur = settings.data.autoApply ?? [];
-                save.mutate({
-                  ...settings.data,
-                  autoApply: e.target.checked ? [...cur, kind] : cur.filter((k) => k !== kind),
-                });
+      <fieldset className="auto-apply" disabled={!applyMode.ready}>
+        <legend>Applying changes</legend>
+        <span className="seg seg-l" role="group" aria-label="Mode">
+          {(['manual', 'auto'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={applyMode.mode === m ? 'on' : undefined}
+              aria-pressed={applyMode.mode === m}
+              onClick={() => {
+                applyMode.set(m);
               }}
-            />
-            {label}
-          </label>
-        ))}
+            >
+              {m === 'auto' ? 'AUTO' : 'MANUAL'}
+            </button>
+          ))}
+        </span>
+        <p className="hint">
+          MANUAL: every change the assistant proposes waits for your Apply. AUTO: categories, groups, rules, budgets,
+          goals, added transactions and receipt notes are applied as soon as the answer is complete, at most{' '}
+          {AUTO_APPLY_MAX_ROWS} transactions at a time; each can be undone on its card or in Settings → Activity. In
+          both modes a change waits for your click when it shares with a shared group or changes a split, or takes a
+          group or a category away. Alt+A switches the mode.
+        </p>
+        {applyMode.locked && <p className="hint">The administrator set the mode for everyone.</p>}
       </fieldset>
       {/* the memory: the note itself is in Settings → General; here only whether the assistant may add to it */}
       <fieldset className="auto-apply" disabled={!settings.data || save.isPending}>

@@ -4502,7 +4502,16 @@ export interface components {
             cloudNote?: string;
             /** @description The administrator keeps the thinking level: a question's `settings.think` is ignored and the model's default applies. Absent when people may choose. */
             thinkingLocked?: boolean;
+            /** @description The mode in effect for this person, which is their own unless the administrator fixed one. */
+            applyMode?: components["schemas"]["ApplyMode"];
+            /** @description The administrator fixed the mode for everyone; the person's own choice doesn't apply. Absent otherwise. */
+            applyModeLocked?: boolean;
         };
+        /**
+         * @description How the assistant's proposals are applied. `manual`: every proposal waits for a click. `auto`: categories, groups, rules, budgets, goals, added transactions and receipt notes are applied when the answer to the person's own question is complete. In both modes a proposal waits for a click when it shares with a shared group or changes a shared split, takes rows out of a group or a category off, touches more than 50 transactions, or comes from a digest. The server decides: a request that claims "applied automatically" is refused where the mode or the proposal doesn't allow it.
+         * @enum {string}
+         */
+        ApplyMode: "manual" | "auto";
         AssistantConnection: {
             /** @example lmstudio */
             name: string;
@@ -4559,8 +4568,8 @@ export interface components {
             retentionDays: number | null;
             /** @description Names of the cloud connections the user agreed to send their data to. */
             cloudConsent: string[];
-            /** @description Proposal actions the panel applies by itself (ADR 0030); never a digest's proposals or one touching more than 50 transactions. Sharing with a shared group and changing a shared split always wait for a click. Left out of a PUT, the stored list stays. */
-            autoApply?: ("set_category" | "set_group" | "create_rule" | "set_budget" | "add_expense" | "create_goal" | "update_goal")[];
+            /** @description The person's own choice of how the assistant's proposals are applied (ADR 0030): `manual` (the default), or `auto`. Left out of a PUT, the stored one stays. An administrator can fix the mode for everyone; the status then says which applies (`applyMode`, `applyModeLocked`). */
+            applyMode?: components["schemas"]["ApplyMode"];
             digest?: components["schemas"]["AssistantDigest"];
             memory?: components["schemas"]["AssistantMemory"];
             /**
@@ -5294,6 +5303,8 @@ export interface components {
             cloudNote?: string;
             /** @description People can't choose how hard the model thinks: every question runs at the model's default (its tuning's level, or auto). Absent or false: people choose. */
             lockThinking?: boolean;
+            /** @description The mode proposals are applied in, for everyone. Absent: each person chooses in their own assistant settings. */
+            applyMode?: components["schemas"]["ApplyMode"];
         };
         AdviceInput: {
             slug: string;

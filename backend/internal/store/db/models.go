@@ -170,7 +170,6 @@ type AssistantSetting struct {
 	RetentionDays    *int16
 	CloudConsent     []string
 	UpdatedAt        time.Time
-	AutoApply        []string
 	Digest           string
 	DigestHour       int16
 	DigestWeekday    int16
@@ -180,6 +179,7 @@ type AssistantSetting struct {
 	Memory           string
 	MemoryEnabled    bool
 	MemoryAuto       bool
+	ApplyMode        string
 }
 
 type AssistantUsage struct {

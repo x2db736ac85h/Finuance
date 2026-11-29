@@ -76,43 +76,43 @@ func (e AccountKind) Valid() bool {
 
 // Defines values for ActionProposalAction.
 const (
-	ActionProposalActionAddExpense       ActionProposalAction = "add_expense"
-	ActionProposalActionAddToSharedGroup ActionProposalAction = "add_to_shared_group"
-	ActionProposalActionAttachReceipt    ActionProposalAction = "attach_receipt"
-	ActionProposalActionCreateGoal       ActionProposalAction = "create_goal"
-	ActionProposalActionCreateRule       ActionProposalAction = "create_rule"
-	ActionProposalActionRemember         ActionProposalAction = "remember"
-	ActionProposalActionSetBudget        ActionProposalAction = "set_budget"
-	ActionProposalActionSetCategory      ActionProposalAction = "set_category"
-	ActionProposalActionSetGroup         ActionProposalAction = "set_group"
-	ActionProposalActionSplitExpense     ActionProposalAction = "split_expense"
-	ActionProposalActionUpdateGoal       ActionProposalAction = "update_goal"
+	AddExpense       ActionProposalAction = "add_expense"
+	AddToSharedGroup ActionProposalAction = "add_to_shared_group"
+	AttachReceipt    ActionProposalAction = "attach_receipt"
+	CreateGoal       ActionProposalAction = "create_goal"
+	CreateRule       ActionProposalAction = "create_rule"
+	Remember         ActionProposalAction = "remember"
+	SetBudget        ActionProposalAction = "set_budget"
+	SetCategory      ActionProposalAction = "set_category"
+	SetGroup         ActionProposalAction = "set_group"
+	SplitExpense     ActionProposalAction = "split_expense"
+	UpdateGoal       ActionProposalAction = "update_goal"
 )
 
 // Valid indicates whether the value is a known member of the ActionProposalAction enum.
 func (e ActionProposalAction) Valid() bool {
 	switch e {
-	case ActionProposalActionAddExpense:
+	case AddExpense:
 		return true
-	case ActionProposalActionAddToSharedGroup:
+	case AddToSharedGroup:
 		return true
-	case ActionProposalActionAttachReceipt:
+	case AttachReceipt:
 		return true
-	case ActionProposalActionCreateGoal:
+	case CreateGoal:
 		return true
-	case ActionProposalActionCreateRule:
+	case CreateRule:
 		return true
-	case ActionProposalActionRemember:
+	case Remember:
 		return true
-	case ActionProposalActionSetBudget:
+	case SetBudget:
 		return true
-	case ActionProposalActionSetCategory:
+	case SetCategory:
 		return true
-	case ActionProposalActionSetGroup:
+	case SetGroup:
 		return true
-	case ActionProposalActionSplitExpense:
+	case SplitExpense:
 		return true
-	case ActionProposalActionUpdateGoal:
+	case UpdateGoal:
 		return true
 	default:
 		return false
@@ -464,6 +464,24 @@ func (e AdviceUpdateStatus) Valid() bool {
 	}
 }
 
+// Defines values for ApplyMode.
+const (
+	ApplyModeAuto   ApplyMode = "auto"
+	ApplyModeManual ApplyMode = "manual"
+)
+
+// Valid indicates whether the value is a known member of the ApplyMode enum.
+func (e ApplyMode) Valid() bool {
+	switch e {
+	case ApplyModeAuto:
+		return true
+	case ApplyModeManual:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AssistantChatKind.
 const (
 	Chat   AssistantChatKind = "chat"
@@ -716,39 +734,6 @@ func (e AssistantRunSettingsToolset) Valid() bool {
 	case AssistantRunSettingsToolsetCompact:
 		return true
 	case AssistantRunSettingsToolsetFull:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for AssistantSettingsAutoApply.
-const (
-	AssistantSettingsAutoApplyAddExpense  AssistantSettingsAutoApply = "add_expense"
-	AssistantSettingsAutoApplyCreateGoal  AssistantSettingsAutoApply = "create_goal"
-	AssistantSettingsAutoApplyCreateRule  AssistantSettingsAutoApply = "create_rule"
-	AssistantSettingsAutoApplySetBudget   AssistantSettingsAutoApply = "set_budget"
-	AssistantSettingsAutoApplySetCategory AssistantSettingsAutoApply = "set_category"
-	AssistantSettingsAutoApplySetGroup    AssistantSettingsAutoApply = "set_group"
-	AssistantSettingsAutoApplyUpdateGoal  AssistantSettingsAutoApply = "update_goal"
-)
-
-// Valid indicates whether the value is a known member of the AssistantSettingsAutoApply enum.
-func (e AssistantSettingsAutoApply) Valid() bool {
-	switch e {
-	case AssistantSettingsAutoApplyAddExpense:
-		return true
-	case AssistantSettingsAutoApplyCreateGoal:
-		return true
-	case AssistantSettingsAutoApplyCreateRule:
-		return true
-	case AssistantSettingsAutoApplySetBudget:
-		return true
-	case AssistantSettingsAutoApplySetCategory:
-		return true
-	case AssistantSettingsAutoApplySetGroup:
-		return true
-	case AssistantSettingsAutoApplyUpdateGoal:
 		return true
 	default:
 		return false
@@ -2998,6 +2983,9 @@ type AdviceUpdate struct {
 // AdviceUpdateStatus defines model for AdviceUpdate.Status.
 type AdviceUpdateStatus string
 
+// ApplyMode How the assistant's proposals are applied. `manual`: every proposal waits for a click. `auto`: categories, groups, rules, budgets, goals, added transactions and receipt notes are applied when the answer to the person's own question is complete. In both modes a proposal waits for a click when it shares with a shared group or changes a shared split, takes rows out of a group or a category off, touches more than 50 transactions, or comes from a digest. The server decides: a request that claims "applied automatically" is refused where the mode or the proposal doesn't allow it.
+type ApplyMode string
+
 // ArchivedCategory defines model for ArchivedCategory.
 type ArchivedCategory struct {
 	ArchivedAt time.Time `json:"archivedAt"`
@@ -3259,8 +3247,8 @@ type AssistantRunSettingsToolset string
 
 // AssistantSettings defines model for AssistantSettings.
 type AssistantSettings struct {
-	// AutoApply Proposal actions the panel applies by itself (ADR 0030); never a digest's proposals or one touching more than 50 transactions. Sharing with a shared group and changing a shared split always wait for a click. Left out of a PUT, the stored list stays.
-	AutoApply *[]AssistantSettingsAutoApply `json:"autoApply,omitempty"`
+	// ApplyMode The person's own choice of how the assistant's proposals are applied (ADR 0030): `manual` (the default), or `auto`. Left out of a PUT, the stored one stays. An administrator can fix the mode for everyone; the status then says which applies (`applyMode`, `applyModeLocked`).
+	ApplyMode *ApplyMode `json:"applyMode,omitempty"`
 
 	// CloudConsent Names of the cloud connections the user agreed to send their data to.
 	CloudConsent []string `json:"cloudConsent"`
@@ -3281,11 +3269,14 @@ type AssistantSettings struct {
 	TokensToday *int64 `json:"tokensToday,omitempty"`
 }
 
-// AssistantSettingsAutoApply defines model for AssistantSettings.AutoApply.
-type AssistantSettingsAutoApply string
-
 // AssistantStatus defines model for AssistantStatus.
 type AssistantStatus struct {
+	// ApplyMode The mode in effect for this person, which is their own unless the administrator fixed one.
+	ApplyMode *ApplyMode `json:"applyMode,omitempty"`
+
+	// ApplyModeLocked The administrator fixed the mode for everyone; the person's own choice doesn't apply. Absent otherwise.
+	ApplyModeLocked *bool `json:"applyModeLocked,omitempty"`
+
 	// Choice Who picks the connection and model: the administrator (questions use the default connection and its default model, whatever they ask for) or each person.
 	Choice AssistantStatusChoice `json:"choice"`
 
@@ -4278,6 +4269,9 @@ type InsightSummary struct {
 
 // InstanceAssistant The instance's settings for the assistant; left out of a PUT, the stored ones stay.
 type InstanceAssistant struct {
+	// ApplyMode The mode proposals are applied in, for everyone. Absent: each person chooses in their own assistant settings.
+	ApplyMode *ApplyMode `json:"applyMode,omitempty"`
+
 	// CloudNote One paragraph on what a cloud provider keeps (retention, logging), shown where a person agrees to a cloud connection.
 	CloudNote *string `json:"cloudNote,omitempty"`
 

@@ -49,7 +49,7 @@ func TestProposalsPhase27(t *testing.T) {
 	}
 	// neither applies without a click, whatever the person switched on
 	for _, p := range []Proposal{{Action: ActionSetGroup, RemoveGroup: true, Matched: 1}, {Action: ActionSetCategory, ClearCategory: true, Matched: 1}} {
-		if err := MayAutoApply(&p, "chat", []string{ActionSetGroup, ActionSetCategory}); err == nil {
+		if err := MayAutoApply(&p, "chat", ApplyAuto); err == nil {
 			t.Errorf("%s (remove %v, clear %v) may apply by itself", p.Action, p.RemoveGroup, p.ClearCategory)
 		}
 	}
@@ -176,7 +176,7 @@ func TestMemory(t *testing.T) {
 	if err != nil || out.Proposal == nil || out.Proposal.Action != ActionRemember || out.Proposal.MemoryLine != "Prefers answers in Polish" {
 		t.Fatalf("remember = %+v (%v) %s", out.Proposal, err, out.JSON)
 	}
-	if err := MayAutoApply(out.Proposal, "chat", AutoApplyActions); err == nil {
+	if err := MayAutoApply(out.Proposal, "chat", ApplyAuto); err == nil {
 		t.Error("a remember proposal passes the server's auto-apply check, which is for changes to data")
 	}
 	out, _ = tools.Run(re.ctx, re.user, Scope{MaxRows: 50}, ToolPropose, `{"action":"remember","memory_line":"`+strings.Repeat("x", 201)+`"}`)

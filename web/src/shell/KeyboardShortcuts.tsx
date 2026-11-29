@@ -18,6 +18,7 @@ export const KEYS: [section: string, rows: Row[]][] = [
       [['O'], 'Overview'],
       [['S'], 'Shared tab: trips and groups shared with friends'],
       [['C'], 'Settings (again: back to where you were)'],
+      [['Alt', 'A'], 'Assistant: switch between AUTO and MANUAL'],
       [['?'], 'This list of shortcuts'],
       [['Esc'], 'Close a window or menu · clear the search · clear the selection'],
     ],

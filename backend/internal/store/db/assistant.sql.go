@@ -330,7 +330,7 @@ func (q *Queries) GetAssistantChat(ctx context.Context, arg GetAssistantChatPara
 
 const getAssistantSettings = `-- name: GetAssistantSettings :one
 
-SELECT user_id, retention_days, cloud_consent, updated_at, auto_apply, digest, digest_hour, digest_weekday, digest_time_zone, digest_connection, digest_model, memory, memory_enabled, memory_auto FROM assistant_settings WHERE user_id = $1
+SELECT user_id, retention_days, cloud_consent, updated_at, digest, digest_hour, digest_weekday, digest_time_zone, digest_connection, digest_model, memory, memory_enabled, memory_auto, apply_mode FROM assistant_settings WHERE user_id = $1
 `
 
 // The assistant's settings, chats and messages (PLAN §4.8; migration 00006).
@@ -342,7 +342,6 @@ func (q *Queries) GetAssistantSettings(ctx context.Context, userID uuid.UUID) (A
 		&i.RetentionDays,
 		&i.CloudConsent,
 		&i.UpdatedAt,
-		&i.AutoApply,
 		&i.Digest,
 		&i.DigestHour,
 		&i.DigestWeekday,
@@ -352,6 +351,7 @@ func (q *Queries) GetAssistantSettings(ctx context.Context, userID uuid.UUID) (A
 		&i.Memory,
 		&i.MemoryEnabled,
 		&i.MemoryAuto,
+		&i.ApplyMode,
 	)
 	return i, err
 }
@@ -783,23 +783,23 @@ func (q *Queries) UpdateAssistantChat(ctx context.Context, arg UpdateAssistantCh
 }
 
 const upsertAssistantSettings = `-- name: UpsertAssistantSettings :one
-INSERT INTO assistant_settings (user_id, retention_days, cloud_consent, auto_apply, digest, digest_hour, digest_weekday,
+INSERT INTO assistant_settings (user_id, retention_days, cloud_consent, apply_mode, digest, digest_hour, digest_weekday,
                                 digest_time_zone, digest_connection, digest_model, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
         $8, $9, $10, $11)
 ON CONFLICT (user_id) DO UPDATE
-SET retention_days = excluded.retention_days, cloud_consent = excluded.cloud_consent, auto_apply = excluded.auto_apply,
+SET retention_days = excluded.retention_days, cloud_consent = excluded.cloud_consent, apply_mode = excluded.apply_mode,
     digest = excluded.digest, digest_hour = excluded.digest_hour, digest_weekday = excluded.digest_weekday,
     digest_time_zone = excluded.digest_time_zone, digest_connection = excluded.digest_connection,
     digest_model = excluded.digest_model, updated_at = excluded.updated_at
-RETURNING user_id, retention_days, cloud_consent, updated_at, auto_apply, digest, digest_hour, digest_weekday, digest_time_zone, digest_connection, digest_model, memory, memory_enabled, memory_auto
+RETURNING user_id, retention_days, cloud_consent, updated_at, digest, digest_hour, digest_weekday, digest_time_zone, digest_connection, digest_model, memory, memory_enabled, memory_auto, apply_mode
 `
 
 type UpsertAssistantSettingsParams struct {
 	UserID           uuid.UUID
 	RetentionDays    *int16
 	CloudConsent     []string
-	AutoApply        []string
+	ApplyMode        string
 	Digest           string
 	DigestHour       int16
 	DigestWeekday    int16
@@ -815,7 +815,7 @@ func (q *Queries) UpsertAssistantSettings(ctx context.Context, arg UpsertAssista
 		arg.UserID,
 		arg.RetentionDays,
 		arg.CloudConsent,
-		arg.AutoApply,
+		arg.ApplyMode,
 		arg.Digest,
 		arg.DigestHour,
 		arg.DigestWeekday,
@@ -830,7 +830,6 @@ func (q *Queries) UpsertAssistantSettings(ctx context.Context, arg UpsertAssista
 		&i.RetentionDays,
 		&i.CloudConsent,
 		&i.UpdatedAt,
-		&i.AutoApply,
 		&i.Digest,
 		&i.DigestHour,
 		&i.DigestWeekday,
@@ -840,6 +839,7 @@ func (q *Queries) UpsertAssistantSettings(ctx context.Context, arg UpsertAssista
 		&i.Memory,
 		&i.MemoryEnabled,
 		&i.MemoryAuto,
+		&i.ApplyMode,
 	)
 	return i, err
 }

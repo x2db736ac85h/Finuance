@@ -125,7 +125,7 @@ func seed(t *testing.T, s *store.Store, u uuid.UUID) tenantData {
 		if _, err := q.CreateInvestmentPosition(ctx, db.CreateInvestmentPositionParams{ID: platform.NewID(), UserID: u, Name: "ETF", Now: now}); err != nil {
 			return fmt.Errorf("investment position: %w", err)
 		}
-		if _, err := q.UpsertAssistantSettings(ctx, db.UpsertAssistantSettingsParams{UserID: u, CloudConsent: []string{}, AutoApply: []string{},
+		if _, err := q.UpsertAssistantSettings(ctx, db.UpsertAssistantSettingsParams{UserID: u, CloudConsent: []string{}, ApplyMode: "manual",
 			Digest: "weekly", DigestHour: 7, DigestWeekday: 1, DigestTimeZone: "Europe/Warsaw", Now: now}); err != nil {
 			return fmt.Errorf("assistant settings: %w", err)
 		}

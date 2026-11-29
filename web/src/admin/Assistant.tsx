@@ -61,11 +61,14 @@ function ModelChoiceForm({ doc }: { doc: InstanceSettings }) {
   const [conn, setConn] = useState(doc.assistant?.defaultConnection ?? '');
   // people choose how hard the model thinks unless this is off (Phase 27)
   const [freeThinking, setFreeThinking] = useState(!doc.assistant?.lockThinking);
+  // how proposals are applied: each person's choice, or one mode for everyone (Phase 28)
+  const [applyMode, setApplyMode] = useState<'' | 'auto' | 'manual'>(doc.assistant?.applyMode ?? '');
   const on = (conns.data ?? []).filter((c) => c.controls.enabled || c.name === conn);
   const unchanged =
     choice === (doc.assistant?.modelChoice ?? 'admin') &&
     conn === (doc.assistant?.defaultConnection ?? '') &&
-    freeThinking === !doc.assistant?.lockThinking;
+    freeThinking === !doc.assistant?.lockThinking &&
+    applyMode === (doc.assistant?.applyMode ?? '');
   return (
     <div className="set-card">
       <div className="lbl">Who picks the model</div>
@@ -107,6 +110,23 @@ function ModelChoiceForm({ doc }: { doc: InstanceSettings }) {
         Off: every question runs at the model’s default, which you set per model under a connection’s Models (Tune a
         model). More thinking is slower and, on a paid model, costs more.
       </p>
+      <label className="st-col">
+        How the assistant’s changes are applied
+        <Select
+          value={applyMode}
+          options={[
+            { value: '', label: 'Each person chooses AUTO or MANUAL' },
+            { value: 'manual', label: 'MANUAL for everyone: every change waits for a click' },
+            { value: 'auto', label: 'AUTO for everyone: changes are applied when the answer is complete' },
+          ]}
+          onChange={setApplyMode}
+        />
+      </label>
+      <p className="hint">
+        With a mode for everyone, people see it under the question field and can’t change it; the server refuses an
+        automatic change in MANUAL whatever a browser sends. Sharing with a shared group, a changed split and anything
+        that takes a group or a category away wait for a click in both modes.
+      </p>
       <div className="set-actions">
         <Button
           variant="primary"
@@ -121,6 +141,7 @@ function ModelChoiceForm({ doc }: { doc: InstanceSettings }) {
                   modelChoice: choice,
                   defaultConnection: conn,
                   ...(freeThinking ? {} : { lockThinking: true }),
+                  ...(applyMode ? { applyMode } : {}),
                 },
               })
               .then(
@@ -140,10 +161,11 @@ function ModelChoiceForm({ doc }: { doc: InstanceSettings }) {
   );
 }
 
-/** The assistant's settings without the thinking lock (it is put back when it is on). */
+/** The assistant's settings without the thinking lock and the mode for everyone (each is put back when it is set). */
 function withoutLock(a: InstanceSettings['assistant']): NonNullable<InstanceSettings['assistant']> {
   const rest = { ...a };
   delete rest.lockThinking;
+  delete rest.applyMode;
   return rest;
 }
 

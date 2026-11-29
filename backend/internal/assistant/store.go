@@ -30,9 +30,10 @@ const MaxRetentionDays = 7
 type Settings struct {
 	RetentionDays *int     // nil: keep chats until deleted
 	CloudConsent  []string // cloud connections the user agreed to send data to
-	// AutoApply lists the proposal actions the panel applies by itself (ADR 0030); nil when saving
-	// keeps the stored list.
-	AutoApply []string
+	// ApplyMode is the person's own choice between ApplyManual and ApplyAuto (ADR 0030, Phase 28);
+	// "" when saving keeps the stored one. An administrator can fix the mode for everyone
+	// (EffectiveApplyMode); this field is what applies when they don't.
+	ApplyMode string
 	// Digest is the digest schedule (ADR 0033); nil when saving keeps the stored one.
 	Digest *DigestSettings
 	// Memory is the person's note for the assistant (ADR 0046); nil when saving keeps the stored one.
@@ -54,11 +55,31 @@ type Memory struct {
 // MaxMemoryChars bounds the note: about 1,000 tokens, which is what it costs every question.
 const MaxMemoryChars = 4000
 
-// AutoApplyActions are the proposal actions a user can let the panel apply by itself. Sharing with a
+// The two modes of applying proposals (Phase 28).
+const (
+	ApplyManual = "manual" // every proposal waits for a click
+	ApplyAuto   = "auto"   // the kinds of AutoApplyActions are applied when the answer is complete
+)
+
+// AutoApplyActions are the proposal actions AUTO mode applies without a click. Sharing with a
 // shared group and changing a shared split are not among them: other people read the result, so
-// they always wait for a click (AI-1; migration 00025 keeps the table to this list).
+// they always wait for a click (AI-1). A line to remember is not one either: it is no change to
+// data and has its own switch (Memory.Auto).
 var AutoApplyActions = []string{ActionSetCategory, ActionSetGroup, ActionCreateRule, ActionSetBudget, ActionAddExpense,
-	ActionCreateGoal, ActionUpdateGoal}
+	ActionCreateGoal, ActionUpdateGoal, ActionAttachReceipt}
+
+// EffectiveApplyMode is the mode that applies to a person and whether the administrator fixed it:
+// the instance's mode when it has one (ApplyAuto or ApplyManual for everyone), otherwise the
+// person's own, and ApplyManual when neither says anything.
+func EffectiveApplyMode(instance, own string) (mode string, locked bool) {
+	switch {
+	case instance == ApplyAuto || instance == ApplyManual:
+		return instance, true
+	case own == ApplyAuto:
+		return ApplyAuto, false
+	}
+	return ApplyManual, false
+}
 
 // Consented reports whether the user agreed to send data to a cloud connection.
 func (s Settings) Consented(conn string) bool { return slices.Contains(s.CloudConsent, conn) }
@@ -222,17 +243,14 @@ func settings(ctx context.Context, q *db.Queries, userID uuid.UUID) (Settings, e
 	row, err := q.GetAssistantSettings(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		d, dg := DefaultRetentionDays, DefaultDigest()
-		return Settings{RetentionDays: &d, CloudConsent: []string{}, AutoApply: []string{}, Digest: &dg, Memory: &Memory{Enabled: true}}, nil
+		return Settings{RetentionDays: &d, CloudConsent: []string{}, ApplyMode: ApplyManual, Digest: &dg, Memory: &Memory{Enabled: true}}, nil
 	}
 	if err != nil {
 		return Settings{}, err
 	}
-	s := Settings{CloudConsent: row.CloudConsent, AutoApply: row.AutoApply, Digest: &DigestSettings{Schedule: row.Digest,
+	s := Settings{CloudConsent: row.CloudConsent, ApplyMode: row.ApplyMode, Digest: &DigestSettings{Schedule: row.Digest,
 		Hour: int(row.DigestHour), Weekday: int(row.DigestWeekday), TimeZone: row.DigestTimeZone, Connection: row.DigestConnection,
 		Model: row.DigestModel}, Memory: &Memory{Enabled: row.MemoryEnabled, Auto: row.MemoryAuto, Text: row.Memory}}
-	if s.AutoApply == nil {
-		s.AutoApply = []string{}
-	}
 	if row.RetentionDays != nil {
 		d := int(*row.RetentionDays)
 		s.RetentionDays = &d
@@ -258,11 +276,8 @@ func (c *Chats) SaveSettings(ctx context.Context, userID uuid.UUID, s Settings) 
 	if len(s.CloudConsent) > 32 {
 		ve.Add("cloudConsent", "too many connections")
 	}
-	for _, a := range s.AutoApply {
-		if !slices.Contains(AutoApplyActions, a) {
-			ve.Add("autoApply", fmt.Sprintf("%q is not a proposal action", a))
-			break
-		}
+	if s.ApplyMode != "" && s.ApplyMode != ApplyManual && s.ApplyMode != ApplyAuto {
+		ve.Add("applyMode", "must be manual or auto")
 	}
 	if s.Digest != nil {
 		s.Digest.validate(ve)
@@ -282,28 +297,20 @@ func (c *Chats) SaveSettings(ctx context.Context, userID uuid.UUID, s Settings) 
 	}
 	var out Settings
 	err := c.st.WithUser(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
-		auto := s.AutoApply
-		if auto == nil { // not sent: keep what is stored
-			cur, err := settings(ctx, q, userID)
-			if err != nil {
-				return err
-			}
-			auto = cur.AutoApply
-		}
-		auto = slices.Compact(slices.Sorted(slices.Values(auto)))
-		if auto == nil {
-			auto = []string{}
-		}
 		cur, err := settings(ctx, q, userID)
 		if err != nil {
 			return err
+		}
+		mode := s.ApplyMode
+		if mode == "" { // not sent: keep what is stored
+			mode = cur.ApplyMode
 		}
 		dg := *cur.Digest
 		if s.Digest != nil {
 			dg = *s.Digest
 		}
 		if _, err := q.UpsertAssistantSettings(ctx, db.UpsertAssistantSettingsParams{UserID: userID, RetentionDays: days,
-			CloudConsent: consent, AutoApply: auto, Digest: dg.Schedule, DigestHour: int16(dg.Hour), DigestWeekday: int16(dg.Weekday), //nolint:gosec // validated
+			CloudConsent: consent, ApplyMode: mode, Digest: dg.Schedule, DigestHour: int16(dg.Hour), DigestWeekday: int16(dg.Weekday), //nolint:gosec // validated
 			DigestTimeZone: dg.TimeZone, DigestConnection: dg.Connection, DigestModel: dg.Model, Now: c.clock.Now()}); err != nil {
 			return err
 		}
@@ -465,14 +472,18 @@ func (c *Chats) FindProposal(ctx context.Context, userID, chatID uuid.UUID, key 
 // panel itself; a larger one waits for a click (the panel has the same number).
 const AutoApplyMaxRows = 50
 
-// MayAutoApply decides on the server whether a proposal may be applied without a click: its kind
-// must be one the user switched on, it must stay within AutoApplyMaxRows, and it must not come
-// from a digest, which nobody asked for in that moment. Until Phase 23 only the panel checked
-// (AI-1); a request can claim "automatic" for anything, so the server decides.
-func MayAutoApply(p *Proposal, chatKind string, allowed []string) error {
+// MayAutoApply decides on the server whether a proposal may be applied without a click: the mode
+// in effect for the person must be ApplyAuto (theirs, or the administrator's for everyone:
+// EffectiveApplyMode), its kind must be one of AutoApplyActions, it must stay within
+// AutoApplyMaxRows, and it must not come from a digest, which nobody asked for in that moment.
+// Until Phase 23 only the panel checked (AI-1); a request can claim "automatic" for anything, so
+// the server decides.
+func MayAutoApply(p *Proposal, chatKind, mode string) error {
 	switch {
-	case !slices.Contains(AutoApplyActions, p.Action) || !slices.Contains(allowed, p.Action):
-		return fmt.Errorf("%s is not a kind of change you let the assistant apply by itself: %w", p.Action, platform.ErrForbidden)
+	case mode != ApplyAuto:
+		return fmt.Errorf("the assistant is in MANUAL mode, so every change waits for your click: %w", platform.ErrForbidden)
+	case !slices.Contains(AutoApplyActions, p.Action):
+		return fmt.Errorf("%s is a kind of change that always waits for your click: %w", p.Action, platform.ErrForbidden)
 	case p.Matched > AutoApplyMaxRows || len(p.IDs) > AutoApplyMaxRows:
 		return fmt.Errorf("this change touches more than %d transactions, so it waits for your click: %w", AutoApplyMaxRows, platform.ErrForbidden)
 	case chatKind == KindDigest:

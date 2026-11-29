@@ -31,7 +31,8 @@ func (a *api) aiOrigin(ctx context.Context, chat *gen.AssistantChatHeader, propo
 		if err != nil {
 			return ctx, err
 		}
-		if err := assistant.MayAutoApply(p, kind, set.AutoApply); err != nil {
+		mode, _ := assistant.EffectiveApplyMode(a.ai.Runner.Choice(ctx).ApplyMode, set.ApplyMode)
+		if err := assistant.MayAutoApply(p, kind, mode); err != nil {
 			return ctx, err
 		}
 	}

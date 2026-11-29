@@ -150,6 +150,19 @@ type Choice struct {
 	// LockThinking: people can't choose how hard the model thinks; a question's level is ignored
 	// and the model's default applies (Phase 27).
 	LockThinking bool
+	// ApplyMode is the administrator's mode for everyone, ApplyAuto or ApplyManual; "" lets each
+	// person choose (Phase 28, EffectiveApplyMode).
+	ApplyMode string
+}
+
+// ChoiceOf reads the instance's assistant settings into a Choice. The app and the tests' server
+// both use it, so a setting added here reaches every place that asks the runner what applies.
+func ChoiceOf(a *instance.Assistant) Choice {
+	c := Choice{People: a.PeopleChoose(), Connection: a.Connection()}
+	if a != nil {
+		c.CloudNote, c.LockThinking, c.ApplyMode = a.CloudNote, a.LockThinking, a.ApplyMode
+	}
+	return c
 }
 
 // Runner runs questions: one at a time per user, at most MaxConcurrent per process.

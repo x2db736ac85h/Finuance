@@ -7054,6 +7054,25 @@ components:
           description: >-
             The administrator keeps the thinking level: a question's `settings.think` is ignored and the
             model's default applies. Absent when people may choose.
+        applyMode:
+          description: >-
+            The mode in effect for this person, which is their own unless the administrator fixed one.
+          allOf:
+            - $ref: "#/components/schemas/ApplyMode"
+        applyModeLocked:
+          type: boolean
+          description: The administrator fixed the mode for everyone; the person's own choice doesn't apply. Absent otherwise.
+    ApplyMode:
+      type: string
+      enum: [manual, auto]
+      description: >-
+        How the assistant's proposals are applied. `manual`: every proposal waits for a click. `auto`:
+        categories, groups, rules, budgets, goals, added transactions and receipt notes are applied when
+        the answer to the person's own question is complete. In both modes a proposal waits for a click
+        when it shares with a shared group or changes a shared split, takes rows out of a group or a
+        category off, touches more than 50 transactions, or comes from a digest. The server decides:
+        a request that claims "applied automatically" is refused where the mode or the proposal doesn't
+        allow it.
     AssistantConnection:
       type: object
       additionalProperties: false
@@ -7151,16 +7170,13 @@ components:
             type: string
             maxLength: 40
           description: Names of the cloud connections the user agreed to send their data to.
-        autoApply:
-          type: array
-          maxItems: 16
+        applyMode:
           description: >-
-            Proposal actions the panel applies by itself (ADR 0030); never a digest's proposals or one
-            touching more than 50 transactions. Sharing with a shared group and changing a shared split
-            always wait for a click. Left out of a PUT, the stored list stays.
-          items:
-            type: string
-            enum: [set_category, set_group, create_rule, set_budget, add_expense, create_goal, update_goal]
+            The person's own choice of how the assistant's proposals are applied (ADR 0030): `manual`
+            (the default), or `auto`. Left out of a PUT, the stored one stays. An administrator can fix
+            the mode for everyone; the status then says which applies (`applyMode`, `applyModeLocked`).
+          allOf:
+            - $ref: "#/components/schemas/ApplyMode"
         digest:
           $ref: "#/components/schemas/AssistantDigest"
         memory:
@@ -8516,6 +8532,12 @@ components:
           description: >-
             People can't choose how hard the model thinks: every question runs at the model's default (its
             tuning's level, or auto). Absent or false: people choose.
+        applyMode:
+          description: >-
+            The mode proposals are applied in, for everyone. Absent: each person chooses in their own
+            assistant settings.
+          allOf:
+            - $ref: "#/components/schemas/ApplyMode"
     AdviceInput:
       type: object
       additionalProperties: false
