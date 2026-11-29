@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -121,14 +122,7 @@ func (l *Ledger) AddManual(ctx context.Context, userID uuid.UUID, in ManualInput
 		if err := lockAccount(ctx, q, userID, a.ID); err != nil {
 			return err
 		}
-		exp, _ := money.Exponent(a.Currency)
-		fp := make([]byte, 32)
-		_, _ = rand.Read(fp) // crypto/rand.Read never fails on supported platforms
-		now := l.clock.Now()
-		if err := q.InsertManualTransaction(ctx, db.InsertManualTransactionParams{ID: id, UserID: userID, AccountID: a.ID,
-			Fingerprint: fp, BookedOn: f.bookedOn, AmountMinor: f.amountMinor, Currency: a.Currency,
-			Payee: f.payee, PayeeN: nameKey(f.payee), PayeeGroup: ingest.PayeeName(f.payee),
-			Description: f.description, DescriptionN: nameKey(f.description), SearchText: f.searchText(exp), Now: now}); err != nil {
+		if err := l.insertManual(ctx, q, userID, id, &a, f); err != nil {
 			return err
 		}
 		patch := AnnotationPatch{SetGroup: in.GroupID != nil, GroupID: in.GroupID,
@@ -140,9 +134,68 @@ func (l *Ledger) AddManual(ctx context.Context, userID uuid.UUID, in ManualInput
 			}
 		}
 		return RecordAIChange(ctx, q, l.clock, userID, []AIItem{{Entity: AIEntityTransaction, ID: id,
-			After: ManualState{Created: true, BookedOn: f.bookedOn.String(), AmountMinor: f.amountMinor, Payee: f.payee}}})
+			After: ManualState{Created: true, BookedOn: f.bookedOn.String(), AmountMinor: f.amountMinor, Payee: f.payee,
+				AccountID: &a.ID, Description: f.description, CategoryID: category, GroupID: in.GroupID, Note: note}}})
 	})
 	return id, dbErr("add manual transaction", err)
+}
+
+// insertManual writes a typed row with a new fingerprint into an account that is locked already.
+func (l *Ledger) insertManual(ctx context.Context, q *db.Queries, userID, id uuid.UUID, a *db.Account, f manualFields) error {
+	exp, _ := money.Exponent(a.Currency)
+	fp := make([]byte, 32)
+	_, _ = rand.Read(fp) // crypto/rand.Read never fails on supported platforms
+	return q.InsertManualTransaction(ctx, db.InsertManualTransactionParams{ID: id, UserID: userID, AccountID: a.ID,
+		Fingerprint: fp, BookedOn: f.bookedOn, AmountMinor: f.amountMinor, Currency: a.Currency,
+		Payee: f.payee, PayeeN: nameKey(f.payee), PayeeGroup: ingest.PayeeName(f.payee),
+		Description: f.description, DescriptionN: nameKey(f.description), SearchText: f.searchText(exp), Now: l.clock.Now()})
+}
+
+// RestoreManualTx adds again, under its old id, a typed row an AI change had added and its undo
+// deleted (Reapply): the same account, date, amount, payee and description, and its category,
+// group and note where those still exist. It records no AI change itself. ErrState when the record
+// is from before the fields were kept; platform.ErrChangedSince when the account is gone.
+func (l *Ledger) RestoreManualTx(ctx context.Context, q *db.Queries, userID, id uuid.UUID, st ManualState) error {
+	if st.AccountID == nil {
+		return fmt.Errorf("this added transaction was recorded before it could be added again: %w", ErrState)
+	}
+	day, err := platform.ParseDate(st.BookedOn)
+	if err != nil {
+		return fmt.Errorf("ai change item: %w", err)
+	}
+	f, err := manualFields{day, st.AmountMinor, st.Payee, st.Description}.clean()
+	if err != nil {
+		return err
+	}
+	a, err := q.GetAccount(ctx, db.GetAccountParams{UserID: userID, ID: *st.AccountID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("the account it was added to is gone: %w", platform.ErrChangedSince)
+	} else if err != nil {
+		return err
+	}
+	if err := lockAccount(ctx, q, userID, a.ID); err != nil {
+		return err
+	}
+	if err := l.insertManual(ctx, q, userID, id, &a, f); err != nil {
+		return err
+	}
+	patch := AnnotationPatch{SetNote: st.Note != "", Note: st.Note}
+	if st.CategoryID != nil {
+		if _, err := q.GetCategory(ctx, db.GetCategoryParams{UserID: userID, ID: *st.CategoryID}); err == nil {
+			patch.SetCategory, patch.CategoryID = true, st.CategoryID
+		}
+	}
+	if st.GroupID != nil {
+		if _, err := q.GetGroup(ctx, db.GetGroupParams{UserID: userID, ID: *st.GroupID}); err == nil {
+			patch.SetGroup, patch.GroupID = true, st.GroupID
+		}
+	}
+	if patch.SetGroup || patch.SetCategory || patch.SetNote {
+		if _, err := l.annotateTx(withoutAIOrigin(ctx), q, userID, []uuid.UUID{id}, patch); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // EditManual changes the typed fields of a manual transaction. An imported one is ErrInvalid: its
@@ -198,6 +251,13 @@ type ManualState struct {
 	BookedOn    string `json:"bookedOn"`
 	AmountMinor int64  `json:"amountMinor"`
 	Payee       string `json:"payee"`
+	// What it takes to add the row again after an undo (Reapply, Phase 28). Records from before
+	// carry none of it, and such a row can't be made again from its record.
+	AccountID   *uuid.UUID `json:"accountId,omitempty"`
+	Description string     `json:"description,omitempty"`
+	CategoryID  *uuid.UUID `json:"categoryId,omitempty"`
+	GroupID     *uuid.UUID `json:"groupId,omitempty"`
+	Note        string     `json:"note,omitempty"`
 }
 
 // DeleteManual deletes a manual transaction (and its annotation) and returns its account. An

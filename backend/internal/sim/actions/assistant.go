@@ -230,7 +230,8 @@ func assistantRevert(ctx context.Context, a *sim.Actor) error {
 	if err := sim.Expect("assistant's changes", r.HTTPResponse, http.StatusOK); err != nil {
 		return err
 	}
-	for _, c := range r.JSON200.Changes {
+	for i := range r.JSON200.Changes {
+		c := &r.JSON200.Changes[i]
 		if c.RevertedAt != nil {
 			continue
 		}

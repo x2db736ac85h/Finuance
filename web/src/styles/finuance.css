@@ -232,6 +232,82 @@ button.mini-drop {
 .set-card > .set-err:empty {
   display: none;
 }
+/* Activity: the assistant's changes, one block per question (Phase 28) */
+.ai-blocks,
+.ai-block-list,
+.mass-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ai-block {
+  border-top: 1px solid var(--line);
+  padding: 0.375rem 0;
+}
+.ai-block-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+  font-size: 0.7812rem;
+}
+.ai-block-h .spacer {
+  flex: 1;
+}
+.ai-block-t {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.125rem 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ai-block-t span:last-child {
+  color: var(--text-2);
+}
+.ai-block-t .ico {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+}
+/* the chat a block came from is gone; the block is not */
+.ai-block-gone {
+  color: var(--muted);
+}
+.ai-block-list {
+  margin: 0.25rem 0 0.25rem 1.25rem;
+}
+.ai-block-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+  border-top: 1px solid var(--line);
+}
+/* Mass undo: the changes of the period, a few lines high, to tick or untick */
+.mass-list {
+  max-height: 11rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.5rem;
+}
+.mass-list .chk {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.125rem 0;
+  font-size: 0.75rem;
+}
+.mass-list .chk .hint {
+  margin-left: auto;
+  white-space: nowrap;
+}
 /* "Show more" under a list that shows its first rows only */
 .set-more {
   justify-content: center;

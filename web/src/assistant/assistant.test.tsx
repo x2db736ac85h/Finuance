@@ -1089,6 +1089,113 @@ describe('ChatPanel', () => {
     expect(within(p).getByRole('button', { name: 'MANUAL' }).getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('gives an answer with several proposals one bar: approve all, undo all, review one by one (Phase 28)', async () => {
+    const proposal = (n: number): Schemas['ActionProposal'] => ({
+      key: `00000000000000f${String(n)}`,
+      action: 'set_category',
+      matched: n,
+      ids: Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(n * 100 + i).padStart(12, '0')}`),
+      categoryName: `Cat ${String(n)}`,
+      categoryId: `00000000-0000-4000-8000-0000000000c${String(n)}`,
+      sample: [],
+    });
+    st.answer = streamed([
+      ...[1, 2, 3].map(
+        (n) =>
+          [
+            'step',
+            { index: n - 1, tool: 'propose_action', args: {}, summary: 's', result: '{}', proposal: proposal(n) },
+          ] as [string, unknown],
+      ),
+      ['content', { delta: 'Three proposals.' }],
+      ['done', { messageSeq: 4, meta }],
+    ]);
+    const bulk: string[] = [];
+    server.use(
+      http.post(`${API}/transactions/bulk`, ({ request }) => {
+        const key = request.headers.get('X-Assistant-Proposal') ?? '';
+        // the second one can't be applied: the rest wait, and the bar says so
+        if (key.endsWith('f2') && bulk.filter((k) => k.endsWith('f2')).length === 0) {
+          bulk.push(key);
+          return problem(409, 'account_busy', 'The account is busy. Try again in a moment.');
+        }
+        bulk.push(key);
+        db.aiChanges.push({
+          id: `00000000-0000-4000-8000-0000000000e${key.slice(-1)}`,
+          chatId: CHAT,
+          proposalKey: key,
+          action: 'set_category',
+          auto: false,
+          appliedAt: `2026-11-06T11:0${key.slice(-1)}:00Z`,
+          items: 1,
+        });
+        return HttpResponse.json({ updated: 1 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/transactions/all');
+    const p = await panel();
+    await user.type(await within(p).findByRole('textbox', { name: 'Question' }), 'Categorise everything{Enter}');
+    const bar = await within(p).findByRole('group', { name: 'All proposed changes' });
+    await within(bar).findByText('3 proposed changes: 3 waiting, 0 in effect');
+    // nothing was applied by itself: the mode is MANUAL
+    expect(bulk).toEqual([]);
+    // review one by one: the first card that waits gets the focus on its Apply
+    await user.click(within(bar).getByRole('button', { name: 'Review one by one' }));
+    const cards = within(p).getAllByRole('group', { name: 'Proposed change' });
+    expect(document.activeElement).toBe(within(cards[0] as HTMLElement).getByRole('button', { name: 'Apply' }));
+
+    // approve all: in order; it stops where one fails and the rest wait
+    await user.click(within(bar).getByRole('button', { name: 'Approve all (3)' }));
+    await within(bar).findByText('3 proposed changes: 2 waiting, 1 in effect');
+    expect(bulk.map((k) => k.slice(-2))).toEqual(['f1', 'f2']);
+    expect(await screen.findByText(/^Applied 1 of 3; then: The account is busy/)).toBeTruthy();
+    // again: the two that are left
+    await user.click(within(bar).getByRole('button', { name: 'Approve all (2)' }));
+    await within(bar).findByText('3 proposed changes: 0 waiting, 3 in effect');
+    expect(bulk.map((k) => k.slice(-2))).toEqual(['f1', 'f2', 'f2', 'f3']);
+    expect(within(bar).getByRole<HTMLButtonElement>('button', { name: 'Approve all' }).disabled).toBe(true);
+    // each card says so too, found by its chat however many changes there are
+    for (const card of cards) expect(await within(card).findByText('✓ Applied')).toBeTruthy();
+
+    // undo all: every change of this answer, and the bar counts them back
+    await user.click(within(bar).getByRole('button', { name: 'Undo all (3)' }));
+    await within(bar).findByText('3 proposed changes: 3 waiting, 0 in effect');
+    expect(db.aiChanges.every((c) => c.revertedAt)).toBe(true);
+    expect(within(bar).getByRole<HTMLButtonElement>('button', { name: 'Undo all' }).disabled).toBe(true);
+  });
+
+  it('shows no bar over a single proposal', async () => {
+    st.answer = streamed([
+      [
+        'step',
+        {
+          index: 0,
+          tool: 'propose_action',
+          args: {},
+          summary: 's',
+          result: '{}',
+          proposal: {
+            key: '00000000000000f9',
+            action: 'set_category',
+            matched: 1,
+            ids: ['00000000-0000-4000-8000-000000000001'],
+            categoryName: 'X',
+            categoryId: '00000000-0000-4000-8000-0000000000c2',
+            sample: [],
+          },
+        },
+      ],
+      ['done', { messageSeq: 4, meta }],
+    ]);
+    const user = userEvent.setup();
+    renderApp('/transactions/all');
+    const p = await panel();
+    await user.type(await within(p).findByRole('textbox', { name: 'Question' }), 'Categorise{Enter}');
+    await within(p).findByRole('group', { name: 'Proposed change' });
+    expect(within(p).queryByRole('group', { name: 'All proposed changes' })).toBeNull();
+  });
+
   it('applies nothing by itself in MANUAL mode', async () => {
     st.answer = streamed([
       [

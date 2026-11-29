@@ -2819,6 +2819,11 @@ paths:
       summary: The changes the assistant made, newest first
       tags: [assistant]
       parameters:
+        - name: chatId
+          in: query
+          required: false
+          description: Only the changes of this chat (a proposal's card looks its own change up with it).
+          schema: { type: string, format: uuid }
         - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 80 } }
         - { name: limit, in: query, required: false, schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 50 } }
       responses:
@@ -2828,6 +2833,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AIChangesPage"
+        default:
+          $ref: "#/components/responses/Problem"
+  /ai-changes/blocks:
+    get:
+      operationId: listAIChangeBlocks
+      summary: The assistant's changes, one block per question
+      description: >-
+        The applied proposals of one answer form a block, the block that changed last first. A block
+        stays when its chat is deleted or expires (`chatExists` is then false): the record of what
+        changed is kept until the account goes, with Undo and Reapply. Changes recorded before 0.9
+        form one block per chat.
+      tags: [assistant]
+      parameters:
+        - { name: offset, in: query, required: false, schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, format: int32, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        "200":
+          description: One page of blocks.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [blocks]
+                properties:
+                  blocks:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AIChangeBlock"
+                  next:
+                    type: integer
+                    format: int32
+                    description: The offset of the next page; absent at the end.
         default:
           $ref: "#/components/responses/Problem"
   /ai-changes/{id}/revert:
@@ -2849,6 +2887,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AIChangeRevert"
+        default:
+          $ref: "#/components/responses/Problem"
+  /ai-changes/{id}/reapply:
+    post:
+      operationId: reapplyAIChange
+      summary: Put back a change that was undone
+      description: >-
+        The mirror of the revert, for a change undone by mistake: writes back what the change had set
+        and makes again what it had created (a category, a group, a rule, a goal, an added
+        transaction), from the change's own record, so it works after the chat is gone. It is the
+        person's request; the assistant can't call it. `409 changed_since` when anything the change
+        touched is not as the undo left it (nothing is written then). `409 conflict` when the change
+        is in effect, when its proposal was applied again from the chat meanwhile, for a change in a
+        shared group (done again in the group), and for an added transaction or a goal recorded
+        before 0.9, whose records don't hold enough to make them again.
+      tags: [assistant]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: In effect again.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [change, rows]
+                properties:
+                  change:
+                    $ref: "#/components/schemas/AIChange"
+                  rows: { type: integer, description: Transactions changed or added again. }
         default:
           $ref: "#/components/responses/Problem"
   /admin/users:
@@ -4023,6 +4092,7 @@ components:
             - duplicates.reset
             - assistant.action_applied
             - assistant.change_reverted
+            - assistant.change_reapplied
             - admin.user_created
             - admin.role_changed
             - admin.user_disabled
@@ -8926,6 +8996,42 @@ components:
         appliedAt: { type: string, format: date-time }
         revertedAt: { type: string, format: date-time }
         items: { type: integer, description: How many transactions, groups, categories and rules it touched. }
+        messageId:
+          type: integer
+          format: int64
+          description: The answer that proposed it; absent for changes recorded before 0.9.
+        summary:
+          type: string
+          description: >-
+            What the change was, in a line ("Category Rachunki · 14 transactions"), written when it was
+            applied; empty for changes recorded before 0.9.
+        reappliedAt:
+          type: string
+          format: date-time
+          description: When an undone change was put back from Settings → Activity.
+    AIChangeBlock:
+      type: object
+      additionalProperties: false
+      description: The applied proposals of one answer (or, for older changes, of one chat).
+      required: [chatId, at, chatExists, changes]
+      properties:
+        chatId: { type: string, format: uuid }
+        messageId: { type: integer, format: int64 }
+        at:
+          type: string
+          format: date-time
+          description: When the question was answered.
+        chatExists:
+          type: boolean
+          description: False once the chat was deleted or expired.
+        chatTitle:
+          type: string
+          description: The chat's title, while it exists.
+        changes:
+          type: array
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/AIChange"
     AIChangesPage:
       type: object
       additionalProperties: false

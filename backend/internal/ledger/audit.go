@@ -46,6 +46,8 @@ const (
 	AuditAssistantApplied      = "assistant.action_applied"
 	// AuditAssistantReverted: an AI change was undone (ADR 0030); the change is the entity.
 	AuditAssistantReverted = "assistant.change_reverted"
+	// AuditAssistantReapplied: an undone AI change was put back from Activity (Phase 28).
+	AuditAssistantReapplied = "assistant.change_reapplied"
 	// Administrators' actions (ADR 0025): in the administrator's log with the account's e-mail,
 	// and in the affected account's log with {"by": "administrator"}.
 	AuditAdminUserCreated         = "admin.user_created"
@@ -90,7 +92,7 @@ const (
 var AuditActions = []string{AuditLogin, AuditLoginFailed, AuditLogout, AuditPasswordChanged, AuditSessionRevoked, AuditSessionsRevoked, AuditTokenCreated, AuditTokenRevoked,
 	AuditSecondFactorEnabled, AuditSecondFactorDisabled, AuditSecondStepFailed, AuditRecoveryCodeUsed, AuditRecoveryCodesReplaced,
 	AuditImportCommitted, AuditImportDeleted, AuditAccountDeleted, AuditExportCSV, AuditExportData,
-	AuditRulesApplied, AuditLegacyImport, AuditDuplicateDecided, AuditDuplicateReset, AuditAssistantApplied, AuditAssistantReverted,
+	AuditRulesApplied, AuditLegacyImport, AuditDuplicateDecided, AuditDuplicateReset, AuditAssistantApplied, AuditAssistantReverted, AuditAssistantReapplied,
 	AuditAdminUserCreated, AuditAdminRoleChanged, AuditAdminUserDisabled, AuditAdminUserEnabled, AuditAdminPasswordReset,
 	AuditAdminSessionsRevoked, AuditAdminLimitsChanged, AuditAdminUserDeleted, AuditAdminSettingsChanged,
 	AuditAdminThemeApproved, AuditAdminThemeRetired, AuditAdminAdviceChanged, AuditAdminAdviceDeleted,

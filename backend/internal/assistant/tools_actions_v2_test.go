@@ -200,7 +200,7 @@ func TestProposalsV2(t *testing.T) {
 		t.Fatal(err)
 	}
 	ac := aichanges.New(e.st, e.l, platform.SystemClock{})
-	page, err := ac.List(e.ctx, u, "", 0)
+	page, err := ac.List(e.ctx, u, nil, "", 0)
 	if err != nil || len(page.Changes) != 1 || page.Changes[0].Action != ActionSplitExpense {
 		t.Fatalf("changes = %+v, %v", page.Changes, err)
 	}

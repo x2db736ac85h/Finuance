@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -373,4 +374,92 @@ func TestApplyModeHTTP(t *testing.T) {
 	s := boss.do("GET", "/admin/settings", nil)
 	expect(t, boss.do("PUT", "/admin/settings", map[string]any{"version": s.body["version"], "defaults": map[string]any{},
 		"features": map[string]any{}, "limits": map[string]any{}, "assistant": map[string]any{"applyMode": "always"}}), 422, "validation_failed")
+}
+
+// TestAIChangeBlocksHTTP: the changes of one answer are a block (Phase 28) that names its chat while
+// the chat exists and stays when it is deleted; a change is undone and put back through the API,
+// each recorded in the activity log; a proposal's card finds its change by its chat; nobody else
+// sees or touches any of it.
+func TestAIChangeBlocksHTTP(t *testing.T) {
+	e, _ := mockEnv(t, nil)
+	b, _ := demoBrowser(t, e)
+	other := signedIn(t, e, "other-"+testEmail(t))
+	chat := b.do("POST", "/assistant/chats", nil).body["id"].(string)
+	ask := b.do("POST", "/assistant/chats/"+chat+"/messages", map[string]any{"text": `put "OPERATOR INTERNETU" in Rachunki`,
+		"settings": map[string]any{"mode": "auto", "think": "auto"}})
+	evs := parseSSE(t, ask.raw)
+	p := obj(t, evs[slicesIndexEv(evs, "step")].data, "proposal")
+	b.header["X-Assistant-Chat"], b.header["X-Assistant-Proposal"] = chat, p["key"].(string)
+	expect(t, b.do("POST", "/transactions/bulk", map[string]any{"ids": p["ids"], "category": map[string]any{"id": p["categoryId"]}}), 200, "")
+	delete(b.header, "X-Assistant-Chat")
+	delete(b.header, "X-Assistant-Proposal")
+
+	// the card's lookup: this chat's changes, with what the change was in a line
+	mine := b.do("GET", "/ai-changes?chatId="+chat, nil)
+	expect(t, mine, 200, "")
+	list := mine.body["changes"].([]any)
+	if len(list) != 1 {
+		t.Fatalf("this chat's changes = %s", mine.raw)
+	}
+	change := list[0].(map[string]any)
+	id := change["id"].(string)
+	if change["summary"] == nil || !strings.HasPrefix(change["summary"].(string), "Category Rachunki · ") || change["messageId"] == nil {
+		t.Errorf("the change = %v", change)
+	}
+	if elsewhere := b.do("GET", "/ai-changes?chatId="+other.do("POST", "/assistant/chats", nil).body["id"].(string), nil); len(elsewhere.body["changes"].([]any)) != 0 {
+		t.Errorf("another chat's changes = %s", elsewhere.raw)
+	}
+
+	block := func() map[string]any {
+		t.Helper()
+		r := b.do("GET", "/ai-changes/blocks", nil)
+		expect(t, r, 200, "")
+		blocks := r.body["blocks"].([]any)
+		if len(blocks) != 1 || r.body["next"] != nil {
+			t.Fatalf("blocks = %s", r.raw)
+		}
+		return blocks[0].(map[string]any)
+	}
+	if bl := block(); bl["chatId"] != chat || bl["chatExists"] != true || bl["chatTitle"] == nil || len(bl["changes"].([]any)) != 1 ||
+		bl["messageId"] == nil {
+		t.Errorf("the block while its chat exists = %v", bl)
+	}
+	// the chat goes; the block stays, without a title
+	expect(t, b.do("DELETE", "/assistant/chats/"+chat, nil), 204, "")
+	if bl := block(); bl["chatExists"] != false || bl["chatTitle"] != nil || len(bl["changes"].([]any)) != 1 {
+		t.Errorf("the block after its chat was deleted = %v", bl)
+	}
+
+	// undone, then put back, from the record alone
+	expect(t, b.do("POST", "/ai-changes/"+id+"/reapply", nil), 409, "conflict") // in effect: nothing to reapply
+	expect(t, b.do("POST", "/ai-changes/"+id+"/revert", nil), 200, "")
+	re := b.do("POST", "/ai-changes/"+id+"/reapply", nil)
+	expect(t, re, 200, "")
+	if c := obj(t, re.body, "change"); c["revertedAt"] != nil || c["reappliedAt"] == nil || num(re.body["rows"]) != len(p["ids"].([]any)) {
+		t.Errorf("reapplied = %s", re.raw)
+	}
+	expect(t, b.do("POST", "/ai-changes/"+id+"/reapply", nil), 409, "conflict")
+	if c := block()["changes"].([]any)[0].(map[string]any); c["revertedAt"] != nil || c["reappliedAt"] == nil {
+		t.Errorf("the block's change after the reapply = %v", c)
+	}
+	// both are in the person's activity log
+	got := actions(t, b)
+	if !slices.Contains(got, "assistant.change_reverted") || !slices.Contains(got, "assistant.change_reapplied") {
+		t.Errorf("activity = %v", got)
+	}
+	// nobody else's: not listed, not reappliable, not found
+	if r := other.do("GET", "/ai-changes/blocks", nil); len(r.body["blocks"].([]any)) != 0 {
+		t.Errorf("another person's blocks = %s", r.raw)
+	}
+	expect(t, other.do("POST", "/ai-changes/"+id+"/reapply", nil), 404, "not_found")
+	expect(t, e.browser().do("GET", "/ai-changes/blocks", nil), 401, "unauthenticated")
+	for _, q := range []string{"limit=0", "limit=51", "offset=-1", "chatId=nope"} {
+		path := "/ai-changes/blocks?" + q
+		if strings.HasPrefix(q, "chatId") {
+			path = "/ai-changes?" + q
+		}
+		if r := b.do("GET", path, nil); r.code != 422 {
+			t.Errorf("%s = %d, want 422", path, r.code)
+		}
+	}
 }

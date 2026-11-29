@@ -85,12 +85,41 @@ type State struct {
 	Deadline       platform.Date `json:"deadline"`
 	Status         string        `json:"status"`
 	Version        int32         `json:"version"`
+	// What a goal never changes, kept so that one an undo deleted can be made again (Reapply,
+	// Phase 28). Records from before carry none of it.
+	Kind     string         `json:"kind,omitempty"`
+	Currency string         `json:"currency,omitempty"`
+	StartsOn *platform.Date `json:"startsOn,omitempty"`
 }
 
 // StateOf is a stored goal's State.
 func StateOf(g *db.Goal) State {
+	starts := g.StartsOn
 	return State{Name: g.Name, TargetMinor: g.TargetMinor, AccountID: g.AccountID, CategoryID: g.CategoryID, ReducePct: g.ReducePct,
-		BaselineMonths: g.BaselineMonths, Deadline: g.Deadline, Status: g.Status, Version: g.Version}
+		BaselineMonths: g.BaselineMonths, Deadline: g.Deadline, Status: g.Status, Version: g.Version,
+		Kind: g.Kind, Currency: g.Currency, StartsOn: &starts}
+}
+
+// SameContent reports whether two states describe the same goal, whatever their versions: what a
+// person can set (the name, the target, the account or category, the pace, the deadline, the status).
+func (s State) SameContent(o State) bool {
+	ptr := func(a, b *int64) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+	id := func(a, b *uuid.UUID) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+	pct := func(a, b *int16) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+	return s.Name == o.Name && ptr(s.TargetMinor, o.TargetMinor) && id(s.AccountID, o.AccountID) && id(s.CategoryID, o.CategoryID) &&
+		pct(s.ReducePct, o.ReducePct) && s.BaselineMonths == o.BaselineMonths && s.Deadline == o.Deadline && s.Status == o.Status
+}
+
+// RecreateTx makes again, under its old id, a goal an AI change had created and its undo deleted
+// (Reapply). ledger.ErrState when the record is from before a goal's kind was kept.
+func RecreateTx(ctx context.Context, q *db.Queries, now time.Time, userID, id uuid.UUID, st State) error {
+	if st.Kind == "" || st.Currency == "" || st.StartsOn == nil {
+		return fmt.Errorf("this goal was recorded before it could be made again: %w", ledger.ErrState)
+	}
+	_, err := q.InsertGoal(ctx, db.InsertGoalParams{ID: id, UserID: userID, Name: st.Name, Kind: st.Kind, TargetMinor: st.TargetMinor,
+		Currency: st.Currency, AccountID: st.AccountID, CategoryID: st.CategoryID, ReducePct: st.ReducePct,
+		BaselineMonths: st.BaselineMonths, StartsOn: *st.StartsOn, Deadline: st.Deadline, Now: now})
+	return err
 }
 
 func invalidf(format string, a ...any) error {

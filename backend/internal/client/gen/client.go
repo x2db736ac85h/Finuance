@@ -138,6 +138,7 @@ const (
 	ActivityEventActionAdminUserDisabled         ActivityEventAction = "admin.user_disabled"
 	ActivityEventActionAdminUserEnabled          ActivityEventAction = "admin.user_enabled"
 	ActivityEventActionAssistantActionApplied    ActivityEventAction = "assistant.action_applied"
+	ActivityEventActionAssistantChangeReapplied  ActivityEventAction = "assistant.change_reapplied"
 	ActivityEventActionAssistantChangeReverted   ActivityEventAction = "assistant.change_reverted"
 	ActivityEventActionAuthLogin                 ActivityEventAction = "auth.login"
 	ActivityEventActionAuthLoginFailed           ActivityEventAction = "auth.login_failed"
@@ -214,6 +215,8 @@ func (e ActivityEventAction) Valid() bool {
 	case ActivityEventActionAdminUserEnabled:
 		return true
 	case ActivityEventActionAssistantActionApplied:
+		return true
+	case ActivityEventActionAssistantChangeReapplied:
 		return true
 	case ActivityEventActionAssistantChangeReverted:
 		return true
@@ -2489,9 +2492,35 @@ type AIChange struct {
 	Id     openapi_types.UUID `json:"id"`
 
 	// Items How many transactions
-	Items       int        `json:"items"`
-	ProposalKey string     `json:"proposalKey"`
+	Items int `json:"items"`
+
+	// MessageId The answer that proposed it; absent for changes recorded before 0.9.
+	MessageId   *int64 `json:"messageId,omitempty"`
+	ProposalKey string `json:"proposalKey"`
+
+	// ReappliedAt When an undone change was put back from Settings → Activity.
+	ReappliedAt *time.Time `json:"reappliedAt,omitempty"`
 	RevertedAt  *time.Time `json:"revertedAt,omitempty"`
+
+	// Summary What the change was, in a line ("Category Rachunki · 14 transactions"), written when it was applied; empty for changes recorded before 0.9.
+	Summary *string `json:"summary,omitempty"`
+}
+
+// AIChangeBlock The applied proposals of one answer (or, for older changes, of one chat).
+type AIChangeBlock struct {
+	// At When the question was answered.
+	At time.Time `json:"at"`
+
+	// Changes Newest first.
+	Changes []AIChange `json:"changes"`
+
+	// ChatExists False once the chat was deleted or expired.
+	ChatExists bool               `json:"chatExists"`
+	ChatId     openapi_types.UUID `json:"chatId"`
+
+	// ChatTitle The chat's title, while it exists.
+	ChatTitle *string `json:"chatTitle,omitempty"`
+	MessageId *int64  `json:"messageId,omitempty"`
 }
 
 // AIChangeRevert defines model for AIChangeRevert.
@@ -5915,8 +5944,16 @@ type GetAdviceParams struct {
 
 // ListAIChangesParams defines parameters for ListAIChanges.
 type ListAIChangesParams struct {
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *int32  `form:"limit,omitempty" json:"limit,omitempty"`
+	// ChatId Only the changes of this chat (a proposal's card looks its own change up with it).
+	ChatId *openapi_types.UUID `form:"chatId,omitempty" json:"chatId,omitempty"`
+	Cursor *string             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int32              `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListAIChangeBlocksParams defines parameters for ListAIChangeBlocks.
+type ListAIChangeBlocksParams struct {
+	Offset *int32 `form:"offset,omitempty" json:"offset,omitempty"`
+	Limit  *int32 `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // AssistantStatusParams defines parameters for AssistantStatus.
@@ -6853,6 +6890,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /ai-changes (the `ListAIChanges` operationId).
 	ListAIChanges(ctx context.Context, params *ListAIChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAIChangeBlocks The assistant's changes, one block per question
+	//
+	// The applied proposals of one answer form a block, the block that changed last first. A block stays when its chat is deleted or expires (`chatExists` is then false): the record of what changed is kept until the account goes, with Undo and Reapply. Changes recorded before 0.9 form one block per chat.
+	//
+	// Corresponds with GET /ai-changes/blocks (the `ListAIChangeBlocks` operationId).
+	ListAIChangeBlocks(ctx context.Context, params *ListAIChangeBlocksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReapplyAIChange Put back a change that was undone
+	//
+	// The mirror of the revert, for a change undone by mistake: writes back what the change had set and makes again what it had created (a category, a group, a rule, a goal, an added transaction), from the change's own record, so it works after the chat is gone. It is the person's request; the assistant can't call it. `409 changed_since` when anything the change touched is not as the undo left it (nothing is written then). `409 conflict` when the change is in effect, when its proposal was applied again from the chat meanwhile, for a change in a shared group (done again in the group), and for an added transaction or a goal recorded before 0.9, whose records don't hold enough to make them again.
+	//
+	// Corresponds with POST /ai-changes/{id}/reapply (the `ReapplyAIChange` operationId).
+	ReapplyAIChange(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RevertAIChange Undo a change the assistant made
 	//
@@ -9337,6 +9388,40 @@ func (c *Client) GetAdvice(ctx context.Context, slug string, params *GetAdvicePa
 // Corresponds with GET /ai-changes (the `ListAIChanges` operationId).
 func (c *Client) ListAIChanges(ctx context.Context, params *ListAIChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListAIChangesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListAIChangeBlocks The assistant's changes, one block per question
+//
+// The applied proposals of one answer form a block, the block that changed last first. A block stays when its chat is deleted or expires (`chatExists` is then false): the record of what changed is kept until the account goes, with Undo and Reapply. Changes recorded before 0.9 form one block per chat.
+//
+// Corresponds with GET /ai-changes/blocks (the `ListAIChangeBlocks` operationId).
+func (c *Client) ListAIChangeBlocks(ctx context.Context, params *ListAIChangeBlocksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAIChangeBlocksRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReapplyAIChange Put back a change that was undone
+//
+// The mirror of the revert, for a change undone by mistake: writes back what the change had set and makes again what it had created (a category, a group, a rule, a goal, an added transaction), from the change's own record, so it works after the chat is gone. It is the person's request; the assistant can't call it. `409 changed_since` when anything the change touched is not as the undo left it (nothing is written then). `409 conflict` when the change is in effect, when its proposal was applied again from the chat meanwhile, for a change in a shared group (done again in the group), and for an added transaction or a goal recorded before 0.9, whose records don't hold enough to make them again.
+//
+// Corresponds with POST /ai-changes/{id}/reapply (the `ReapplyAIChange` operationId).
+func (c *Client) ReapplyAIChange(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReapplyAIChangeRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -14285,6 +14370,18 @@ func NewListAIChangesRequest(server string, params *ListAIChangesParams) (*http.
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
+		if params.ChatId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "chatId", *params.ChatId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Cursor != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -14316,6 +14413,106 @@ func NewListAIChangesRequest(server string, params *ListAIChangesParams) (*http.
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListAIChangeBlocksRequest constructs an http.Request for the ListAIChangeBlocks method
+func NewListAIChangeBlocksRequest(server string, params *ListAIChangeBlocksParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-changes/blocks")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReapplyAIChangeRequest constructs an http.Request for the ReapplyAIChange method
+func NewReapplyAIChangeRequest(server string, id Id) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/ai-changes/%s/reapply", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -20118,6 +20315,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /ai-changes (the `ListAIChanges` operationId).
 	ListAIChangesWithResponse(ctx context.Context, params *ListAIChangesParams, reqEditors ...RequestEditorFn) (*ListAIChangesResponse, error)
 
+	// ListAIChangeBlocksWithResponse The assistant's changes, one block per question
+	//
+	// The applied proposals of one answer form a block, the block that changed last first. A block stays when its chat is deleted or expires (`chatExists` is then false): the record of what changed is kept until the account goes, with Undo and Reapply. Changes recorded before 0.9 form one block per chat.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /ai-changes/blocks (the `ListAIChangeBlocks` operationId).
+	ListAIChangeBlocksWithResponse(ctx context.Context, params *ListAIChangeBlocksParams, reqEditors ...RequestEditorFn) (*ListAIChangeBlocksResponse, error)
+
+	// ReapplyAIChangeWithResponse Put back a change that was undone
+	//
+	// The mirror of the revert, for a change undone by mistake: writes back what the change had set and makes again what it had created (a category, a group, a rule, a goal, an added transaction), from the change's own record, so it works after the chat is gone. It is the person's request; the assistant can't call it. `409 changed_since` when anything the change touched is not as the undo left it (nothing is written then). `409 conflict` when the change is in effect, when its proposal was applied again from the chat meanwhile, for a change in a shared group (done again in the group), and for an added transaction or a goal recorded before 0.9, whose records don't hold enough to make them again.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /ai-changes/{id}/reapply (the `ReapplyAIChange` operationId).
+	ReapplyAIChangeWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*ReapplyAIChangeResponse, error)
+
 	// RevertAIChangeWithResponse Undo a change the assistant made
 	//
 	// Puts back what the change replaced, through the same functions as an edit by hand. `409 changed_since` when anything it touched is different now (nothing is undone then), `409 conflict` when it was undone already. Groups and categories it created are deleted only when nothing uses them any more.
@@ -23627,6 +23842,122 @@ func (r ListAIChangesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListAIChangesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAIChangeBlocksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Blocks []AIChangeBlock `json:"blocks"`
+
+		// Next The offset of the next page; absent at the end.
+		Next *int32 `json:"next,omitempty"`
+	}
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAIChangeBlocksResponse) GetJSON200() *struct {
+	Blocks []AIChangeBlock `json:"blocks"`
+
+	// Next The offset of the next page; absent at the end.
+	Next *int32 `json:"next,omitempty"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListAIChangeBlocksResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAIChangeBlocksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAIChangeBlocksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAIChangeBlocksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAIChangeBlocksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReapplyAIChangeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Change AIChange `json:"change"`
+
+		// Rows Transactions changed or added again.
+		Rows int `json:"rows"`
+	}
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReapplyAIChangeResponse) GetJSON200() *struct {
+	Change AIChange `json:"change"`
+
+	// Rows Transactions changed or added again.
+	Rows int `json:"rows"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ReapplyAIChangeResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReapplyAIChangeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReapplyAIChangeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReapplyAIChangeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReapplyAIChangeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -30662,6 +30993,36 @@ func (c *ClientWithResponses) ListAIChangesWithResponse(ctx context.Context, par
 	return ParseListAIChangesResponse(rsp)
 }
 
+// ListAIChangeBlocksWithResponse The assistant's changes, one block per question
+//
+// The applied proposals of one answer form a block, the block that changed last first. A block stays when its chat is deleted or expires (`chatExists` is then false): the record of what changed is kept until the account goes, with Undo and Reapply. Changes recorded before 0.9 form one block per chat.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /ai-changes/blocks (the `ListAIChangeBlocks` operationId).
+func (c *ClientWithResponses) ListAIChangeBlocksWithResponse(ctx context.Context, params *ListAIChangeBlocksParams, reqEditors ...RequestEditorFn) (*ListAIChangeBlocksResponse, error) {
+	rsp, err := c.ListAIChangeBlocks(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAIChangeBlocksResponse(rsp)
+}
+
+// ReapplyAIChangeWithResponse Put back a change that was undone
+//
+// The mirror of the revert, for a change undone by mistake: writes back what the change had set and makes again what it had created (a category, a group, a rule, a goal, an added transaction), from the change's own record, so it works after the chat is gone. It is the person's request; the assistant can't call it. `409 changed_since` when anything the change touched is not as the undo left it (nothing is written then). `409 conflict` when the change is in effect, when its proposal was applied again from the chat meanwhile, for a change in a shared group (done again in the group), and for an added transaction or a goal recorded before 0.9, whose records don't hold enough to make them again.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /ai-changes/{id}/reapply (the `ReapplyAIChange` operationId).
+func (c *ClientWithResponses) ReapplyAIChangeWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*ReapplyAIChangeResponse, error) {
+	rsp, err := c.ReapplyAIChange(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReapplyAIChangeResponse(rsp)
+}
+
 // RevertAIChangeWithResponse Undo a change the assistant made
 //
 // Puts back what the change replaced, through the same functions as an edit by hand. `409 changed_since` when anything it touched is different now (nothing is undone then), `409 conflict` when it was undone already. Groups and categories it created are deleted only when nothing uses them any more.
@@ -34665,6 +35026,82 @@ func ParseListAIChangesResponse(rsp *http.Response) (*ListAIChangesResponse, err
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest AIChangesPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAIChangeBlocksResponse parses an HTTP response from a ListAIChangeBlocksWithResponse call
+func ParseListAIChangeBlocksResponse(rsp *http.Response) (*ListAIChangeBlocksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAIChangeBlocksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Blocks []AIChangeBlock `json:"blocks"`
+
+			// Next The offset of the next page; absent at the end.
+			Next *int32 `json:"next,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReapplyAIChangeResponse parses an HTTP response from a ReapplyAIChangeWithResponse call
+func ParseReapplyAIChangeResponse(rsp *http.Response) (*ReapplyAIChangeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReapplyAIChangeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Change AIChange `json:"change"`
+
+			// Rows Transactions changed or added again.
+			Rows int `json:"rows"`
+		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

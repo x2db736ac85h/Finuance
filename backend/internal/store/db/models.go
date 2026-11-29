@@ -65,6 +65,10 @@ type AiChange struct {
 	Auto        bool
 	AppliedAt   time.Time
 	RevertedAt  *time.Time
+	MessageID   *int64
+	AskedAt     *time.Time
+	Summary     string
+	ReappliedAt *time.Time
 }
 
 type AiChangeItem struct {

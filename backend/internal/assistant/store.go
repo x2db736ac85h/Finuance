@@ -99,6 +99,7 @@ type Chat struct {
 // Message is one stored model message. The last assistant message of a turn has Meta (and
 // Steps); Error marks a turn that failed.
 type Message struct {
+	ID         int64 // the stored message's own id; unlike Seq it is never used again in the chat
 	Seq        int
 	Role       llm.Role
 	Content    string
@@ -436,7 +437,7 @@ func (c *Chats) Get(ctx context.Context, userID, chatID uuid.UUID) (Chat, []Mess
 }
 
 func messageOf(m *db.AssistantMessage) (Message, error) {
-	out := Message{Seq: int(m.Seq), Role: llm.Role(m.Role), Content: m.Content, Reasoning: m.Reasoning, ToolCallID: m.ToolCallID,
+	out := Message{ID: m.ID, Seq: int(m.Seq), Role: llm.Role(m.Role), Content: m.Content, Reasoning: m.Reasoning, ToolCallID: m.ToolCallID,
 		Replay: m.Replay, CreatedAt: m.CreatedAt}
 	for _, f := range []struct {
 		raw []byte
@@ -451,21 +452,30 @@ func messageOf(m *db.AssistantMessage) (Message, error) {
 	return out, nil
 }
 
+// FoundProposal is a proposal as an Apply names it, with where it was made.
+type FoundProposal struct {
+	Proposal  *Proposal
+	ChatKind  string    // chat or digest
+	MessageID int64     // the answer that holds it
+	AskedAt   time.Time // when that answer was written
+}
+
 // FindProposal returns the proposal with this key in one of the chat's steps (an Apply names it, ADR
-// 0030) and the kind of its chat, or platform.ErrNotFound.
-func (c *Chats) FindProposal(ctx context.Context, userID, chatID uuid.UUID, key string) (*Proposal, string, error) {
+// 0030), the kind of its chat and the answer it is in, or platform.ErrNotFound. When the same
+// proposal was made in several answers of a chat, the newest one is the one meant.
+func (c *Chats) FindProposal(ctx context.Context, userID, chatID uuid.UUID, key string) (FoundProposal, error) {
 	chat, msgs, err := c.Get(ctx, userID, chatID)
 	if err != nil {
-		return nil, "", err
+		return FoundProposal{}, err
 	}
-	for i := range msgs {
+	for i := len(msgs) - 1; i >= 0; i-- {
 		for _, st := range msgs[i].Steps {
 			if st.Proposal != nil && st.Proposal.Key() == key {
-				return st.Proposal, chat.Kind, nil
+				return FoundProposal{Proposal: st.Proposal, ChatKind: chat.Kind, MessageID: msgs[i].ID, AskedAt: msgs[i].CreatedAt}, nil
 			}
 		}
 	}
-	return nil, "", fmt.Errorf("proposal %s in chat %s: %w", key, chatID, platform.ErrNotFound)
+	return FoundProposal{}, fmt.Errorf("proposal %s in chat %s: %w", key, chatID, platform.ErrNotFound)
 }
 
 // AutoApplyMaxRows is the most transactions a proposal may touch and still be applied by the

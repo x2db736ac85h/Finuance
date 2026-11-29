@@ -3,7 +3,7 @@
 // the normal endpoints with the user's session. An applied card offers Undo (ADR 0030), and an
 // undone one Apply again.
 
-import { useAIChanges, useApplyProposal, useRevertAIChange, type Proposal } from '../api/hooks/assistant';
+import { useChatAIChanges, useApplyProposal, useRevertAIChange, type Proposal } from '../api/hooks/assistant';
 import { fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { fmtInt, fmtMoney, plural } from '../lib/format';
@@ -132,9 +132,10 @@ export function ProposalCard({ proposal: p, chatId, onShow }: Props) {
   const markApplied = useChat((s) => s.markApplied);
   // the newest change of this proposal: open (Undo) or undone (Apply again); none for proposals
   // applied before changes were recorded
-  const changes = useAIChanges(done);
+  // looked up by the chat (Phase 28): the first page of every change missed an older card's
+  const changes = useChatAIChanges(chatId, done);
   const revert = useRevertAIChange();
-  const mine = changes.data?.pages[0]?.changes.find((c) => c.chatId === chatId && c.proposalKey === p.key);
+  const mine = changes.data?.find((c) => c.proposalKey === p.key);
   const undone = done && mine?.revertedAt !== undefined;
   // in AUTO a card that still waits says why (Phase 28)
   const { mode } = useApplyMode(true);
