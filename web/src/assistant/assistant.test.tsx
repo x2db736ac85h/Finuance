@@ -303,7 +303,9 @@ describe('ChatPanel', () => {
     const { router } = renderApp('/transactions/all');
     const p = await panel();
     expect(await within(p).findByText('Ask about your money')).toBeTruthy();
-    expect(within(p).getByText(/917 transactions/)).toBeTruthy();
+    // the row count and the date range went in 28.30; what the model receives stays
+    expect(within(p).getByText(/only receives what it looks up/)).toBeTruthy();
+    expect(within(p).queryByText(/917 transactions/)).toBeNull();
     expect(await within(p).findByText('qwen3-14b')).toBeTruthy();
     // this model doesn't read images: no photos
     expect(within(p).queryByRole('button', { name: 'Attach a photo or a PDF of a receipt' })).toBeNull();
@@ -1016,7 +1018,7 @@ describe('ChatPanel', () => {
     renderApp('/transactions/all');
     const p = await panel();
     // everybody starts in MANUAL
-    const line = (await within(p).findByText(/each change waits for Apply/)).closest('.chat-mode') as HTMLElement;
+    const line = (await within(p).findByText(/changes require approval/)).closest('.chat-mode') as HTMLElement;
     const button = () => within(line).getByRole('button');
     await waitFor(() => {
       expect(button().hasAttribute('disabled')).toBe(false);
@@ -1027,8 +1029,10 @@ describe('ChatPanel', () => {
     await waitFor(() => {
       expect(st.settingsPuts.at(-1)?.applyMode).toBe('auto');
     });
-    await within(line).findByText(/applies changes itself/);
+    await within(line).findByText(/changes auto approved/);
     expect(button().textContent).toBe('auto');
+    // the line is the confirmation: no toast (28.30)
+    expect(screen.queryByText(/Auto mode:/)).toBeNull();
     expect(button().className).toContain('auto');
     // Alt+A while typing a question: the mode changes, the letter isn't typed
     const question = within(p).getByRole('textbox', { name: 'Question' });
@@ -1037,7 +1041,7 @@ describe('ChatPanel', () => {
     await waitFor(() => {
       expect(st.settingsPuts.at(-1)?.applyMode).toBe('manual');
     });
-    await within(line).findByText(/each change waits for Apply/);
+    await within(line).findByText(/changes require approval/);
     expect((question as HTMLTextAreaElement).value).toBe('');
     // a plain "a" is a letter
     await user.keyboard('a');
@@ -1085,7 +1089,7 @@ describe('ChatPanel', () => {
     expect(st.settingsPuts).toEqual([]);
     // the settings say the same
     fireEvent.click(within(p).getByTitle('Assistant settings'));
-    expect(await within(p).findByText('The administrator set the mode for everyone.')).toBeTruthy();
+    expect(await within(p).findByText('Set by the administrator.')).toBeTruthy();
     expect(within(p).getByRole('button', { name: 'manual' }).getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -1296,7 +1300,7 @@ describe('ChatSettings', () => {
     await waitFor(() => {
       expect((keep as HTMLSelectElement).disabled).toBe(false);
     });
-    expect(within(p).getByText('Chats are deleted 2 days after their last message.')).toBeTruthy();
+    expect(within(p).getByText('Chats are deleted after 2 days.')).toBeTruthy();
     fireEvent.change(keep, { target: { value: 'forever' } });
     await waitFor(() => {
       expect(st.settingsPuts).toEqual([{ retentionDays: null, cloudConsent: [] }]);
@@ -1306,7 +1310,7 @@ describe('ChatSettings', () => {
     const mode = within(p).getByRole('group', { name: 'Mode' });
     expect(within(mode).getByRole('button', { name: 'manual' }).getAttribute('aria-pressed')).toBe('true');
     expect(within(p).queryByRole('checkbox', { name: 'Set or remove a budget' })).toBeNull();
-    expect(within(p).getByText(/shares with a shared group or changes a split/)).toBeTruthy();
+    expect(within(p).getByText(/sharing, splits and removals always wait/)).toBeTruthy();
     fireEvent.click(within(mode).getByRole('button', { name: 'auto' }));
     await waitFor(() => {
       expect(st.settingsPuts.at(-1)?.applyMode).toBe('auto');
@@ -1333,7 +1337,7 @@ describe('ChatSettings', () => {
     });
     expect(useUi.getState().ai.connection).toBe('claude');
     expect(await within(p).findByText('cloud')).toBeTruthy();
-    expect(within(p).getByText(/You agreed to send your questions/)).toBeTruthy();
+    expect(within(p).getByText(/Your questions and what the model looks up go to/)).toBeTruthy();
   });
 
   it('sends the refused question again after the person agrees, and words the refusal as sentences (issue 97)', async () => {
@@ -1402,7 +1406,7 @@ describe('ChatSettings', () => {
     // the badge names the place, and its title the provider
     const badge = await within(p).findByText('cloud · europe-west4');
     expect(badge.getAttribute('title')).toBe('Google Cloud (Vertex AI), europe-west4');
-    expect(within(p).getByText(/You agreed to send your questions/).textContent).toContain(
+    expect(within(p).getByText(/Your questions and what the model looks up go to/).textContent).toContain(
       '(Google Cloud (Vertex AI), europe-west4)',
     );
   });
@@ -1473,7 +1477,7 @@ describe('ChatSettings', () => {
     fireEvent.change(model, { target: { value: 'gemma-3-12b' } });
     fireEvent.change(within(p).getByLabelText('Thinking'), { target: { value: 'off' } });
     expect(useUi.getState().ai).toMatchObject({ connection: 'lmstudio', model: 'gemma-3-12b', thinking: 'off' });
-    expect(within(p).getByText(/This model has no thinking control/)).toBeTruthy();
+    expect(within(p).getByText(/No thinking control for this model/)).toBeTruthy();
     act(() => {
       fireEvent.click(within(p).getByText('Done'));
     });
@@ -1493,7 +1497,20 @@ describe("connection checks and the administrator's choice (Phase 20 follow-ups)
       { reachable: false, models: [], error: { kind: 'unreachable', message: 'connection refused' } },
     ]);
     fireEvent.click(within(p).getByRole('button', { name: 'Test' }));
-    expect(await within(p).findByText(/Can't reach LM Studio: connection refused/)).toBeTruthy();
+    // a failure is an Error button on the same line; its bubble has the whole message to copy (28.31)
+    const error = await within(p).findByRole('button', { name: 'Error' });
+    expect(within(p).queryByText(/Can't reach LM Studio: connection refused/)).toBeNull();
+    fireEvent.click(error);
+    const bubble = await screen.findByRole('dialog', { name: "Can't reach LM Studio" });
+    expect(within(bubble).getByText(/Can't reach LM Studio: connection refused/)).toBeTruthy();
+    const copied = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copied } });
+    fireEvent.click(within(bubble).getByRole('button', { name: 'Copy' }));
+    expect(copied).toHaveBeenCalledWith(expect.stringContaining('connection refused'));
+    fireEvent.keyDown(bubble, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: "Can't reach LM Studio" })).toBeNull();
+    });
   });
 
   it("shows the administrator's connection and model without a choice, and that the model loads first", async () => {
@@ -1512,12 +1529,12 @@ describe("connection checks and the administrator's choice (Phase 20 follow-ups)
     renderApp('/transactions/all');
     const p = await panel();
     fireEvent.click(await within(p).findByTitle('Assistant settings'));
-    expect(await within(p).findByText('The connection and model are set by your administrator.')).toBeTruthy();
+    expect(await within(p).findByText('Set by your administrator.')).toBeTruthy();
     expect(within(p).getByText('· qwen3-14b', { exact: false })).toBeTruthy(); // not the saved gemma-3-12b
     expect(within(p).queryByText(/gemma-3-12b/)).toBeNull();
     expect(within(p).queryByLabelText('Connection')).toBeNull();
     expect(within(p).queryByLabelText('Model')).toBeNull();
-    expect(within(p).getByText(/The model isn't loaded right now/)).toBeTruthy();
+    expect(within(p).getByText(/Not loaded yet/)).toBeTruthy();
   });
 
   it('offers the camera when the connection has a model for photos, though the model in use reads none', async () => {

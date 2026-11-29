@@ -19,10 +19,15 @@ type Props = {
   /** Extra header controls, before the close button. */
   actions?: ReactNode;
   dismissOnBackdrop?: boolean;
+  /**
+   * Laid over this element only, at its size, instead of the whole window (Phase 28: the prompt
+   * gallery over the assistant's panel). The element needs a position of its own.
+   */
+  within?: HTMLElement | null;
   children: ReactNode;
 };
 
-export function Modal({ open, onClose, title, sub, size, actions, dismissOnBackdrop = true, children }: Props) {
+export function Modal({ open, onClose, title, sub, size, actions, dismissOnBackdrop = true, within, children }: Props) {
   const { refs, context } = useFloating({
     open,
     onOpenChange: (o) => {
@@ -54,10 +59,10 @@ export function Modal({ open, onClose, title, sub, size, actions, dismissOnBackd
   }, [open]);
   if (!open) return null;
   return (
-    <FloatingPortal>
+    <FloatingPortal {...(within ? { root: within } : {})}>
       <div
         ref={setOverlay}
-        className="modal"
+        className={within ? 'modal within' : 'modal'}
         onMouseDown={(e) => {
           if (dismissOnBackdrop && e.target === e.currentTarget) onClose();
         }}

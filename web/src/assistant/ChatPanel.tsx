@@ -21,10 +21,10 @@ import {
   type Step,
 } from '../api/hooks/assistant';
 import { keys } from '../api/keys';
-import { fmtDateTime, fmtDay } from '../lib/dates';
+import { fmtDateTime } from '../lib/dates';
 import { ApiError } from '../api/client';
 import { errorMessage } from '../lib/errors';
-import { fmtInt, plural } from '../lib/format';
+import { plural } from '../lib/format';
 import { useUi } from '../stores/uiStore';
 import { useViews, viewOf } from '../stores/viewStore';
 import { uiScale } from '../styles/scale';
@@ -43,6 +43,7 @@ import { dropKind, MAX_CHAT_FILE_BYTES, useChatDrops } from './drops';
 import { MAX_PDF_PAGES, pdfToImages } from './pdf';
 import { reencodePhoto } from './photos';
 import { PROMPT_GALLERY } from './prompts';
+import { blanksOf, QuestionField } from './QuestionField';
 import { ThinkButton } from './ThinkButton';
 import { TurnView } from './Turn';
 import { txPath } from '../lib/paths';
@@ -82,9 +83,17 @@ export function ChatPanel({ viewId }: { viewId: string }) {
   // the question that was refused for want of agreement: asked again once the person agrees
   const refused = useRef<{ text: string; photos: Attachment[] } | null>(null);
   const [text, setText] = useState('');
+  // the [blanks] of a prompt from the gallery, marked in the field until each is changed (28.29)
+  const [blanks, setBlanks] = useState<string[]>([]);
+  const setQuestion = (t: string, b: string[] = []) => {
+    setText(t);
+    setBlanks(b);
+  };
   // the question being edited (which one of the chat, 0 = the first), or none
   const [editing, setEditing] = useState<number | null>(null);
   const [gallery, setGallery] = useState(false);
+  // the panel itself: the prompt gallery is laid over it, not over the window (Phase 28)
+  const [panelEl, setPanelEl] = useState<HTMLElement | null>(null);
   // photos waiting for the next question (uploaded into the chat already)
   const [photos, setPhotos] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(0);
@@ -111,15 +120,6 @@ export function ChatPanel({ viewId }: { viewId: string }) {
 
   const scoped = viewId === 'all' ? accounts : accounts.filter((a) => a.id === viewId);
   const rows = (ai.scope === 'view' ? scoped : accounts).reduce((n, a) => n + a.txCount, 0);
-  const first = accounts
-    .map((a) => a.firstOn)
-    .filter(Boolean)
-    .sort()[0];
-  const lastOn = accounts
-    .map((a) => a.lastOn)
-    .filter(Boolean)
-    .sort()
-    .at(-1);
 
   /** `replaceFrom`: ask again from that question of the chat (a retry, or an edited question). */
   const ask = (typed: string, withPhotos: Attachment[] = photos, replaceFrom?: number) => {
@@ -133,7 +133,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
     const view = ai.scope === 'view';
     const v = viewOf(useViews.getState().views, viewId);
     const sent = vision ? withPhotos : [];
-    setText('');
+    setQuestion('');
     setPhotos([]);
     setEditing(null);
     near.current = true;
@@ -306,7 +306,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
     const q = at < 0 ? undefined : turns[at];
     if (busy || q?.role !== 'user') return;
     setEditing(n);
-    setText(q.content);
+    setQuestion(q.content);
     setPhotos([]);
     input.current?.focus();
   };
@@ -335,7 +335,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
       e.preventDefault();
       e.stopPropagation();
       setEditing(null);
-      setText('');
+      setQuestion('');
     }
   };
 
@@ -366,7 +366,14 @@ export function ChatPanel({ viewId }: { viewId: string }) {
   const cfgShown = showCfg || (enabled && !conn);
 
   return (
-    <aside className="chat" id="chat" aria-label="Assistant" data-drop="chat" style={width ? { width } : undefined}>
+    <aside
+      ref={setPanelEl}
+      className="chat"
+      id="chat"
+      aria-label="Assistant"
+      data-drop="chat"
+      style={width ? { width } : undefined}
+    >
       <div
         className="chat-rz"
         title="Drag to resize · double-click to reset"
@@ -455,9 +462,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
             <Icon name="ai" />
             <h3>Ask about your money</h3>
             <p className="hint">
-              {rows > 0
-                ? `${fmtInt(rows)} transactions${first && lastOn ? ` · ${fmtDay(first)} – ${fmtDay(lastOn)}` : ''}. The model only receives what it looks up — never a full dump.`
-                : 'Import CSV files first.'}
+              {rows > 0 ? 'The model only receives what it looks up — never a full dump.' : 'Import CSV files first.'}
             </p>
             {conn && !conn.reachable && conn.error && (
               <div className="conn-err">
@@ -583,15 +588,12 @@ export function ChatPanel({ viewId }: { viewId: string }) {
               />
             </>
           )}
-          <textarea
-            ref={input}
-            rows={1}
+          <QuestionField
+            inputRef={input}
             value={text}
+            blanks={blanks}
             placeholder={editing === null ? 'Ask about your transactions…' : 'Change your question…'}
-            aria-label="Question"
-            onChange={(e) => {
-              setText(e.target.value);
-            }}
+            onChange={setText}
             onKeyDown={onKey}
           />
           <ThinkButton
@@ -625,11 +627,12 @@ export function ChatPanel({ viewId }: { viewId: string }) {
           >
             {applyMode.mode}
           </button>{' '}
-          {applyMode.mode === 'auto' ? 'applies changes itself' : 'each change waits for Apply'}
+          {applyMode.mode === 'auto' ? '(changes auto approved)' : '(changes require approval)'}
           {applyMode.locked ? ' · set by the administrator' : ''}
         </div>
-        <div className="chat-hint">
-          {editing !== null && (
+        {/* while a question is being edited (the scope and row count went in 28.30) */}
+        {editing !== null && (
+          <div className="chat-hint">
             <span className="chat-editing" role="status">
               Editing your question: sending it replaces it and what followed.{' '}
               <button
@@ -637,22 +640,18 @@ export function ChatPanel({ viewId }: { viewId: string }) {
                 className="adm-link"
                 onClick={() => {
                   setEditing(null);
-                  setText('');
+                  setQuestion('');
                 }}
               >
                 Cancel
-              </button>{' '}
-              ·{' '}
+              </button>
             </span>
-          )}
-          {`${ai.scope === 'view' ? 'Current view' : 'All data'} · ${plural(rows, 'row')}`}
-          {chatId && settings.data?.retentionDays != null
-            ? ` · kept ${plural(settings.data.retentionDays, 'day')}`
-            : ''}
-        </div>
+          </div>
+        )}
       </form>
       <Modal
         open={gallery}
+        within={panelEl}
         title="Prompt gallery"
         sub="Choose one, change the words in [brackets], then send it."
         onClose={() => {
@@ -672,7 +671,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
                       onClick={() => {
                         setGallery(false);
                         setEditing(null);
-                        setText(pr.text);
+                        setQuestion(pr.text, blanksOf(pr.text));
                         // after the window has given the focus back
                         setTimeout(() => input.current?.focus(), 0);
                       }}
