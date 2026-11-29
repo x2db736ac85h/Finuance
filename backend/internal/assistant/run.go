@@ -136,6 +136,10 @@ type RunnerConfig struct {
 	Instructions func(ctx context.Context) string
 	// Choice returns who picks the connection and model (Phase 20 follow-ups); nil: each person.
 	Choice func(ctx context.Context) Choice
+	// IsSynthetic says whether a user is the traffic simulator's (ADR 0041). Such a user is held to
+	// the deployment's own non-cloud connection (Connections.SyntheticConnection). New sets it from
+	// the store; nil (some unit tests) treats everybody as a person.
+	IsSynthetic func(ctx context.Context, userID uuid.UUID) (bool, error)
 }
 
 // Choice is who picks the connection and model, from the instance settings: the administrator (the
@@ -289,10 +293,27 @@ func (r *Runner) Prepare(ctx context.Context, userID uuid.UUID, req Request) (*R
 		req.Think = llm.ThinkAuto // the administrator's default for the model takes over below
 	}
 	locked := !choice.People
-	if locked {
+	// A synthetic user (the traffic simulator's, ADR 0041) never reaches a model an administrator
+	// connected in the panel, and never a cloud service: its questions and digests use the
+	// deployment's own non-cloud connection with its default model, whatever the instance's default
+	// or the request says. Without such a connection the assistant is closed to it.
+	synthetic := false
+	if r.cfg.IsSynthetic != nil {
+		if synthetic, err = r.cfg.IsSynthetic(ctx, userID); err != nil {
+			return nil, err
+		}
+	}
+	switch {
+	case synthetic:
+		name, ok := r.cfg.Connections.SyntheticConnection()
+		if !ok {
+			return nil, fmt.Errorf("the assistant is not open to synthetic users on this instance: %w", platform.ErrForbidden)
+		}
+		connName, model, locked = name, "", true
+	case locked:
 		// the administrator picks: the default connection and its default model, whatever was asked
 		connName, model = choice.Connection, ""
-	} else if connName == "" {
+	case connName == "":
 		connName = chat.Connection
 		if model == "" {
 			model = chat.Model
@@ -304,6 +325,12 @@ func (r *Runner) Prepare(ctx context.Context, userID uuid.UUID, req Request) (*R
 	conn, info, err := r.cfg.Connections.Resolve(ctx, connName, model)
 	if err != nil {
 		return nil, err
+	}
+	if synthetic {
+		// held to that one connection: no falling back to "the first one that is on"
+		if want, _ := r.cfg.Connections.SyntheticConnection(); conn.Name != want || conn.Cloud {
+			return nil, fmt.Errorf("the connection for synthetic users is switched off: %w", platform.ErrForbidden)
+		}
 	}
 	// the connection's own budget, across all users (ADR 0045): whoever runs the instance pays for
 	// a cloud model, so the day's tokens have an end

@@ -66,6 +66,10 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
   other browsers out).
 - The accounts list's own totals count the simulator's users (they were left out there).
 - A proposal's card finds its change by its chat, so Undo is there on older cards too.
+- **The simulator's users never reach a real model.** On a lab where an administrator connected a
+  local model server or a cloud provider and made it the default, the animals' questions went
+  there too (a cloud connection only refused them for want of an agreement). A synthetic user is
+  now held to the deployment's own non-cloud connection, on a lab the mock.
 
 ## [0.8.0] - 2026-11-26
 
