@@ -52,6 +52,14 @@
       "matchStrings": ["imageName:\\s*(?<depName>[^\\s:]+):(?<currentValue>\\S+)"],
       "datasourceTemplate": "docker",
       "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)-(?<compatibility>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The kubectl image of policy-controller's clean-up job: the chart takes it as repository plus `version`, which here is a digest of the moving tag latest-dev (the helm-values manager reads `sha256` as a tag; it is switched off for this file below)",
+      "managerFilePatterns": ["/^deploy/k8s/policy-controller/values\\.yaml$/"],
+      "matchStrings": ["repository:\\s*(?<depName>cgr\\.dev/chainguard/kubectl)\\s*\\n(?:\\s*#[^\\n]*\\n)*\\s*version:\\s*(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "currentValueTemplate": "latest-dev",
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
@@ -84,6 +92,17 @@
       "matchDatasources": ["github-releases"],
       "matchCurrentValue": "/^\\d/",
       "extractVersion": "^v(?<version>.+)$"
+    },
+    {
+      "description": "This file's one image is read by the regex manager above; read as helm values its digest looks like a tag named sha256, which the registry refuses a token for (the dashboard's \"Error obtaining docker token\")",
+      "matchManagers": ["helm-values"],
+      "matchFileNames": ["deploy/k8s/policy-controller/values.yaml"],
+      "enabled": false
+    },
+    {
+      "description": "A moving tag's new digest: the registry gives it no release date, so the seven-day wait would never end",
+      "matchPackageNames": ["cgr.dev/chainguard/kubectl"],
+      "minimumReleaseAge": null
     },
     {
       "description": "Postgres majors change the data layout; upgrade deliberately",
