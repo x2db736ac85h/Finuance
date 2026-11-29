@@ -149,6 +149,7 @@ Rules that hold the shape (each is a test or a lint):
 | `legacy_import` | `POST /legacy-imports` | Replays a backup of the single-file app |
 | `assistant_digest`, `assistant_digest_scan` | A request, or the hourly scan | A read-only assistant run whose result is a notification |
 | `cleanup_*` (sessions, demo users, audit log, notifications, assistant chats, friend codes) | Periodic | Retention |
+| `record_instance_usage` | Hourly | Today's row of the instance's counts (`instance_usage_days`) for Administration → Usage; the first run estimates the year before |
 
 A job is inserted in the same transaction as the change that needs it, and carries the request's trace context.
 

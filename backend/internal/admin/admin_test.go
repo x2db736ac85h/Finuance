@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"go/parser"
 	"go/token"
 	"os"
@@ -72,7 +73,7 @@ func TestUsageIsCountsOnly(t *testing.T) {
 	if u.Usage.Accounts != 1 || u.Usage.Transactions != int64(seed.Result.New) || u.Usage.Imports != 1 || u.Usage.StoredBytes == 0 {
 		t.Errorf("usage = %+v, seeded %d transactions", u.Usage, seed.Result.New)
 	}
-	page, err := e.adm.ListUsers(ctx, "", "", 50)
+	page, err := e.adm.ListUsers(ctx, admin.ListInput{Limit: 50})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,12 +83,12 @@ func TestUsageIsCountsOnly(t *testing.T) {
 	// the search is text, not a pattern: a percent sign or an underscore matches itself only, and a
 	// trailing backslash is not an error (API-9)
 	for _, s := range []string{"%", "_", `\`, `alex\`, "%@%"} {
-		got, err := e.adm.ListUsers(ctx, s, "", 50)
+		got, err := e.adm.ListUsers(ctx, admin.ListInput{Search: s, Limit: 50})
 		if err != nil || len(got.Users) != 0 {
 			t.Errorf("search %q: %d accounts, %v; want none and no error", s, len(got.Users), err)
 		}
 	}
-	found, err := e.adm.ListUsers(ctx, "ALEX", "", 50)
+	found, err := e.adm.ListUsers(ctx, admin.ListInput{Search: "ALEX", Limit: 50})
 	if err != nil || len(found.Users) != 1 || found.Users[0].ID != alex.ID {
 		t.Fatalf("search = %+v, %v", found, err)
 	}
@@ -101,33 +102,139 @@ func TestUsageIsCountsOnly(t *testing.T) {
 	_ = boss
 }
 
-func TestPaging(t *testing.T) {
+// TestPages: accounts come a page at a time with the count of all that match; a page past the end
+// is the last one; ten is the page size when none is asked for (Phase 28).
+func TestPages(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	for i := range 5 {
-		e.user(t, "u"+strconv.Itoa(i)+"@example.test", false)
+	for i := range 23 {
+		e.user(t, fmt.Sprintf("u%02d@example.test", i), false)
 		e.clock.T = e.clock.T.Add(time.Minute)
 	}
 	var seen []string
-	cursor := ""
-	for {
-		page, err := e.adm.ListUsers(ctx, "", cursor, 2)
+	for n := 1; ; n++ {
+		page, err := e.adm.ListUsers(ctx, admin.ListInput{Page: n})
 		if err != nil {
 			t.Fatal(err)
+		}
+		if page.Total != 23 || page.Page != n || page.Totals.Users != 23 {
+			t.Fatalf("page %d: total %d, page %d, totals %+v", n, page.Total, page.Page, page.Totals)
+		}
+		if want := map[int]int{1: 10, 2: 10, 3: 3}[n]; len(page.Users) != want {
+			t.Fatalf("page %d has %d accounts, want %d", n, len(page.Users), want)
 		}
 		for _, u := range page.Users {
 			seen = append(seen, u.Email)
 		}
-		if page.Next == "" {
+		if n == 3 {
 			break
 		}
-		cursor = page.Next
 	}
-	if len(seen) != 5 {
-		t.Fatalf("paged through %v", seen)
+	// the newest first, nobody twice, nobody left out
+	for i, mail := range seen {
+		if want := fmt.Sprintf("u%02d@example.test", 22-i); mail != want {
+			t.Fatalf("place %d is %s, want %s", i, mail, want)
+		}
 	}
-	if _, err := e.adm.ListUsers(ctx, "", "nonsense", 2); err == nil {
-		t.Fatal("a bad cursor was accepted")
+	// past the end: the last page, and the answer says which one it is
+	last, err := e.adm.ListUsers(ctx, admin.ListInput{Page: 99})
+	if err != nil || last.Page != 3 || len(last.Users) != 3 {
+		t.Errorf("page 99 = page %d with %d accounts, %v; want the last page (3)", last.Page, len(last.Users), err)
+	}
+	// a search narrows the count and the pages with it
+	some, err := e.adm.ListUsers(ctx, admin.ListInput{Search: "u1", Page: 2, Limit: 4})
+	if err != nil || some.Total != 10 || some.Page != 2 || len(some.Users) != 4 || some.Totals.Users != 23 {
+		t.Errorf("search u1, page 2 of 4 = %+v, %v", some, err)
+	}
+	none, err := e.adm.ListUsers(ctx, admin.ListInput{Search: "nobody", Page: 5})
+	if err != nil || none.Total != 0 || none.Page != 1 || len(none.Users) != 0 {
+		t.Errorf("a search without a match = %+v, %v", none, err)
+	}
+	if _, err := e.adm.ListUsers(ctx, admin.ListInput{Sort: "password_hash"}); err == nil {
+		t.Error("a sort key that is not a column of the list was accepted")
+	}
+}
+
+// TestSorting: every column of the Users page orders the whole list, in both directions, before
+// it is cut into pages; role and status sort by the words the page shows; the two usage columns
+// are counted for every account first.
+func TestSorting(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	boss := e.user(t, "boss@example.test", true)
+	e.clock.T = e.clock.T.Add(time.Minute)
+	alex := e.user(t, "Alex@example.test", false) // a capital: names sort without regard to case
+	e.clock.T = e.clock.T.Add(time.Minute)
+	cy := e.user(t, "cy@example.test", false)
+	e.clock.T = e.clock.T.Add(time.Minute)
+	e.user(t, "dee@example.test", false)
+	e.clock.T = e.clock.T.Add(time.Minute)
+	// eve gets a one-time password; cy is disabled; dee and alex signed in, dee later; alex has data
+	if _, _, err := e.adm.CreateUser(ctx, admin.CreateInput{Email: "eve@example.test"}); err != nil {
+		t.Fatal(err)
+	}
+	off := true
+	if _, err := e.adm.UpdateUser(ctx, boss.ID, cy.ID, admin.UpdateInput{Disabled: &off}); err != nil {
+		t.Fatal(err)
+	}
+	for _, mail := range []string{"Alex@example.test", "dee@example.test"} {
+		e.clock.T = e.clock.T.Add(time.Hour)
+		if _, _, err := e.auth.Login(ctx, mail, pw, "", auth.Client{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.led.SeedDemo(ctx, alex.ID); err != nil {
+		t.Fatal(err)
+	}
+	order := func(in admin.ListInput) []string {
+		t.Helper()
+		in.Limit = 50
+		page, err := e.adm.ListUsers(ctx, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, u := range page.Users {
+			out = append(out, strings.Split(u.Email, "@")[0])
+		}
+		return out
+	}
+	yes, no := true, false
+	for _, tc := range []struct {
+		name string
+		in   admin.ListInput
+		want string
+	}{
+		{"as it opens: the newest first", admin.ListInput{}, "eve dee cy Alex boss"},
+		{"created, the oldest first", admin.ListInput{Sort: admin.SortCreated, Desc: &no}, "boss Alex cy dee eve"},
+		{"account, from A", admin.ListInput{Sort: admin.SortAccount}, "Alex boss cy dee eve"},
+		{"account, from Z", admin.ListInput{Sort: admin.SortAccount, Desc: &yes}, "eve dee cy boss Alex"},
+		// Administrator, then User; inside a role the newest first
+		{"role", admin.ListInput{Sort: admin.SortRole}, "boss eve dee cy Alex"},
+		{"role, backwards", admin.ListInput{Sort: admin.SortRole, Desc: &yes}, "eve dee cy Alex boss"},
+		// active (dee, Alex, boss), disabled (cy), one-time password (eve)
+		{"status", admin.ListInput{Sort: admin.SortStatus}, "dee Alex boss cy eve"},
+		{"status, backwards", admin.ListInput{Sort: admin.SortStatus, Desc: &yes}, "eve cy dee Alex boss"},
+		// who never signed in comes last either way, the newest of them first
+		{"last sign-in, the most recent first", admin.ListInput{Sort: admin.SortLastSignIn}, "dee Alex eve cy boss"},
+		{"last sign-in, the longest ago first", admin.ListInput{Sort: admin.SortLastSignIn, Desc: &no}, "Alex dee eve cy boss"},
+		// only Alex has data; the others keep the newest first among themselves
+		{"transactions, the most first", admin.ListInput{Sort: admin.SortTransactions}, "Alex eve dee cy boss"},
+		{"transactions, the fewest first", admin.ListInput{Sort: admin.SortTransactions, Desc: &no}, "eve dee cy boss Alex"},
+		{"files, the largest first", admin.ListInput{Sort: admin.SortFiles}, "Alex eve dee cy boss"},
+	} {
+		if got := strings.Join(order(tc.in), " "); got != tc.want {
+			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
+		}
+	}
+	// a usage sort is cut into pages after the count, and each row still carries its numbers
+	second, err := e.adm.ListUsers(ctx, admin.ListInput{Sort: admin.SortTransactions, Page: 2, Limit: 2})
+	if err != nil || second.Total != 5 || len(second.Users) != 2 || second.Users[0].Email != "dee@example.test" {
+		t.Fatalf("transactions, page 2 of 2 = %+v, %v", second, err)
+	}
+	first, err := e.adm.ListUsers(ctx, admin.ListInput{Sort: admin.SortTransactions, Limit: 2})
+	if err != nil || first.Users[0].Usage.Transactions == 0 || first.Users[0].Effective.MaxUploadBytes != 20<<20 {
+		t.Errorf("the first row of a usage sort = %+v, %v", first.Users[0], err)
 	}
 }
 
@@ -382,5 +489,127 @@ func TestAdminImportsNoFinancialPackage(t *testing.T) {
 	}
 	if checked < 3 {
 		t.Fatalf("checked only %d files", checked)
+	}
+}
+
+// TestUsageHistory: the first run of the record writes today's counts and estimates the days
+// before from what exists (an account, a transaction and an import count from the day they were
+// created; the assistant's runs and tokens are its own history); later runs only renew today.
+func TestUsageHistory(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	tdb := testutil.Require(t, testDB)
+	// one clock for the service and the database, whose now() dates the rows
+	if err := tdb.Owner.QueryRow(ctx, `SELECT now()`).Scan(&e.clock.T); err != nil {
+		t.Fatal(err)
+	}
+	boss := e.user(t, "boss@example.test", true)
+	alex := e.user(t, "alex@example.test", false)
+	e.user(t, "cy@example.test", false) // created today
+	seed, err := e.led.SeedDemo(ctx, alex.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.auth.Login(ctx, "alex@example.test", pw, "", auth.Client{}); err != nil {
+		t.Fatal(err)
+	}
+	// boss is 40 days old, alex 10; alex's file came in 5 days ago; the assistant ran 3 days ago and today
+	for _, q := range []struct {
+		user string
+		sql  string
+	}{
+		{"", `UPDATE users SET created_at = now() - interval '40 days' WHERE id = '` + boss.ID.String() + `'`},
+		{"", `UPDATE users SET created_at = now() - interval '10 days' WHERE id = '` + alex.ID.String() + `'`},
+		{alex.ID.String(), `UPDATE transactions SET created_at = now() - interval '5 days'`},
+		{alex.ID.String(), `UPDATE imports SET created_at = now() - interval '5 days'`},
+		{alex.ID.String(), `INSERT INTO assistant_usage (user_id, day, runs, tokens) VALUES
+			(current_setting('app.user_id')::uuid, (now() AT TIME ZONE 'UTC')::date - 3, 2, 500),
+			(current_setting('app.user_id')::uuid, (now() AT TIME ZONE 'UTC')::date, 1, 100)`},
+	} {
+		tx, err := tdb.Owner.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if q.user != "" {
+			if _, err := tx.Exec(ctx, `SELECT set_config('app.user_id', $1, true)`, q.user); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if tag, err := tx.Exec(ctx, q.sql); err != nil || tag.RowsAffected() == 0 {
+			t.Fatalf("%s: %v, %d rows", q.sql, err, tag.RowsAffected())
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if h, err := e.adm.History(ctx, 30); err != nil || len(h) != 0 {
+		t.Fatalf("before the first record: %d days, %v", len(h), err)
+	}
+	estimated, err := e.adm.RecordUsage(ctx)
+	if err != nil || estimated != 40 {
+		t.Fatalf("the first record estimated %d days (%v), want the 40 since the first account", estimated, err)
+	}
+	h, err := e.adm.History(ctx, admin.MaxHistoryDays)
+	if err != nil || len(h) != 41 {
+		t.Fatalf("history = %d days, %v; want 41", len(h), err)
+	}
+	today := platform.DateOf(e.clock.T.UTC(), time.UTC)
+	at := func(daysAgo int) admin.HistoryDay {
+		t.Helper()
+		want := today.AddDays(-daysAgo)
+		for _, d := range h {
+			if d.Day == want {
+				return d
+			}
+		}
+		t.Fatalf("no row for %s", want)
+		return admin.HistoryDay{}
+	}
+	txs := int64(seed.Result.New)
+	for _, tc := range []struct {
+		daysAgo                int
+		accounts, txs, imports int64
+		runs, tokens           int64
+		active30               int64
+		estimated              bool
+	}{
+		{0, 3, txs, 1, 1, 100, 1, false}, // today, recorded: alex signed in
+		{1, 2, txs, 1, 0, 0, 0, true},    // cy is not there yet
+		{3, 2, txs, 1, 2, 500, 0, true},  // the assistant's own history
+		{5, 2, txs, 1, 0, 0, 0, true},    // the day the file came in
+		{6, 2, 0, 0, 0, 0, 0, true},      // the day before
+		{10, 2, 0, 0, 0, 0, 0, true},     // the day alex's account was made
+		{11, 1, 0, 0, 0, 0, 0, true},
+		{40, 1, 0, 0, 0, 0, 0, true}, // the first account's first day
+	} {
+		d := at(tc.daysAgo)
+		if d.Accounts != tc.accounts || d.Transactions != tc.txs || d.Imports != tc.imports || d.Runs != tc.runs ||
+			d.Tokens != tc.tokens || d.Active30 != tc.active30 || d.Estimated != tc.estimated {
+			t.Errorf("%d days ago = %+v, want accounts %d, transactions %d, imports %d, runs %d, tokens %d, active %d, estimated %v",
+				tc.daysAgo, d, tc.accounts, tc.txs, tc.imports, tc.runs, tc.tokens, tc.active30, tc.estimated)
+		}
+	}
+	if d := at(5); d.StoredBytes == 0 || d.StoredBytes != at(0).StoredBytes || at(6).StoredBytes != 0 {
+		t.Errorf("stored bytes: today %d, 5 days ago %d, 6 days ago %d", at(0).StoredBytes, d.StoredBytes, at(6).StoredBytes)
+	}
+	// the days come oldest first, without a gap
+	for i := 1; i < len(h); i++ {
+		if h[i-1].Day.AddDays(1) != h[i].Day {
+			t.Fatalf("day %s follows %s", h[i].Day, h[i-1].Day)
+		}
+	}
+	// a shorter range is the end of the same rows
+	if week, err := e.adm.History(ctx, 7); err != nil || len(week) != 7 || week[6].Day != today {
+		t.Errorf("the last 7 days = %d rows, %v", len(week), err)
+	}
+	// the next run renews today and estimates nothing again
+	e.user(t, "dee@example.test", false)
+	if n, err := e.adm.RecordUsage(ctx); err != nil || n != 0 {
+		t.Fatalf("the second record estimated %d days, %v", n, err)
+	}
+	h, _ = e.adm.History(ctx, admin.MaxHistoryDays)
+	if len(h) != 41 || at(0).Accounts != 4 || at(0).Estimated || !at(1).Estimated || at(1).Accounts != 2 {
+		t.Errorf("after the second record: %d days, today %+v, yesterday %+v", len(h), at(0), at(1))
 	}
 }

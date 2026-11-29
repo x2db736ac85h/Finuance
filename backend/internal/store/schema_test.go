@@ -167,6 +167,7 @@ var outsideRLS = map[string]string{
 	"assistant_connections":         "the instance's model servers, with sealed keys, managed by administrators (ADR 0035)",
 	"assistant_connection_controls": "the instance's switches per model server (ADR 0035)",
 	"assistant_connection_usage":    "tokens and runs per model server and day, across all users, for its budget (ADR 0045)",
+	"instance_usage_days":           "the instance's counts per day, across all users, for Administration → Usage (ADR 0025)",
 	"assistant_model_settings":      "the instance's tuning per model (ADR 0035)",
 	"goose_db_version":              "the migration tool's own table",
 }

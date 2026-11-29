@@ -52,6 +52,7 @@ func (s *Service) usageSince() platform.Date {
 type DayUsage struct {
 	Day                        platform.Date
 	Imports, Questions, Tokens int64
+	Runs                       int64 // questions and digests; unlike Questions they outlive their chats
 }
 
 // InstanceUsage is the instance as a whole.
@@ -110,6 +111,7 @@ func (s *Service) InstanceUsage(ctx context.Context, days int) (InstanceUsage, e
 						out.Days[i].Imports += d.Imports
 						out.Days[i].Questions += d.Questions
 						out.Days[i].Tokens += d.Tokens
+						out.Days[i].Runs += d.Runs
 					}
 				}
 				return err

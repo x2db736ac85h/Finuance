@@ -55,7 +55,10 @@ func TestRegistry(t *testing.T) {
 	if (CleanupDemoUsersArgs{}).Kind() != "cleanup_demo_users" || (CleanupDemoUsersArgs{}).InsertOpts().MaxAttempts != 3 {
 		t.Error("demo cleanup kind or options changed")
 	}
-	if len(PeriodicJobs()) != 7 { // sessions, assistant chats, demo users and friend codes hourly; the audit log and notifications daily; the digest scan every 15 minutes
+	if (RecordInstanceUsageArgs{}).Kind() != "record_instance_usage" || (RecordInstanceUsageArgs{}).InsertOpts().MaxAttempts != 3 {
+		t.Error("usage record kind or options changed")
+	}
+	if len(PeriodicJobs()) != 8 { // sessions, assistant chats, demo users, friend codes and the usage record hourly; the audit log and notifications daily; the digest scan every 15 minutes
 		t.Errorf("periodic jobs = %d", len(PeriodicJobs()))
 	}
 	if Workers(Deps{Sessions: &fakeCleaner{}}) == nil {

@@ -155,6 +155,7 @@ func Worker(ctx context.Context, cfg config.Config, b Build, log *slog.Logger) e
 			Friends:  friends.New(c.store, platform.SystemClock{}, notes),
 			Notify:   notes,
 			Digests:  digests,
+			Usage:    NewAdmin(c.store, authSvc, cfg),
 			Metrics:  jobs.NewImportMetrics(c.metrics.Registry)}),
 		PeriodicJobs: jobs.PeriodicJobs(),
 		Middleware: []rivertype.Middleware{jobs.NewTelemetry(c.tracing.Provider, c.tracing.Propagator,

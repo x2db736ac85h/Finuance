@@ -92,6 +92,27 @@ instance with notes on how to get in (docs/admin.md). Decisions:
 - Follow-ups: the friends and shared-groups switches and limits arrive with PR 2 and PR 3; the
   assistant's connections, tuning and token budgets join the panel in Phase 20.
 
+## Addendum (Phase 28, 2026-11-29): the counts day by day
+
+Administration → Usage draws how the instance's counts changed, which needs a history that the
+live counts don't have. A worker job (`record_instance_usage`, hourly) adds the counts up the way
+the Usage page always did (one read-only transaction per user, under that user's own row-level
+security) and writes them into `instance_usage_days`: one row per UTC day with the totals at the
+end of the day, the accounts active in the 7 and 30 days before it, and the assistant's runs and
+tokens of that day. The table is an instance table outside row-level security, like
+`assistant_connection_usage`: it holds sums across all accounts and nothing that belongs to one.
+
+- **The past is an estimate.** The first run fills the year before from what exists then: accounts,
+  transactions and files by the day they were created, the assistant's own daily usage, and the
+  sign-ins in the activity log (kept a year). Rows deleted earlier are in none of it. Those days
+  are marked `estimated` and drawn dashed; a recorded day replaces an estimate, never the reverse.
+- **Read cost.** The chart reads one small table. The hourly write costs what one load of the Usage
+  page costs. This is the "counters" idea of the alternatives below without a trigger on every
+  insert.
+- **The accounts list sorts by its columns** (the same phase). Role, status, the last sign-in and
+  the e-mail are columns of `users`; transactions and files are not, so a sort by either counts
+  every account the search finds first, capped at 5,000 accounts.
+
 ## Alternatives considered
 
 - **Admin policies on user tables, or a `BYPASSRLS` role behind a definer function**: a database

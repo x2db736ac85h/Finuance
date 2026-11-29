@@ -378,6 +378,21 @@ type InstanceSetting struct {
 	UpdatedBy *uuid.UUID
 }
 
+type InstanceUsageDay struct {
+	Day          platform.Date
+	Accounts     int64
+	Synthetic    int64
+	Active7d     int64
+	Active30d    int64
+	Transactions int64
+	Imports      int64
+	StoredBytes  int64
+	Runs         int64
+	Tokens       int64
+	Estimated    bool
+	RecordedAt   time.Time
+}
+
 type InvestmentPosition struct {
 	ID                uuid.UUID
 	UserID            uuid.UUID

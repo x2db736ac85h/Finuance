@@ -56,9 +56,52 @@ func TestAdminCannotReadFinancialData(t *testing.T) {
 	if usage["transactions"].(float64) < 100 || usage["accounts"].(float64) != 1 {
 		t.Errorf("usage = %v", usage)
 	}
+	// sorting and pages (Phase 28): the answer says how many match and which page it is, the account
+	// with the data leads a sort by transactions, and what is not a column or a direction is refused
+	if num(page.body["total"]) != 1 || num(page.body["page"]) != 1 || page.body["next"] != nil {
+		t.Errorf("the page's count: %s", page.raw)
+	}
+	byTx := boss.do("GET", "/admin/users?sort=transactions&limit=1", nil)
+	expect(t, byTx, 200, "")
+	if rows := byTx.body["users"].([]any); len(rows) != 1 || rows[0].(map[string]any)["email"] != alexMail || num(byTx.body["total"]) < 2 {
+		t.Errorf("sorted by transactions: %s", byTx.raw)
+	}
+	fewest := boss.do("GET", "/admin/users?sort=transactions&dir=asc&limit=1", nil)
+	if rows := fewest.body["users"].([]any); len(rows) != 1 || rows[0].(map[string]any)["email"] == alexMail {
+		t.Errorf("sorted by transactions, the fewest first: %s", fewest.raw)
+	}
+	if far := boss.do("GET", "/admin/users?page=500&limit=1", nil); far.code != 200 || num(far.body["page"]) != num(far.body["total"]) {
+		t.Errorf("a page past the end: %d %s", far.code, far.raw)
+	}
+	for _, q := range []string{"sort=password_hash", "dir=sideways", "page=0", "limit=0", "limit=500"} {
+		if r := boss.do("GET", "/admin/users?"+q, nil); r.code != 422 {
+			t.Errorf("?%s = %d %s, want 422", q, r.code, r.raw)
+		}
+	}
 	id := row["id"].(string)
+	// the history (Phase 28): nothing until the job has run; then today's counts, and nothing but counts
+	empty := boss.do("GET", "/admin/usage/history", nil)
+	expect(t, empty, 200, "")
+	if _, err := e.adm.RecordUsage(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	history := boss.do("GET", "/admin/usage/history?days=366", nil)
+	expect(t, history, 200, "")
+	days := history.body["days"].([]any)
+	if len(days) == 0 {
+		t.Fatalf("history after a record: %s", history.raw)
+	}
+	if last := days[len(days)-1].(map[string]any); last["estimated"] != false || num(last["transactions"]) < 100 || num(last["accounts"]) < 2 ||
+		num(last["imports"]) < 1 || num(last["storedBytes"]) == 0 {
+		t.Errorf("today in the history = %v", last)
+	}
+	for _, q := range []string{"days=0", "days=367", "days=x"} {
+		if r := boss.do("GET", "/admin/usage/history?"+q, nil); r.code != 422 {
+			t.Errorf("history?%s = %d, want 422", q, r.code)
+		}
+	}
 	for _, r := range []resp{page, boss.do("GET", "/admin/users/"+id, nil), boss.do("GET", "/admin/usage?days=7", nil),
-		boss.do("GET", "/admin/settings", nil)} {
+		boss.do("GET", "/admin/settings", nil), history} {
 		for _, w := range financialWords {
 			if strings.Contains(strings.ToLower(r.raw), strings.ToLower(w)) {
 				t.Errorf("an admin response mentions %q: %s", w, r.raw)
@@ -74,7 +117,7 @@ func TestAdminCannotReadFinancialData(t *testing.T) {
 func TestAdminRoutesAreHidden(t *testing.T) {
 	e := newTestEnv(t, nil, false)
 	alex := signupBrowser(t, e, testEmail(t))
-	for _, path := range []string{"/admin/users", "/admin/settings", "/admin/usage", "/admin/themes"} {
+	for _, path := range []string{"/admin/users", "/admin/settings", "/admin/usage", "/admin/usage/history", "/admin/themes"} {
 		expect(t, alex.do("GET", path, nil), 404, "not_found")
 		expect(t, e.browser().do("GET", path, nil), 401, "unauthenticated")
 	}

@@ -2459,6 +2459,39 @@ func (e ViewDefaultsUi) Valid() bool {
 	}
 }
 
+// Defines values for AdminListUsersParamsSort.
+const (
+	AdminListUsersParamsSortAccount      AdminListUsersParamsSort = "account"
+	AdminListUsersParamsSortCreated      AdminListUsersParamsSort = "created"
+	AdminListUsersParamsSortFiles        AdminListUsersParamsSort = "files"
+	AdminListUsersParamsSortLastSignIn   AdminListUsersParamsSort = "lastSignIn"
+	AdminListUsersParamsSortRole         AdminListUsersParamsSort = "role"
+	AdminListUsersParamsSortStatus       AdminListUsersParamsSort = "status"
+	AdminListUsersParamsSortTransactions AdminListUsersParamsSort = "transactions"
+)
+
+// Valid indicates whether the value is a known member of the AdminListUsersParamsSort enum.
+func (e AdminListUsersParamsSort) Valid() bool {
+	switch e {
+	case AdminListUsersParamsSortAccount:
+		return true
+	case AdminListUsersParamsSortCreated:
+		return true
+	case AdminListUsersParamsSortFiles:
+		return true
+	case AdminListUsersParamsSortLastSignIn:
+		return true
+	case AdminListUsersParamsSortRole:
+		return true
+	case AdminListUsersParamsSortStatus:
+		return true
+	case AdminListUsersParamsSortTransactions:
+		return true
+	default:
+		return false
+	}
+}
+
 // AIChange defines model for AIChange.
 type AIChange struct {
 	// Action The proposal's action (`set_category`, `set_group`, `create_rule`, …).
@@ -2909,8 +2942,11 @@ type AdminUser struct {
 
 // AdminUsersPage defines model for AdminUsersPage.
 type AdminUsersPage struct {
-	// Next Cursor of the next page; absent on the last one.
-	Next   *string     `json:"next,omitempty"`
+	// Page The page returned, from 1 (the last page when a later one was asked for).
+	Page int32 `json:"page"`
+
+	// Total How many accounts the search finds, on every page together.
+	Total  int64       `json:"total"`
 	Totals UserTotals  `json:"totals"`
 	Users  []AdminUser `json:"users"`
 }
@@ -5676,6 +5712,32 @@ type UpdateMeRequest struct {
 	DisplayName string `json:"displayName"`
 }
 
+// UsageHistoryDay The instance on one UTC day, in counts.
+type UsageHistoryDay struct {
+	// Accounts Accounts at the end of the day.
+	Accounts int64 `json:"accounts"`
+	Active30 int64 `json:"active30"`
+
+	// Active7 Accounts that signed in during the 7 days ending that day.
+	Active7 int64 `json:"active7"`
+
+	// AssistantRuns The assistant's questions and digests of that day.
+	AssistantRuns   int64              `json:"assistantRuns"`
+	AssistantTokens int64              `json:"assistantTokens"`
+	Day             openapi_types.Date `json:"day"`
+
+	// Estimated True for a day before the first recorded one.
+	Estimated   bool  `json:"estimated"`
+	Imports     int64 `json:"imports"`
+	StoredBytes int64 `json:"storedBytes"`
+
+	// Synthetic Of those, the traffic simulator's.
+	Synthetic int64 `json:"synthetic"`
+
+	// Transactions Transactions at the end of the day, across all accounts.
+	Transactions int64 `json:"transactions"`
+}
+
 // User defines model for User.
 type User struct {
 	CreatedAt   time.Time `json:"createdAt"`
@@ -5828,15 +5890,28 @@ type AdminUsageParams struct {
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
 }
 
+// AdminUsageHistoryParams defines parameters for AdminUsageHistory.
+type AdminUsageHistoryParams struct {
+	// Days How many days back from today.
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+}
+
 // AdminListUsersParams defines parameters for AdminListUsers.
 type AdminListUsersParams struct {
 	// Search Part of the e-mail address.
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
 
-	// Cursor The `next` value of the previous page.
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *int32  `form:"limit,omitempty" json:"limit,omitempty"`
+	// Sort The column to order by; `created` (the newest first) when left out.
+	Sort *AdminListUsersParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Dir The direction. Left out, it is the column's natural one: `asc` for account, role and status, `desc` for the others (the newest, the most recent, the largest first).
+	Dir   *string `form:"dir,omitempty" json:"dir,omitempty"`
+	Page  *int32  `form:"page,omitempty" json:"page,omitempty"`
+	Limit *int32  `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// AdminListUsersParamsSort defines parameters for AdminListUsers.
+type AdminListUsersParamsSort string
 
 // GetAdviceParams defines parameters for GetAdvice.
 type GetAdviceParams struct {
@@ -6674,10 +6749,21 @@ type ClientInterface interface {
 	// Corresponds with GET /admin/usage (the `AdminUsage` operationId).
 	AdminUsage(ctx context.Context, params *AdminUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AdminListUsers Accounts, newest first (administrators)
+	// AdminUsageHistory The instance's counts day by day (counts only)
+	//
+	// Administrators only. One entry per UTC day that was recorded, oldest first: the totals at the
+	// end of the day, who was active, and the assistant's runs and tokens of that day. A job
+	// records today every hour. Days before the first recorded one are estimates (`estimated`),
+	// worked out from what still existed then: anything deleted earlier is not in them.
+	//
+	// Corresponds with GET /admin/usage/history (the `AdminUsageHistory` operationId).
+	AdminUsageHistory(ctx context.Context, params *AdminUsageHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AdminListUsers Accounts, a page at a time, in the order of a column (administrators)
 	//
 	// Administrators only; anyone else gets `404`. Each account carries counts of its data, never
-	// the data itself (ADR 0025).
+	// the data itself (ADR 0025). Pages are numbered from 1; a page past the end answers with the
+	// last one. Sorting by `transactions` or `files` counts every account the search finds first.
 	//
 	// Corresponds with GET /admin/users (the `AdminListUsers` operationId).
 	AdminListUsers(ctx context.Context, params *AdminListUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9016,10 +9102,31 @@ func (c *Client) AdminUsage(ctx context.Context, params *AdminUsageParams, reqEd
 	return c.Client.Do(req)
 }
 
-// AdminListUsers Accounts, newest first (administrators)
+// AdminUsageHistory The instance's counts day by day (counts only)
+//
+// Administrators only. One entry per UTC day that was recorded, oldest first: the totals at the
+// end of the day, who was active, and the assistant's runs and tokens of that day. A job
+// records today every hour. Days before the first recorded one are estimates (`estimated`),
+// worked out from what still existed then: anything deleted earlier is not in them.
+//
+// Corresponds with GET /admin/usage/history (the `AdminUsageHistory` operationId).
+func (c *Client) AdminUsageHistory(ctx context.Context, params *AdminUsageHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAdminUsageHistoryRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AdminListUsers Accounts, a page at a time, in the order of a column (administrators)
 //
 // Administrators only; anyone else gets `404`. Each account carries counts of its data, never
-// the data itself (ADR 0025).
+// the data itself (ADR 0025). Pages are numbered from 1; a page past the end answers with the
+// last one. Sorting by `transactions` or `files` counts every account the search finds first.
 //
 // Corresponds with GET /admin/users (the `AdminListUsers` operationId).
 func (c *Client) AdminListUsers(ctx context.Context, params *AdminListUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13669,6 +13776,60 @@ func NewAdminUsageRequest(server string, params *AdminUsageParams) (*http.Reques
 	return req, nil
 }
 
+// NewAdminUsageHistoryRequest constructs an http.Request for the AdminUsageHistory method
+func NewAdminUsageHistoryRequest(server string, params *AdminUsageHistoryParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/usage/history")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Days != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "days", *params.Days, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewAdminListUsersRequest constructs an http.Request for the AdminListUsers method
 func NewAdminListUsersRequest(server string, params *AdminListUsersParams) (*http.Request, error) {
 	var err error
@@ -13709,9 +13870,33 @@ func NewAdminListUsersRequest(server string, params *AdminListUsersParams) (*htt
 
 		}
 
-		if params.Cursor != nil {
+		if params.Sort != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Dir != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "dir", *params.Dir, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Page != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page", *params.Page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -19812,10 +19997,23 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /admin/usage (the `AdminUsage` operationId).
 	AdminUsageWithResponse(ctx context.Context, params *AdminUsageParams, reqEditors ...RequestEditorFn) (*AdminUsageResponse, error)
 
-	// AdminListUsersWithResponse Accounts, newest first (administrators)
+	// AdminUsageHistoryWithResponse The instance's counts day by day (counts only)
+	//
+	// Administrators only. One entry per UTC day that was recorded, oldest first: the totals at the
+	// end of the day, who was active, and the assistant's runs and tokens of that day. A job
+	// records today every hour. Days before the first recorded one are estimates (`estimated`),
+	// worked out from what still existed then: anything deleted earlier is not in them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /admin/usage/history (the `AdminUsageHistory` operationId).
+	AdminUsageHistoryWithResponse(ctx context.Context, params *AdminUsageHistoryParams, reqEditors ...RequestEditorFn) (*AdminUsageHistoryResponse, error)
+
+	// AdminListUsersWithResponse Accounts, a page at a time, in the order of a column (administrators)
 	//
 	// Administrators only; anyone else gets `404`. Each account carries counts of its data, never
-	// the data itself (ADR 0025).
+	// the data itself (ADR 0025). Pages are numbered from 1; a page past the end answers with the
+	// last one. Sorting by `transactions` or `files` counts every account the search finds first.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -22917,6 +23115,58 @@ func (r AdminUsageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AdminUsageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AdminUsageHistoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Days []UsageHistoryDay `json:"days"`
+	}
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AdminUsageHistoryResponse) GetJSON200() *struct {
+	Days []UsageHistoryDay `json:"days"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r AdminUsageHistoryResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AdminUsageHistoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AdminUsageHistoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AdminUsageHistoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AdminUsageHistoryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -30207,10 +30457,29 @@ func (c *ClientWithResponses) AdminUsageWithResponse(ctx context.Context, params
 	return ParseAdminUsageResponse(rsp)
 }
 
-// AdminListUsersWithResponse Accounts, newest first (administrators)
+// AdminUsageHistoryWithResponse The instance's counts day by day (counts only)
+//
+// Administrators only. One entry per UTC day that was recorded, oldest first: the totals at the
+// end of the day, who was active, and the assistant's runs and tokens of that day. A job
+// records today every hour. Days before the first recorded one are estimates (`estimated`),
+// worked out from what still existed then: anything deleted earlier is not in them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /admin/usage/history (the `AdminUsageHistory` operationId).
+func (c *ClientWithResponses) AdminUsageHistoryWithResponse(ctx context.Context, params *AdminUsageHistoryParams, reqEditors ...RequestEditorFn) (*AdminUsageHistoryResponse, error) {
+	rsp, err := c.AdminUsageHistory(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAdminUsageHistoryResponse(rsp)
+}
+
+// AdminListUsersWithResponse Accounts, a page at a time, in the order of a column (administrators)
 //
 // Administrators only; anyone else gets `404`. Each account carries counts of its data, never
-// the data itself (ADR 0025).
+// the data itself (ADR 0025). Pages are numbered from 1; a page past the end answers with the
+// last one. Sorting by `transactions` or `files` counts every account the search finds first.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -34045,6 +34314,41 @@ func ParseAdminUsageResponse(rsp *http.Response) (*AdminUsageResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest InstanceUsage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAdminUsageHistoryResponse parses an HTTP response from a AdminUsageHistoryWithResponse call
+func ParseAdminUsageHistoryResponse(rsp *http.Response) (*AdminUsageHistoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AdminUsageHistoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Days []UsageHistoryDay `json:"days"`
+		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

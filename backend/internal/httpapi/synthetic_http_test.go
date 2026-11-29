@@ -146,6 +146,10 @@ func TestSyntheticGuardRails(t *testing.T) {
 	if list.code != 200 || !strings.Contains(list.raw, `"isSynthetic":true`) {
 		t.Errorf("the user list: %d %s", list.code, list.raw)
 	}
+	// the list's own totals count them too (they were left out there until Phase 28)
+	if n := num(obj(t, list.body, "totals")["synthetic"]); n < 1 {
+		t.Errorf("the user list's totals count %d synthetic users, want at least the one just made: %s", n, list.raw)
+	}
 	if after := synthetic(); after != before+1 {
 		t.Errorf("synthetic users in the totals: %v before, %v after, want one more", before, after)
 	}

@@ -54,32 +54,68 @@ func (q *Queries) AdminCountUsers(ctx context.Context, arg AdminCountUsersParams
 	return i, err
 }
 
+const adminCountUsersMatching = `-- name: AdminCountUsersMatching :one
+SELECT count(*) FROM users WHERE ($1::text = '' OR email ILIKE '%' || $1::text || '%')
+`
+
+// How many accounts a search finds (for the page numbers).
+func (q *Queries) AdminCountUsersMatching(ctx context.Context, search string) (int64, error) {
+	row := q.db.QueryRow(ctx, adminCountUsersMatching, search)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const adminListUsers = `-- name: AdminListUsers :many
 
-SELECT id, email, password_hash, display_name, is_demo, created_at, last_login_at, is_admin, disabled_at, must_change_password, limits, digest_due_at, kind FROM users
+SELECT users.id, users.email, users.password_hash, users.display_name, users.is_demo, users.created_at, users.last_login_at, users.is_admin, users.disabled_at, users.must_change_password, users.limits, users.digest_due_at, users.kind FROM users
 WHERE ($1::text = '' OR email ILIKE '%' || $1::text || '%')
-  AND ($2::timestamptz IS NULL OR (created_at, id) < ($2::timestamptz, $3::uuid))
-ORDER BY created_at DESC, id DESC
-LIMIT $4
+ORDER BY
+  CASE WHEN $2::text = 'account' AND NOT $3::boolean THEN lower(email) END ASC,
+  CASE WHEN $2::text = 'account' AND $3::boolean THEN lower(email) END DESC,
+  CASE WHEN $2::text = 'role' AND NOT $3::boolean THEN
+    CASE WHEN is_admin THEN 'Administrator' WHEN kind = 'synthetic' THEN 'Synthetic' WHEN is_demo THEN 'Demo' ELSE 'User' END END ASC,
+  CASE WHEN $2::text = 'role' AND $3::boolean THEN
+    CASE WHEN is_admin THEN 'Administrator' WHEN kind = 'synthetic' THEN 'Synthetic' WHEN is_demo THEN 'Demo' ELSE 'User' END END DESC,
+  CASE WHEN $2::text = 'status' AND NOT $3::boolean THEN
+    CASE WHEN disabled_at IS NOT NULL THEN 'disabled' WHEN must_change_password THEN 'one-time password'
+         WHEN EXISTS (SELECT 1 FROM user_second_factors f WHERE f.user_id = users.id AND f.confirmed_at IS NOT NULL) THEN 'active · two-step'
+         ELSE 'active' END END ASC,
+  CASE WHEN $2::text = 'status' AND $3::boolean THEN
+    CASE WHEN disabled_at IS NOT NULL THEN 'disabled' WHEN must_change_password THEN 'one-time password'
+         WHEN EXISTS (SELECT 1 FROM user_second_factors f WHERE f.user_id = users.id AND f.confirmed_at IS NOT NULL) THEN 'active · two-step'
+         ELSE 'active' END END DESC,
+  -- an account that never signed in comes last either way
+  CASE WHEN $2::text = 'lastSignIn' AND NOT $3::boolean THEN last_login_at END ASC NULLS LAST,
+  CASE WHEN $2::text = 'lastSignIn' AND $3::boolean THEN last_login_at END DESC NULLS LAST,
+  CASE WHEN $2::text = 'created' AND NOT $3::boolean THEN created_at END ASC,
+  created_at DESC, id DESC
+LIMIT $5 OFFSET $4
 `
 
 type AdminListUsersParams struct {
-	Search        string
-	BeforeCreated *time.Time
-	BeforeID      uuid.UUID
-	PageSize      int32
+	Search     string
+	Sort       string
+	Descending bool
+	PageOffset int32
+	PageSize   int32
 }
 
 // Instance administration (ADR 0025). users, instance_settings and themes are outside RLS and are
 // reached through store.WithoutUser by the auth and admin packages only. The usage counts at the
 // end read user-owned tables and run under each user's own context (store.WithUserReadOnly), one
 // user at a time; they return numbers, never rows.
-// One page of accounts, newest first, optionally filtered by part of the e-mail address.
+// One page of accounts in the order of one of the Users page's columns, optionally filtered by part
+// of the e-mail address. The sort key is compared with a fixed list here, never put into the
+// statement; an unknown one leaves the newest first. Role and status sort by the words the page
+// shows. The two usage columns (transactions, files) are not in this table: the service counts and
+// sorts those itself.
 func (q *Queries) AdminListUsers(ctx context.Context, arg AdminListUsersParams) ([]User, error) {
 	rows, err := q.db.Query(ctx, adminListUsers,
 		arg.Search,
-		arg.BeforeCreated,
-		arg.BeforeID,
+		arg.Sort,
+		arg.Descending,
+		arg.PageOffset,
 		arg.PageSize,
 	)
 	if err != nil {
@@ -160,6 +196,17 @@ type CountImportsSinceParams struct {
 // For the imports-per-day limit (run under the user's context).
 func (q *Queries) CountImportsSince(ctx context.Context, arg CountImportsSinceParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countImportsSince, arg.UserID, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countInstanceUsageDaysBefore = `-- name: CountInstanceUsageDaysBefore :one
+SELECT count(*) FROM instance_usage_days WHERE day < $1::date
+`
+
+func (q *Queries) CountInstanceUsageDaysBefore(ctx context.Context, day platform.Date) (int64, error) {
+	row := q.db.QueryRow(ctx, countInstanceUsageDaysBefore, day)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -311,6 +358,44 @@ func (q *Queries) GetTheme(ctx context.Context, id uuid.UUID) (Theme, error) {
 	return i, err
 }
 
+const insertEstimatedUsageDay = `-- name: InsertEstimatedUsageDay :exec
+INSERT INTO instance_usage_days (day, accounts, synthetic, active_7d, active_30d, transactions, imports, stored_bytes, runs, tokens, estimated, recorded_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true, $11)
+ON CONFLICT (day) DO NOTHING
+`
+
+type InsertEstimatedUsageDayParams struct {
+	Day          platform.Date
+	Accounts     int64
+	Synthetic    int64
+	Active7d     int64
+	Active30d    int64
+	Transactions int64
+	Imports      int64
+	StoredBytes  int64
+	Runs         int64
+	Tokens       int64
+	Now          time.Time
+}
+
+// A day before the first recorded one. Never replaces a row that is there.
+func (q *Queries) InsertEstimatedUsageDay(ctx context.Context, arg InsertEstimatedUsageDayParams) error {
+	_, err := q.db.Exec(ctx, insertEstimatedUsageDay,
+		arg.Day,
+		arg.Accounts,
+		arg.Synthetic,
+		arg.Active7d,
+		arg.Active30d,
+		arg.Transactions,
+		arg.Imports,
+		arg.StoredBytes,
+		arg.Runs,
+		arg.Tokens,
+		arg.Now,
+	)
+	return err
+}
+
 const listApprovedThemes = `-- name: ListApprovedThemes :many
 SELECT id, slug, name, based_on, tokens, status, version, created_by, created_at, updated_at FROM themes WHERE status = 'approved' ORDER BY name, id
 `
@@ -335,6 +420,43 @@ func (q *Queries) ListApprovedThemes(ctx context.Context) ([]Theme, error) {
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInstanceUsageDays = `-- name: ListInstanceUsageDays :many
+SELECT day, accounts, synthetic, active_7d, active_30d, transactions, imports, stored_bytes, runs, tokens, estimated, recorded_at FROM instance_usage_days WHERE day >= $1::date ORDER BY day
+`
+
+func (q *Queries) ListInstanceUsageDays(ctx context.Context, since platform.Date) ([]InstanceUsageDay, error) {
+	rows, err := q.db.Query(ctx, listInstanceUsageDays, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []InstanceUsageDay
+	for rows.Next() {
+		var i InstanceUsageDay
+		if err := rows.Scan(
+			&i.Day,
+			&i.Accounts,
+			&i.Synthetic,
+			&i.Active7d,
+			&i.Active30d,
+			&i.Transactions,
+			&i.Imports,
+			&i.StoredBytes,
+			&i.Runs,
+			&i.Tokens,
+			&i.Estimated,
+			&i.RecordedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -406,6 +528,22 @@ func (q *Queries) PutInstanceSettings(ctx context.Context, arg PutInstanceSettin
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setInstanceUsageFlows = `-- name: SetInstanceUsageFlows :exec
+UPDATE instance_usage_days SET runs = $1, tokens = $2 WHERE day = $3
+`
+
+type SetInstanceUsageFlowsParams struct {
+	Runs   int64
+	Tokens int64
+	Day    platform.Date
+}
+
+// A finished day's runs and tokens: the last hourly row of a day is written before the day ends.
+func (q *Queries) SetInstanceUsageFlows(ctx context.Context, arg SetInstanceUsageFlowsParams) error {
+	_, err := q.db.Exec(ctx, setInstanceUsageFlows, arg.Runs, arg.Tokens, arg.Day)
+	return err
 }
 
 const setThemeStatus = `-- name: SetThemeStatus :one
@@ -563,12 +701,57 @@ func (q *Queries) UpdateTheme(ctx context.Context, arg UpdateThemeParams) (Theme
 	return i, err
 }
 
+const upsertInstanceUsageDay = `-- name: UpsertInstanceUsageDay :exec
+
+INSERT INTO instance_usage_days (day, accounts, synthetic, active_7d, active_30d, transactions, imports, stored_bytes, runs, tokens, estimated, recorded_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, false, $11)
+ON CONFLICT (day) DO UPDATE
+SET accounts = excluded.accounts, synthetic = excluded.synthetic, active_7d = excluded.active_7d, active_30d = excluded.active_30d,
+    transactions = excluded.transactions, imports = excluded.imports, stored_bytes = excluded.stored_bytes,
+    runs = excluded.runs, tokens = excluded.tokens, estimated = false, recorded_at = excluded.recorded_at
+`
+
+type UpsertInstanceUsageDayParams struct {
+	Day          platform.Date
+	Accounts     int64
+	Synthetic    int64
+	Active7d     int64
+	Active30d    int64
+	Transactions int64
+	Imports      int64
+	StoredBytes  int64
+	Runs         int64
+	Tokens       int64
+	Now          time.Time
+}
+
+// The instance's history (Phase 28, 28.9): instance_usage_days holds one row of counts per UTC day.
+// Today's row, written again every hour: a recorded day replaces an estimate of it.
+func (q *Queries) UpsertInstanceUsageDay(ctx context.Context, arg UpsertInstanceUsageDayParams) error {
+	_, err := q.db.Exec(ctx, upsertInstanceUsageDay,
+		arg.Day,
+		arg.Accounts,
+		arg.Synthetic,
+		arg.Active7d,
+		arg.Active30d,
+		arg.Transactions,
+		arg.Imports,
+		arg.StoredBytes,
+		arg.Runs,
+		arg.Tokens,
+		arg.Now,
+	)
+	return err
+}
+
 const userActivityByDay = `-- name: UserActivityByDay :many
 SELECT d.day::date AS day,
        (SELECT count(*) FROM imports i WHERE i.user_id = $1 AND i.created_at >= d.day AND i.created_at < d.day + interval '1 day')::bigint AS imports,
        (SELECT count(*) FROM assistant_messages m WHERE m.user_id = $1 AND m.role = 'user'
           AND m.created_at >= d.day AND m.created_at < d.day + interval '1 day')::bigint AS questions,
-       (SELECT coalesce(sum(u.tokens), 0) FROM assistant_usage u WHERE u.user_id = $1 AND u.day = d.day::date)::bigint AS tokens
+       (SELECT coalesce(sum(u.tokens), 0) FROM assistant_usage u WHERE u.user_id = $1 AND u.day = d.day::date)::bigint AS tokens,
+       -- runs are questions and digests; they stay when a chat is deleted, which the questions don't
+       (SELECT coalesce(sum(u.runs), 0) FROM assistant_usage u WHERE u.user_id = $1 AND u.day = d.day::date)::bigint AS runs
 FROM generate_series($2::date, $3::date, interval '1 day') AS d(day)
 `
 
@@ -583,6 +766,7 @@ type UserActivityByDayRow struct {
 	Imports   int64
 	Questions int64
 	Tokens    int64
+	Runs      int64
 }
 
 // Imports, assistant questions and assistant tokens per day since a date, for the instance usage page.
@@ -600,7 +784,137 @@ func (q *Queries) UserActivityByDay(ctx context.Context, arg UserActivityByDayPa
 			&i.Imports,
 			&i.Questions,
 			&i.Tokens,
+			&i.Runs,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const userAssistantByDay = `-- name: UserAssistantByDay :many
+SELECT day, runs::bigint AS runs, tokens FROM assistant_usage WHERE user_id = $1 AND day >= $2::date
+`
+
+type UserAssistantByDayParams struct {
+	UserID uuid.UUID
+	Since  platform.Date
+}
+
+type UserAssistantByDayRow struct {
+	Day    platform.Date
+	Runs   int64
+	Tokens int64
+}
+
+func (q *Queries) UserAssistantByDay(ctx context.Context, arg UserAssistantByDayParams) ([]UserAssistantByDayRow, error) {
+	rows, err := q.db.Query(ctx, userAssistantByDay, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UserAssistantByDayRow
+	for rows.Next() {
+		var i UserAssistantByDayRow
+		if err := rows.Scan(&i.Day, &i.Runs, &i.Tokens); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const userImportsByDay = `-- name: UserImportsByDay :many
+SELECT (created_at AT TIME ZONE 'UTC')::date AS day,
+       count(*) FILTER (WHERE status = 'committed') AS n, coalesce(sum(size_bytes), 0)::bigint AS bytes
+FROM imports WHERE user_id = $1 GROUP BY 1
+`
+
+type UserImportsByDayRow struct {
+	Day   platform.Date
+	N     int64
+	Bytes int64
+}
+
+func (q *Queries) UserImportsByDay(ctx context.Context, userID uuid.UUID) ([]UserImportsByDayRow, error) {
+	rows, err := q.db.Query(ctx, userImportsByDay, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UserImportsByDayRow
+	for rows.Next() {
+		var i UserImportsByDayRow
+		if err := rows.Scan(&i.Day, &i.N, &i.Bytes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const userSignInDays = `-- name: UserSignInDays :many
+SELECT DISTINCT (at AT TIME ZONE 'UTC')::date AS day FROM audit_log
+WHERE user_id = $1 AND action = 'auth.login' AND at >= $2::timestamptz
+`
+
+type UserSignInDaysParams struct {
+	UserID uuid.UUID
+	Since  time.Time
+}
+
+// The days a user signed in on (the activity log keeps a year).
+func (q *Queries) UserSignInDays(ctx context.Context, arg UserSignInDaysParams) ([]platform.Date, error) {
+	rows, err := q.db.Query(ctx, userSignInDays, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []platform.Date
+	for rows.Next() {
+		var day platform.Date
+		if err := rows.Scan(&day); err != nil {
+			return nil, err
+		}
+		items = append(items, day)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const userTransactionsByDay = `-- name: UserTransactionsByDay :many
+SELECT (created_at AT TIME ZONE 'UTC')::date AS day, count(*) AS n
+FROM transactions WHERE user_id = $1 GROUP BY 1
+`
+
+type UserTransactionsByDayRow struct {
+	Day platform.Date
+	N   int64
+}
+
+// The four below run under the user's own RLS context: counts per UTC day, never rows.
+func (q *Queries) UserTransactionsByDay(ctx context.Context, userID uuid.UUID) ([]UserTransactionsByDayRow, error) {
+	rows, err := q.db.Query(ctx, userTransactionsByDay, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UserTransactionsByDayRow
+	for rows.Next() {
+		var i UserTransactionsByDayRow
+		if err := rows.Scan(&i.Day, &i.N); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -661,4 +975,36 @@ func (q *Queries) UserUsage(ctx context.Context, arg UserUsageParams) (UserUsage
 		&i.LastActivity,
 	)
 	return i, err
+}
+
+const usersCreatedByDay = `-- name: UsersCreatedByDay :many
+SELECT (created_at AT TIME ZONE 'UTC')::date AS day, count(*) AS accounts, count(*) FILTER (WHERE kind = 'synthetic') AS synthetic
+FROM users GROUP BY 1
+`
+
+type UsersCreatedByDayRow struct {
+	Day       platform.Date
+	Accounts  int64
+	Synthetic int64
+}
+
+// How many of today's accounts were created on each UTC day (for the estimated past).
+func (q *Queries) UsersCreatedByDay(ctx context.Context) ([]UsersCreatedByDayRow, error) {
+	rows, err := q.db.Query(ctx, usersCreatedByDay)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UsersCreatedByDayRow
+	for rows.Next() {
+		var i UsersCreatedByDayRow
+		if err := rows.Scan(&i.Day, &i.Accounts, &i.Synthetic); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

@@ -1538,6 +1538,77 @@ textarea.inp.ins-note {
   justify-content: flex-start;
   flex-wrap: wrap;
 }
+/* a column heading that sorts (Phase 28): it looks like the heading it is, with a mark when it leads */
+.adm-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.adm-sort:hover,
+.adm-sort.on {
+  color: var(--text);
+}
+.adm-sort .ico {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+/* under the list: what is shown of how many, and the page numbers */
+.adm-pages {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+.pager-n {
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.375rem;
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.7812rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.pager-n:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.pager-n.on {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.pager-gap {
+  padding: 0 0.25rem;
+  color: var(--muted);
+}
+/* an account's dialog: its parts under each other, like the card it was */
+.adm-user {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+.adm-user .hint {
+  margin: 0;
+}
+.adm-user .lbl {
+  padding-left: 0;
+}
+/* a control on a card's heading line keeps its own width */
+.set-head .sel {
+  width: auto;
+}
 .lbl.sub {
   margin-top: 0.375rem;
 }
@@ -1648,6 +1719,71 @@ textarea.inp.ins-note {
 .adm-tile b {
   font-size: 1.125rem;
   font-variant-numeric: tabular-nums;
+}
+/* a tile is a button since Phase 28: it chooses what the chart above shows */
+button.adm-tile {
+  align-items: flex-start;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.adm-tile:hover {
+  border-color: var(--text-2);
+}
+button.adm-tile.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+/* Administration → Usage: one figure over time */
+.adm-chart {
+  margin: 0;
+  min-width: 0;
+}
+.adm-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.adm-chart-area {
+  fill: var(--s1);
+  opacity: 0.12;
+}
+.adm-chart-line {
+  fill: none;
+  stroke: var(--s1);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.adm-chart-line.est {
+  stroke-dasharray: 4 3;
+}
+.adm-chart-dot {
+  fill: var(--s1);
+}
+.adm-chart-hit {
+  fill: transparent;
+}
+.adm-chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.6875rem;
+  color: var(--muted);
+}
+.adm-chart figcaption b {
+  color: var(--text);
+  font-weight: 600;
+}
+.adm-chart-table summary {
+  font-size: 0.75rem;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.adm-chart-table .adm-scroll {
+  max-height: 16rem;
+  margin-top: 0.375rem;
+  overflow: auto;
 }
 .adm-days td.num {
   position: relative;

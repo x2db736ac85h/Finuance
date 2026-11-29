@@ -15,15 +15,18 @@ import {
   useUpdateUser,
   type AdminUser,
   type LimitOverrides,
+  type UserSort,
 } from '../api/hooks/admin';
 import { MIN_PASSWORD } from '../auth/Signup';
 import { fmtDateTime } from '../lib/dates';
 import { useMeta } from '../api/hooks/me';
 import { errorMessage } from '../lib/errors';
-import { fmtBytes, fmtInt } from '../lib/format';
+import { fmtBytes, fmtInt, plural } from '../lib/format';
 import { Button } from '../ui/Button';
+import { Icon } from '../ui/Icon';
 import { Checkbox, TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
+import { Pager } from '../ui/Pager';
 import { toast } from '../ui/toastStore';
 
 function status(u: AdminUser): string {
@@ -32,21 +35,44 @@ function status(u: AdminUser): string {
   return u.secondFactor ? 'active · two-step' : 'active';
 }
 
+/** How many accounts a page shows (the server's default page size). */
+const PAGE_SIZE = 10;
+
+/** The columns, with the sort key each sends and the direction a first click gives. */
+const COLUMNS: { key: UserSort; label: string; num?: true; desc: boolean }[] = [
+  { key: 'account', label: 'Account', desc: false },
+  { key: 'role', label: 'Role', desc: false },
+  { key: 'status', label: 'Status', desc: false },
+  { key: 'lastSignIn', label: 'Last sign-in', desc: true },
+  { key: 'transactions', label: 'Transactions', num: true, desc: true },
+  { key: 'files', label: 'Files', num: true, desc: true },
+];
+
 export function UsersAdmin() {
   const [search, setSearch] = useState('');
-  const [cursors, setCursors] = useState<string[]>(['']);
+  // no sort: the newest accounts first, as the list opens
+  const [sort, setSort] = useState<{ key: UserSort; desc: boolean } | null>(null);
+  const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const page = useAdminUsers(search, cursors[cursors.length - 1] ?? '');
-  const t = page.data?.totals;
+  const list = useAdminUsers({ search, page, ...(sort ? { sort: sort.key, desc: sort.desc } : {}) });
+  const t = list.data?.totals;
+  const total = list.data?.total ?? 0;
+  // While a page loads the rows of the one before stay up, but the pager already shows the page
+  // asked for, so a second click on "next" goes one further. Once the answer is there the pager
+  // shows the page it is: past the end, the server answers with the last one.
+  const answered = list.isPlaceholderData ? undefined : list.data?.page;
+  const shown = answered ?? page;
+  const pages = Math.ceil(total / PAGE_SIZE);
   return (
     <>
       <div className="set-card">
         <div className="lbl">Accounts</div>
         {t && (
           <p className="hint">
-            {fmtInt(t.users)} accounts · {fmtInt(t.admins)} administrators · {fmtInt(t.disabled)} disabled ·{' '}
+            {plural(t.users, 'account')} · {plural(t.admins, 'administrator')} · {fmtInt(t.disabled)} disabled ·{' '}
             {fmtInt(t.active30)} signed in during the last 30 days
+            {t.synthetic > 0 ? ` · ${fmtInt(t.synthetic)} synthetic` : ''}
           </p>
         )}
         <div className="set-actions adm-toolbar">
@@ -57,7 +83,7 @@ export function UsersAdmin() {
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
-              setCursors(['']);
+              setPage(1);
             }}
           />
           <Button
@@ -69,32 +95,47 @@ export function UsersAdmin() {
             Create account
           </Button>
         </div>
-        {page.isError && <p className="set-err">{errorMessage(page.error)}</p>}
+        {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
         <div className="adm-scroll">
-          <table className="adm-table">
+          <table className="adm-table" aria-busy={list.isFetching}>
             <thead>
               <tr>
-                <th scope="col">Account</th>
-                <th scope="col">Role</th>
-                <th scope="col">Status</th>
-                <th scope="col">Last sign-in</th>
-                <th scope="col" className="num">
-                  Transactions
-                </th>
-                <th scope="col" className="num">
-                  Files
-                </th>
+                {COLUMNS.map((c) => {
+                  const on = sort?.key === c.key;
+                  return (
+                    <th
+                      key={c.key}
+                      scope="col"
+                      className={c.num ? 'num' : undefined}
+                      aria-sort={on ? (sort.desc ? 'descending' : 'ascending') : 'none'}
+                    >
+                      <button
+                        type="button"
+                        className={on ? 'adm-sort on' : 'adm-sort'}
+                        title={`Sort by ${c.label.toLowerCase()}`}
+                        onClick={() => {
+                          setSort(on ? { key: c.key, desc: !sort.desc } : { key: c.key, desc: c.desc });
+                          setPage(1);
+                        }}
+                      >
+                        {c.label}
+                        {on && <Icon name={sort.desc ? 'chev' : 'chevup'} />}
+                      </button>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
-              {page.data?.users.map((u) => (
+              {list.data?.users.map((u) => (
                 <tr key={u.id} className={selected === u.id ? 'on' : undefined}>
                   <td>
                     <button
                       type="button"
                       className="adm-link"
+                      title="Open this account"
                       onClick={() => {
-                        setSelected(selected === u.id ? null : u.id);
+                        setSelected(u.id);
                       }}
                     >
                       {u.email}
@@ -111,30 +152,21 @@ export function UsersAdmin() {
             </tbody>
           </table>
         </div>
-        <div className="set-actions">
-          <Button
-            disabled={cursors.length < 2}
-            onClick={() => {
-              setCursors(cursors.slice(0, -1));
-            }}
-          >
-            Newer
-          </Button>
-          <Button
-            disabled={!page.data?.next}
-            onClick={() => {
-              if (page.data?.next) setCursors([...cursors, page.data.next]);
-            }}
-          >
-            Older
-          </Button>
-        </div>
+        {list.data && total === 0 && <p className="hint">No account matches.</p>}
+        {total > 0 && (
+          <div className="set-actions adm-pages">
+            <span className="hint">
+              {fmtInt((shown - 1) * PAGE_SIZE + 1)}–{fmtInt(Math.min(shown * PAGE_SIZE, total))} of {fmtInt(total)}
+            </span>
+            <Pager page={shown} pages={pages} onPage={setPage} label="Accounts" />
+          </div>
+        )}
       </div>
       {selected && (
         <UserDetail
           key={selected}
           id={selected}
-          onGone={() => {
+          onClose={() => {
             setSelected(null);
           }}
         />
@@ -150,7 +182,6 @@ export function UsersAdmin() {
   );
 }
 
-/** A one-time password, shown once with a copy button. */
 function OneTime({ password }: { password: string }) {
   return (
     <div className="adm-onetime" role="status">
@@ -187,6 +218,8 @@ function CreateUser({
   const [password, setPassword] = useState('');
   const [admin, setAdmin] = useState(false);
   const [oneTime, setOneTime] = useState('');
+  // the account just made: its dialog opens when this one closes, never over the one-time password
+  const [created, setCreated] = useState('');
   const [error, setError] = useState('');
   const close = () => {
     setEmail('');
@@ -195,7 +228,9 @@ function CreateUser({
     setAdmin(false);
     setOneTime('');
     setError('');
+    setCreated('');
     onClose();
+    if (created) onCreated(created);
   };
   const submit = () => {
     if (password && password.length < MIN_PASSWORD) {
@@ -207,10 +242,14 @@ function CreateUser({
       { email: email.trim(), displayName: name.trim(), ...(password ? { password } : {}), admin },
       {
         onSuccess: (r) => {
-          onCreated(r.user.id);
           toast(`Created the account ${r.user.email}`);
-          if (r.oneTimePassword) setOneTime(r.oneTimePassword);
-          else close();
+          if (r.oneTimePassword) {
+            setCreated(r.user.id);
+            setOneTime(r.oneTimePassword);
+          } else {
+            close();
+            onCreated(r.user.id);
+          }
         },
         onError: (e) => {
           setError(errorMessage(e));
@@ -360,7 +399,11 @@ export function LimitFields({
   );
 }
 
-function UserDetail({ id, onGone }: { id: string; onGone: () => void }) {
+/**
+ * One account in a dialog (Phase 28; it was a card under the list): what it holds in counts, the
+ * actions and the limits. Deleting asks in a dialog of its own, which takes this one's place.
+ */
+function UserDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const user = useAdminUser(id);
   const update = useUpdateUser();
   const reset = useResetPassword();
@@ -377,7 +420,12 @@ function UserDetail({ id, onGone }: { id: string; onGone: () => void }) {
   const [roleAsk, setRoleAsk] = useState(false);
   const [rolePassword, setRolePassword] = useState('');
   const u = user.data;
-  if (!u) return <div className="set-card">{user.isError ? errorMessage(user.error) : 'Loading…'}</div>;
+  if (!u)
+    return (
+      <Modal open onClose={onClose} title="Account" size="md">
+        <div className="adm-form">{user.isError ? errorMessage(user.error) : 'Loading…'}</div>
+      </Modal>
+    );
   const text = limits ?? limitText(u.limits);
   const fail = (e: unknown) => {
     toast(errorMessage(e), { kind: 'error' });
@@ -393,169 +441,11 @@ function UserDetail({ id, onGone }: { id: string; onGone: () => void }) {
       },
     );
   };
-  return (
-    <div className="set-card" aria-label={`Account ${u.email}`}>
-      <div className="lbl">{u.email}</div>
-      <p className="hint">
-        Created {fmtDateTime(u.createdAt)} · {fmtInt(u.usage.accounts)} accounts · {fmtInt(u.usage.transactions)}{' '}
-        transactions · {fmtInt(u.usage.imports)} imports · {fmtBytes(u.usage.storedBytes)} of files ·{' '}
-        {fmtInt(u.usage.chats)} chats · the assistant in 30 days: {fmtInt(u.usage.assistantRuns)} runs,{' '}
-        {fmtInt(u.usage.assistantTokens)} tokens
-        {u.usage.lastActivity ? ` · last activity ${fmtDateTime(u.usage.lastActivity)}` : ''}
-      </p>
-      <div className="set-actions adm-actions">
-        {!u.isDemo && (
-          <Button
-            onClick={() => {
-              if (confirmPassword) {
-                setRoleAsk(true);
-                return;
-              }
-              patch(
-                { admin: !u.isAdmin },
-                u.isAdmin ? `${u.email} is no longer an administrator` : `${u.email} is now an administrator`,
-              );
-            }}
-          >
-            {u.isAdmin ? 'Remove administrator' : 'Make administrator'}
-          </Button>
-        )}
-        <Button
-          onClick={() => {
-            patch(
-              { disabled: !u.disabled },
-              u.disabled ? `Enabled ${u.email}` : `Disabled ${u.email} and signed it out`,
-            );
-          }}
-        >
-          {u.disabled ? 'Enable account' : 'Disable account'}
-        </Button>
-        <Button
-          onClick={() => {
-            reset.mutate(id, {
-              onSuccess: (r) => {
-                setOneTime(r.oneTimePassword);
-              },
-              onError: fail,
-            });
-          }}
-        >
-          Reset password
-        </Button>
-        <Button
-          onClick={() => {
-            revoke.mutate(id, {
-              onSuccess: (r) => {
-                toast(`Signed ${u.email} out of ${fmtInt(r.revoked)} browsers`);
-              },
-              onError: fail,
-            });
-          }}
-        >
-          Sign out everywhere
-        </Button>
-        {u.secondFactor && (
-          <Button
-            onClick={() => {
-              removeFactor.mutate(id, {
-                onSuccess: () => {
-                  toast(`Removed the two-step sign-in of ${u.email}; they sign in with their password alone`);
-                },
-                onError: fail,
-              });
-            }}
-          >
-            Remove two-step sign-in
-          </Button>
-        )}
-        <Button
-          variant="danger"
-          onClick={() => {
-            setDeleting(true);
-          }}
-        >
-          Delete account
-        </Button>
-      </div>
-      {roleAsk && (
-        <form
-          className="form-row"
-          aria-label="Confirm the role change"
-          onSubmit={(e) => {
-            e.preventDefault();
-            patch(
-              { admin: !u.isAdmin, password: rolePassword },
-              u.isAdmin ? `${u.email} is no longer an administrator` : `${u.email} is now an administrator`,
-            );
-            setRoleAsk(false);
-            setRolePassword('');
-          }}
-        >
-          <label className="st-col">
-            Your password, to {u.isAdmin ? 'remove this administrator' : 'make this account an administrator'}
-            <TextInput
-              type="password"
-              autoComplete="current-password"
-              autoFocus
-              value={rolePassword}
-              onChange={(e) => {
-                setRolePassword(e.target.value);
-              }}
-            />
-          </label>
-          <Button type="submit" variant="primary" disabled={!rolePassword || update.isPending}>
-            Confirm
-          </Button>
-          <Button
-            type="button"
-            onClick={() => {
-              setRoleAsk(false);
-              setRolePassword('');
-            }}
-          >
-            Cancel
-          </Button>
-        </form>
-      )}
-      {oneTime && <OneTime password={oneTime} />}
-      <div className="lbl sub">Limits</div>
-      <p className="hint">Empty fields use the instance default (Defaults and features).</p>
-      {/* the numbers a refusal would name, so a raised limit can be seen to apply (Phase 28) */}
-      <p className="hint" aria-label="Limits in effect">
-        In effect now: {limitShown('assistantTokensPerDay', u.effectiveLimits.assistantTokensPerDay)} assistant tokens a
-        day, {fmtInt(u.usage.assistantTokensToday)} used today (UTC) ·{' '}
-        {limitShown('assistantPerHour', u.effectiveLimits.assistantPerHour)} questions an hour · files up to{' '}
-        {fmtBytes(u.effectiveLimits.maxUploadBytes)}. A connection's own daily budget, for everyone together, is set
-        under Assistant.
-      </p>
-      <LimitFields text={text} onChange={setLimits} placeholder="default" />
-      <div className="set-actions">
-        <Button
-          variant="primary"
-          disabled={limits === null || update.isPending}
-          onClick={() => {
-            const parsed = parseLimits(text);
-            if (typeof parsed === 'string') {
-              toast(parsed, { kind: 'error' });
-              return;
-            }
-            update.mutate(
-              { id, body: { limits: parsed } },
-              {
-                onSuccess: () => {
-                  setLimits(null);
-                  toast(`Saved the limits of ${u.email}`);
-                },
-                onError: fail,
-              },
-            );
-          }}
-        >
-          Save limits
-        </Button>
-      </div>
+  // deleting asks in its own dialog, in this one's place (one dialog at a time)
+  if (deleting)
+    return (
       <Modal
-        open={deleting}
+        open
         onClose={() => {
           setDeleting(false);
         }}
@@ -579,7 +469,7 @@ function UserDetail({ id, onGone }: { id: string; onGone: () => void }) {
                   {
                     onSuccess: () => {
                       toast(`Deleted ${u.email} and all of its data`);
-                      onGone();
+                      onClose();
                     },
                     onError: fail,
                   },
@@ -603,6 +493,169 @@ function UserDetail({ id, onGone }: { id: string; onGone: () => void }) {
           }}
         />
       </Modal>
-    </div>
+    );
+  return (
+    <Modal open onClose={onClose} title={`Account ${u.email}`} size="md">
+      <div className="adm-form adm-user">
+        <p className="hint">
+          Created {fmtDateTime(u.createdAt)} · {fmtInt(u.usage.accounts)} accounts · {fmtInt(u.usage.transactions)}{' '}
+          transactions · {fmtInt(u.usage.imports)} imports · {fmtBytes(u.usage.storedBytes)} of files ·{' '}
+          {fmtInt(u.usage.chats)} chats · the assistant in 30 days: {fmtInt(u.usage.assistantRuns)} runs,{' '}
+          {fmtInt(u.usage.assistantTokens)} tokens
+          {u.usage.lastActivity ? ` · last activity ${fmtDateTime(u.usage.lastActivity)}` : ''}
+        </p>
+        <div className="set-actions adm-actions">
+          {!u.isDemo && (
+            <Button
+              onClick={() => {
+                if (confirmPassword) {
+                  setRoleAsk(true);
+                  return;
+                }
+                patch(
+                  { admin: !u.isAdmin },
+                  u.isAdmin ? `${u.email} is no longer an administrator` : `${u.email} is now an administrator`,
+                );
+              }}
+            >
+              {u.isAdmin ? 'Remove administrator' : 'Make administrator'}
+            </Button>
+          )}
+          <Button
+            onClick={() => {
+              patch(
+                { disabled: !u.disabled },
+                u.disabled ? `Enabled ${u.email}` : `Disabled ${u.email} and signed it out`,
+              );
+            }}
+          >
+            {u.disabled ? 'Enable account' : 'Disable account'}
+          </Button>
+          <Button
+            onClick={() => {
+              reset.mutate(id, {
+                onSuccess: (r) => {
+                  setOneTime(r.oneTimePassword);
+                },
+                onError: fail,
+              });
+            }}
+          >
+            Reset password
+          </Button>
+          <Button
+            onClick={() => {
+              revoke.mutate(id, {
+                onSuccess: (r) => {
+                  toast(`Signed ${u.email} out of ${fmtInt(r.revoked)} browsers`);
+                },
+                onError: fail,
+              });
+            }}
+          >
+            Sign out everywhere
+          </Button>
+          {u.secondFactor && (
+            <Button
+              onClick={() => {
+                removeFactor.mutate(id, {
+                  onSuccess: () => {
+                    toast(`Removed the two-step sign-in of ${u.email}; they sign in with their password alone`);
+                  },
+                  onError: fail,
+                });
+              }}
+            >
+              Remove two-step sign-in
+            </Button>
+          )}
+          <Button
+            variant="danger"
+            onClick={() => {
+              setDeleting(true);
+            }}
+          >
+            Delete account
+          </Button>
+        </div>
+        {roleAsk && (
+          <form
+            className="form-row"
+            aria-label="Confirm the role change"
+            onSubmit={(e) => {
+              e.preventDefault();
+              patch(
+                { admin: !u.isAdmin, password: rolePassword },
+                u.isAdmin ? `${u.email} is no longer an administrator` : `${u.email} is now an administrator`,
+              );
+              setRoleAsk(false);
+              setRolePassword('');
+            }}
+          >
+            <label className="st-col">
+              Your password, to {u.isAdmin ? 'remove this administrator' : 'make this account an administrator'}
+              <TextInput
+                type="password"
+                autoComplete="current-password"
+                autoFocus
+                value={rolePassword}
+                onChange={(e) => {
+                  setRolePassword(e.target.value);
+                }}
+              />
+            </label>
+            <Button type="submit" variant="primary" disabled={!rolePassword || update.isPending}>
+              Confirm
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setRoleAsk(false);
+                setRolePassword('');
+              }}
+            >
+              Cancel
+            </Button>
+          </form>
+        )}
+        {oneTime && <OneTime password={oneTime} />}
+        <div className="lbl sub">Limits</div>
+        <p className="hint">Empty fields use the instance default (Defaults and features).</p>
+        {/* the numbers a refusal would name, so a raised limit can be seen to apply (Phase 28) */}
+        <p className="hint" aria-label="Limits in effect">
+          In effect now: {limitShown('assistantTokensPerDay', u.effectiveLimits.assistantTokensPerDay)} assistant tokens
+          a day, {fmtInt(u.usage.assistantTokensToday)} used today (UTC) ·{' '}
+          {limitShown('assistantPerHour', u.effectiveLimits.assistantPerHour)} questions an hour · files up to{' '}
+          {fmtBytes(u.effectiveLimits.maxUploadBytes)}. A connection's own daily budget, for everyone together, is set
+          under Assistant.
+        </p>
+        <LimitFields text={text} onChange={setLimits} placeholder="default" />
+        <div className="set-actions">
+          <Button
+            variant="primary"
+            disabled={limits === null || update.isPending}
+            onClick={() => {
+              const parsed = parseLimits(text);
+              if (typeof parsed === 'string') {
+                toast(parsed, { kind: 'error' });
+                return;
+              }
+              update.mutate(
+                { id, body: { limits: parsed } },
+                {
+                  onSuccess: () => {
+                    setLimits(null);
+                    toast(`Saved the limits of ${u.email}`);
+                  },
+                  onError: fail,
+                },
+              );
+            }}
+          >
+            Save limits
+          </Button>
+        </div>
+      </div>
+    </Modal>
   );
 }

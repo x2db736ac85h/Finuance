@@ -4,12 +4,38 @@
 -- user at a time; they return numbers, never rows.
 
 -- name: AdminListUsers :many
--- One page of accounts, newest first, optionally filtered by part of the e-mail address.
-SELECT * FROM users
+-- One page of accounts in the order of one of the Users page's columns, optionally filtered by part
+-- of the e-mail address. The sort key is compared with a fixed list here, never put into the
+-- statement; an unknown one leaves the newest first. Role and status sort by the words the page
+-- shows. The two usage columns (transactions, files) are not in this table: the service counts and
+-- sorts those itself.
+SELECT users.* FROM users
 WHERE (@search::text = '' OR email ILIKE '%' || @search::text || '%')
-  AND (sqlc.narg(before_created)::timestamptz IS NULL OR (created_at, id) < (sqlc.narg(before_created)::timestamptz, @before_id::uuid))
-ORDER BY created_at DESC, id DESC
-LIMIT @page_size;
+ORDER BY
+  CASE WHEN @sort::text = 'account' AND NOT @descending::boolean THEN lower(email) END ASC,
+  CASE WHEN @sort::text = 'account' AND @descending::boolean THEN lower(email) END DESC,
+  CASE WHEN @sort::text = 'role' AND NOT @descending::boolean THEN
+    CASE WHEN is_admin THEN 'Administrator' WHEN kind = 'synthetic' THEN 'Synthetic' WHEN is_demo THEN 'Demo' ELSE 'User' END END ASC,
+  CASE WHEN @sort::text = 'role' AND @descending::boolean THEN
+    CASE WHEN is_admin THEN 'Administrator' WHEN kind = 'synthetic' THEN 'Synthetic' WHEN is_demo THEN 'Demo' ELSE 'User' END END DESC,
+  CASE WHEN @sort::text = 'status' AND NOT @descending::boolean THEN
+    CASE WHEN disabled_at IS NOT NULL THEN 'disabled' WHEN must_change_password THEN 'one-time password'
+         WHEN EXISTS (SELECT 1 FROM user_second_factors f WHERE f.user_id = users.id AND f.confirmed_at IS NOT NULL) THEN 'active · two-step'
+         ELSE 'active' END END ASC,
+  CASE WHEN @sort::text = 'status' AND @descending::boolean THEN
+    CASE WHEN disabled_at IS NOT NULL THEN 'disabled' WHEN must_change_password THEN 'one-time password'
+         WHEN EXISTS (SELECT 1 FROM user_second_factors f WHERE f.user_id = users.id AND f.confirmed_at IS NOT NULL) THEN 'active · two-step'
+         ELSE 'active' END END DESC,
+  -- an account that never signed in comes last either way
+  CASE WHEN @sort::text = 'lastSignIn' AND NOT @descending::boolean THEN last_login_at END ASC NULLS LAST,
+  CASE WHEN @sort::text = 'lastSignIn' AND @descending::boolean THEN last_login_at END DESC NULLS LAST,
+  CASE WHEN @sort::text = 'created' AND NOT @descending::boolean THEN created_at END ASC,
+  created_at DESC, id DESC
+LIMIT @page_size OFFSET @page_offset;
+
+-- name: AdminCountUsersMatching :one
+-- How many accounts a search finds (for the page numbers).
+SELECT count(*) FROM users WHERE (@search::text = '' OR email ILIKE '%' || @search::text || '%');
 
 -- name: AdminCountUsers :one
 SELECT count(*) AS total,
@@ -109,8 +135,60 @@ SELECT d.day::date AS day,
        (SELECT count(*) FROM imports i WHERE i.user_id = @user_id AND i.created_at >= d.day AND i.created_at < d.day + interval '1 day')::bigint AS imports,
        (SELECT count(*) FROM assistant_messages m WHERE m.user_id = @user_id AND m.role = 'user'
           AND m.created_at >= d.day AND m.created_at < d.day + interval '1 day')::bigint AS questions,
-       (SELECT coalesce(sum(u.tokens), 0) FROM assistant_usage u WHERE u.user_id = @user_id AND u.day = d.day::date)::bigint AS tokens
+       (SELECT coalesce(sum(u.tokens), 0) FROM assistant_usage u WHERE u.user_id = @user_id AND u.day = d.day::date)::bigint AS tokens,
+       -- runs are questions and digests; they stay when a chat is deleted, which the questions don't
+       (SELECT coalesce(sum(u.runs), 0) FROM assistant_usage u WHERE u.user_id = @user_id AND u.day = d.day::date)::bigint AS runs
 FROM generate_series(@since::date, @until::date, interval '1 day') AS d(day);
+
+-- The instance's history (Phase 28, 28.9): instance_usage_days holds one row of counts per UTC day.
+
+-- name: UpsertInstanceUsageDay :exec
+-- Today's row, written again every hour: a recorded day replaces an estimate of it.
+INSERT INTO instance_usage_days (day, accounts, synthetic, active_7d, active_30d, transactions, imports, stored_bytes, runs, tokens, estimated, recorded_at)
+VALUES (@day, @accounts, @synthetic, @active_7d, @active_30d, @transactions, @imports, @stored_bytes, @runs, @tokens, false, @now)
+ON CONFLICT (day) DO UPDATE
+SET accounts = excluded.accounts, synthetic = excluded.synthetic, active_7d = excluded.active_7d, active_30d = excluded.active_30d,
+    transactions = excluded.transactions, imports = excluded.imports, stored_bytes = excluded.stored_bytes,
+    runs = excluded.runs, tokens = excluded.tokens, estimated = false, recorded_at = excluded.recorded_at;
+
+-- name: SetInstanceUsageFlows :exec
+-- A finished day's runs and tokens: the last hourly row of a day is written before the day ends.
+UPDATE instance_usage_days SET runs = @runs, tokens = @tokens WHERE day = @day;
+
+-- name: InsertEstimatedUsageDay :exec
+-- A day before the first recorded one. Never replaces a row that is there.
+INSERT INTO instance_usage_days (day, accounts, synthetic, active_7d, active_30d, transactions, imports, stored_bytes, runs, tokens, estimated, recorded_at)
+VALUES (@day, @accounts, @synthetic, @active_7d, @active_30d, @transactions, @imports, @stored_bytes, @runs, @tokens, true, @now)
+ON CONFLICT (day) DO NOTHING;
+
+-- name: ListInstanceUsageDays :many
+SELECT * FROM instance_usage_days WHERE day >= @since::date ORDER BY day;
+
+-- name: CountInstanceUsageDaysBefore :one
+SELECT count(*) FROM instance_usage_days WHERE day < @day::date;
+
+-- name: UsersCreatedByDay :many
+-- How many of today's accounts were created on each UTC day (for the estimated past).
+SELECT (created_at AT TIME ZONE 'UTC')::date AS day, count(*) AS accounts, count(*) FILTER (WHERE kind = 'synthetic') AS synthetic
+FROM users GROUP BY 1;
+
+-- name: UserTransactionsByDay :many
+-- The four below run under the user's own RLS context: counts per UTC day, never rows.
+SELECT (created_at AT TIME ZONE 'UTC')::date AS day, count(*) AS n
+FROM transactions WHERE user_id = @user_id GROUP BY 1;
+
+-- name: UserImportsByDay :many
+SELECT (created_at AT TIME ZONE 'UTC')::date AS day,
+       count(*) FILTER (WHERE status = 'committed') AS n, coalesce(sum(size_bytes), 0)::bigint AS bytes
+FROM imports WHERE user_id = @user_id GROUP BY 1;
+
+-- name: UserAssistantByDay :many
+SELECT day, runs::bigint AS runs, tokens FROM assistant_usage WHERE user_id = @user_id AND day >= @since::date;
+
+-- name: UserSignInDays :many
+-- The days a user signed in on (the activity log keeps a year).
+SELECT DISTINCT (at AT TIME ZONE 'UTC')::date AS day FROM audit_log
+WHERE user_id = @user_id AND action = 'auth.login' AND at >= @since::timestamptz;
 
 -- name: CountImportsSince :one
 -- For the imports-per-day limit (run under the user's context).

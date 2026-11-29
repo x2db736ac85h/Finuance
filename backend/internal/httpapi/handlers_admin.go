@@ -63,29 +63,31 @@ func totalsDTO(t admin.Totals) gen.UserTotals {
 	return gen.UserTotals{Users: t.Users, Admins: t.Admins, Disabled: t.Disabled, Demo: t.Demo, Synthetic: t.Synthetic, Active7: t.Active7, Active30: t.Active30}
 }
 
-// AdminListUsers returns one page of accounts with their usage counts.
+// AdminListUsers returns one page of accounts with their usage counts, in the order of a column.
 func (a *api) AdminListUsers(ctx context.Context, req gen.AdminListUsersRequestObject) (gen.AdminListUsersResponseObject, error) {
-	var search, cursor string
-	var limit int32 = 50
-	if req.Params.Search != nil {
-		search = *req.Params.Search
+	p := req.Params
+	in := admin.ListInput{Search: deref(p.Search), Page: 1, Limit: admin.DefaultPageSize}
+	if p.Sort != nil {
+		in.Sort = string(*p.Sort)
 	}
-	if req.Params.Cursor != nil {
-		cursor = *req.Params.Cursor
+	if p.Dir != nil {
+		desc := *p.Dir == "desc"
+		in.Desc = &desc
 	}
-	if req.Params.Limit != nil {
-		limit = *req.Params.Limit
+	if p.Page != nil {
+		in.Page = int(*p.Page)
 	}
-	page, err := a.admin.ListUsers(ctx, search, cursor, limit)
+	if p.Limit != nil {
+		in.Limit = *p.Limit
+	}
+	page, err := a.admin.ListUsers(ctx, in)
 	if err != nil {
 		return nil, err
 	}
-	out := gen.AdminUsersPage{Users: make([]gen.AdminUser, 0, len(page.Users)), Totals: totalsDTO(page.Totals)}
+	out := gen.AdminUsersPage{Users: make([]gen.AdminUser, 0, len(page.Users)), Total: page.Total, Page: int32(page.Page), //nolint:gosec // at most 100,000 (the contract)
+		Totals: totalsDTO(page.Totals)}
 	for i := range page.Users {
 		out.Users = append(out.Users, adminUserDTO(page.Users[i]))
-	}
-	if page.Next != "" {
-		out.Next = &page.Next
 	}
 	return gen.AdminListUsers200JSONResponse(out), nil
 }
@@ -248,6 +250,25 @@ func (a *api) AdminUsage(ctx context.Context, req gen.AdminUsageRequestObject) (
 		Imports: u.Imports, StoredBytes: u.StoredBytes, Days: make([]gen.DayUsage, 0, len(u.Days))}
 	for _, d := range u.Days {
 		out.Days = append(out.Days, gen.DayUsage{Day: *dateDTO(&d.Day), Imports: d.Imports, Questions: d.Questions, Tokens: d.Tokens})
+	}
+	return out, nil
+}
+
+// AdminUsageHistory returns the instance's recorded days, oldest first (Phase 28).
+func (a *api) AdminUsageHistory(ctx context.Context, req gen.AdminUsageHistoryRequestObject) (gen.AdminUsageHistoryResponseObject, error) {
+	days := 90
+	if req.Params.Days != nil {
+		days = *req.Params.Days
+	}
+	h, err := a.admin.History(ctx, days)
+	if err != nil {
+		return nil, err
+	}
+	out := gen.AdminUsageHistory200JSONResponse{Days: make([]gen.UsageHistoryDay, 0, len(h))}
+	for _, d := range h {
+		out.Days = append(out.Days, gen.UsageHistoryDay{Day: *dateDTO(&d.Day), Accounts: d.Accounts, Synthetic: d.Synthetic,
+			Active7: d.Active7, Active30: d.Active30, Transactions: d.Transactions, Imports: d.Imports, StoredBytes: d.StoredBytes,
+			AssistantRuns: d.Runs, AssistantTokens: d.Tokens, Estimated: d.Estimated})
 	}
 	return out, nil
 }
