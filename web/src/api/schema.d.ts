@@ -300,6 +300,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the profile picture
+         * @description A square JPEG of 32 to 256 px a side and at most 512 KiB (the web app crops and scales before it sends). The server reads the dimensions before decoding and encodes the pixels again, so no metadata (EXIF, location) is kept; at most 64 KiB is stored. The picture is seen by the person, their friends and the active members of their shared groups. Closed to access tokens; refused (`403`) on a demo instance and for a demo user. `422` for anything else that is not such a JPEG.
+         */
+        put: operations["setMyPicture"];
+        post?: never;
+        /** Remove the profile picture */
+        delete: operations["deleteMyPicture"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whose profile pictures the user may see
+         * @description The user's own picture, their friends' and those of the active members of their shared groups, each with its version. The pictures themselves are at `/users/{id}/picture`.
+         */
+        get: operations["listPictures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A person's profile picture
+         * @description For the person, a friend, or an active member of a shared group the person is an active member of. `404` both when the person has no picture and when it is not the caller's to see. The answer is revalidated on every use (`ETag` is the version), so a picture stops being served when the friendship or the membership ends.
+         */
+        get: operations["getUserPicture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/sessions/revoke-others": {
         parameters: {
             query?: never;
@@ -349,6 +410,26 @@ export interface paths {
          * @description Security-relevant actions of the account, newest first (PLAN 17.6): sign-ins and failed sign-ins, sign-outs, password changes, revoked sessions, imports committed or deleted, deleted accounts, exports, rule runs, legacy migrations, duplicate decisions and applied assistant proposals, with the address and a short browser name. Events are kept for one year and can't be changed or deleted by the user; deleting the account deletes them.
          */
         get: operations["listActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/activity/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The activity log as days per kind of event
+         * @description For the last 7, 30 or 90 days in the caller's time zone: each kind of event that happened, with the days it happened on, how often, and the newest event of each day (Settings → Activity draws a bar of days per kind). Kinds are ordered by their newest event.
+         */
+        get: operations["listActivityDays"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1255,6 +1336,26 @@ export interface paths {
         put?: never;
         /** Decline an invitation */
         post: operations["declineSharedGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/shared-groups/{id}/members/{memberId}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A member's profile picture
+         * @description For an active member of the group, the picture of another active member (or their own). `404` when there is none or it is not the caller's to see. Revalidated on every use, like `/users/{id}/picture`.
+         */
+        get: operations["getSharedMemberPicture"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2886,6 +2987,31 @@ export interface components {
         DeleteMeRequest: {
             password: string;
         };
+        ActivityDays: {
+            days: number;
+            /**
+             * Format: date
+             * @description The first day of the span.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last day of the span: today in the time zone.
+             */
+            to: string;
+            kinds: {
+                action: string;
+                /** @description Events of this kind in the span. */
+                total: number;
+                /** @description The days with at least one event, oldest first. */
+                days: {
+                    /** Format: date */
+                    date: string;
+                    count: number;
+                    latest: components["schemas"]["ActivityEvent"];
+                }[];
+            }[];
+        };
         ActivityPage: {
             events: components["schemas"]["ActivityEvent"][];
             /**
@@ -3453,6 +3579,11 @@ export interface components {
             isMe: boolean;
             /** @description The user deleted their account ("Former member"). */
             former: boolean;
+            /**
+             * Format: int64
+             * @description Present in a group's detail when the member has a profile picture the caller may see (an active member sees those of the other active members); the picture is at `/shared-groups/{id}/members/{memberId}/picture`.
+             */
+            pictureVersion?: number;
         };
         SharedGroup: {
             /** Format: uuid */
@@ -4675,6 +4806,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /** @description A person's profile picture as a reference - the version changes with every upload. */
+        PictureRef: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: int64 */
+            version: number;
+        };
         MemoryFileInput: {
             /** @description What the file is about; unique among the person's files, whatever the capitals. */
             title: string;
@@ -5877,6 +6015,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description An IANA time zone name (the browser's), in which days are counted; UTC without it. */
+        ActivityTimeZone: string;
         ConnectionName: string;
         AdminUserId: string;
         ThemeId: string;
@@ -6314,6 +6454,109 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    setMyPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureRef"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteMyPicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed (also when there was none). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPictures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per person with a picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pictures: components["schemas"]["PictureRef"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getUserPicture: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The JPEG as stored. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description The caller's copy is current. */
+            304: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     revokeOtherSessions: {
         parameters: {
             query?: never;
@@ -6365,6 +6608,12 @@ export interface operations {
                 /** @description Only events older than this event id (the previous page's `nextBefore`). */
                 before?: number;
                 limit?: number;
+                /** @description Only events of this kind. */
+                action?: string;
+                /** @description Only events of this day in `timeZone` (UTC without it). */
+                day?: string;
+                /** @description An IANA time zone name (the browser's), in which days are counted; UTC without it. */
+                timeZone?: components["parameters"]["ActivityTimeZone"];
             };
             header?: never;
             path?: never;
@@ -6379,6 +6628,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listActivityDays: {
+        parameters: {
+            query?: {
+                days?: 7 | 30 | 90;
+                /** @description An IANA time zone name (the browser's), in which days are counted; UTC without it. */
+                timeZone?: components["parameters"]["ActivityTimeZone"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDays"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -7867,6 +8141,43 @@ export interface operations {
             /** @description Declined. */
             204: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSharedMemberPicture: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                id: components["parameters"]["Id"];
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The JPEG as stored. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description The caller's copy is current. */
+            304: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content?: never;

@@ -90,6 +90,59 @@ func (q *Queries) AppliedProposals(ctx context.Context, arg AppliedProposalsPara
 	return items, nil
 }
 
+const auditEventsSince = `-- name: AuditEventsSince :many
+SELECT id, at, action, entity_id, ip, browser, meta FROM audit_log
+WHERE user_id = $1 AND at >= $2
+ORDER BY at DESC, id DESC
+LIMIT 20000
+`
+
+type AuditEventsSinceParams struct {
+	UserID uuid.UUID
+	Since  time.Time
+}
+
+type AuditEventsSinceRow struct {
+	ID       int64
+	At       time.Time
+	Action   string
+	EntityID *string
+	Ip       *netip.Addr
+	Browser  string
+	Meta     []byte
+}
+
+// Every event since a moment, newest first, for the bars of Settings → Activity (at most 90 days;
+// the days are counted by the caller, in the person's time zone). Bounded: a busy account's
+// oldest days are cut off before the answer grows without limit.
+func (q *Queries) AuditEventsSince(ctx context.Context, arg AuditEventsSinceParams) ([]AuditEventsSinceRow, error) {
+	rows, err := q.db.Query(ctx, auditEventsSince, arg.UserID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AuditEventsSinceRow
+	for rows.Next() {
+		var i AuditEventsSinceRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.At,
+			&i.Action,
+			&i.EntityID,
+			&i.Ip,
+			&i.Browser,
+			&i.Meta,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteExpiredAuditEvents = `-- name: DeleteExpiredAuditEvents :execrows
 DELETE FROM audit_log WHERE user_id = $1 AND at < now() - interval '365 days'
 `
@@ -135,13 +188,19 @@ func (q *Queries) InsertAuditEvent(ctx context.Context, arg InsertAuditEventPara
 const listAuditEvents = `-- name: ListAuditEvents :many
 SELECT id, at, action, entity_id, ip, browser, meta FROM audit_log
 WHERE user_id = $1 AND ($2::bigint = 0 OR id < $2::bigint)
+  AND ($3::text = '' OR action = $3::text)
+  AND ($4::timestamptz IS NULL OR at >= $4::timestamptz)
+  AND ($5::timestamptz IS NULL OR at < $5::timestamptz)
 ORDER BY id DESC
-LIMIT $3
+LIMIT $6
 `
 
 type ListAuditEventsParams struct {
 	UserID   uuid.UUID
 	BeforeID int64
+	Action   string
+	Since    *time.Time
+	Until    *time.Time
 	PageSize int32
 }
 
@@ -156,8 +215,17 @@ type ListAuditEventsRow struct {
 }
 
 // Newest first, a page at a time: rows with an id below before_id (0 = from the newest).
+// Optionally one kind of event (action, ” = every kind) and a span of time (a local day's
+// bounds, worked out by the caller in the person's time zone).
 func (q *Queries) ListAuditEvents(ctx context.Context, arg ListAuditEventsParams) ([]ListAuditEventsRow, error) {
-	rows, err := q.db.Query(ctx, listAuditEvents, arg.UserID, arg.BeforeID, arg.PageSize)
+	rows, err := q.db.Query(ctx, listAuditEvents,
+		arg.UserID,
+		arg.BeforeID,
+		arg.Action,
+		arg.Since,
+		arg.Until,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}

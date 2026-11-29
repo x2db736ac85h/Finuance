@@ -3,10 +3,14 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/auth"
 	"github.com/x2db736ac85h/finuance/backend/internal/httpapi/gen"
 	"github.com/x2db736ac85h/finuance/backend/internal/ledger"
+	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 )
 
 // GetMe returns the signed-in user.
@@ -123,12 +127,21 @@ func (a *api) ListActivity(ctx context.Context, req gen.ListActivityRequestObjec
 	if req.Params.Limit != nil {
 		limit = *req.Params.Limit
 	}
-	var before int64
+	f := ledger.AuditFilter{Action: deref(req.Params.Action)}
 	if req.Params.Before != nil {
-		before = *req.Params.Before
+		f.BeforeID = *req.Params.Before
+	}
+	if d := req.Params.Day; d != nil { // one local day: from its midnight to the next
+		loc, err := activityZone(req.Params.TimeZone)
+		if err != nil {
+			return nil, err
+		}
+		since := time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, loc)
+		until := time.Date(d.Year(), d.Month(), d.Day()+1, 0, 0, 0, 0, loc)
+		f.Since, f.Until = &since, &until
 	}
 	// one more than asked tells whether another page follows
-	evs, err := a.ledger.AuditPage(ctx, identity(ctx).User.ID, before, int32(limit+1)) //nolint:gosec // limit ≤ 200 (OpenAPI)
+	evs, err := a.ledger.AuditPageOf(ctx, identity(ctx).User.ID, f, int32(limit+1)) //nolint:gosec // limit ≤ 200 (OpenAPI)
 	if err != nil {
 		return nil, err
 	}
@@ -138,23 +151,80 @@ func (a *api) ListActivity(ctx context.Context, req gen.ListActivityRequestObjec
 			out.NextBefore = &evs[i-1].ID
 			break
 		}
-		e := &evs[i]
-		ev := gen.ActivityEvent{Id: e.ID, At: e.At, Action: gen.ActivityEventAction(e.Action)}
-		if e.EntityID != "" {
-			ev.EntityId = &e.EntityID
+		out.Events = append(out.Events, activityEventDTO(&evs[i]))
+	}
+	return out, nil
+}
+
+func activityEventDTO(e *ledger.AuditEntry) gen.ActivityEvent {
+	ev := gen.ActivityEvent{Id: e.ID, At: e.At, Action: gen.ActivityEventAction(e.Action)}
+	if e.EntityID != "" {
+		ev.EntityId = &e.EntityID
+	}
+	if e.IP.IsValid() {
+		ip := e.IP.String()
+		ev.Ip = &ip
+	}
+	if e.Browser != "" {
+		ev.Browser = &e.Browser
+	}
+	if len(e.Meta) > 0 {
+		m := e.Meta
+		ev.Meta = &m
+	}
+	return ev
+}
+
+// activityZone is the time zone days are counted in: the browser's, or UTC. A name the server
+// doesn't know is a validation error, not a guess.
+func activityZone(name *string) (*time.Location, error) {
+	if name == nil || *name == "" {
+		return time.UTC, nil
+	}
+	loc, err := time.LoadLocation(*name)
+	if err != nil {
+		ve := &platform.ValidationError{}
+		ve.Add("timeZone", "is not a time zone this server knows")
+		return nil, ve
+	}
+	return loc, nil
+}
+
+// ListActivityDays returns the activity log as days per kind of event (Phase 28): what Settings →
+// Activity draws as one bar of days per kind.
+func (a *api) ListActivityDays(ctx context.Context, req gen.ListActivityDaysRequestObject) (gen.ListActivityDaysResponseObject, error) {
+	days := 30
+	if req.Params.Days != nil {
+		days = int(*req.Params.Days)
+	}
+	loc, err := activityZone(req.Params.TimeZone)
+	if err != nil {
+		return nil, err
+	}
+	kinds, from, to, err := a.ledger.AuditDays(ctx, identity(ctx).User.ID, days, loc)
+	if err != nil {
+		return nil, err
+	}
+	out := gen.ListActivityDays200JSONResponse{Days: days, From: *dateDTO(&from), To: *dateDTO(&to)}
+	// the generated type's lists are anonymous structs: filled through the document's own shape
+	type day = struct {
+		Count  int                `json:"count"`
+		Date   openapi_types.Date `json:"date"`
+		Latest gen.ActivityEvent  `json:"latest"`
+	}
+	out.Kinds = make([]struct {
+		Action string `json:"action"`
+		Days   []day  `json:"days"`
+		Total  int    `json:"total"`
+	}, len(kinds))
+	for i := range kinds {
+		k := &kinds[i]
+		out.Kinds[i].Action, out.Kinds[i].Total = k.Action, k.Total
+		out.Kinds[i].Days = make([]day, len(k.Days))
+		for j := range k.Days {
+			d := &k.Days[j]
+			out.Kinds[i].Days[j] = day{Count: d.Count, Date: *dateDTO(&d.Date), Latest: activityEventDTO(&d.Latest)}
 		}
-		if e.IP.IsValid() {
-			ip := e.IP.String()
-			ev.Ip = &ip
-		}
-		if e.Browser != "" {
-			ev.Browser = &e.Browser
-		}
-		if len(e.Meta) > 0 {
-			m := e.Meta
-			ev.Meta = &m
-		}
-		out.Events = append(out.Events, ev)
 	}
 	return out, nil
 }

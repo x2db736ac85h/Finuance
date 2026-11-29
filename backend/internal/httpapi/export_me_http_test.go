@@ -46,12 +46,18 @@ func TestExportMeHTTP(t *testing.T) {
 	expect(t, b.do("POST", "/groups", map[string]any{"name": "Trip", "budgetMinor": 50000}), 201, "")
 	expect(t, b.do("POST", "/goals", map[string]any{"name": "Holiday", "kind": "save", "targetMinor": 500000, "deadline": "2030-06-30"}), 201, "")
 
+	// Phase 28: the profile picture is a file of its own
+	expect(t, b.raw("PUT", "/me/picture", "image/jpeg", bytes.NewReader(squareJPEG(t, 64, 64, 9))), 200, "")
+
 	r := b.do("GET", "/me/export", nil)
 	expect(t, r, 200, "")
 	if r.header.Get("Content-Type") != "application/zip" || !strings.Contains(r.header.Get("Content-Disposition"), "finuance-export-") {
 		t.Errorf("headers = %v", r.header)
 	}
 	files := unzip(t, r.raw)
+	if pic := files["picture.jpg"]; !bytes.HasPrefix(pic, []byte{0xff, 0xd8}) {
+		t.Errorf("picture.jpg: %d bytes, want the stored JPEG", len(pic))
+	}
 	for _, name := range []string{"manifest.json", "accounts.json", "categories.json", "groups.json", "budgets.json", "annotations.json",
 		"dedupe-overrides.json", "imports.json", "investments.json", "preferences.json", "assistant.json", "transactions.csv",
 		"rules.json", "category-aliases.json", "activity.json", "friends.json", "notifications.json", "shared-groups.json", "ai-changes.json", "goals.json"} {

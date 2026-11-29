@@ -44,6 +44,7 @@ import (
 	"github.com/x2db736ac85h/finuance/backend/internal/llm"
 	"github.com/x2db736ac85h/finuance/backend/internal/notify"
 	"github.com/x2db736ac85h/finuance/backend/internal/observability"
+	"github.com/x2db736ac85h/finuance/backend/internal/pictures"
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/query"
 	"github.com/x2db736ac85h/finuance/backend/internal/rules"
@@ -153,7 +154,7 @@ func newTestEnv(t *testing.T, mut func(*config.Config), withWorkers bool) *authE
 	}
 	metrics := observability.NewMetrics()
 	h, err := NewHandler(Deps{Config: cfg, Version: "test", Commit: "0123abcd", BuildDate: "2026-11-05T10:00:00Z", SchemaVersion: st.SchemaVersion, Logger: slog.New(slog.NewJSONHandler(logs, nil)),
-		Metrics: metrics, Tracing: tr, Auth: svc, Admin: adm, Friends: friends.New(st, clk, notes), Notify: notes, Sharing: sharing.New(st, led, notes, clk), AIChanges: aichanges.New(st, led, clk), Goals: goals.New(st, clk), Advice: advice.New(st, clk), Clock: clk, Ledger: led, Query: query.New(st), Jobs: jc, Legacy: legacy, Rules: rs,
+		Metrics: metrics, Tracing: tr, Auth: svc, Admin: adm, Friends: friends.New(st, clk, notes), Notify: notes, Sharing: sharing.New(st, led, notes, clk), AIChanges: aichanges.New(st, led, clk), Goals: goals.New(st, clk), Pictures: pictures.New(st, clk), Advice: advice.New(st, clk), Clock: clk, Ledger: led, Query: query.New(st), Jobs: jc, Legacy: legacy, Rules: rs,
 		Assistant: ai, AssistantAdmin: stored})
 	if err != nil {
 		t.Fatal(err)
@@ -684,6 +685,9 @@ func fillEveryTable(t *testing.T, st *store.Store, u uuid.UUID) {
 		t.Fatal(err)
 	}
 	if _, err := chats.CreateMemory(ctx, u, assistant.MemoryFile{Title: "General", Body: "Answer briefly."}); err != nil { // assistant_memories
+		t.Fatal(err)
+	}
+	if _, err := pictures.New(st, platform.SystemClock{}).Set(ctx, u, squareJPEG(t, 32, 32, 1)); err != nil { // user_pictures
 		t.Fatal(err)
 	}
 	chat, err := chats.Create(ctx, u)

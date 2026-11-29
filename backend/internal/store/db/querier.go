@@ -60,6 +60,10 @@ type Querier interface {
 	ArchiveCategoryRules(ctx context.Context, arg ArchiveCategoryRulesParams) error
 	// Settings → Categories, the archived list: what unarchiving would put back, by kind.
 	ArchivedCategories(ctx context.Context, userID uuid.UUID) ([]ArchivedCategoriesRow, error)
+	// Every event since a moment, newest first, for the bars of Settings → Activity (at most 90 days;
+	// the days are counted by the caller, in the person's time zone). Bounded: a busy account's
+	// oldest days are cut off before the answer grows without limit.
+	AuditEventsSince(ctx context.Context, arg AuditEventsSinceParams) ([]AuditEventsSinceRow, error)
 	// A category's budget before an assistant change sets it (ADR 0030).
 	BudgetAmountForUpdate(ctx context.Context, arg BudgetAmountForUpdateParams) (int64, error)
 	// Among the categories in use: an archived category's name is free (migration 00030).
@@ -197,6 +201,7 @@ type Querier interface {
 	DeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
 	// A new sign-in replaces the user's earlier challenges; a completed one removes them all.
 	DeleteUserLoginChallenges(ctx context.Context, userID uuid.UUID) error
+	DeleteUserPicture(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Revoke one session by its public id: the first 8 bytes of the token hash (PLAN §6.2).
 	DeleteUserSessionByPrefix(ctx context.Context, arg DeleteUserSessionByPrefixParams) (int64, error)
 	// Log out everywhere, optionally keeping one session (pass an empty keep_token_hash to keep none).
@@ -297,6 +302,7 @@ type Querier interface {
 	GetSharedExpense(ctx context.Context, id uuid.UUID) (SharedExpense, error)
 	GetSharedGroup(ctx context.Context, id uuid.UUID) (SharedGroup, error)
 	GetSharedMember(ctx context.Context, arg GetSharedMemberParams) (SharedGroupMember, error)
+	GetSharedMemberPicture(ctx context.Context, arg GetSharedMemberPictureParams) (GetSharedMemberPictureRow, error)
 	GetStoredConnection(ctx context.Context, name string) (AssistantConnection, error)
 	GetTheme(ctx context.Context, id uuid.UUID) (Theme, error)
 	// Detail view: the transaction with its category and group names, the rule that set the category
@@ -305,6 +311,7 @@ type Querier interface {
 	GetUser(ctx context.Context, id uuid.UUID) (User, error)
 	// email is citext, so the lookup ignores case.
 	GetUserByEmail(ctx context.Context, email string) (User, error)
+	GetUserPicture(ctx context.Context, userID uuid.UUID) (GetUserPictureRow, error)
 	// A save goal on one account: everything that came in and went out (transfers included).
 	GoalAccountGrowth(ctx context.Context, arg GoalAccountGrowthParams) (int64, error)
 	// A reduce goal: money out per month for the category between two days (inclusive).
@@ -395,6 +402,8 @@ type Querier interface {
 	ListAssistantMemories(ctx context.Context, userID uuid.UUID) ([]AssistantMemory, error)
 	ListAssistantMessages(ctx context.Context, arg ListAssistantMessagesParams) ([]AssistantMessage, error)
 	// Newest first, a page at a time: rows with an id below before_id (0 = from the newest).
+	// Optionally one kind of event (action, '' = every kind) and a span of time (a local day's
+	// bounds, worked out by the caller in the person's time zone).
 	ListAuditEvents(ctx context.Context, arg ListAuditEventsParams) ([]ListAuditEventsRow, error)
 	ListBudgets(ctx context.Context, userID uuid.UUID) ([]ListBudgetsRow, error)
 	ListCategories(ctx context.Context, userID uuid.UUID) ([]Category, error)
@@ -434,6 +443,10 @@ type Querier interface {
 	// The user's personal groups linked to a shared group they are in, not archived (the assistant's
 	// add_to_shared_group target). shared_groups is read under its membership RLS.
 	ListSharedGroupLinks(ctx context.Context, userID uuid.UUID) ([]ListSharedGroupLinksRow, error)
+	// The members of a group whose picture the caller may see, by member id (a group's API names
+	// members, never users). The policies of both tables decide: an active member sees the active
+	// members' pictures.
+	ListSharedMemberPictures(ctx context.Context, groupID uuid.UUID) ([]ListSharedMemberPicturesRow, error)
 	ListSharedMembers(ctx context.Context, groupID uuid.UUID) ([]SharedGroupMember, error)
 	ListSharedSettlements(ctx context.Context, groupID uuid.UUID) ([]SharedSettlement, error)
 	ListSharedSplits(ctx context.Context, groupID uuid.UUID) ([]SharedExpenseSplit, error)
@@ -445,6 +458,8 @@ type Querier interface {
 	// context; users is not under RLS).
 	ListUserIDsAfter(ctx context.Context, arg ListUserIDsAfterParams) ([]uuid.UUID, error)
 	ListUserSessions(ctx context.Context, arg ListUserSessionsParams) ([]ListUserSessionsRow, error)
+	// Every picture the caller may see (their own among them), without the pictures themselves.
+	ListVisiblePictures(ctx context.Context) ([]ListVisiblePicturesRow, error)
 	// Serialises the writers of one account's transactions (commit, delete import, reprocess,
 	// overrides): concurrent commits of overlapping files would otherwise insert the same identities in
 	// different orders and could deadlock. NO KEY UPDATE doesn't block the FK checks of inserts.
@@ -595,6 +610,10 @@ type Querier interface {
 	SetUserPassword(ctx context.Context, arg SetUserPasswordParams) error
 	// An administrator's reset: a new one-time password the user has to replace at the next sign-in.
 	SetUserPasswordMustChange(ctx context.Context, arg SetUserPasswordMustChangeParams) error
+	// Profile pictures (Phase 28). Who may read a row is decided by the table's policies (migration
+	// 00040): the person, a friend, an active fellow member of a shared group. So these queries name
+	// no viewer: under store.WithUser a picture that is not the caller's to see is not there.
+	SetUserPicture(ctx context.Context, arg SetUserPictureParams) (int64, error)
 	// Marks a user as synthetic (the traffic simulator's users, ADR 0041). Never an administrator, and
 	// never back: a synthetic user stays one until it is deleted.
 	SetUserSynthetic(ctx context.Context, id uuid.UUID) (int64, error)

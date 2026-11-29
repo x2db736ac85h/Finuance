@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -19,6 +20,7 @@ import (
 	"github.com/x2db736ac85h/finuance/backend/internal/ledger"
 	"github.com/x2db736ac85h/finuance/backend/internal/notify"
 	"github.com/x2db736ac85h/finuance/backend/internal/observability"
+	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/query"
 )
 
@@ -37,6 +39,7 @@ const ExportFormatVersion = 1
 //	transactions.csv        every transaction of every account (the CSV export format, all columns)
 //	imports/<id>/<filename> the original files
 //	assistant/<chat>/<n>-<id>.jpg the photos sent with question n of a chat
+//	picture.jpg             the profile picture, when there is one
 //
 // The JSON documents are read before the response starts, so a failure there is still a problem
 // response; the CSV and the files then stream.
@@ -209,6 +212,22 @@ func (a *api) writeExportZip(ctx context.Context, w io.Writer, userID uuid.UUID,
 		return err
 	}); err != nil {
 		return err
+	}
+	if a.pictures != nil {
+		pic, err := a.pictures.Get(ctx, userID, userID)
+		switch {
+		case errors.Is(err, platform.ErrNotFound): // no picture
+		case err != nil:
+			return err
+		default:
+			f, err := create("picture.jpg")
+			if err != nil {
+				return err
+			}
+			if _, err := f.Write(pic.Data); err != nil {
+				return err
+			}
+		}
 	}
 	if a.ai != nil {
 		if err := a.ai.Chats.ExportAttachments(ctx, userID, func(chatID, id uuid.UUID, seq int, content []byte) error {

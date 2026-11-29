@@ -2480,6 +2480,27 @@ func (e AdminListUsersParamsSort) Valid() bool {
 	}
 }
 
+// Defines values for ListActivityDaysParamsDays.
+const (
+	N30 ListActivityDaysParamsDays = 30
+	N7  ListActivityDaysParamsDays = 7
+	N90 ListActivityDaysParamsDays = 90
+)
+
+// Valid indicates whether the value is a known member of the ListActivityDaysParamsDays enum.
+func (e ListActivityDaysParamsDays) Valid() bool {
+	switch e {
+	case N30:
+		return true
+	case N7:
+		return true
+	case N90:
+		return true
+	default:
+		return false
+	}
+}
+
 // AIChange defines model for AIChange.
 type AIChange struct {
 	// Action The proposal's action (`set_category`, `set_group`, `create_rule`, …).
@@ -2694,6 +2715,30 @@ type ActionProposal struct {
 
 // ActionProposalAction defines model for ActionProposal.Action.
 type ActionProposalAction string
+
+// ActivityDays defines model for ActivityDays.
+type ActivityDays struct {
+	Days int `json:"days"`
+
+	// From The first day of the span.
+	From  openapi_types.Date `json:"from"`
+	Kinds []struct {
+		Action string `json:"action"`
+
+		// Days The days with at least one event, oldest first.
+		Days []struct {
+			Count  int                `json:"count"`
+			Date   openapi_types.Date `json:"date"`
+			Latest ActivityEvent      `json:"latest"`
+		} `json:"days"`
+
+		// Total Events of this kind in the span.
+		Total int `json:"total"`
+	} `json:"kinds"`
+
+	// To The last day of the span: today in the time zone.
+	To openapi_types.Date `json:"to"`
+}
 
 // ActivityEvent defines model for ActivityEvent.
 type ActivityEvent struct {
@@ -4883,6 +4928,12 @@ type Period struct {
 // PeriodPreset defines model for Period.Preset.
 type PeriodPreset string
 
+// PictureRef A person's profile picture as a reference - the version changes with every upload.
+type PictureRef struct {
+	UserId  openapi_types.UUID `json:"userId"`
+	Version int64              `json:"version"`
+}
+
 // Preferences defines model for Preferences.
 type Preferences struct {
 	// Prefs UI settings document (theme, cards, per-view state, …); the web app owns its shape. At most 256 KiB.
@@ -5307,10 +5358,13 @@ type SharedMember struct {
 	Former bool `json:"former"`
 
 	// Id The member id (not a user id).
-	Id    openapi_types.UUID `json:"id"`
-	IsMe  bool               `json:"isMe"`
-	Role  SharedMemberRole   `json:"role"`
-	State SharedMemberState  `json:"state"`
+	Id   openapi_types.UUID `json:"id"`
+	IsMe bool               `json:"isMe"`
+
+	// PictureVersion Present in a group's detail when the member has a profile picture the caller may see (an active member sees those of the other active members); the picture is at `/shared-groups/{id}/members/{memberId}/picture`.
+	PictureVersion *int64            `json:"pictureVersion,omitempty"`
+	Role           SharedMemberRole  `json:"role"`
+	State          SharedMemberState `json:"state"`
 }
 
 // SharedMemberRole defines model for SharedMember.Role.
@@ -5902,6 +5956,9 @@ type YieldRow struct {
 	Yield         float64            `json:"yield"`
 }
 
+// ActivityTimeZone defines model for ActivityTimeZone.
+type ActivityTimeZone = string
+
 // AdminUserId defines model for AdminUserId.
 type AdminUserId = openapi_types.UUID
 
@@ -6107,7 +6164,27 @@ type ListActivityParams struct {
 	// Before Only events older than this event id (the previous page's `nextBefore`).
 	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
 	Limit  *int   `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Action Only events of this kind.
+	Action *string `form:"action,omitempty" json:"action,omitempty"`
+
+	// Day Only events of this day in `timeZone` (UTC without it).
+	Day *openapi_types.Date `form:"day,omitempty" json:"day,omitempty"`
+
+	// TimeZone An IANA time zone name (the browser's), in which days are counted; UTC without it.
+	TimeZone *ActivityTimeZone `form:"timeZone,omitempty" json:"timeZone,omitempty"`
 }
+
+// ListActivityDaysParams defines parameters for ListActivityDays.
+type ListActivityDaysParams struct {
+	Days *ListActivityDaysParamsDays `form:"days,omitempty" json:"days,omitempty"`
+
+	// TimeZone An IANA time zone name (the browser's), in which days are counted; UTC without it.
+	TimeZone *ActivityTimeZone `form:"timeZone,omitempty" json:"timeZone,omitempty"`
+}
+
+// ListActivityDaysParamsDays defines parameters for ListActivityDays.
+type ListActivityDaysParamsDays int
 
 // ListNotificationsParams defines parameters for ListNotifications.
 type ListNotificationsParams struct {
@@ -6153,6 +6230,11 @@ type InviteToSharedGroupJSONBody struct {
 	FriendId openapi_types.UUID `json:"friendId"`
 }
 
+// GetSharedMemberPictureParams defines parameters for GetSharedMemberPicture.
+type GetSharedMemberPictureParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
 // AddTransactionParams defines parameters for AddTransaction.
 type AddTransactionParams struct {
 	// XAssistantChat Set by the assistant panel when the request applies one of the assistant's action proposals (PLAN 15.7): the chat it came from. The server records it in the user's activity log (PLAN 17.6); the request is otherwise an ordinary one.
@@ -6187,6 +6269,11 @@ type UpdateTransactionParams struct {
 
 	// XAssistantAuto With X-Assistant-Chat and X-Assistant-Proposal, the panel applied the proposal by itself (the user opted in for its kind).
 	XAssistantAuto *AssistantAutoHeader `json:"X-Assistant-Auto,omitempty"`
+}
+
+// GetUserPictureParams defines parameters for GetUserPicture.
+type GetUserPictureParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
 }
 
 // CreateAccountJSONRequestBody defines body for CreateAccount for application/json ContentType.
@@ -7815,6 +7902,13 @@ type ClientInterface interface {
 	// Corresponds with GET /me/activity (the `ListActivity` operationId).
 	ListActivity(ctx context.Context, params *ListActivityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListActivityDays The activity log as days per kind of event
+	//
+	// For the last 7, 30 or 90 days in the caller's time zone: each kind of event that happened, with the days it happened on, how often, and the newest event of each day (Settings → Activity draws a bar of days per kind). Kinds are ordered by their newest event.
+	//
+	// Corresponds with GET /me/activity/days (the `ListActivityDays` operationId).
+	ListActivityDays(ctx context.Context, params *ListActivityDaysParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ExportMe Download all of the user's data
 	//
 	// A zip stream: one JSON file per entity (accounts, categories, groups, budgets, annotations, dedupe overrides, imports, investments, preferences, rules, category aliases, the activity log), `transactions.csv` for every account and the original import files under `imports/`.
@@ -7841,6 +7935,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /me/password (the `ChangePassword` operationId).
 	ChangePassword(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMyPicture Remove the profile picture
+	//
+	// Corresponds with DELETE /me/picture (the `DeleteMyPicture` operationId).
+	DeleteMyPicture(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetMyPictureWithBody Set the profile picture
+	//
+	// A square JPEG of 32 to 256 px a side and at most 512 KiB (the web app crops and scales before it sends). The server reads the dimensions before decoding and encodes the pixels again, so no metadata (EXIF, location) is kept; at most 64 KiB is stored. The picture is seen by the person, their friends and the active members of their shared groups. Closed to access tokens; refused (`403`) on a demo instance and for a demo user. `422` for anything else that is not such a JPEG.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /me/picture (the `SetMyPicture` operationId).
+	SetMyPictureWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSecondFactor Two-step sign-in of this account
 	//
@@ -8008,6 +8116,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /overview (the `Overview` operationId).
 	Overview(ctx context.Context, body OverviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPictures Whose profile pictures the user may see
+	//
+	// The user's own picture, their friends' and those of the active members of their shared groups, each with its version. The pictures themselves are at `/users/{id}/picture`.
+	//
+	// Corresponds with GET /pictures (the `ListPictures` operationId).
+	ListPictures(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPreferences The user's UI preferences
 	//
@@ -8273,6 +8388,13 @@ type ClientInterface interface {
 	// Corresponds with DELETE /shared-groups/{id}/members/{memberId} (the `RemoveSharedMember` operationId).
 	RemoveSharedMember(ctx context.Context, id Id, memberId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetSharedMemberPicture A member's profile picture
+	//
+	// For an active member of the group, the picture of another active member (or their own). `404` when there is none or it is not the caller's to see. Revalidated on every use, like `/users/{id}/picture`.
+	//
+	// Corresponds with GET /shared-groups/{id}/members/{memberId}/picture (the `GetSharedMemberPicture` operationId).
+	GetSharedMemberPicture(ctx context.Context, id Id, memberId openapi_types.UUID, params *GetSharedMemberPictureParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SharedGroupReport A shared group's report (the group page's cards)
 	//
 	// Computed from the group's expenses: totals and span, spending per day, per category, top payees, the largest expenses and paid vs share per member.
@@ -8461,6 +8583,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /transactions/{id}/merge (the `MergeTransaction` operationId).
 	MergeTransaction(ctx context.Context, id Id, body MergeTransactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUserPicture A person's profile picture
+	//
+	// For the person, a friend, or an active member of a shared group the person is an active member of. `404` both when the person has no picture and when it is not the caller's to see. The answer is revalidated on every use (`ETag` is the version), so a picture stops being served when the friendship or the membership ends.
+	//
+	// Corresponds with GET /users/{id}/picture (the `GetUserPicture` operationId).
+	GetUserPicture(ctx context.Context, id Id, params *GetUserPictureParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // ListAccounts The user's accounts
@@ -11450,6 +11579,23 @@ func (c *Client) ListActivity(ctx context.Context, params *ListActivityParams, r
 	return c.Client.Do(req)
 }
 
+// ListActivityDays The activity log as days per kind of event
+//
+// For the last 7, 30 or 90 days in the caller's time zone: each kind of event that happened, with the days it happened on, how often, and the newest event of each day (Settings → Activity draws a bar of days per kind). Kinds are ordered by their newest event.
+//
+// Corresponds with GET /me/activity/days (the `ListActivityDays` operationId).
+func (c *Client) ListActivityDays(ctx context.Context, params *ListActivityDaysParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListActivityDaysRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ExportMe Download all of the user's data
 //
 // A zip stream: one JSON file per entity (accounts, categories, groups, budgets, annotations, dedupe overrides, imports, investments, preferences, rules, category aliases, the activity log), `transactions.csv` for every account and the original import files under `imports/`.
@@ -11497,6 +11643,40 @@ func (c *Client) ChangePasswordWithBody(ctx context.Context, contentType string,
 // Corresponds with POST /me/password (the `ChangePassword` operationId).
 func (c *Client) ChangePassword(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangePasswordRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteMyPicture Remove the profile picture
+//
+// Corresponds with DELETE /me/picture (the `DeleteMyPicture` operationId).
+func (c *Client) DeleteMyPicture(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMyPictureRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetMyPictureWithBody Set the profile picture
+//
+// A square JPEG of 32 to 256 px a side and at most 512 KiB (the web app crops and scales before it sends). The server reads the dimensions before decoding and encodes the pixels again, so no metadata (EXIF, location) is kept; at most 64 KiB is stored. The picture is seen by the person, their friends and the active members of their shared groups. Closed to access tokens; refused (`403`) on a demo instance and for a demo user. `422` for anything else that is not such a JPEG.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /me/picture (the `SetMyPicture` operationId).
+func (c *Client) SetMyPictureWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMyPictureRequestWithBody(c.Server, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11874,6 +12054,23 @@ func (c *Client) OverviewWithBody(ctx context.Context, contentType string, body 
 // Corresponds with POST /overview (the `Overview` operationId).
 func (c *Client) Overview(ctx context.Context, body OverviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOverviewRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPictures Whose profile pictures the user may see
+//
+// The user's own picture, their friends' and those of the active members of their shared groups, each with its version. The pictures themselves are at `/users/{id}/picture`.
+//
+// Corresponds with GET /pictures (the `ListPictures` operationId).
+func (c *Client) ListPictures(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPicturesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -12488,6 +12685,23 @@ func (c *Client) RemoveSharedMember(ctx context.Context, id Id, memberId openapi
 	return c.Client.Do(req)
 }
 
+// GetSharedMemberPicture A member's profile picture
+//
+// For an active member of the group, the picture of another active member (or their own). `404` when there is none or it is not the caller's to see. Revalidated on every use, like `/users/{id}/picture`.
+//
+// Corresponds with GET /shared-groups/{id}/members/{memberId}/picture (the `GetSharedMemberPicture` operationId).
+func (c *Client) GetSharedMemberPicture(ctx context.Context, id Id, memberId openapi_types.UUID, params *GetSharedMemberPictureParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSharedMemberPictureRequest(c.Server, id, memberId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SharedGroupReport A shared group's report (the group page's cards)
 //
 // Computed from the group's expenses: totals and span, spending per day, per category, top payees, the largest expenses and paid vs share per member.
@@ -12897,6 +13111,23 @@ func (c *Client) MergeTransactionWithBody(ctx context.Context, id Id, contentTyp
 // Corresponds with POST /transactions/{id}/merge (the `MergeTransaction` operationId).
 func (c *Client) MergeTransaction(ctx context.Context, id Id, body MergeTransactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMergeTransactionRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUserPicture A person's profile picture
+//
+// For the person, a friend, or an active member of a shared group the person is an active member of. `404` both when the person has no picture and when it is not the caller's to see. The answer is revalidated on every use (`ETag` is the version), so a picture stops being served when the friendship or the membership ends.
+//
+// Corresponds with GET /users/{id}/picture (the `GetUserPicture` operationId).
+func (c *Client) GetUserPicture(ctx context.Context, id Id, params *GetUserPictureParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUserPictureRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -17868,6 +18099,108 @@ func NewListActivityRequest(server string, params *ListActivityParams) (*http.Re
 
 		}
 
+		if params.Action != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Day != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "day", *params.Day, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TimeZone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timeZone", *params.TimeZone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListActivityDaysRequest constructs an http.Request for the ListActivityDays method
+func NewListActivityDaysRequest(server string, params *ListActivityDaysParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/activity/days")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Days != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "days", *params.Days, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TimeZone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timeZone", *params.TimeZone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -17940,6 +18273,62 @@ func NewChangePasswordRequestWithBody(server string, contentType string, body io
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteMyPictureRequest constructs an http.Request for the DeleteMyPicture method
+func NewDeleteMyPictureRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/picture")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetMyPictureRequestWithBody constructs an http.Request for the SetMyPicture method, with any body, and a specified content type
+func NewSetMyPictureRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/picture")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -18469,6 +18858,33 @@ func NewOverviewRequestWithBody(server string, contentType string, body io.Reade
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListPicturesRequest constructs an http.Request for the ListPictures method
+func NewListPicturesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/pictures")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -19444,6 +19860,62 @@ func NewRemoveSharedMemberRequest(server string, id Id, memberId openapi_types.U
 	return req, nil
 }
 
+// NewGetSharedMemberPictureRequest constructs an http.Request for the GetSharedMemberPicture method
+func NewGetSharedMemberPictureRequest(server string, id Id, memberId openapi_types.UUID, params *GetSharedMemberPictureParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "memberId", memberId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/shared-groups/%s/members/%s/picture", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfNoneMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewSharedGroupReportRequest constructs an http.Request for the SharedGroupReport method
 func NewSharedGroupReportRequest(server string, id Id) (*http.Request, error) {
 	var err error
@@ -20102,6 +20574,55 @@ func NewMergeTransactionRequestWithBody(server string, id Id, contentType string
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetUserPictureRequest constructs an http.Request for the GetUserPicture method
+func NewGetUserPictureRequest(server string, id Id, params *GetUserPictureParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/users/%s/picture", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfNoneMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -21615,6 +22136,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /me/activity (the `ListActivity` operationId).
 	ListActivityWithResponse(ctx context.Context, params *ListActivityParams, reqEditors ...RequestEditorFn) (*ListActivityResponse, error)
 
+	// ListActivityDaysWithResponse The activity log as days per kind of event
+	//
+	// For the last 7, 30 or 90 days in the caller's time zone: each kind of event that happened, with the days it happened on, how often, and the newest event of each day (Settings → Activity draws a bar of days per kind). Kinds are ordered by their newest event.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/activity/days (the `ListActivityDays` operationId).
+	ListActivityDaysWithResponse(ctx context.Context, params *ListActivityDaysParams, reqEditors ...RequestEditorFn) (*ListActivityDaysResponse, error)
+
 	// ExportMeWithResponse Download all of the user's data
 	//
 	// A zip stream: one JSON file per entity (accounts, categories, groups, budgets, annotations, dedupe overrides, imports, investments, preferences, rules, category aliases, the activity log), `transactions.csv` for every account and the original import files under `imports/`.
@@ -21643,6 +22173,22 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /me/password (the `ChangePassword` operationId).
 	ChangePasswordWithResponse(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangePasswordResponse, error)
+
+	// DeleteMyPictureWithResponse Remove the profile picture
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /me/picture (the `DeleteMyPicture` operationId).
+	DeleteMyPictureWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteMyPictureResponse, error)
+
+	// SetMyPictureWithBodyWithResponse Set the profile picture
+	//
+	// A square JPEG of 32 to 256 px a side and at most 512 KiB (the web app crops and scales before it sends). The server reads the dimensions before decoding and encodes the pixels again, so no metadata (EXIF, location) is kept; at most 64 KiB is stored. The picture is seen by the person, their friends and the active members of their shared groups. Closed to access tokens; refused (`403`) on a demo instance and for a demo user. `422` for anything else that is not such a JPEG.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/picture (the `SetMyPicture` operationId).
+	SetMyPictureWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMyPictureResponse, error)
 
 	// GetSecondFactorWithResponse Two-step sign-in of this account
 	//
@@ -21828,6 +22374,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /overview (the `Overview` operationId).
 	OverviewWithResponse(ctx context.Context, body OverviewJSONRequestBody, reqEditors ...RequestEditorFn) (*OverviewResponse, error)
+
+	// ListPicturesWithResponse Whose profile pictures the user may see
+	//
+	// The user's own picture, their friends' and those of the active members of their shared groups, each with its version. The pictures themselves are at `/users/{id}/picture`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /pictures (the `ListPictures` operationId).
+	ListPicturesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPicturesResponse, error)
 
 	// GetPreferencesWithResponse The user's UI preferences
 	//
@@ -22121,6 +22676,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /shared-groups/{id}/members/{memberId} (the `RemoveSharedMember` operationId).
 	RemoveSharedMemberWithResponse(ctx context.Context, id Id, memberId openapi_types.UUID, reqEditors ...RequestEditorFn) (*RemoveSharedMemberResponse, error)
 
+	// GetSharedMemberPictureWithResponse A member's profile picture
+	//
+	// For an active member of the group, the picture of another active member (or their own). `404` when there is none or it is not the caller's to see. Revalidated on every use, like `/users/{id}/picture`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /shared-groups/{id}/members/{memberId}/picture (the `GetSharedMemberPicture` operationId).
+	GetSharedMemberPictureWithResponse(ctx context.Context, id Id, memberId openapi_types.UUID, params *GetSharedMemberPictureParams, reqEditors ...RequestEditorFn) (*GetSharedMemberPictureResponse, error)
+
 	// SharedGroupReportWithResponse A shared group's report (the group page's cards)
 	//
 	// Computed from the group's expenses: totals and span, spending per day, per category, top payees, the largest expenses and paid vs share per member.
@@ -22319,6 +22883,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /transactions/{id}/merge (the `MergeTransaction` operationId).
 	MergeTransactionWithResponse(ctx context.Context, id Id, body MergeTransactionJSONRequestBody, reqEditors ...RequestEditorFn) (*MergeTransactionResponse, error)
+
+	// GetUserPictureWithResponse A person's profile picture
+	//
+	// For the person, a friend, or an active member of a shared group the person is an active member of. `404` both when the person has no picture and when it is not the caller's to see. The answer is revalidated on every use (`ETag` is the version), so a picture stops being served when the friendship or the membership ends.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /users/{id}/picture (the `GetUserPicture` operationId).
+	GetUserPictureWithResponse(ctx context.Context, id Id, params *GetUserPictureParams, reqEditors ...RequestEditorFn) (*GetUserPictureResponse, error)
 }
 
 type ListAccountsResponse struct {
@@ -28099,6 +28672,54 @@ func (r ListActivityResponse) ContentType() string {
 	return ""
 }
 
+type ListActivityDaysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ActivityDays
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListActivityDaysResponse) GetJSON200() *ActivityDays {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListActivityDaysResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListActivityDaysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListActivityDaysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListActivityDaysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListActivityDaysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ExportMeResponse200Headers the declared response headers of an HTTP 200 response for ExportMe
 type ExportMeResponse200Headers struct {
 	ContentDisposition *string
@@ -28203,6 +28824,95 @@ func (r ChangePasswordResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangePasswordResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMyPictureResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r DeleteMyPictureResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMyPictureResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMyPictureResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMyPictureResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMyPictureResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetMyPictureResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PictureRef
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetMyPictureResponse) GetJSON200() *PictureRef {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r SetMyPictureResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetMyPictureResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetMyPictureResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetMyPictureResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetMyPictureResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28955,6 +29665,58 @@ func (r OverviewResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r OverviewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListPicturesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Pictures []PictureRef `json:"pictures"`
+	}
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPicturesResponse) GetJSON200() *struct {
+	Pictures []PictureRef `json:"pictures"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListPicturesResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPicturesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPicturesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPicturesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPicturesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -30068,6 +30830,63 @@ func (r RemoveSharedMemberResponse) ContentType() string {
 	return ""
 }
 
+// GetSharedMemberPictureResponse200Headers the declared response headers of an HTTP 200 response for GetSharedMemberPicture
+type GetSharedMemberPictureResponse200Headers struct {
+	CacheControl *string
+	ETag         *string
+}
+
+// GetSharedMemberPictureResponse304Headers the declared response headers of an HTTP 304 response for GetSharedMemberPicture
+type GetSharedMemberPictureResponse304Headers struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetSharedMemberPictureResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetSharedMemberPictureResponse200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *GetSharedMemberPictureResponse304Headers
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetSharedMemberPictureResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSharedMemberPictureResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSharedMemberPictureResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSharedMemberPictureResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSharedMemberPictureResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SharedGroupReportResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -30713,6 +31532,63 @@ func (r MergeTransactionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r MergeTransactionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetUserPictureResponse200Headers the declared response headers of an HTTP 200 response for GetUserPicture
+type GetUserPictureResponse200Headers struct {
+	CacheControl *string
+	ETag         *string
+}
+
+// GetUserPictureResponse304Headers the declared response headers of an HTTP 304 response for GetUserPicture
+type GetUserPictureResponse304Headers struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetUserPictureResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetUserPictureResponse200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *GetUserPictureResponse304Headers
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetUserPictureResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUserPictureResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUserPictureResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUserPictureResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUserPictureResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -33180,6 +34056,21 @@ func (c *ClientWithResponses) ListActivityWithResponse(ctx context.Context, para
 	return ParseListActivityResponse(rsp)
 }
 
+// ListActivityDaysWithResponse The activity log as days per kind of event
+//
+// For the last 7, 30 or 90 days in the caller's time zone: each kind of event that happened, with the days it happened on, how often, and the newest event of each day (Settings → Activity draws a bar of days per kind). Kinds are ordered by their newest event.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/activity/days (the `ListActivityDays` operationId).
+func (c *ClientWithResponses) ListActivityDaysWithResponse(ctx context.Context, params *ListActivityDaysParams, reqEditors ...RequestEditorFn) (*ListActivityDaysResponse, error) {
+	rsp, err := c.ListActivityDays(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListActivityDaysResponse(rsp)
+}
+
 // ExportMeWithResponse Download all of the user's data
 //
 // A zip stream: one JSON file per entity (accounts, categories, groups, budgets, annotations, dedupe overrides, imports, investments, preferences, rules, category aliases, the activity log), `transactions.csv` for every account and the original import files under `imports/`.
@@ -33225,6 +34116,34 @@ func (c *ClientWithResponses) ChangePasswordWithResponse(ctx context.Context, bo
 		return nil, err
 	}
 	return ParseChangePasswordResponse(rsp)
+}
+
+// DeleteMyPictureWithResponse Remove the profile picture
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /me/picture (the `DeleteMyPicture` operationId).
+func (c *ClientWithResponses) DeleteMyPictureWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteMyPictureResponse, error) {
+	rsp, err := c.DeleteMyPicture(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMyPictureResponse(rsp)
+}
+
+// SetMyPictureWithBodyWithResponse Set the profile picture
+//
+// A square JPEG of 32 to 256 px a side and at most 512 KiB (the web app crops and scales before it sends). The server reads the dimensions before decoding and encodes the pixels again, so no metadata (EXIF, location) is kept; at most 64 KiB is stored. The picture is seen by the person, their friends and the active members of their shared groups. Closed to access tokens; refused (`403`) on a demo instance and for a demo user. `422` for anything else that is not such a JPEG.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/picture (the `SetMyPicture` operationId).
+func (c *ClientWithResponses) SetMyPictureWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMyPictureResponse, error) {
+	rsp, err := c.SetMyPictureWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMyPictureResponse(rsp)
 }
 
 // GetSecondFactorWithResponse Two-step sign-in of this account
@@ -33536,6 +34455,21 @@ func (c *ClientWithResponses) OverviewWithResponse(ctx context.Context, body Ove
 		return nil, err
 	}
 	return ParseOverviewResponse(rsp)
+}
+
+// ListPicturesWithResponse Whose profile pictures the user may see
+//
+// The user's own picture, their friends' and those of the active members of their shared groups, each with its version. The pictures themselves are at `/users/{id}/picture`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /pictures (the `ListPictures` operationId).
+func (c *ClientWithResponses) ListPicturesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPicturesResponse, error) {
+	rsp, err := c.ListPictures(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPicturesResponse(rsp)
 }
 
 // GetPreferencesWithResponse The user's UI preferences
@@ -34034,6 +34968,21 @@ func (c *ClientWithResponses) RemoveSharedMemberWithResponse(ctx context.Context
 	return ParseRemoveSharedMemberResponse(rsp)
 }
 
+// GetSharedMemberPictureWithResponse A member's profile picture
+//
+// For an active member of the group, the picture of another active member (or their own). `404` when there is none or it is not the caller's to see. Revalidated on every use, like `/users/{id}/picture`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /shared-groups/{id}/members/{memberId}/picture (the `GetSharedMemberPicture` operationId).
+func (c *ClientWithResponses) GetSharedMemberPictureWithResponse(ctx context.Context, id Id, memberId openapi_types.UUID, params *GetSharedMemberPictureParams, reqEditors ...RequestEditorFn) (*GetSharedMemberPictureResponse, error) {
+	rsp, err := c.GetSharedMemberPicture(ctx, id, memberId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSharedMemberPictureResponse(rsp)
+}
+
 // SharedGroupReportWithResponse A shared group's report (the group page's cards)
 //
 // Computed from the group's expenses: totals and span, spending per day, per category, top payees, the largest expenses and paid vs share per member.
@@ -34369,6 +35318,21 @@ func (c *ClientWithResponses) MergeTransactionWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseMergeTransactionResponse(rsp)
+}
+
+// GetUserPictureWithResponse A person's profile picture
+//
+// For the person, a friend, or an active member of a shared group the person is an active member of. `404` both when the person has no picture and when it is not the caller's to see. The answer is revalidated on every use (`ETag` is the version), so a picture stops being served when the friendship or the membership ends.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /users/{id}/picture (the `GetUserPicture` operationId).
+func (c *ClientWithResponses) GetUserPictureWithResponse(ctx context.Context, id Id, params *GetUserPictureParams, reqEditors ...RequestEditorFn) (*GetUserPictureResponse, error) {
+	rsp, err := c.GetUserPicture(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUserPictureResponse(rsp)
 }
 
 // ParseListAccountsResponse parses an HTTP response from a ListAccountsWithResponse call
@@ -38480,6 +39444,39 @@ func ParseListActivityResponse(rsp *http.Response) (*ListActivityResponse, error
 	return response, nil
 }
 
+// ParseListActivityDaysResponse parses an HTTP response from a ListActivityDaysWithResponse call
+func ParseListActivityDaysResponse(rsp *http.Response) (*ListActivityDaysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListActivityDaysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ActivityDays
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseExportMeResponse parses an HTTP response from a ExportMeWithResponse call
 func ParseExportMeResponse(rsp *http.Response) (*ExportMeResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -38573,6 +39570,68 @@ func ParseChangePasswordResponse(rsp *http.Response) (*ChangePasswordResponse, e
 			headers.RetryAfter = &value
 		}
 		response.Headers429 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMyPictureResponse parses an HTTP response from a DeleteMyPictureWithResponse call
+func ParseDeleteMyPictureResponse(rsp *http.Response) (*DeleteMyPictureResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMyPictureResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetMyPictureResponse parses an HTTP response from a SetMyPictureWithResponse call
+func ParseSetMyPictureResponse(rsp *http.Response) (*SetMyPictureResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetMyPictureResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PictureRef
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
 	}
 
 	return response, nil
@@ -39122,6 +40181,41 @@ func ParseOverviewResponse(rsp *http.Response) (*OverviewResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Overview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPicturesResponse parses an HTTP response from a ListPicturesWithResponse call
+func ParseListPicturesResponse(rsp *http.Response) (*ListPicturesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPicturesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Pictures []PictureRef `json:"pictures"`
+		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -39914,6 +41008,72 @@ func ParseRemoveSharedMemberResponse(rsp *http.Response) (*RemoveSharedMemberRes
 	return response, nil
 }
 
+// ParseGetSharedMemberPictureResponse parses an HTTP response from a GetSharedMemberPictureWithResponse call
+func ParseGetSharedMemberPictureResponse(rsp *http.Response) (*GetSharedMemberPictureResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSharedMemberPictureResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetSharedMemberPictureResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers GetSharedMemberPictureResponse304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers304 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseSharedGroupReportResponse parses an HTTP response from a SharedGroupReportWithResponse call
 func ParseSharedGroupReportResponse(rsp *http.Response) (*SharedGroupReportResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -40365,6 +41525,72 @@ func ParseMergeTransactionResponse(rsp *http.Response) (*MergeTransactionRespons
 		}
 		response.ApplicationproblemJSONDefault = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseGetUserPictureResponse parses an HTTP response from a GetUserPictureWithResponse call
+func ParseGetUserPictureResponse(rsp *http.Response) (*GetUserPictureResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUserPictureResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetUserPictureResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers GetUserPictureResponse304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers304 = &headers
 	}
 
 	return response, nil

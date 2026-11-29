@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useNavigate } from 'react-router';
 
 import { useMeta, type User } from '../api/hooks/me';
+import { pictureUrl, usePictures } from '../api/hooks/pictures';
 import { sidebarShown, useUi } from '../stores/uiStore';
 import { useViews, viewOf } from '../stores/viewStore';
 import { Icon } from '../ui/Icon';
@@ -53,6 +54,7 @@ export function TitleBar({
   const { toggleSidebar, toggleViz, showViz, setAiOpen } = useUi.getState();
   const settings = usePopover();
   const account = usePopover();
+  const mine = usePictures().data?.get(user.id);
   const signOut = useSignOut();
   const navigate = useNavigate();
   // parts of the app an administrator switched off (Phase 19) have no button
@@ -132,14 +134,14 @@ export function TitleBar({
         aria-expanded={account.open}
         onClick={account.toggle}
       >
-        {initial(user)}
+        {mine === undefined ? initial(user) : <img src={pictureUrl(user.id, mine)} alt="" draggable={false} />}
       </button>
       <SettingsPopover open={settings.open} anchor={settings.anchor} onClose={settings.close} />
       <Menu open={account.open} anchor={account.anchor} onClose={account.close} label="Account" width={240}>
         {/* who is signed in, their profile and signing out; everything else is under Settings */}
         <div className="who">
           <span className="avatar" aria-hidden="true">
-            {initial(user)}
+            {mine === undefined ? initial(user) : <img src={pictureUrl(user.id, mine)} alt="" draggable={false} />}
           </span>
           <span className="who-t">
             <b>{user.displayName || user.email}</b>
