@@ -92,3 +92,31 @@ func (s *Service) Visible(ctx context.Context, viewer uuid.UUID) ([]Ref, error) 
 	})
 	return out, err
 }
+
+// MemberVersions maps the members of a shared group whose picture the viewer may see to its
+// version, by member id.
+func (s *Service) MemberVersions(ctx context.Context, viewer, groupID uuid.UUID) (map[uuid.UUID]int64, error) {
+	out := map[uuid.UUID]int64{}
+	err := s.st.WithUserReadOnly(ctx, viewer, func(q *db.Queries, _ pgx.Tx) error {
+		rows, err := q.ListSharedMemberPictures(ctx, groupID)
+		for _, r := range rows {
+			out[r.MemberID] = r.Version
+		}
+		return err
+	})
+	return out, err
+}
+
+// GetMember returns a member's picture as the viewer may see it; platform.ErrNotFound otherwise.
+func (s *Service) GetMember(ctx context.Context, viewer, groupID, memberID uuid.UUID) (Picture, error) {
+	var out Picture
+	err := s.st.WithUserReadOnly(ctx, viewer, func(q *db.Queries, _ pgx.Tx) error {
+		row, err := q.GetSharedMemberPicture(ctx, db.GetSharedMemberPictureParams{GroupID: groupID, MemberID: memberID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("picture: %w", platform.ErrNotFound)
+		}
+		out = Picture{Data: row.Data, Version: row.Version}
+		return err
+	})
+	return out, err
+}

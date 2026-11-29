@@ -16,6 +16,7 @@ import {
   type FriendCode,
 } from '../api/hooks/friends';
 import { useMe } from '../api/hooks/me';
+import { pictureUrl, usePictures } from '../api/hooks/pictures';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
@@ -170,6 +171,7 @@ function AddFriend() {
 
 function FriendList() {
   const friends = useFriends();
+  const pictures = usePictures();
   const [removing, setRemoving] = useState<Friend | null>(null);
   const remove = useRemoveFriend();
   const list = friends.data ?? [];
@@ -185,7 +187,11 @@ function FriendList() {
           {list.map((f) => (
             <li key={f.id}>
               <span className="fr-initial" aria-hidden="true">
-                {(f.displayName.trim()[0] ?? '?').toUpperCase()}
+                {pictures.data?.has(f.id) ? (
+                  <img src={pictureUrl(f.id, pictures.data.get(f.id) ?? 0)} alt="" draggable={false} />
+                ) : (
+                  (f.displayName.trim()[0] ?? '?').toUpperCase()
+                )}
               </span>
               <span className="set-li-main">
                 <b>{f.displayName}</b>

@@ -5313,10 +5313,13 @@ type SharedMember struct {
 	Former bool `json:"former"`
 
 	// Id The member id (not a user id).
-	Id    openapi_types.UUID `json:"id"`
-	IsMe  bool               `json:"isMe"`
-	Role  SharedMemberRole   `json:"role"`
-	State SharedMemberState  `json:"state"`
+	Id   openapi_types.UUID `json:"id"`
+	IsMe bool               `json:"isMe"`
+
+	// PictureVersion Present in a group's detail when the member has a profile picture the caller may see (an active member sees those of the other active members); the picture is at `/shared-groups/{id}/members/{memberId}/picture`.
+	PictureVersion *int64            `json:"pictureVersion,omitempty"`
+	Role           SharedMemberRole  `json:"role"`
+	State          SharedMemberState `json:"state"`
 }
 
 // SharedMemberRole defines model for SharedMember.Role.
@@ -6157,6 +6160,11 @@ type UpdateSharedExpenseParams struct {
 // InviteToSharedGroupJSONBody defines parameters for InviteToSharedGroup.
 type InviteToSharedGroupJSONBody struct {
 	FriendId openapi_types.UUID `json:"friendId"`
+}
+
+// GetSharedMemberPictureParams defines parameters for GetSharedMemberPicture.
+type GetSharedMemberPictureParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
 }
 
 // AddTransactionParams defines parameters for AddTransaction.
@@ -8304,6 +8312,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /shared-groups/{id}/members/{memberId} (the `RemoveSharedMember` operationId).
 	RemoveSharedMember(ctx context.Context, id Id, memberId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSharedMemberPicture A member's profile picture
+	//
+	// For an active member of the group, the picture of another active member (or their own). `404` when there is none or it is not the caller's to see. Revalidated on every use, like `/users/{id}/picture`.
+	//
+	// Corresponds with GET /shared-groups/{id}/members/{memberId}/picture (the `GetSharedMemberPicture` operationId).
+	GetSharedMemberPicture(ctx context.Context, id Id, memberId openapi_types.UUID, params *GetSharedMemberPictureParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SharedGroupReport A shared group's report (the group page's cards)
 	//
@@ -12568,6 +12583,23 @@ func (c *Client) LeaveSharedGroup(ctx context.Context, id Id, reqEditors ...Requ
 // Corresponds with DELETE /shared-groups/{id}/members/{memberId} (the `RemoveSharedMember` operationId).
 func (c *Client) RemoveSharedMember(ctx context.Context, id Id, memberId openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemoveSharedMemberRequest(c.Server, id, memberId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSharedMemberPicture A member's profile picture
+//
+// For an active member of the group, the picture of another active member (or their own). `404` when there is none or it is not the caller's to see. Revalidated on every use, like `/users/{id}/picture`.
+//
+// Corresponds with GET /shared-groups/{id}/members/{memberId}/picture (the `GetSharedMemberPicture` operationId).
+func (c *Client) GetSharedMemberPicture(ctx context.Context, id Id, memberId openapi_types.UUID, params *GetSharedMemberPictureParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSharedMemberPictureRequest(c.Server, id, memberId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -19634,6 +19666,62 @@ func NewRemoveSharedMemberRequest(server string, id Id, memberId openapi_types.U
 	return req, nil
 }
 
+// NewGetSharedMemberPictureRequest constructs an http.Request for the GetSharedMemberPicture method
+func NewGetSharedMemberPictureRequest(server string, id Id, memberId openapi_types.UUID, params *GetSharedMemberPictureParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "memberId", memberId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/shared-groups/%s/members/%s/picture", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfNoneMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewSharedGroupReportRequest constructs an http.Request for the SharedGroupReport method
 func NewSharedGroupReportRequest(server string, id Id) (*http.Request, error) {
 	var err error
@@ -22384,6 +22472,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /shared-groups/{id}/members/{memberId} (the `RemoveSharedMember` operationId).
 	RemoveSharedMemberWithResponse(ctx context.Context, id Id, memberId openapi_types.UUID, reqEditors ...RequestEditorFn) (*RemoveSharedMemberResponse, error)
+
+	// GetSharedMemberPictureWithResponse A member's profile picture
+	//
+	// For an active member of the group, the picture of another active member (or their own). `404` when there is none or it is not the caller's to see. Revalidated on every use, like `/users/{id}/picture`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /shared-groups/{id}/members/{memberId}/picture (the `GetSharedMemberPicture` operationId).
+	GetSharedMemberPictureWithResponse(ctx context.Context, id Id, memberId openapi_types.UUID, params *GetSharedMemberPictureParams, reqEditors ...RequestEditorFn) (*GetSharedMemberPictureResponse, error)
 
 	// SharedGroupReportWithResponse A shared group's report (the group page's cards)
 	//
@@ -30482,6 +30579,63 @@ func (r RemoveSharedMemberResponse) ContentType() string {
 	return ""
 }
 
+// GetSharedMemberPictureResponse200Headers the declared response headers of an HTTP 200 response for GetSharedMemberPicture
+type GetSharedMemberPictureResponse200Headers struct {
+	CacheControl *string
+	ETag         *string
+}
+
+// GetSharedMemberPictureResponse304Headers the declared response headers of an HTTP 304 response for GetSharedMemberPicture
+type GetSharedMemberPictureResponse304Headers struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetSharedMemberPictureResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetSharedMemberPictureResponse200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *GetSharedMemberPictureResponse304Headers
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetSharedMemberPictureResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSharedMemberPictureResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSharedMemberPictureResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSharedMemberPictureResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSharedMemberPictureResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SharedGroupReportResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -34546,6 +34700,21 @@ func (c *ClientWithResponses) RemoveSharedMemberWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseRemoveSharedMemberResponse(rsp)
+}
+
+// GetSharedMemberPictureWithResponse A member's profile picture
+//
+// For an active member of the group, the picture of another active member (or their own). `404` when there is none or it is not the caller's to see. Revalidated on every use, like `/users/{id}/picture`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /shared-groups/{id}/members/{memberId}/picture (the `GetSharedMemberPicture` operationId).
+func (c *ClientWithResponses) GetSharedMemberPictureWithResponse(ctx context.Context, id Id, memberId openapi_types.UUID, params *GetSharedMemberPictureParams, reqEditors ...RequestEditorFn) (*GetSharedMemberPictureResponse, error) {
+	rsp, err := c.GetSharedMemberPicture(ctx, id, memberId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSharedMemberPictureResponse(rsp)
 }
 
 // SharedGroupReportWithResponse A shared group's report (the group page's cards)
@@ -40535,6 +40704,72 @@ func ParseRemoveSharedMemberResponse(rsp *http.Response) (*RemoveSharedMemberRes
 		}
 		response.ApplicationproblemJSONDefault = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseGetSharedMemberPictureResponse parses an HTTP response from a GetSharedMemberPictureWithResponse call
+func ParseGetSharedMemberPictureResponse(rsp *http.Response) (*GetSharedMemberPictureResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSharedMemberPictureResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetSharedMemberPictureResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers GetSharedMemberPictureResponse304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers304 = &headers
 	}
 
 	return response, nil

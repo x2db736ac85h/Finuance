@@ -93,6 +93,7 @@ read	GET /api/v1/rules/suggestions
 read	GET /api/v1/shared-groups
 read	GET /api/v1/shared-groups/{id}
 read	GET /api/v1/shared-groups/{id}/export
+read	GET /api/v1/shared-groups/{id}/members/{memberId}/picture
 read	GET /api/v1/shared-groups/{id}/report
 read	GET /api/v1/transactions/merge-suggestions
 read	GET /api/v1/transactions/{id}

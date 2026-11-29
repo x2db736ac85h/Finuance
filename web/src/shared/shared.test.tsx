@@ -248,6 +248,32 @@ describe('the Shared tab', () => {
     expect(await screen.findByRole('region', { name: 'Balances' })).toBeTruthy();
   });
 
+  it('shows a friend’s and a member’s profile picture, initials for the others (Phase 28)', async () => {
+    const CY = '00000000-0000-4000-8000-0000000000e1';
+    server.use(http.get(`${API}/pictures`, () => HttpResponse.json({ pictures: [{ userId: CY, version: 4 }] })));
+    detail = { ...detail, members: [me, { ...bo, pictureVersion: 7 }] };
+    const user = userEvent.setup();
+    renderApp('/shared');
+    // a friend is a user: the picture comes from the person's own address
+    const friends = await screen.findByRole('region', { name: 'Friends' });
+    await waitFor(() => {
+      expect(within(friends).getByText('Cy').closest('li')?.querySelector('img')?.getAttribute('src')).toBe(
+        `/api/v1/users/${CY}/picture?v=4`,
+      );
+    });
+    // a member is named by the group: the picture comes from the group's address, by member id
+    const timeline = await screen.findByRole('region', { name: 'Timeline' });
+    await user.click(await within(timeline).findByRole('button', { name: 'Kraków' }));
+    const members = await screen.findByRole('list', { name: 'Members' });
+    const rows = within(members).getAllByRole('listitem');
+    expect(rows[1]?.querySelector('img')?.getAttribute('src')).toBe(
+      `/api/v1/shared-groups/${detail.group.id}/members/${BO}/picture?v=7`,
+    );
+    // no picture: initials
+    expect(rows[0]?.querySelector('img')).toBeNull();
+    expect(rows[0]?.querySelector('.avatar')?.textContent).toBe('A');
+  });
+
   it('puts the friends on top, one curve beside the years, and a three-way switch on the timeline (Phase 27)', async () => {
     const user = userEvent.setup();
     renderApp('/shared');

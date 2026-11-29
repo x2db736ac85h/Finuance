@@ -151,7 +151,19 @@ func (a *api) GetSharedGroup(ctx context.Context, req gen.GetSharedGroupRequestO
 	if err != nil {
 		return nil, err
 	}
-	return gen.GetSharedGroup200JSONResponse(sharedDetailDTO(&d)), nil
+	out := sharedDetailDTO(&d)
+	// which members have a picture the caller may see (Phase 28); a failed read costs the
+	// pictures, not the group
+	if a.pictures != nil {
+		if versions, err := a.pictures.MemberVersions(ctx, identity(ctx).User.ID, req.Id); err == nil {
+			for i := range out.Members {
+				if v, ok := versions[out.Members[i].Id]; ok {
+					out.Members[i].PictureVersion = &v
+				}
+			}
+		}
+	}
+	return gen.GetSharedGroup200JSONResponse(out), nil
 }
 
 // UpdateSharedGroup changes or archives a group (owner).

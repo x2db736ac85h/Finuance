@@ -98,3 +98,21 @@ func (a *api) GetUserPicture(ctx context.Context, req gen.GetUserPictureRequestO
 	return gen.GetUserPicture200ImagejpegResponse{Body: bytes.NewReader(pic.Data), ContentLength: int64(len(pic.Data)),
 		Headers: gen.GetUserPicture200ResponseHeaders{ETag: &tag, CacheControl: &cache}}, nil
 }
+
+// GetSharedMemberPicture serves a member's picture to the group's active members.
+func (a *api) GetSharedMemberPicture(ctx context.Context, req gen.GetSharedMemberPictureRequestObject) (gen.GetSharedMemberPictureResponseObject, error) {
+	p, err := a.pics()
+	if err != nil {
+		return nil, err
+	}
+	pic, err := p.GetMember(ctx, identity(ctx).User.ID, req.Id, req.MemberId)
+	if err != nil {
+		return nil, err
+	}
+	tag, cache := pictureETag(pic.Version), pictureCache
+	if m := req.Params.IfNoneMatch; m != nil && *m == tag {
+		return gen.GetSharedMemberPicture304Response{Headers: gen.GetSharedMemberPicture304ResponseHeaders{ETag: &tag, CacheControl: &cache}}, nil
+	}
+	return gen.GetSharedMemberPicture200ImagejpegResponse{Body: bytes.NewReader(pic.Data), ContentLength: int64(len(pic.Data)),
+		Headers: gen.GetSharedMemberPicture200ResponseHeaders{ETag: &tag, CacheControl: &cache}}, nil
+}

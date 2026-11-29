@@ -18,3 +18,18 @@ SELECT data, version FROM user_pictures WHERE user_id = @user_id;
 -- name: ListVisiblePictures :many
 -- Every picture the caller may see (their own among them), without the pictures themselves.
 SELECT user_id, version FROM user_pictures ORDER BY user_id LIMIT 2000;
+
+-- name: ListSharedMemberPictures :many
+-- The members of a group whose picture the caller may see, by member id (a group's API names
+-- members, never users). The policies of both tables decide: an active member sees the active
+-- members' pictures.
+SELECT m.id AS member_id, p.version
+FROM shared_group_members m
+JOIN user_pictures p ON p.user_id = m.user_id
+WHERE m.group_id = @group_id AND m.state = 'active';
+
+-- name: GetSharedMemberPicture :one
+SELECT p.data, p.version
+FROM shared_group_members m
+JOIN user_pictures p ON p.user_id = m.user_id
+WHERE m.group_id = @group_id AND m.id = @member_id AND m.state = 'active';

@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { useFriends } from '../api/hooks/friends';
+import { memberPictureUrl } from '../api/hooks/pictures';
 import {
   exportShared,
   useAccept,
@@ -29,6 +30,7 @@ import { fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { plural } from '../lib/format';
 import { saveBlob } from '../table/Toolbar';
+import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { TextInput } from '../ui/inputs';
@@ -81,17 +83,6 @@ export function GroupPage({ id }: { id: string }) {
         </>
       )}
     </div>
-  );
-}
-
-function initials(name: string): string {
-  return (
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0]?.toUpperCase() ?? '')
-      .join('') || '?'
   );
 }
 
@@ -162,9 +153,11 @@ function Header({ d }: { d: SharedGroupDetail }) {
           .filter((m) => m.state !== 'left' || m.former)
           .map((m) => (
             <li key={m.id} className={m.state === 'invited' ? 'inv' : undefined}>
-              <span className="avatar sm" aria-hidden="true">
-                {initials(m.displayName)}
-              </span>
+              <Avatar
+                name={m.displayName}
+                className="sm"
+                src={m.pictureVersion === undefined ? undefined : memberPictureUrl(d.group.id, m.id, m.pictureVersion)}
+              />
               <span>
                 {m.former ? 'Former member' : m.displayName}
                 {m.isMe && ' (you)'}

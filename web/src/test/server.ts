@@ -170,6 +170,9 @@ export const account = (over: Partial<Schemas['Account']> = {}): Schemas['Accoun
 });
 
 export const server = setupServer(
+  // nobody has a profile picture, and the assistant has no memory files, unless a test says so
+  http.get(`${API}/pictures`, () => HttpResponse.json({ pictures: [] })),
+  http.get(`${API}/assistant/memories`, () => HttpResponse.json({ files: [], max: 10 })),
   http.get(`${API}/meta`, () =>
     HttpResponse.json({
       version: 'test',

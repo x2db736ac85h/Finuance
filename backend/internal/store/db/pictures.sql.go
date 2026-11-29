@@ -24,6 +24,30 @@ func (q *Queries) DeleteUserPicture(ctx context.Context, userID uuid.UUID) (int6
 	return result.RowsAffected(), nil
 }
 
+const getSharedMemberPicture = `-- name: GetSharedMemberPicture :one
+SELECT p.data, p.version
+FROM shared_group_members m
+JOIN user_pictures p ON p.user_id = m.user_id
+WHERE m.group_id = $1 AND m.id = $2 AND m.state = 'active'
+`
+
+type GetSharedMemberPictureParams struct {
+	GroupID  uuid.UUID
+	MemberID uuid.UUID
+}
+
+type GetSharedMemberPictureRow struct {
+	Data    []byte
+	Version int64
+}
+
+func (q *Queries) GetSharedMemberPicture(ctx context.Context, arg GetSharedMemberPictureParams) (GetSharedMemberPictureRow, error) {
+	row := q.db.QueryRow(ctx, getSharedMemberPicture, arg.GroupID, arg.MemberID)
+	var i GetSharedMemberPictureRow
+	err := row.Scan(&i.Data, &i.Version)
+	return i, err
+}
+
 const getUserPicture = `-- name: GetUserPicture :one
 SELECT data, version FROM user_pictures WHERE user_id = $1
 `
@@ -38,6 +62,41 @@ func (q *Queries) GetUserPicture(ctx context.Context, userID uuid.UUID) (GetUser
 	var i GetUserPictureRow
 	err := row.Scan(&i.Data, &i.Version)
 	return i, err
+}
+
+const listSharedMemberPictures = `-- name: ListSharedMemberPictures :many
+SELECT m.id AS member_id, p.version
+FROM shared_group_members m
+JOIN user_pictures p ON p.user_id = m.user_id
+WHERE m.group_id = $1 AND m.state = 'active'
+`
+
+type ListSharedMemberPicturesRow struct {
+	MemberID uuid.UUID
+	Version  int64
+}
+
+// The members of a group whose picture the caller may see, by member id (a group's API names
+// members, never users). The policies of both tables decide: an active member sees the active
+// members' pictures.
+func (q *Queries) ListSharedMemberPictures(ctx context.Context, groupID uuid.UUID) ([]ListSharedMemberPicturesRow, error) {
+	rows, err := q.db.Query(ctx, listSharedMemberPictures, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSharedMemberPicturesRow
+	for rows.Next() {
+		var i ListSharedMemberPicturesRow
+		if err := rows.Scan(&i.MemberID, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listVisiblePictures = `-- name: ListVisiblePictures :many

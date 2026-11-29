@@ -1864,6 +1864,55 @@ paths:
           description: Declined.
         default:
           $ref: "#/components/responses/Problem"
+  /shared-groups/{id}/members/{memberId}/picture:
+    get:
+      operationId: getSharedMemberPicture
+      summary: A member's profile picture
+      description: >-
+        For an active member of the group, the picture of another active member (or their own). `404`
+        when there is none or it is not the caller's to see. Revalidated on every use, like
+        `/users/{id}/picture`.
+      tags: [sharing]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        "200":
+          description: The JPEG as stored.
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: The caller's copy is current.
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Problem"
   /shared-groups/{id}/leave:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -5296,6 +5345,13 @@ components:
         former:
           type: boolean
           description: The user deleted their account ("Former member").
+        pictureVersion:
+          type: integer
+          format: int64
+          description: >-
+            Present in a group's detail when the member has a profile picture the caller may see (an
+            active member sees those of the other active members); the picture is at
+            `/shared-groups/{id}/members/{memberId}/picture`.
     SharedGroup:
       type: object
       additionalProperties: false

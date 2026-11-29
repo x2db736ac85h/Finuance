@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useChangePassword, useMe, useMeta, useUpdateMe } from '../api/hooks/me';
+import { pictureUrl, useDeletePicture, usePictures, useSetPicture } from '../api/hooks/pictures';
 import { MIN_PASSWORD } from '../auth/Signup';
+import { squareAvatar } from '../lib/avatar';
 import { errorMessage } from '../lib/errors';
+import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { toast } from '../ui/toastStore';
@@ -10,12 +13,106 @@ import { MemoryCard } from './Memory';
 
 export function ProfileSettings() {
   const assistantOn = useMeta().data?.features.assistant !== false;
+  const meta = useMeta().data;
+  const me = useMe().data;
+  // the demo's accounts are shared by strangers: no pictures there (the server refuses them too)
+  const pictures = meta !== undefined && !meta.demoMode && me !== undefined && !me.isDemo;
   return (
     <>
+      {pictures && <PictureForm />}
       <NameForm />
       <PasswordForm />
       {assistantOn && <MemoryCard />}
     </>
+  );
+}
+
+function PictureForm() {
+  const me = useMe();
+  const list = usePictures();
+  const set = useSetPicture();
+  const remove = useDeletePicture();
+  const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState('');
+  const id = me.data?.id ?? '';
+  const version = list.data?.get(id);
+  const name = me.data?.displayName || me.data?.email || '';
+  const busy = set.isPending || remove.isPending;
+  const choose = async (file: File) => {
+    setError('');
+    let jpeg: Blob;
+    try {
+      jpeg = await squareAvatar(file);
+    } catch (e) {
+      // the browser couldn't read or draw the file: lib/avatar says what to choose instead
+      setError(e instanceof Error ? e.message : 'That file could not be read as a picture.');
+      return;
+    }
+    try {
+      await set.mutateAsync(jpeg);
+      toast('Saved your picture');
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+  return (
+    <div className="set-card" id="picture">
+      <div className="lbl">Picture</div>
+      <div className="pic-row">
+        <Avatar name={name} src={version === undefined ? undefined : pictureUrl(id, version)} className="lg" />
+        <div className="pic-actions">
+          <Button
+            disabled={busy}
+            onClick={() => {
+              input.current?.click();
+            }}
+          >
+            {version === undefined ? 'Choose a picture' : 'Change picture'}
+          </Button>
+          {version !== undefined && (
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => {
+                setError('');
+                remove.mutate(undefined, {
+                  onSuccess: () => {
+                    toast('Removed your picture');
+                  },
+                  onError: (e) => {
+                    setError(errorMessage(e));
+                  },
+                });
+              }}
+            >
+              Remove picture
+            </Button>
+          )}
+          <input
+            ref={input}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            aria-label="Picture file"
+            tabIndex={-1}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) void choose(f);
+            }}
+          />
+        </div>
+      </div>
+      <p className="hint">
+        Your friends and the members of your shared groups see it; nobody else does. The middle square of the picture is
+        used, and it is made small before it is sent, without the file’s location or camera details.
+      </p>
+      {error && (
+        <p className="set-err" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -113,14 +113,40 @@ func TestProfilePictureHTTP(t *testing.T) {
 	sees(cy, "Cy, both only invited", false)
 	expect(t, alex.do("POST", "/shared-groups/"+gid+"/accept", nil), 200, "")
 	sees(cy, "Cy, invited while Alex is a member", false)
+	// in the group's detail a member is named by a member id; an invited person sees no pictures
+	memberPicture := func(b *browser) (path string, has bool) {
+		t.Helper()
+		d := b.do("GET", "/shared-groups/"+gid, nil)
+		expect(t, d, 200, "")
+		for _, m := range d.body["members"].([]any) {
+			if m := m.(map[string]any); m["displayName"] == "Alex" {
+				_, has = m["pictureVersion"]
+				return "/shared-groups/" + gid + "/members/" + m["id"].(string) + "/picture", has
+			}
+		}
+		t.Fatal("Alex is not among the members")
+		return "", false
+	}
+	path, has := memberPicture(cy)
+	if has || cy.do("GET", path, nil).code != 404 {
+		t.Error("an invited person sees a member's picture")
+	}
 	expect(t, cy.do("POST", "/shared-groups/"+gid+"/accept", nil), 200, "")
 	sees(cy, "Cy, a fellow member", true)
+	if _, has := memberPicture(cy); !has {
+		t.Error("a fellow member's detail lacks Alex's pictureVersion")
+	}
+	if r := cy.do("GET", path, nil); r.code != 200 || r.header.Get("Content-Type") != "image/jpeg" || r.header.Get("ETag") != `"2"` {
+		t.Errorf("a member's picture by member id: %d %s", r.code, r.header.Get("ETag"))
+	}
+	expect(t, out.do("GET", path, nil), 404, "not_found")
 
 	// the friendship ends: Bo still shares the group; Bo leaves it: nothing left
 	expect(t, alex.do("DELETE", "/friends/"+friendID(t, alex, "Bo"), nil), 204, "")
 	sees(bo, "Bo, no friend but the group's owner", true)
 	expect(t, cy.do("POST", "/shared-groups/"+gid+"/leave", nil), 204, "")
 	sees(cy, "Cy, who left the group", false)
+	expect(t, cy.do("GET", path, nil), 404, "not_found")
 
 	// only the person writes: nobody else's request reaches Alex's picture, and removing is theirs
 	expect(t, bo.do("DELETE", "/me/picture", nil), 204, "") // Bo's own (none): fine

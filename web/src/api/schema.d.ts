@@ -1322,6 +1322,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shared-groups/{id}/members/{memberId}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A member's profile picture
+         * @description For an active member of the group, the picture of another active member (or their own). `404` when there is none or it is not the caller's to see. Revalidated on every use, like `/users/{id}/picture`.
+         */
+        get: operations["getSharedMemberPicture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/shared-groups/{id}/leave": {
         parameters: {
             query?: never;
@@ -3514,6 +3534,11 @@ export interface components {
             isMe: boolean;
             /** @description The user deleted their account ("Former member"). */
             former: boolean;
+            /**
+             * Format: int64
+             * @description Present in a group's detail when the member has a profile picture the caller may see (an active member sees those of the other active members); the picture is at `/shared-groups/{id}/members/{memberId}/picture`.
+             */
+            pictureVersion?: number;
         };
         SharedGroup: {
             /** Format: uuid */
@@ -8038,6 +8063,43 @@ export interface operations {
             /** @description Declined. */
             204: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getSharedMemberPicture: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                id: components["parameters"]["Id"];
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The JPEG as stored. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description The caller's copy is current. */
+            304: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content?: never;

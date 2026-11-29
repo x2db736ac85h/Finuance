@@ -31,6 +31,7 @@ export const keys = {
   assistantStatus: ['assistantStatus'] as const,
   assistantSettings: ['assistantSettings'] as const,
   memoryFiles: ['memoryFiles'] as const,
+  pictures: ['pictures'] as const,
   chats: ['chats'] as const,
   chat: (id: string) => ['chat', id] as const,
   legacyImports: ['legacyImports'] as const,

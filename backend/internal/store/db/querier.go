@@ -298,6 +298,7 @@ type Querier interface {
 	GetSharedExpense(ctx context.Context, id uuid.UUID) (SharedExpense, error)
 	GetSharedGroup(ctx context.Context, id uuid.UUID) (SharedGroup, error)
 	GetSharedMember(ctx context.Context, arg GetSharedMemberParams) (SharedGroupMember, error)
+	GetSharedMemberPicture(ctx context.Context, arg GetSharedMemberPictureParams) (GetSharedMemberPictureRow, error)
 	GetStoredConnection(ctx context.Context, name string) (AssistantConnection, error)
 	GetTheme(ctx context.Context, id uuid.UUID) (Theme, error)
 	// Detail view: the transaction with its category and group names, the rule that set the category
@@ -436,6 +437,10 @@ type Querier interface {
 	// The user's personal groups linked to a shared group they are in, not archived (the assistant's
 	// add_to_shared_group target). shared_groups is read under its membership RLS.
 	ListSharedGroupLinks(ctx context.Context, userID uuid.UUID) ([]ListSharedGroupLinksRow, error)
+	// The members of a group whose picture the caller may see, by member id (a group's API names
+	// members, never users). The policies of both tables decide: an active member sees the active
+	// members' pictures.
+	ListSharedMemberPictures(ctx context.Context, groupID uuid.UUID) ([]ListSharedMemberPicturesRow, error)
 	ListSharedMembers(ctx context.Context, groupID uuid.UUID) ([]SharedGroupMember, error)
 	ListSharedSettlements(ctx context.Context, groupID uuid.UUID) ([]SharedSettlement, error)
 	ListSharedSplits(ctx context.Context, groupID uuid.UUID) ([]SharedExpenseSplit, error)

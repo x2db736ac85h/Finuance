@@ -59,6 +59,10 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
   the titles and can read one. A line the assistant proposes to remember names its file.
   Migration 00039. `/assistant/settings` no longer carries `memory.text`; the files are at
   `/assistant/memories`.
+- **A profile picture** (ADR 0049) in Settings → Profile: choose, change, remove. Your friends and
+  the members of your shared groups see it, nobody else. It is cut to a square and made small in
+  the browser and re-encoded on the server, so the file's location and camera details are never
+  stored. Migration 00040.
 - **Chats are kept seven days by default** (it was two). People whose setting says two days are
   moved to seven; the choice of one to seven days, or until deleted, is where it was.
 - Settings: *Export theme* and *Import theme* sit on Appearance's heading line; the Profile forms
