@@ -24,9 +24,38 @@ Every lookup is shown under the answer, with exactly what went back to the model
 
 The assistant never changes your data. When you ask it to ("put these in Groceries", "make a rule for ŻABKA", "label these as Italy trip"), it proposes the change and the panel shows a card: what would change, why, a few of the affected transactions and *Show in table*. Nothing happens until you click **Apply**; the change then goes through the same requests as when you make it yourself. A proposal changes exactly the transactions it listed when it was made (at most 1,000), and a new category or group is created first. Applied proposals are logged without any content (ADR 0019).
 
-Since Phase 20 the assistant can also propose a category's budget, a cash expense typed into a cash account, sharing transactions with a shared group, a new split of one of your shared expenses, and a new or changed goal. Every applied proposal is recorded with what it replaced (ADR 0030): the table marks the rows with ✦ (*Source* says Assistant for a row it added; "Only what the assistant changed" in the Columns menu filters them), and **Undo** on the card or in Settings → Activity → *Assistant changes* puts everything back, as long as nothing was changed since (otherwise it says so and changes nothing). In the panel's settings, *Apply by itself* lists the kinds of proposals the panel may apply without the click (none by default); it never does so for more than 50 transactions, and the card says *Applied automatically* with Undo.
+Since Phase 20 the assistant can also propose a category's budget, a cash expense typed into a cash account, sharing transactions with a shared group, a new split of one of your shared expenses, and a new or changed goal. Every applied proposal is recorded with what it replaced (ADR 0030): the table marks the rows with ✦ (*Source* says Assistant for a row it added; "Only what the assistant changed" in the Columns menu filters them), and **Undo** on the card or in Settings → Activity → *Assistant changes* puts everything back, as long as nothing was changed since (otherwise it says so and changes nothing). Under the question field the panel says which mode you are in, **MANUAL** or **AUTO** (see "AUTO and MANUAL" below).
 
-Since 0.8 it can also propose the opposite of two of these: taking transactions **out of their group**, and taking a **hand-set category off** again (back to the bank's or a rule's). It can add a transaction to **any account** by its name, money in as well as out, and it is told when a payment of that amount is in the account already (within two days), so that a payment isn't typed in twice; for a receipt it then proposes attaching it instead. A proposal that takes something away is never applied by itself, whatever kinds you switched on. What it cannot do, and says so: delete or edit an imported transaction, delete or rename a category, a group, a rule or an account, or undo an applied change (you do that in Settings → Activity, one change at a time or with **Mass undo** for a period or for everything).
+### AUTO and MANUAL
+
+One switch decides whether the assistant's proposals wait for you (since 0.9; it replaced a list of kinds to tick).
+
+- **MANUAL** (where everybody starts): every proposal is a card that waits for *Apply*.
+- **AUTO**: when the answer to your own question is complete, its proposals are applied without a click: categories, groups, rules, budgets, goals, added transactions and receipt notes. The card says *Applied automatically* and has Undo.
+
+The line under the question field shows the mode ("You are in **AUTO** mode now", AUTO in green). Click the word, press **Alt+A**, or use the panel's settings to change it. An administrator can set one mode for everyone; you then see it and can't change it.
+
+In **both** modes a proposal waits for your click when it:
+
+- shares transactions with a shared group or changes how a shared expense is split (other people see the result, and Undo can't take back what they saw);
+- takes something away (rows out of their group, a hand-set category off);
+- touches more than 50 transactions;
+- comes from a digest (nobody asked in that moment).
+
+In AUTO such a card says why it waits. The server decides, not the browser: a request that claims "applied automatically" is refused when the mode in effect is MANUAL or the proposal is one that waits.
+
+An answer with several proposals has one bar above its cards: how many wait and how many are in effect, **Approve all**, **Undo all**, and **Review one by one**, which takes you to the first card that waits.
+
+### What the assistant changed: blocks, Undo and Reapply
+
+Settings → Activity → *Assistant changes* lists what the assistant changed as **one block per question**: when it was asked, what it changed in counts ("20 added transactions, 3 category changes"), and a link to its chat. Open a block for its changes, each with a line saying what it was.
+
+- **Undo all** undoes a block; each change also has its own **Undo**. A change is left alone when something it touched was changed since.
+- **Reapply** puts an undone change back, for an undo made by mistake. It works from the change's own record: what the change had created (a category, a group, a rule, a goal, an added transaction) is made again, and what it had set is set again, unless something was changed since the undo. Changes in a shared group are not reapplied from here; do them again in the group.
+- **A block stays when its chat is gone.** Chats are deleted after their retention (seven days unless you chose otherwise); the record of what changed is kept until your account is deleted. The block then shows "(removed)" where the chat's link was, and Undo and Reapply work as before. No text of the chat is kept with it, only the line that says what each change was.
+- **Mass undo** lists the changes in effect of a period, or of all time, to tick or untick before they are undone.
+
+Since 0.8 it can also propose the opposite of two of these: taking transactions **out of their group**, and taking a **hand-set category off** again (back to the bank's or a rule's). It can add a transaction to **any account** by its name, money in as well as out, and it is told when a payment of that amount is in the account already (within two days), so that a payment isn't typed in twice; for a receipt it then proposes attaching it instead. A proposal that takes something away is never applied by itself, in AUTO mode either. What it cannot do, and says so: delete or edit an imported transaction, delete or rename a category, a group, a rule or an account, or undo an applied change (you do that in Settings → Activity, one change at a time or with **Mass undo** for a period or for everything).
 
 ### Memory
 

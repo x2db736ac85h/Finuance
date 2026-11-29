@@ -6,8 +6,10 @@ notes of their version.
 
 ## [Unreleased]
 
-Phase 28, the corrections after 0.8.0. Two migrations so far (00035: chats are kept seven days by
-default; 00036: `instance_usage_days`). The API gains `POST /me/sessions/revoke-others` and
+Phase 28, the corrections after 0.8.0. Four migrations so far (00035: chats are kept seven days by
+default; 00036: `instance_usage_days`; 00037: `assistant_settings.apply_mode` in place of
+`auto_apply`; 00038: a change's answer, summary and reapply time). **Changed for API clients:** the
+assistant settings' `autoApply` list is gone, `applyMode` (`manual` or `auto`) takes its place. The API gains `POST /me/sessions/revoke-others` and
 `GET /admin/usage/history`; an account as an administrator sees it has `effectiveLimits` and
 `usage.assistantTokensToday`; the instance settings answer with `serverLimits`. **Changed for API
 clients:** `GET /admin/users` takes `sort`, `dir` and `page` and answers with `total` and `page`;
@@ -27,6 +29,16 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
   imports, stored files or the assistant's tokens, for 30 days, 90 days or a year, chosen by the
   tiles, with the same days as a table. The worker records the instance's counts every hour; the
   year before the record began is an estimate from what still exists, drawn dashed.
+- **AUTO and MANUAL modes for the assistant.** One switch in place of the list of kinds: in AUTO
+  the assistant's changes to your own data are applied when the answer is complete, in MANUAL each
+  waits for Apply. The mode shows under the question field; a click or Alt+A switches it. An
+  administrator can set one mode for everyone. Shared-group changes, removals and changes of more
+  than 50 transactions wait for a click in both modes, and the server enforces all of it.
+- **Approve all, Undo all, Review one by one** on an answer with several proposals.
+- **Assistant changes as one block per question** in Settings → Activity, with *Undo all*, an Undo
+  per change, and **Reapply** for a change undone by mistake. A block stays when its chat is gone
+  ("(removed)"). *Mass undo* lists the changes of the period to tick.
+  New: `GET /ai-changes/blocks`, `POST /ai-changes/{id}/reapply`, `GET /ai-changes?chatId=`.
 
 ### Changed
 
@@ -53,6 +65,7 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
 - The list of signed-in browsers follows when two-step sign-in is switched on (which signs the
   other browsers out).
 - The accounts list's own totals count the simulator's users (they were left out there).
+- A proposal's card finds its change by its chat, so Undo is there on older cards too.
 
 ## [0.8.0] - 2026-11-26
 

@@ -182,6 +182,11 @@ the same in every theme.
   A **daily token budget** per connection counts every user's tokens together, from what the
   server reports; once used up, questions on that connection are refused until the next UTC day
   (ADR 0045). Loading and unloading don't apply to a provider's endpoint.
+- **How the assistant's changes are applied** (in *Who picks the model*): each person chooses AUTO
+  or MANUAL (the default), or you set one of them for everyone. With a mode for everyone people see
+  it under the question field and can't change it, and the server refuses an automatic change in
+  MANUAL whatever a browser sends. Sharing with a shared group, a changed split and anything that
+  takes a group or a category away wait for a click in both modes.
 - **Tuning per model**: for one model, the temperature, thinking level and tool set used when a
   question doesn't set them, the context size, and a short note for that model.
 - **Instructions for the assistant**: up to 2,000 characters added to the instructions of every
