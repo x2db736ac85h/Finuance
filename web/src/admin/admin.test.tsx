@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Schemas } from '../api/client';
@@ -372,7 +372,7 @@ describe('administration', () => {
     );
     const asked: string[] = [];
     server.use(
-      http.get(`${API}/admin/users`, ({ request }) => {
+      http.get(`${API}/admin/users`, async ({ request }) => {
         const q = new URL(request.url).searchParams;
         asked.push(q.toString());
         const sort = q.get('sort');
@@ -383,6 +383,8 @@ describe('administration', () => {
         const found = rows.filter((u) => u.email.includes(q.get('search') ?? ''));
         // like the server: a page past the end is the last one
         const page = Math.max(1, Math.min(Number(q.get('page') ?? 1), Math.ceil(found.length / 10)));
+        // a moment to answer, as a sort over every account takes
+        await delay(20);
         return HttpResponse.json(usersPage(found.slice((page - 1) * 10, page * 10), found.length, page));
       }),
     );
@@ -404,14 +406,23 @@ describe('administration', () => {
     await within(table).findByText('u10@example.com');
     await user.click(within(pager).getByRole('button', { name: 'Page 3' }));
     await within(table).findByText('u22@example.com');
+    // two quick clicks go two pages on: the pager counts from the page asked for, not the one still shown
+    await user.click(within(pager).getByRole('button', { name: 'Page 1' }));
+    await user.click(within(pager).getByRole('button', { name: 'Next page' }));
+    await user.click(within(pager).getByRole('button', { name: 'Next page' }));
+    expect(asked.at(-1)).toBe('page=3');
+    await within(table).findByText('u22@example.com');
     expect(rows()).toHaveLength(3);
     expect(screen.getByText('21–23 of 23')).toBeTruthy();
     expect(within(pager).getByRole('button', { name: 'Next page' }).hasAttribute('disabled')).toBe(true);
 
     // a numeric column starts with the most; a second click turns it round; the list starts again at page 1
     await user.click(within(table).getByRole('button', { name: 'Transactions' }));
-    await within(table).findByText('u22@example.com');
-    expect(within(rows()[0] as HTMLElement).getByText('u22@example.com')).toBeTruthy();
+    // the rows of the page before stay up until the sorted ones arrive
+    await waitFor(() => {
+      expect(within(rows()[0] as HTMLElement).queryByText('u22@example.com')).toBeTruthy();
+    });
+    expect(rows()).toHaveLength(10);
     expect(asked.at(-1)).toBe('sort=transactions&dir=desc&page=1');
     expect(within(table).getByRole('columnheader', { name: 'Transactions' }).getAttribute('aria-sort')).toBe(
       'descending',

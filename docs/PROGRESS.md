@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 28 — Corrections and control: the assistant, Settings, Administration · **Branch:** `phase/28-small-fixes` · **Status:** in progress (confirmed with `/phase-start 28` on 2026-11-29; pull request 1). The new interface and phone are Phase 29 now, Release 1.0 is Phase 30. Phase 27 is closed: `v0.7.1` and `v0.8.0` released (2026-11-26; the release's reviewer step was off by the maintainer's decision), verified from outside (both digests' provenance from the tag at `9f6a5c2`) and on the homelab by digest (pull request 120): every application synced and healthy, `finuance 0.8.0`, no error line, no alert besides `Watchdog`, and no start-up restart of the api or the worker. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and the gate are the maintainer's, on demand.
+**Current phase:** 28 — Corrections and control: the assistant, Settings, Administration · **Branch:** `phase/28-admin` · **Status:** in progress (confirmed with `/phase-start 28` on 2026-11-29; pull request 1 merged as 124, pull request 2 in work). The new interface and phone are Phase 29 now, Release 1.0 is Phase 30. Phase 27 is closed: `v0.7.1` and `v0.8.0` released (2026-11-26; the release's reviewer step was off by the maintainer's decision), verified from outside (both digests' provenance from the tag at `9f6a5c2`) and on the homelab by digest (pull request 120): every application synced and healthy, `finuance 0.8.0`, no error line, no alert besides `Watchdog`, and no start-up restart of the api or the worker. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and the gate are the maintainer's, on demand.
 
 **Released:** `v0.8.0` (2026-11-26). Phases 0–27 are complete; what each delivered is in [ROADMAP.md](ROADMAP.md) and the [CHANGELOG](../CHANGELOG.md). The detailed record of Phases 0–20 (every task, decision, deviation and session) is kept outside this repository; this file starts again with Phase 21.
 
@@ -51,7 +51,7 @@ Deployment
 Phase 28 — Corrections and control: the assistant, Settings, Administration (PLAN §9, 28.0–28.17). Planned on 2026-11-28 from the maintainer's list of that day; confirmed with `/phase-start 28` on 2026-11-29.
 
 Pull requests (merged by the agent when CI and the local checks are green; the maintainer approves the releases):
-- **1** `phase/28-small-fixes`: 28.0–28.7.
+- **1** `phase/28-small-fixes` (124, merged 2026-11-29: every check green, the homelab's applications synced and healthy, nothing rolled out): 28.0–28.7.
 - **2** `phase/28-admin`: 28.8, 28.9.
 - **3** `phase/28-assistant-modes`: 28.10–28.12.
 - **4** `phase/28-notes-memory`: 28.13, 28.14.

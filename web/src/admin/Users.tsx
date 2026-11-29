@@ -58,8 +58,11 @@ export function UsersAdmin() {
   const list = useAdminUsers({ search, page, ...(sort ? { sort: sort.key, desc: sort.desc } : {}) });
   const t = list.data?.totals;
   const total = list.data?.total ?? 0;
-  // the server answers with the last page when the one asked for is past the end
-  const shown = list.data?.page ?? page;
+  // While a page loads the rows of the one before stay up, but the pager already shows the page
+  // asked for, so a second click on "next" goes one further. Once the answer is there the pager
+  // shows the page it is: past the end, the server answers with the last one.
+  const answered = list.isPlaceholderData ? undefined : list.data?.page;
+  const shown = answered ?? page;
   const pages = Math.ceil(total / PAGE_SIZE);
   return (
     <>
@@ -94,7 +97,7 @@ export function UsersAdmin() {
         </div>
         {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
         <div className="adm-scroll">
-          <table className="adm-table">
+          <table className="adm-table" aria-busy={list.isFetching}>
             <thead>
               <tr>
                 {COLUMNS.map((c) => {
