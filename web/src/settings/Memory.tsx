@@ -44,22 +44,22 @@ export function MemoryCard() {
   return (
     <div className="set-card" id="memory">
       <div className="set-head">
-        <div className="lbl">
-          Assistant memory{' '}
+        <div className="lbl">Assistant memory</div>
+        <span className="mem-head">
           <span className="hint">
             {fmtInt(files.length)} of {fmtInt(max)} files
           </span>
-        </div>
-        <Button
-          size="sm"
-          disabled={full}
-          title={full ? `You keep at most ${String(max)} files. Remove one or put two together first.` : undefined}
-          onClick={() => {
-            setEditing('new');
-          }}
-        >
-          Add a file
-        </Button>
+          <Button
+            size="sm"
+            disabled={full}
+            title={full ? `You keep at most ${String(max)} files. Remove one or put two together first.` : undefined}
+            onClick={() => {
+              setEditing('new');
+            }}
+          >
+            Add a file
+          </Button>
+        </span>
       </div>
       <p className="hint">
         Notes the assistant reads: who you are for it, how you like answers, what to keep in mind. A question gets the
@@ -195,6 +195,7 @@ function MemoryDialog({ file, onClose }: { file: MemoryFile | null; onClose: () 
       open
       onClose={onClose}
       title={file ? 'Change a memory file' : 'Add a memory file'}
+      size="md"
       actions={
         <>
           <Button onClick={onClose}>Cancel</Button>
