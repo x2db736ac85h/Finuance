@@ -8,6 +8,7 @@ import (
 	promtest "github.com/prometheus/client_golang/prometheus/testutil"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/config"
+	tu "github.com/x2db736ac85h/finuance/backend/testutil"
 )
 
 // requests counts http_server_requests_total for GET /me with a 2xx answer under one traffic label.
@@ -173,5 +174,90 @@ func TestSyntheticGuardRails(t *testing.T) {
 	// the refusal did not use the person's code up: another person can still take it
 	if r := friend.do("POST", "/friends", map[string]any{"code": personCode}); r.code >= 400 {
 		t.Errorf("the code was used up by the refused attempt: %d %s", r.code, r.raw)
+	}
+}
+
+// TestSyntheticUsersUseTheDeploymentsOwnModel: the traffic simulator's users never reach a cloud
+// model or one an administrator made the default: their questions use the deployment's own
+// non-cloud connection (on a lab, the mock), whatever the instance's default is and whatever the
+// request asks for. A person on the same instance follows the instance's settings as before.
+func TestSyntheticUsersUseTheDeploymentsOwnModel(t *testing.T) {
+	e, _ := mockEnv(t, func(c *config.Config) { c.Simulation = true })
+	t.Cleanup(func() {
+		if _, err := tu.Require(t, testDB).Owner.Exec(context.Background(), `UPDATE instance_settings SET doc = '{}'`); err != nil {
+			t.Error(err)
+		}
+	})
+	ctx := context.Background()
+	boss, _ := e.adminBrowser(t, strings.Replace(testEmail(t), "@", "-boss@", 1))
+	personMail, robotMail := "person-"+testEmail(t), "robot-"+testEmail(t)
+	person, robot := signupBrowser(t, e, personMail), signupBrowser(t, e, robotMail)
+	ru, err := e.auth.UserByEmail(ctx, robotMail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.auth.MarkSynthetic(ctx, ru.ID); err != nil {
+		t.Fatal(err)
+	}
+	// the administrator makes the cloud connection everybody's
+	s := boss.do("GET", "/admin/settings", nil)
+	expect(t, boss.do("PUT", "/admin/settings", map[string]any{"version": s.body["version"], "defaults": map[string]any{},
+		"features": map[string]any{}, "limits": map[string]any{}, "assistant": map[string]any{"modelChoice": "admin", "defaultConnection": "cloud"}}), 200, "")
+	ask := func(b *browser, settings map[string]any) (resp, string) {
+		t.Helper()
+		chat := b.do("POST", "/assistant/chats", nil).body["id"].(string)
+		body := map[string]any{"text": "How many transactions?"}
+		if settings != nil {
+			body["settings"] = settings
+		}
+		r := b.do("POST", "/assistant/chats/"+chat+"/messages", body)
+		return r, chat
+	}
+	connectionOf := func(b *browser, chat string) string {
+		t.Helper()
+		c := b.do("GET", "/assistant/chats/"+chat, nil)
+		expect(t, c, 200, "")
+		name, _ := c.body["connection"].(string)
+		return name
+	}
+	// a person is sent to the cloud connection and has to agree first
+	if r, _ := ask(person, nil); r.code != 403 || r.body["code"] != "consent_required" {
+		t.Errorf("a person's question under a cloud default = %d %s, want consent_required", r.code, r.raw)
+	}
+	// the synthetic user's question is answered by the deployment's own model, without any agreement
+	r, chat := ask(robot, nil)
+	if r.code != 200 {
+		t.Fatalf("the synthetic user's question = %d %s", r.code, r.raw)
+	}
+	if got := connectionOf(robot, chat); got != "mock" {
+		t.Errorf("the synthetic user's chat used %q, want the deployment's own non-cloud connection (mock)", got)
+	}
+	// asking for the cloud connection by name changes nothing, with people choosing or not
+	for _, choice := range []string{"admin", "people"} {
+		s = boss.do("GET", "/admin/settings", nil)
+		expect(t, boss.do("PUT", "/admin/settings", map[string]any{"version": s.body["version"], "defaults": map[string]any{},
+			"features": map[string]any{}, "limits": map[string]any{}, "assistant": map[string]any{"modelChoice": choice, "defaultConnection": "cloud"}}), 200, "")
+		r, chat = ask(robot, map[string]any{"connection": "cloud"})
+		if r.code != 200 || connectionOf(robot, chat) != "mock" {
+			t.Errorf("who picks = %s: asked for cloud, got %d on %q; want mock", choice, r.code, connectionOf(robot, chat))
+		}
+	}
+	// even with an agreement saved for it, a synthetic user doesn't reach the cloud connection
+	expect(t, robot.do("PUT", "/assistant/settings", map[string]any{"retentionDays": 7, "cloudConsent": []any{"cloud"}}), 200, "")
+	if r, chat = ask(robot, map[string]any{"connection": "cloud"}); r.code != 200 || connectionOf(robot, chat) != "mock" {
+		t.Errorf("with an agreement saved: %d on %q; want mock", r.code, connectionOf(robot, chat))
+	}
+	// its own connection switched off: refused, not passed on to another one
+	c := boss.do("GET", "/admin/assistant/connections", nil)
+	var version any
+	for _, x := range c.body2(t) {
+		if x["name"] == "mock" {
+			version = obj(t, x, "controls")["version"]
+		}
+	}
+	expect(t, boss.do("PUT", "/admin/assistant/connections/mock/controls", map[string]any{"enabled": false, "unloadAfterMinutes": 30,
+		"defaultModel": "", "photoModel": "", "version": version}), 200, "")
+	if r, _ := ask(robot, nil); r.code != 403 {
+		t.Errorf("with its connection switched off: %d %s, want 403", r.code, r.raw)
 	}
 }

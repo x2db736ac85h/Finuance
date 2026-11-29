@@ -151,3 +151,12 @@ synthetic users without `FINUANCE_SIMULATION`; and the admission policy admits t
 and the mock's images only in the lab's namespaces (`finuance-sim`, `finuance-lab`), never in
 `finuance`. The seed and the control token are secrets: whoever has the seed can sign in as the
 animals, on a lab only (THREAT-MODEL T19, D14, I23).
+
+**A real model.** You can connect a real model to a lab to try it yourself (Administration →
+Assistant: a local server, or a cloud provider with your key), and make it the default. The
+animals never use it. A synthetic user's questions and digests go to the deployment's own
+non-cloud connection, the one from the instance's configuration (on a lab, the mock model), with
+its default model, whatever the instance's default is and whatever a request asks for. A cloud
+connection is closed to them even with an agreement saved. If that connection is switched off,
+their questions are refused (`403`), not passed on to another one. The server decides this from
+the user's own mark, which only the server sets.

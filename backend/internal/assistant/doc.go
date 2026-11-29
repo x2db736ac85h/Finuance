@@ -8,6 +8,8 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/advice"
@@ -15,6 +17,7 @@ import (
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/query"
 	"github.com/x2db736ac85h/finuance/backend/internal/store"
+	"github.com/x2db736ac85h/finuance/backend/internal/store/db"
 )
 
 // Assistant bundles the parts the API and the worker use.
@@ -48,5 +51,22 @@ func New(c Config) *Assistant {
 	tools := NewTools(c.Query).WithGoals(goals.New(c.Store, c.Clock)).WithAdvice(advice.New(c.Store, c.Clock))
 	return &Assistant{Connections: c.Connections, Chats: chats, Tools: tools, Runner: NewRunner(RunnerConfig{Connections: c.Connections,
 		Tools: tools, Chats: chats, Clock: c.Clock, MaxConcurrent: c.MaxConcurrent, Metrics: c.Metrics, Tracer: c.Tracer, Logger: c.Logger,
-		Instructions: c.Instructions, Choice: c.Choice})}
+		Instructions: c.Instructions, Choice: c.Choice, IsSynthetic: syntheticFrom(c.Store)})}
+}
+
+// syntheticFrom reads from the users table whether a user is synthetic. The mark is a fact about
+// the user that only the server sets (ADR 0041), so nothing a client sends can change the answer.
+func syntheticFrom(st *store.Store) func(context.Context, uuid.UUID) (bool, error) {
+	if st == nil {
+		return nil
+	}
+	return func(ctx context.Context, userID uuid.UUID) (bool, error) {
+		var synthetic bool
+		err := st.WithoutUser(ctx, func(q *db.Queries, _ pgx.Tx) error {
+			u, err := q.GetUser(ctx, userID)
+			synthetic = u.Kind == "synthetic"
+			return err
+		})
+		return synthetic, err
+	}
 }

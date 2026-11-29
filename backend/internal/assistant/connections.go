@@ -240,6 +240,24 @@ func (cs *Connections) ControlsOf(name string) Controls {
 // Disabled reports whether an administrator switched the connection off.
 func (cs *Connections) Disabled(name string) bool { return name != "" && !cs.ControlsOf(name).Enabled }
 
+// SyntheticConnection is the connection the traffic simulator's users are held to: the first one
+// from the deployment's own configuration that is not a cloud service (on a lab, the mock model).
+// Connections added in the panel are never it: an administrator trying a real model on a lab must
+// not send the animals' questions there.
+func (cs *Connections) SyntheticConnection() (string, bool) {
+	if cs == nil {
+		return "", false
+	}
+	cs.lmu.RLock()
+	defer cs.lmu.RUnlock()
+	for _, c := range cs.file {
+		if !c.Cloud {
+			return c.Name, true
+		}
+	}
+	return "", false
+}
+
 // FileNames are the names of the connections file's connections (the panel can't take them).
 func (cs *Connections) FileNames() []string {
 	if cs == nil {
