@@ -6,9 +6,12 @@ notes of their version.
 
 ## [Unreleased]
 
-Phase 28, the corrections after 0.8.0. Four migrations so far (00035: chats are kept seven days by
+## [0.9.0] - 2026-11-29
+
+Phase 28, the corrections after 0.8.0 (the first batch; `v0.9.0-rc.1`). Seven migrations (00035: chats are kept seven days by
 default; 00036: `instance_usage_days`; 00037: `assistant_settings.apply_mode` in place of
-`auto_apply`; 00038: a change's answer, summary and reapply time). **Changed for API clients:** the
+`auto_apply`; 00038: a change's answer, summary and reapply time; 00039: `assistant_memories`, the old
+note becomes the file "General"; 00040: `user_pictures`; 00041: `categories.merged_into`). **Changed for API clients:** the
 assistant settings' `autoApply` list is gone, `applyMode` (`manual` or `auto`) takes its place. The API gains `POST /me/sessions/revoke-others` and
 `GET /admin/usage/history`; an account as an administrator sees it has `effectiveLimits` and
 `usage.assistantTokensToday`; the instance settings answer with `serverLimits`. **Changed for API

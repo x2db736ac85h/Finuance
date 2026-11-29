@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 28 — Corrections and control: the assistant, Settings, Administration · **Branch:** `phase/28-assistant-modes` · **Status:** in progress (confirmed with `/phase-start 28` on 2026-11-29; pull requests 1 and 2 merged as 124 and 125, pull request 3 in work). The new interface and phone are Phase 29 now, Release 1.0 is Phase 30. Phase 27 is closed: `v0.7.1` and `v0.8.0` released (2026-11-26; the release's reviewer step was off by the maintainer's decision), verified from outside (both digests' provenance from the tag at `9f6a5c2`) and on the homelab by digest (pull request 120): every application synced and healthy, `finuance 0.8.0`, no error line, no alert besides `Watchdog`, and no start-up restart of the api or the worker. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and the gate are the maintainer's, on demand.
+**Current phase:** 28 — Corrections and control: the assistant, Settings, Administration · **Branch:** `phase/28-unmerge` · **Status:** in progress (confirmed with `/phase-start 28` on 2026-11-29; pull requests 1–5 merged as 124, 125, 126, 128 and 129, pull request 6 open; then `v0.9.0-rc.1`). The new interface and phone are Phase 29 now, Release 1.0 is Phase 30. Phase 27 is closed: `v0.7.1` and `v0.8.0` released (2026-11-26; the release's reviewer step was off by the maintainer's decision), verified from outside (both digests' provenance from the tag at `9f6a5c2`) and on the homelab by digest (pull request 120): every application synced and healthy, `finuance 0.8.0`, no error line, no alert besides `Watchdog`, and no start-up restart of the api or the worker. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and the gate are the maintainer's, on demand.
 
 **Released:** `v0.8.0` (2026-11-26). Phases 0–27 are complete; what each delivered is in [ROADMAP.md](ROADMAP.md) and the [CHANGELOG](../CHANGELOG.md). The detailed record of Phases 0–20 (every task, decision, deviation and session) is kept outside this repository; this file starts again with Phase 21.
 
@@ -53,10 +53,10 @@ Phase 28 — Corrections and control: the assistant, Settings, Administration (P
 Pull requests (merged by the agent when CI and the local checks are green; the maintainer approves the releases):
 - **1** `phase/28-small-fixes` (124, merged 2026-11-29: every check green, the homelab's applications synced and healthy, nothing rolled out): 28.0–28.7.
 - **2** `phase/28-admin` (125, merged 2026-11-29: every check green, the homelab's applications synced and healthy): 28.8, 28.9.
-- **3** `phase/28-assistant-modes`: 28.10–28.12.
-- **4** `phase/28-notes-memory`: 28.13, 28.14.
-- **5** `phase/28-profile-activity`: 28.15, 28.16.
-- **6** `phase/28-unmerge`: 28.17.
+- **3** `phase/28-assistant-modes` (126, merged 2026-11-29): 28.10–28.12. With it `fix/synthetic-users-own-model` (127, merged 2026-11-29).
+- **4** `phase/28-notes-memory` (128, merged 2026-11-29 after the evals: every check green, the homelab's applications synced and healthy): 28.13, 28.14.
+- **5** `phase/28-profile-activity` (129, merged 2026-11-29: every check green): 28.15, 28.16.
+- **6** `phase/28-unmerge` (130): 28.17, the changelog's `[0.9.0]` heading.
 - **Release:** `v0.9.0-rc.1`, the homelab by digest. Then the maintainer's second batch (28.18 on) and `v0.9.0` at the close.
 
 Decisions with the plan (the maintainer, 2026-11-28): AUTO and MANUAL are one switch per person, and AUTO applies categories, groups, rules, budgets, goals, added transactions and receipt notes, while shared-group expenses, splits, removals and proposals over 50 rows wait for a click in both modes (the list of kinds goes); an administrator can set the mode for everyone; the administrator's daily token limit wins and `FINUANCE_AI_TOKENS_PER_DAY` is only the default (the connection's budget guards the cost); a profile picture is seen by the person, their friends and the members of their shared groups; chats are kept seven days by default and people at two days are moved to seven; `Alt+A` changes the mode. No new dependency.
