@@ -115,17 +115,17 @@ function ModelChoiceForm({ doc }: { doc: InstanceSettings }) {
         <Select
           value={applyMode}
           options={[
-            { value: '', label: 'Each person chooses AUTO or MANUAL' },
-            { value: 'manual', label: 'MANUAL for everyone: every change waits for a click' },
-            { value: 'auto', label: 'AUTO for everyone: changes are applied when the answer is complete' },
+            { value: '', label: 'Each person chooses auto or manual' },
+            { value: 'manual', label: 'Manual for everyone: every change waits for a click' },
+            { value: 'auto', label: 'Auto for everyone: changes are applied when the answer is complete' },
           ]}
           onChange={setApplyMode}
         />
       </label>
       <p className="hint">
         With a mode for everyone, people see it under the question field and can’t change it; the server refuses an
-        automatic change in MANUAL whatever a browser sends. Sharing with a shared group, a changed split and anything
-        that takes a group or a category away wait for a click in both modes.
+        automatic change in manual mode whatever a browser sends. Sharing with a shared group, a changed split and
+        anything that takes a group or a category away wait for a click in both modes.
       </p>
       <div className="set-actions">
         <Button

@@ -103,10 +103,7 @@ function PictureForm() {
           />
         </div>
       </div>
-      <p className="hint">
-        Your friends and the members of your shared groups see it; nobody else does. The middle square of the picture is
-        used, and it is made small before it is sent, without the file’s location or camera details.
-      </p>
+      <p className="hint">Seen by your friends and shared-group members.</p>
       {error && (
         <p className="set-err" role="alert">
           {error}

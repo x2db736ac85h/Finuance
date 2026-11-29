@@ -93,7 +93,7 @@ test('stops an answer being written', async ({ page }) => {
   await panel.getByRole('button', { name: 'Stop' }).click();
   await expect(panel.getByText('Stopped.')).toBeVisible();
   await expect(panel.locator('.meta')).toContainText('stopped');
-  await expect(panel.getByRole('button', { name: 'Send (Enter)' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: /^Send \(Enter/ })).toBeVisible();
 });
 
 test('says so when no model is configured', async ({ page }) => {

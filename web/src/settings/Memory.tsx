@@ -62,9 +62,7 @@ export function MemoryCard() {
         </span>
       </div>
       <p className="hint">
-        Notes the assistant reads: who you are for it, how you like answers, what to keep in mind. A question gets the
-        files whose words fit it and the ones marked “always”, never all of them. They are sent to the model you use, a
-        cloud one included, so leave out what a model should not see.
+        Notes the assistant reads with your questions. They go to the model you use, a cloud one included.
       </p>
       <Checkbox
         label="Use my memory in my questions"

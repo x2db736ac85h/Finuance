@@ -45,6 +45,15 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
 
 ### Changed
 
+- **Nothing leaves its card any more** when a page is squeezed (the assistant open beside it, half
+  a window): a button's label shortens with "…", rows of words and buttons wrap, and the section
+  list of Settings and Administration folds to icons by itself. A button beside the list's heading
+  folds it by hand too, and the choice is kept.
+- **The assistant's panel stops at half the window** when dragged wider (it was 85 %). Maximise
+  still covers the window.
+- **Shorter words:** the assistant's mode is a small lowercase chip (`auto`, `manual`) with four
+  words beside it; the hints in Settings → Profile are a line each; an empty notifications list
+  says "Nothing yet".
 - **The assistant's daily token limit per person follows the administrator.**
   `FINUANCE_AI_TOKENS_PER_DAY` (200,000) is the default while nobody set a number, no longer a
   ceiling: a higher number under Administration used to be cut back to it without a word. What

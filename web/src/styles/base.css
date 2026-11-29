@@ -194,7 +194,7 @@ kbd {
    their bottom edge even when one label carries a hint that wraps (Phase 20, 20.15). */
 .form-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
   gap: 0.625rem;
   align-items: end;
 }

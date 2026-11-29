@@ -91,6 +91,17 @@ describe('hydrate', () => {
     expect(doc).not.toHaveProperty('sidebarAutoCollapsed');
   });
 
+  it('keeps the folded section list of Settings and Administration (Phase 28)', () => {
+    expect(collectUi(ui())).not.toHaveProperty('navFolded');
+    ui().toggleNavFolded();
+    expect(ui().navFolded).toBe(true);
+    expect(collectUi(ui()).navFolded).toBe(true);
+    ui().toggleNavFolded();
+    expect(ui().navFolded).toBe(false);
+    ui().hydrate({ navFolded: true }, false);
+    expect(ui().navFolded).toBe(true);
+  });
+
   it('showViz shows a hidden pane (the charts button from the overview, legacy), toggleViz flips it', () => {
     ui().hydrate({ noViz: true }, false);
     ui().showViz();
