@@ -968,6 +968,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/categories/merged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The merged categories (Settings → Categories)
+         * @description Newest merge first: what was merged into what and when, with what the merge wrote down (labels set by hand, rules, bank names, a budget, goals). A merge made before 0.9 is not listed: it deleted its category. A merged category whose target was deleted for good is among the archived ones.
+         */
+        get: operations["mergedCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categories/{id}/unmerge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a merge back
+         * @description The merged category is in use again and gets back what the merge wrote down, where it still points at the category it was merged into: a label that still says that category (one changed since stays), a rule's action, goals, bank names, and its budget (moved back while the target's is still that amount, or set again when the target kept its own). The transactions follow their labels, rules and bank names. `409 conflict` when a category in use has the same name (rename or merge that one first); `404` for a category that is not merged.
+         */
+        post: operations["unmergeCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/categories/{id}": {
         parameters: {
             query?: never;
@@ -1050,7 +1092,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Merge a category into another one and delete it
+         * Merge a category into another one
          * @description Its transactions, manual categories, rules, bank names and (when the target has none) its budget move to `intoId`.
          */
         post: operations["mergeCategory"];
@@ -3896,6 +3938,26 @@ export interface components {
             ruleCount: number;
             /** @description Other bank category names (normalised) that map to this category. */
             aliases: string[];
+        };
+        MergedCategory: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date-time */
+            mergedAt: string;
+            into: components["schemas"]["NamedRef"];
+            /**
+             * Format: int64
+             * @description Labels set by hand that the merge moved.
+             */
+            labels: number;
+            /** Format: int64 */
+            rules: number;
+            /** Format: int64 */
+            bankNames: number;
+            hasBudget: boolean;
+            /** Format: int64 */
+            goals: number;
         };
         ArchivedCategory: {
             /** Format: uuid */
@@ -7558,6 +7620,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArchivedCategory"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    mergedCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Merged categories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergedCategory"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    unmergeCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The category, in use again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NamedRef"];
                 };
             };
             default: components["responses"]["Problem"];

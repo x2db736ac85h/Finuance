@@ -9,6 +9,8 @@ import { useState } from 'react';
 import {
   useArchiveCategory,
   useArchivedCategories,
+  useMergedCategories,
+  useUnmergeCategory,
   useCategoryStats,
   useCreateCategory,
   useDeleteCategory,
@@ -16,6 +18,7 @@ import {
   useRenameCategory,
   useUnarchiveCategory,
   type ArchivedCategory,
+  type MergedCategory,
   type CategoryStat,
 } from '../api/hooks/rules';
 import { fmtDateTime } from '../lib/dates';
@@ -26,8 +29,7 @@ import { TextInput, Select } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
 
-type Dialog =
-  { kind: 'rename' | 'merge' | 'archive'; cat: CategoryStat } | { kind: 'delete'; cat: ArchivedCategory } | null;
+type Dialog = { kind: 'rename' | 'merge' | 'archive'; cat: CategoryStat } | { kind: 'delete'; cat: Removed } | null;
 
 export function CategoriesSettings() {
   const stats = useCategoryStats();
@@ -126,6 +128,11 @@ export function CategoriesSettings() {
           ))}
         </ul>
       </div>
+      <Merged
+        onDelete={(cat) => {
+          setDialog({ kind: 'delete', cat });
+        }}
+      />
       <Archived
         onDelete={(cat) => {
           setDialog({ kind: 'delete', cat });
@@ -234,8 +241,8 @@ function MergeDialog({ cat, others, onClose }: { cat: CategoryStat; others: Cate
           onChange={setInto}
         />
         <p className="hint">
-          “{cat.name}” is then deleted; the bank&apos;s “{cat.name}” goes to {target ? `“${target.name}”` : 'it'} on
-          later imports.
+          “{cat.name}” then goes from every list; the bank&apos;s “{cat.name}” goes to{' '}
+          {target ? `“${target.name}”` : 'it'} on later imports. You can take the merge back under Merged, below.
         </p>
         <div className="set-actions">
           <Button onClick={onClose}>Cancel</Button>
@@ -280,7 +287,82 @@ function restores(c: ArchivedCategory): string {
 }
 
 /** The archived categories: each can come back with what it had, or go for good. */
-function Archived({ onDelete }: { onDelete: (cat: ArchivedCategory) => void }) {
+/** An archived or a merged category, as the dialog that deletes one for good needs it. */
+type Removed = { id: string; name: string; merged?: boolean };
+
+/** What a merge moved, in words. */
+function movedBy(c: MergedCategory): string {
+  const parts = [
+    c.labels > 0 && plural(c.labels, 'label set by hand', 'labels set by hand'),
+    c.rules > 0 && plural(c.rules, 'rule'),
+    c.bankNames > 0 && plural(c.bankNames, 'bank name'),
+    c.hasBudget && 'its budget',
+    c.goals > 0 && plural(c.goals, 'goal'),
+  ].filter((p): p is string => !!p);
+  return parts.length ? `with ${parts.join(', ')}` : 'with the bank’s own rows';
+}
+
+/** The merges that can be taken back (Phase 28): what went into what, and when. */
+function Merged({ onDelete }: { onDelete: (cat: Removed) => void }) {
+  const list = useMergedCategories();
+  const unmerge = useUnmergeCategory();
+  const cats = list.data ?? [];
+  if (list.isSuccess && !cats.length) return null;
+  return (
+    <div className="set-card">
+      <div className="lbl">Merged</div>
+      <p className="hint">
+        A merged category behaves as if it were removed. Unmerging brings it back with what was its own and still
+        belongs to the category it went into; what you changed since stays as it is. A merge made before version 0.9
+        can’t be taken back.
+      </p>
+      {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
+      <ul className="set-list" aria-label="Merged categories">
+        {cats.map((c) => (
+          <li key={c.id}>
+            <div className="set-li-main">
+              <b>
+                {c.name} → {c.into.name}
+              </b>
+              <span className="hint">
+                Merged {fmtDateTime(c.mergedAt)} · {movedBy(c)}
+              </span>
+            </div>
+            <Button
+              size="sm"
+              aria-label={`Unmerge ${c.name} from ${c.into.name}`}
+              disabled={unmerge.isPending}
+              onClick={() => {
+                unmerge.mutate(c.id, {
+                  onSuccess: () => {
+                    toast(`Category “${c.name}” is back`);
+                  },
+                  onError: (err) => {
+                    toast(errorMessage(err), { kind: 'error' });
+                  },
+                });
+              }}
+            >
+              Unmerge
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Delete ${c.name} for good`}
+              onClick={() => {
+                onDelete({ id: c.id, name: c.name, merged: true });
+              }}
+            >
+              Delete for good
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Archived({ onDelete }: { onDelete: (cat: Removed) => void }) {
   const list = useArchivedCategories();
   const unarchive = useUnarchiveCategory();
   const cats = list.data ?? [];
@@ -371,13 +453,14 @@ function ArchiveDialog({ cat, onClose }: { cat: CategoryStat; onClose: () => voi
   );
 }
 
-function DeleteDialog({ cat, onClose }: { cat: ArchivedCategory; onClose: () => void }) {
+function DeleteDialog({ cat, onClose }: { cat: Removed; onClose: () => void }) {
   const del = useDeleteCategory();
   return (
     <Modal open onClose={onClose} title="Delete category" size="sm">
       <div className="modal-form">
         <p>
-          Delete <b>{cat.name}</b> for good? It can't be unarchived afterwards. No transactions are deleted.
+          Delete <b>{cat.name}</b> for good? It can't be {cat.merged ? 'unmerged' : 'unarchived'} afterwards. No
+          transactions are deleted.
         </p>
         <div className="set-actions">
           <Button onClick={onClose}>Cancel</Button>

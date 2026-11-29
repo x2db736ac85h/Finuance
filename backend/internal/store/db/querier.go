@@ -66,6 +66,7 @@ type Querier interface {
 	AuditEventsSince(ctx context.Context, arg AuditEventsSinceParams) ([]AuditEventsSinceRow, error)
 	// A category's budget before an assistant change sets it (ADR 0030).
 	BudgetAmountForUpdate(ctx context.Context, arg BudgetAmountForUpdateParams) (int64, error)
+	CategoryHasBudget(ctx context.Context, arg CategoryHasBudgetParams) (bool, error)
 	// Among the categories in use: an archived category's name is free (migration 00030).
 	CategoryNameTaken(ctx context.Context, arg CategoryNameTakenParams) (bool, error)
 	// Settings → Categories: every category with its transaction count, how many were set by hand and
@@ -492,6 +493,9 @@ type Querier interface {
 	// Typed rows of bank accounts with an imported row of the same account and amount booked within 3
 	// days, not dismissed: the nearest imported row first for each typed one.
 	MergeSuggestions(ctx context.Context, userID uuid.UUID) ([]MergeSuggestionsRow, error)
+	// Settings → Categories, the merged list: what was merged into what and when, and what
+	// unmerging would look at, by kind.
+	MergedCategories(ctx context.Context, userID uuid.UUID) ([]MergedCategoriesRow, error)
 	MoveCategoryAliases(ctx context.Context, arg MoveCategoryAliasesParams) error
 	MoveSharedLink(ctx context.Context, arg MoveSharedLinkParams) error
 	// Changes the assistant made (Phase 20, ADR 0030). User-owned with forced RLS; written in the same
@@ -514,6 +518,20 @@ type Querier interface {
 	// Receipts by photo (Phase 20, ADR 0032).
 	// Money out of exactly this amount, booked within the days around the receipt's date, nearest first.
 	ReceiptCandidates(ctx context.Context, arg ReceiptCandidatesParams) ([]ReceiptCandidatesRow, error)
+	RecordMergeAliases(ctx context.Context, arg RecordMergeAliasesParams) error
+	// Merging so that it can be taken back (Phase 28, migration 00041). Before a merge moves
+	// anything, what the merged category has is written into category_archive_items, in the archive's
+	// own kinds; the MergeCategory… statements above then move it; the row stays, archived, with its
+	// target. Unmerging gives back each written-down source that still points at the target.
+	RecordMergeAnnotations(ctx context.Context, arg RecordMergeAnnotationsParams) error
+	RecordMergeGoals(ctx context.Context, arg RecordMergeGoalsParams) error
+	// The merged category's budget when it moves over to a target that has none (MergeCategoryBudget
+	// runs next): ref_id says where it went. When the target keeps its own budget, the merged
+	// category's is taken off and written down as archiving does (ArchiveCategoryBudget, no ref_id).
+	RecordMergeMovedBudget(ctx context.Context, arg RecordMergeMovedBudgetParams) error
+	// The merge makes the category's own name mean the target; unmerging takes exactly that away.
+	RecordMergeOwnName(ctx context.Context, arg RecordMergeOwnNameParams) error
+	RecordMergeRules(ctx context.Context, arg RecordMergeRulesParams) error
 	// After the rules ran: the category names of the user's copies follow their transactions.
 	RefreshSharedCategories(ctx context.Context, arg RefreshSharedCategoriesParams) (int64, error)
 	RenameCategory(ctx context.Context, arg RenameCategoryParams) (Category, error)
@@ -570,6 +588,8 @@ type Querier interface {
 	// name_n now means category_id (NULL: uncategorised).
 	SetCategoryAlias(ctx context.Context, arg SetCategoryAliasParams) error
 	SetCategoryArchived(ctx context.Context, arg SetCategoryArchivedParams) error
+	// archived_at with the target and the moment; all three NULL again when the merge is taken back.
+	SetCategoryMerged(ctx context.Context, arg SetCategoryMergedParams) error
 	// Duplicate review overrides (PLAN §4.4, legacy §32.3). Re-materialisation comes in Phase 6.
 	SetDedupeOverride(ctx context.Context, arg SetDedupeOverrideParams) (DedupeOverride, error)
 	// When the user's next digest is due (NULL: none; ADR 0033). users is not under RLS.
@@ -660,6 +680,25 @@ type Querier interface {
 	// Deleting a category: its transactions become uncategorised, however their category was set.
 	UncategoriseCategoryTransactions(ctx context.Context, arg UncategoriseCategoryTransactionsParams) (int64, error)
 	UnlinkGroupsFromShared(ctx context.Context, arg UnlinkGroupsFromSharedParams) (int64, error)
+	UnmergeCategoryAliases(ctx context.Context, arg UnmergeCategoryAliasesParams) (int64, error)
+	// A label goes back where it still says the target: one changed by hand since stays as it is.
+	UnmergeCategoryAnnotations(ctx context.Context, arg UnmergeCategoryAnnotationsParams) (int64, error)
+	// The bank's rows whose category name means this category again (its own name or a bank name
+	// that went back) and that still carry the target.
+	UnmergeCategoryBankTransactions(ctx context.Context, arg UnmergeCategoryBankTransactionsParams) (int64, error)
+	UnmergeCategoryGoals(ctx context.Context, arg UnmergeCategoryGoalsParams) (int64, error)
+	// The transactions of the labels that went back.
+	UnmergeCategoryManualTransactions(ctx context.Context, arg UnmergeCategoryManualTransactionsParams) (int64, error)
+	// A budget that moved to the target goes back while the target's budget is still that amount.
+	UnmergeCategoryMovedBudget(ctx context.Context, arg UnmergeCategoryMovedBudgetParams) (int64, error)
+	// A budget the merge took off (the target kept its own) is set again.
+	UnmergeCategoryOwnBudget(ctx context.Context, arg UnmergeCategoryOwnBudgetParams) (int64, error)
+	// Its own name stops meaning the target, so it means the category again.
+	UnmergeCategoryOwnName(ctx context.Context, arg UnmergeCategoryOwnNameParams) error
+	// The transactions those rules set (a reclassification afterwards would do the same; done here so
+	// that the counts are right at once).
+	UnmergeCategoryRuleTransactions(ctx context.Context, arg UnmergeCategoryRuleTransactionsParams) (int64, error)
+	UnmergeCategoryRules(ctx context.Context, arg UnmergeCategoryRulesParams) (int64, error)
 	// The attachments of a question about to be sent, in the order asked for.
 	UnsentAssistantAttachments(ctx context.Context, arg UnsentAssistantAttachmentsParams) ([]AssistantAttachment, error)
 	UpdateAccount(ctx context.Context, arg UpdateAccountParams) (Account, error)

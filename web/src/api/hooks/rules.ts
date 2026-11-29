@@ -9,6 +9,7 @@ import { keys } from '../keys';
 
 export type CategoryStat = Schemas['CategoryStat'];
 export type ArchivedCategory = Schemas['ArchivedCategory'];
+export type MergedCategory = Schemas['MergedCategory'];
 export type Rule = Schemas['Rule'];
 export type RuleInput = Schemas['RuleInput'];
 export type RuleMatch = Schemas['RuleMatch'];
@@ -72,6 +73,27 @@ export function useMergeCategory() {
     onSuccess: () => {
       invalidateClassified(qc);
       void qc.invalidateQueries({ queryKey: keys.rules });
+      void qc.invalidateQueries({ queryKey: keys.mergedCategories });
+    },
+  });
+}
+
+/** The categories that were merged into another, newest merge first (Phase 28). */
+export function useMergedCategories() {
+  return useQuery({
+    queryKey: keys.mergedCategories,
+    queryFn: async () => data(await api.GET('/categories/merged')),
+  });
+}
+
+/** Takes a merge back: the category is in use again with what still pointed at its target. */
+export function useUnmergeCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => data(await api.POST('/categories/{id}/unmerge', { params: { path: { id } } })),
+    onSuccess: () => {
+      invalidateArchive(qc);
+      void qc.invalidateQueries({ queryKey: keys.mergedCategories });
     },
   });
 }
@@ -86,6 +108,7 @@ export function useDeleteCategory() {
       invalidateClassified(qc);
       void qc.invalidateQueries({ queryKey: keys.rules });
       void qc.invalidateQueries({ queryKey: keys.archivedCategories });
+      void qc.invalidateQueries({ queryKey: keys.mergedCategories });
     },
   });
 }

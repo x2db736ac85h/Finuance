@@ -102,7 +102,7 @@ SELECT c.id, c.name, c.archived_at,
        count(i.id) FILTER (WHERE i.kind = 'goal')::bigint AS goals
 FROM categories c
 LEFT JOIN category_archive_items i ON i.category_id = c.id AND i.user_id = c.user_id
-WHERE c.user_id = @user_id AND c.archived_at IS NOT NULL
+WHERE c.user_id = @user_id AND c.archived_at IS NOT NULL AND c.merged_into IS NULL
 GROUP BY c.id
 ORDER BY c.archived_at DESC, c.id;
 
@@ -232,3 +232,138 @@ DELETE FROM category_archive_items WHERE user_id = @user_id AND category_id = @i
 SELECT a.name_n, a.category_id, c.name AS category_name FROM category_aliases a
 LEFT JOIN categories c ON c.id = a.category_id
 WHERE a.user_id = @user_id ORDER BY a.name_n;
+
+-- Merging so that it can be taken back (Phase 28, migration 00041). Before a merge moves
+-- anything, what the merged category has is written into category_archive_items, in the archive's
+-- own kinds; the MergeCategory… statements above then move it; the row stays, archived, with its
+-- target. Unmerging gives back each written-down source that still points at the target.
+
+-- name: RecordMergeAnnotations :exec
+INSERT INTO category_archive_items (user_id, category_id, kind, account_id, fingerprint, occurrence, split_scope)
+SELECT a.user_id, @id::uuid, 'annotation', a.account_id, a.fingerprint, a.occurrence, a.split_scope
+FROM tx_annotations a WHERE a.user_id = @user_id AND a.category_id = @id::uuid;
+
+-- name: RecordMergeRules :exec
+INSERT INTO category_archive_items (user_id, category_id, kind, ref_id)
+SELECT r.user_id, @id::uuid, 'rule', r.id FROM rules r WHERE r.user_id = @user_id AND r.set_category_id = @id::uuid;
+
+-- name: RecordMergeGoals :exec
+INSERT INTO category_archive_items (user_id, category_id, kind, ref_id)
+SELECT g.user_id, @id::uuid, 'goal', g.id FROM goals g WHERE g.user_id = @user_id AND g.category_id = @id::uuid;
+
+-- name: RecordMergeAliases :exec
+INSERT INTO category_archive_items (user_id, category_id, kind, name_n)
+SELECT a.user_id, @id::uuid, 'alias', a.name_n FROM category_aliases a WHERE a.user_id = @user_id AND a.category_id = @id::uuid;
+
+-- name: RecordMergeOwnName :exec
+-- The merge makes the category's own name mean the target; unmerging takes exactly that away.
+INSERT INTO category_archive_items (user_id, category_id, kind, name_n) VALUES (@user_id, @id::uuid, 'own_name', @name_n);
+
+-- name: RecordMergeMovedBudget :exec
+-- The merged category's budget when it moves over to a target that has none (MergeCategoryBudget
+-- runs next): ref_id says where it went. When the target keeps its own budget, the merged
+-- category's is taken off and written down as archiving does (ArchiveCategoryBudget, no ref_id).
+INSERT INTO category_archive_items (user_id, category_id, kind, amount_minor, ref_id)
+SELECT b.user_id, @id::uuid, 'budget', b.amount_minor, @into_id::uuid
+FROM budgets b WHERE b.user_id = @user_id AND b.category_id = @id::uuid;
+
+-- name: CategoryHasBudget :one
+SELECT EXISTS (SELECT 1 FROM budgets WHERE user_id = @user_id AND category_id = @id::uuid);
+
+-- name: SetCategoryMerged :exec
+-- archived_at with the target and the moment; all three NULL again when the merge is taken back.
+UPDATE categories SET archived_at = sqlc.narg(at), merged_at = sqlc.narg(at), merged_into = sqlc.narg(into_id)
+WHERE user_id = @user_id AND id = @id;
+
+-- name: MergedCategories :many
+-- Settings → Categories, the merged list: what was merged into what and when, and what
+-- unmerging would look at, by kind.
+SELECT c.id, c.name, c.merged_at, t.id AS into_id, t.name AS into_name,
+       count(i.id) FILTER (WHERE i.kind = 'annotation')::bigint AS labels,
+       count(i.id) FILTER (WHERE i.kind = 'rule')::bigint AS rules,
+       count(i.id) FILTER (WHERE i.kind = 'alias')::bigint AS bank_names,
+       count(i.id) FILTER (WHERE i.kind = 'budget')::bigint AS budgets,
+       count(i.id) FILTER (WHERE i.kind = 'goal')::bigint AS goals
+FROM categories c
+JOIN categories t ON t.id = c.merged_into AND t.user_id = c.user_id
+LEFT JOIN category_archive_items i ON i.category_id = c.id AND i.user_id = c.user_id
+WHERE c.user_id = @user_id AND c.merged_into IS NOT NULL
+GROUP BY c.id, t.id
+ORDER BY c.merged_at DESC, c.id;
+
+-- name: UnmergeCategoryOwnName :exec
+-- Its own name stops meaning the target, so it means the category again.
+DELETE FROM category_aliases a USING category_archive_items i
+WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'own_name'
+  AND a.user_id = i.user_id AND a.name_n = i.name_n AND a.category_id = @into_id::uuid;
+
+-- name: UnmergeCategoryAliases :execrows
+UPDATE category_aliases a SET category_id = i.category_id
+FROM category_archive_items i
+WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'alias'
+  AND a.user_id = i.user_id AND a.name_n = i.name_n AND a.category_id = @into_id::uuid;
+
+-- name: UnmergeCategoryAnnotations :execrows
+-- A label goes back where it still says the target: one changed by hand since stays as it is.
+UPDATE tx_annotations a SET category_id = i.category_id, updated_at = @now
+FROM category_archive_items i
+WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'annotation'
+  AND a.user_id = i.user_id AND a.account_id = i.account_id AND a.fingerprint = i.fingerprint
+  AND a.occurrence = i.occurrence AND a.split_scope = i.split_scope AND a.category_id = @into_id::uuid;
+
+-- name: UnmergeCategoryManualTransactions :execrows
+-- The transactions of the labels that went back.
+UPDATE transactions t SET category_id = i.category_id, updated_at = @now
+FROM category_archive_items i
+JOIN tx_annotations a ON a.account_id = i.account_id AND a.fingerprint = i.fingerprint
+  AND a.occurrence = i.occurrence AND a.split_scope = i.split_scope AND a.category_id = i.category_id
+WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'annotation'
+  AND t.user_id = i.user_id AND t.account_id = i.account_id AND t.fingerprint = i.fingerprint
+  AND t.occurrence = i.occurrence AND t.split_scope = i.split_scope
+  AND t.category_source = 'manual' AND t.category_id = @into_id::uuid;
+
+-- name: UnmergeCategoryRules :execrows
+UPDATE rules r SET set_category_id = i.category_id
+FROM category_archive_items i
+WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'rule'
+  AND r.user_id = i.user_id AND r.id = i.ref_id AND r.set_category_id = @into_id::uuid;
+
+-- name: UnmergeCategoryRuleTransactions :execrows
+-- The transactions those rules set (a reclassification afterwards would do the same; done here so
+-- that the counts are right at once).
+UPDATE transactions t SET category_id = i.category_id, updated_at = @now
+FROM category_archive_items i
+JOIN rules r ON r.id = i.ref_id AND r.user_id = i.user_id AND r.set_category_id = i.category_id
+WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'rule'
+  AND t.user_id = i.user_id AND t.category_source = 'rule' AND t.category_rule_id = r.id
+  AND t.category_id = @into_id::uuid;
+
+-- name: UnmergeCategoryBankTransactions :execrows
+-- The bank's rows whose category name means this category again (its own name or a bank name
+-- that went back) and that still carry the target.
+UPDATE transactions t SET category_id = m.category_id, updated_at = @now
+FROM bank_category_map m
+WHERE t.user_id = @user_id AND t.category_source = 'bank' AND t.category_id = @into_id::uuid
+  AND t.bank_category_n <> '' AND m.user_id = t.user_id AND m.name_n = t.bank_category_n
+  AND m.category_id = @id::uuid;
+
+-- name: UnmergeCategoryGoals :execrows
+UPDATE goals g SET category_id = i.category_id
+FROM category_archive_items i
+WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'goal'
+  AND g.user_id = i.user_id AND g.id = i.ref_id AND g.category_id = @into_id::uuid;
+
+-- name: UnmergeCategoryMovedBudget :execrows
+-- A budget that moved to the target goes back while the target's budget is still that amount.
+UPDATE budgets b SET category_id = i.category_id, updated_at = @now
+FROM category_archive_items i
+WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'budget' AND i.ref_id = @into_id::uuid
+  AND b.user_id = i.user_id AND b.category_id = @into_id::uuid AND b.amount_minor = i.amount_minor;
+
+-- name: UnmergeCategoryOwnBudget :execrows
+-- A budget the merge took off (the target kept its own) is set again.
+INSERT INTO budgets (user_id, category_id, amount_minor, updated_at)
+SELECT i.user_id, i.category_id, i.amount_minor, @now
+FROM category_archive_items i
+WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'budget' AND i.ref_id IS NULL
+ON CONFLICT (user_id, category_id) DO NOTHING;

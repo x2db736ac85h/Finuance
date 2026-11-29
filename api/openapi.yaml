@@ -1408,6 +1408,51 @@ paths:
                   $ref: "#/components/schemas/ArchivedCategory"
         default:
           $ref: "#/components/responses/Problem"
+  /categories/merged:
+    get:
+      operationId: mergedCategories
+      summary: The merged categories (Settings → Categories)
+      description: >-
+        Newest merge first: what was merged into what and when, with what the merge wrote down
+        (labels set by hand, rules, bank names, a budget, goals). A merge made before 0.9 is not
+        listed: it deleted its category. A merged category whose target was deleted for good is
+        among the archived ones.
+      tags: [categories]
+      responses:
+        "200":
+          description: Merged categories.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MergedCategory"
+        default:
+          $ref: "#/components/responses/Problem"
+  /categories/{id}/unmerge:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      operationId: unmergeCategory
+      summary: Take a merge back
+      description: >-
+        The merged category is in use again and gets back what the merge wrote down, where it still
+        points at the category it was merged into: a label that still says that category (one
+        changed since stays), a rule's action, goals, bank names, and its budget (moved back while
+        the target's is still that amount, or set again when the target kept its own). The
+        transactions follow their labels, rules and bank names. `409 conflict` when a category in
+        use has the same name (rename or merge that one first); `404` for a category that is not
+        merged.
+      tags: [categories]
+      responses:
+        "200":
+          description: The category, in use again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NamedRef"
+        default:
+          $ref: "#/components/responses/Problem"
   /categories/{id}:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -1491,7 +1536,7 @@ paths:
       - $ref: "#/components/parameters/Id"
     post:
       operationId: mergeCategory
-      summary: Merge a category into another one and delete it
+      summary: Merge a category into another one
       description: >-
         Its transactions, manual categories, rules, bank names and (when the target has none) its
         budget move to `intoId`.
@@ -6032,6 +6077,36 @@ components:
           description: Other bank category names (normalised) that map to this category.
           items:
             type: string
+    MergedCategory:
+      type: object
+      additionalProperties: false
+      required: [id, name, mergedAt, into, labels, rules, bankNames, hasBudget, goals]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        mergedAt:
+          type: string
+          format: date-time
+        into:
+          $ref: "#/components/schemas/NamedRef"
+        labels:
+          type: integer
+          format: int64
+          description: Labels set by hand that the merge moved.
+        rules:
+          type: integer
+          format: int64
+        bankNames:
+          type: integer
+          format: int64
+        hasBudget:
+          type: boolean
+        goals:
+          type: integer
+          format: int64
     ArchivedCategory:
       type: object
       additionalProperties: false

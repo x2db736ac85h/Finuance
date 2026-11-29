@@ -207,6 +207,78 @@ describe('Settings → Categories', () => {
     ).toBeTruthy();
   });
 
+  it('lists merged categories and takes a merge back or deletes the merged one for good (Phase 28)', async () => {
+    let merged: Schemas['MergedCategory'][] = [
+      {
+        id: C1,
+        name: 'Kawa',
+        mergedAt: '2026-11-28T10:00:00Z',
+        into: { id: C2, name: 'Zakupy' },
+        labels: 2,
+        rules: 1,
+        bankNames: 0,
+        hasBudget: true,
+        goals: 0,
+      },
+      {
+        id: '00000000-0000-4000-8000-0000000000c9',
+        name: 'Gry',
+        mergedAt: '2026-11-20T10:00:00Z',
+        into: { id: C2, name: 'Zakupy' },
+        labels: 0,
+        rules: 0,
+        bankNames: 0,
+        hasBudget: false,
+        goals: 0,
+      },
+    ];
+    const asked: string[] = [];
+    server.use(
+      http.get(`${API}/categories/merged`, () => HttpResponse.json(merged)),
+      http.post(`${API}/categories/:id/unmerge`, ({ params }) => {
+        asked.push(`unmerge ${String(params.id)}`);
+        const c = merged.find((m) => m.id === params.id);
+        merged = merged.filter((m) => m.id !== params.id);
+        return HttpResponse.json({ id: params.id, name: c?.name ?? '' });
+      }),
+      http.delete(`${API}/categories/:id`, ({ params }) => {
+        asked.push(`delete ${String(params.id)}`);
+        merged = merged.filter((m) => m.id !== params.id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/categories');
+    const list = await screen.findByRole('list', { name: 'Merged categories' });
+    const items = await within(list).findAllByRole('listitem');
+    // what went into what, when, and what the merge moved
+    expect(items[0]?.textContent).toContain('Kawa → Zakupy');
+    expect(items[0]?.textContent).toContain('with 2 labels set by hand, 1 rule, its budget');
+    expect(items[1]?.textContent).toContain('Gry → Zakupy');
+    expect(items[1]?.textContent).toContain('with the bank’s own rows');
+    // taken back
+    await user.click(within(list).getByRole('button', { name: 'Unmerge Kawa from Zakupy' }));
+    await waitFor(() => {
+      expect(asked).toEqual([`unmerge ${C1}`]);
+    });
+    expect(await screen.findByText('Category “Kawa” is back', {}, { timeout: 5000 })).toBeTruthy();
+    await waitFor(() => {
+      expect(within(screen.getByRole('list', { name: 'Merged categories' })).getAllByRole('listitem')).toHaveLength(1);
+    });
+    // the other one deleted for good, after a question that says what that means here
+    await user.click(screen.getByRole('button', { name: 'Delete Gry for good' }));
+    const del = await screen.findByRole('dialog', { name: 'Delete category' });
+    expect(del.textContent).toContain("can't be unmerged");
+    await user.click(within(del).getByRole('button', { name: 'Delete category' }));
+    await waitFor(() => {
+      expect(asked.at(-1)).toBe('delete 00000000-0000-4000-8000-0000000000c9');
+    });
+    // nothing merged any more: no list
+    await waitFor(() => {
+      expect(screen.queryByRole('list', { name: 'Merged categories' })).toBeNull();
+    });
+  });
+
   it('archives a category instead of deleting it; the archived list unarchives or deletes for good (U7)', async () => {
     const user = userEvent.setup();
     renderApp('/settings/categories');

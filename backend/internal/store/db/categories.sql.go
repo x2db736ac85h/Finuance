@@ -140,7 +140,7 @@ SELECT c.id, c.name, c.archived_at,
        count(i.id) FILTER (WHERE i.kind = 'goal')::bigint AS goals
 FROM categories c
 LEFT JOIN category_archive_items i ON i.category_id = c.id AND i.user_id = c.user_id
-WHERE c.user_id = $1 AND c.archived_at IS NOT NULL
+WHERE c.user_id = $1 AND c.archived_at IS NOT NULL AND c.merged_into IS NULL
 GROUP BY c.id
 ORDER BY c.archived_at DESC, c.id
 `
@@ -184,6 +184,22 @@ func (q *Queries) ArchivedCategories(ctx context.Context, userID uuid.UUID) ([]A
 		return nil, err
 	}
 	return items, nil
+}
+
+const categoryHasBudget = `-- name: CategoryHasBudget :one
+SELECT EXISTS (SELECT 1 FROM budgets WHERE user_id = $1 AND category_id = $2::uuid)
+`
+
+type CategoryHasBudgetParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) CategoryHasBudget(ctx context.Context, arg CategoryHasBudgetParams) (bool, error) {
+	row := q.db.QueryRow(ctx, categoryHasBudget, arg.UserID, arg.ID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const categoryNameTaken = `-- name: CategoryNameTaken :one
@@ -271,7 +287,7 @@ func (q *Queries) ClearCategoryArchive(ctx context.Context, arg ClearCategoryArc
 }
 
 const createCategory = `-- name: CreateCategory :one
-INSERT INTO categories (id, user_id, name, name_n) VALUES ($1, $2, $3, $4) RETURNING id, user_id, name, name_n, created_at, archived_at
+INSERT INTO categories (id, user_id, name, name_n) VALUES ($1, $2, $3, $4) RETURNING id, user_id, name, name_n, created_at, archived_at, merged_into, merged_at
 `
 
 type CreateCategoryParams struct {
@@ -296,6 +312,8 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 		&i.NameN,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.MergedInto,
+		&i.MergedAt,
 	)
 	return i, err
 }
@@ -333,7 +351,7 @@ func (q *Queries) DeleteCategoryAlias(ctx context.Context, arg DeleteCategoryAli
 }
 
 const getCategory = `-- name: GetCategory :one
-SELECT id, user_id, name, name_n, created_at, archived_at FROM categories WHERE user_id = $1 AND id = $2 AND archived_at IS NULL
+SELECT id, user_id, name, name_n, created_at, archived_at, merged_into, merged_at FROM categories WHERE user_id = $1 AND id = $2 AND archived_at IS NULL
 `
 
 type GetCategoryParams struct {
@@ -352,6 +370,8 @@ func (q *Queries) GetCategory(ctx context.Context, arg GetCategoryParams) (Categ
 		&i.NameN,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.MergedInto,
+		&i.MergedAt,
 	)
 	return i, err
 }
@@ -373,7 +393,7 @@ func (q *Queries) GetCategoryAlias(ctx context.Context, arg GetCategoryAliasPara
 }
 
 const getCategoryForArchive = `-- name: GetCategoryForArchive :one
-SELECT id, user_id, name, name_n, created_at, archived_at FROM categories WHERE user_id = $1 AND id = $2 FOR UPDATE
+SELECT id, user_id, name, name_n, created_at, archived_at, merged_into, merged_at FROM categories WHERE user_id = $1 AND id = $2 FOR UPDATE
 `
 
 type GetCategoryForArchiveParams struct {
@@ -392,12 +412,14 @@ func (q *Queries) GetCategoryForArchive(ctx context.Context, arg GetCategoryForA
 		&i.NameN,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.MergedInto,
+		&i.MergedAt,
 	)
 	return i, err
 }
 
 const listCategories = `-- name: ListCategories :many
-SELECT id, user_id, name, name_n, created_at, archived_at FROM categories WHERE user_id = $1 AND archived_at IS NULL ORDER BY name COLLATE pl_natural, id
+SELECT id, user_id, name, name_n, created_at, archived_at, merged_into, merged_at FROM categories WHERE user_id = $1 AND archived_at IS NULL ORDER BY name COLLATE pl_natural, id
 `
 
 func (q *Queries) ListCategories(ctx context.Context, userID uuid.UUID) ([]Category, error) {
@@ -416,6 +438,8 @@ func (q *Queries) ListCategories(ctx context.Context, userID uuid.UUID) ([]Categ
 			&i.NameN,
 			&i.CreatedAt,
 			&i.ArchivedAt,
+			&i.MergedInto,
+			&i.MergedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -527,6 +551,67 @@ func (q *Queries) MergeCategoryTransactions(ctx context.Context, arg MergeCatego
 	return result.RowsAffected(), nil
 }
 
+const mergedCategories = `-- name: MergedCategories :many
+SELECT c.id, c.name, c.merged_at, t.id AS into_id, t.name AS into_name,
+       count(i.id) FILTER (WHERE i.kind = 'annotation')::bigint AS labels,
+       count(i.id) FILTER (WHERE i.kind = 'rule')::bigint AS rules,
+       count(i.id) FILTER (WHERE i.kind = 'alias')::bigint AS bank_names,
+       count(i.id) FILTER (WHERE i.kind = 'budget')::bigint AS budgets,
+       count(i.id) FILTER (WHERE i.kind = 'goal')::bigint AS goals
+FROM categories c
+JOIN categories t ON t.id = c.merged_into AND t.user_id = c.user_id
+LEFT JOIN category_archive_items i ON i.category_id = c.id AND i.user_id = c.user_id
+WHERE c.user_id = $1 AND c.merged_into IS NOT NULL
+GROUP BY c.id, t.id
+ORDER BY c.merged_at DESC, c.id
+`
+
+type MergedCategoriesRow struct {
+	ID        uuid.UUID
+	Name      string
+	MergedAt  *time.Time
+	IntoID    uuid.UUID
+	IntoName  string
+	Labels    int64
+	Rules     int64
+	BankNames int64
+	Budgets   int64
+	Goals     int64
+}
+
+// Settings → Categories, the merged list: what was merged into what and when, and what
+// unmerging would look at, by kind.
+func (q *Queries) MergedCategories(ctx context.Context, userID uuid.UUID) ([]MergedCategoriesRow, error) {
+	rows, err := q.db.Query(ctx, mergedCategories, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MergedCategoriesRow
+	for rows.Next() {
+		var i MergedCategoriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.MergedAt,
+			&i.IntoID,
+			&i.IntoName,
+			&i.Labels,
+			&i.Rules,
+			&i.BankNames,
+			&i.Budgets,
+			&i.Goals,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const moveCategoryAliases = `-- name: MoveCategoryAliases :exec
 UPDATE category_aliases SET category_id = $1::uuid WHERE user_id = $2 AND category_id = $3::uuid
 `
@@ -542,8 +627,110 @@ func (q *Queries) MoveCategoryAliases(ctx context.Context, arg MoveCategoryAlias
 	return err
 }
 
+const recordMergeAliases = `-- name: RecordMergeAliases :exec
+INSERT INTO category_archive_items (user_id, category_id, kind, name_n)
+SELECT a.user_id, $1::uuid, 'alias', a.name_n FROM category_aliases a WHERE a.user_id = $2 AND a.category_id = $1::uuid
+`
+
+type RecordMergeAliasesParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) RecordMergeAliases(ctx context.Context, arg RecordMergeAliasesParams) error {
+	_, err := q.db.Exec(ctx, recordMergeAliases, arg.ID, arg.UserID)
+	return err
+}
+
+const recordMergeAnnotations = `-- name: RecordMergeAnnotations :exec
+
+INSERT INTO category_archive_items (user_id, category_id, kind, account_id, fingerprint, occurrence, split_scope)
+SELECT a.user_id, $1::uuid, 'annotation', a.account_id, a.fingerprint, a.occurrence, a.split_scope
+FROM tx_annotations a WHERE a.user_id = $2 AND a.category_id = $1::uuid
+`
+
+type RecordMergeAnnotationsParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// Merging so that it can be taken back (Phase 28, migration 00041). Before a merge moves
+// anything, what the merged category has is written into category_archive_items, in the archive's
+// own kinds; the MergeCategory… statements above then move it; the row stays, archived, with its
+// target. Unmerging gives back each written-down source that still points at the target.
+func (q *Queries) RecordMergeAnnotations(ctx context.Context, arg RecordMergeAnnotationsParams) error {
+	_, err := q.db.Exec(ctx, recordMergeAnnotations, arg.ID, arg.UserID)
+	return err
+}
+
+const recordMergeGoals = `-- name: RecordMergeGoals :exec
+INSERT INTO category_archive_items (user_id, category_id, kind, ref_id)
+SELECT g.user_id, $1::uuid, 'goal', g.id FROM goals g WHERE g.user_id = $2 AND g.category_id = $1::uuid
+`
+
+type RecordMergeGoalsParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) RecordMergeGoals(ctx context.Context, arg RecordMergeGoalsParams) error {
+	_, err := q.db.Exec(ctx, recordMergeGoals, arg.ID, arg.UserID)
+	return err
+}
+
+const recordMergeMovedBudget = `-- name: RecordMergeMovedBudget :exec
+INSERT INTO category_archive_items (user_id, category_id, kind, amount_minor, ref_id)
+SELECT b.user_id, $1::uuid, 'budget', b.amount_minor, $2::uuid
+FROM budgets b WHERE b.user_id = $3 AND b.category_id = $1::uuid
+`
+
+type RecordMergeMovedBudgetParams struct {
+	ID     uuid.UUID
+	IntoID uuid.UUID
+	UserID uuid.UUID
+}
+
+// The merged category's budget when it moves over to a target that has none (MergeCategoryBudget
+// runs next): ref_id says where it went. When the target keeps its own budget, the merged
+// category's is taken off and written down as archiving does (ArchiveCategoryBudget, no ref_id).
+func (q *Queries) RecordMergeMovedBudget(ctx context.Context, arg RecordMergeMovedBudgetParams) error {
+	_, err := q.db.Exec(ctx, recordMergeMovedBudget, arg.ID, arg.IntoID, arg.UserID)
+	return err
+}
+
+const recordMergeOwnName = `-- name: RecordMergeOwnName :exec
+INSERT INTO category_archive_items (user_id, category_id, kind, name_n) VALUES ($1, $2::uuid, 'own_name', $3)
+`
+
+type RecordMergeOwnNameParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+	NameN  *string
+}
+
+// The merge makes the category's own name mean the target; unmerging takes exactly that away.
+func (q *Queries) RecordMergeOwnName(ctx context.Context, arg RecordMergeOwnNameParams) error {
+	_, err := q.db.Exec(ctx, recordMergeOwnName, arg.UserID, arg.ID, arg.NameN)
+	return err
+}
+
+const recordMergeRules = `-- name: RecordMergeRules :exec
+INSERT INTO category_archive_items (user_id, category_id, kind, ref_id)
+SELECT r.user_id, $1::uuid, 'rule', r.id FROM rules r WHERE r.user_id = $2 AND r.set_category_id = $1::uuid
+`
+
+type RecordMergeRulesParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) RecordMergeRules(ctx context.Context, arg RecordMergeRulesParams) error {
+	_, err := q.db.Exec(ctx, recordMergeRules, arg.ID, arg.UserID)
+	return err
+}
+
 const renameCategory = `-- name: RenameCategory :one
-UPDATE categories SET name = $1, name_n = $2 WHERE user_id = $3 AND id = $4 AND archived_at IS NULL RETURNING id, user_id, name, name_n, created_at, archived_at
+UPDATE categories SET name = $1, name_n = $2 WHERE user_id = $3 AND id = $4 AND archived_at IS NULL RETURNING id, user_id, name, name_n, created_at, archived_at, merged_into, merged_at
 `
 
 type RenameCategoryParams struct {
@@ -568,6 +755,8 @@ func (q *Queries) RenameCategory(ctx context.Context, arg RenameCategoryParams) 
 		&i.NameN,
 		&i.CreatedAt,
 		&i.ArchivedAt,
+		&i.MergedInto,
+		&i.MergedAt,
 	)
 	return i, err
 }
@@ -784,6 +973,29 @@ func (q *Queries) SetCategoryArchived(ctx context.Context, arg SetCategoryArchiv
 	return err
 }
 
+const setCategoryMerged = `-- name: SetCategoryMerged :exec
+UPDATE categories SET archived_at = $1, merged_at = $1, merged_into = $2
+WHERE user_id = $3 AND id = $4
+`
+
+type SetCategoryMergedParams struct {
+	At     *time.Time
+	IntoID *uuid.UUID
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+// archived_at with the target and the moment; all three NULL again when the merge is taken back.
+func (q *Queries) SetCategoryMerged(ctx context.Context, arg SetCategoryMergedParams) error {
+	_, err := q.db.Exec(ctx, setCategoryMerged,
+		arg.At,
+		arg.IntoID,
+		arg.UserID,
+		arg.ID,
+	)
+	return err
+}
+
 const uncategoriseCategoryTransactions = `-- name: UncategoriseCategoryTransactions :execrows
 UPDATE transactions SET category_id = NULL, category_source = 'none', category_rule_id = NULL
 WHERE user_id = $1 AND category_id = $2::uuid
@@ -797,6 +1009,260 @@ type UncategoriseCategoryTransactionsParams struct {
 // Deleting a category: its transactions become uncategorised, however their category was set.
 func (q *Queries) UncategoriseCategoryTransactions(ctx context.Context, arg UncategoriseCategoryTransactionsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, uncategoriseCategoryTransactions, arg.UserID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unmergeCategoryAliases = `-- name: UnmergeCategoryAliases :execrows
+UPDATE category_aliases a SET category_id = i.category_id
+FROM category_archive_items i
+WHERE i.user_id = $1 AND i.category_id = $2::uuid AND i.kind = 'alias'
+  AND a.user_id = i.user_id AND a.name_n = i.name_n AND a.category_id = $3::uuid
+`
+
+type UnmergeCategoryAliasesParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+	IntoID uuid.UUID
+}
+
+func (q *Queries) UnmergeCategoryAliases(ctx context.Context, arg UnmergeCategoryAliasesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, unmergeCategoryAliases, arg.UserID, arg.ID, arg.IntoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unmergeCategoryAnnotations = `-- name: UnmergeCategoryAnnotations :execrows
+UPDATE tx_annotations a SET category_id = i.category_id, updated_at = $1
+FROM category_archive_items i
+WHERE i.user_id = $2 AND i.category_id = $3::uuid AND i.kind = 'annotation'
+  AND a.user_id = i.user_id AND a.account_id = i.account_id AND a.fingerprint = i.fingerprint
+  AND a.occurrence = i.occurrence AND a.split_scope = i.split_scope AND a.category_id = $4::uuid
+`
+
+type UnmergeCategoryAnnotationsParams struct {
+	Now    time.Time
+	UserID uuid.UUID
+	ID     uuid.UUID
+	IntoID uuid.UUID
+}
+
+// A label goes back where it still says the target: one changed by hand since stays as it is.
+func (q *Queries) UnmergeCategoryAnnotations(ctx context.Context, arg UnmergeCategoryAnnotationsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, unmergeCategoryAnnotations,
+		arg.Now,
+		arg.UserID,
+		arg.ID,
+		arg.IntoID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unmergeCategoryBankTransactions = `-- name: UnmergeCategoryBankTransactions :execrows
+UPDATE transactions t SET category_id = m.category_id, updated_at = $1
+FROM bank_category_map m
+WHERE t.user_id = $2 AND t.category_source = 'bank' AND t.category_id = $3::uuid
+  AND t.bank_category_n <> '' AND m.user_id = t.user_id AND m.name_n = t.bank_category_n
+  AND m.category_id = $4::uuid
+`
+
+type UnmergeCategoryBankTransactionsParams struct {
+	Now    time.Time
+	UserID uuid.UUID
+	IntoID uuid.UUID
+	ID     uuid.UUID
+}
+
+// The bank's rows whose category name means this category again (its own name or a bank name
+// that went back) and that still carry the target.
+func (q *Queries) UnmergeCategoryBankTransactions(ctx context.Context, arg UnmergeCategoryBankTransactionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, unmergeCategoryBankTransactions,
+		arg.Now,
+		arg.UserID,
+		arg.IntoID,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unmergeCategoryGoals = `-- name: UnmergeCategoryGoals :execrows
+UPDATE goals g SET category_id = i.category_id
+FROM category_archive_items i
+WHERE i.user_id = $1 AND i.category_id = $2::uuid AND i.kind = 'goal'
+  AND g.user_id = i.user_id AND g.id = i.ref_id AND g.category_id = $3::uuid
+`
+
+type UnmergeCategoryGoalsParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+	IntoID uuid.UUID
+}
+
+func (q *Queries) UnmergeCategoryGoals(ctx context.Context, arg UnmergeCategoryGoalsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, unmergeCategoryGoals, arg.UserID, arg.ID, arg.IntoID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unmergeCategoryManualTransactions = `-- name: UnmergeCategoryManualTransactions :execrows
+UPDATE transactions t SET category_id = i.category_id, updated_at = $1
+FROM category_archive_items i
+JOIN tx_annotations a ON a.account_id = i.account_id AND a.fingerprint = i.fingerprint
+  AND a.occurrence = i.occurrence AND a.split_scope = i.split_scope AND a.category_id = i.category_id
+WHERE i.user_id = $2 AND i.category_id = $3::uuid AND i.kind = 'annotation'
+  AND t.user_id = i.user_id AND t.account_id = i.account_id AND t.fingerprint = i.fingerprint
+  AND t.occurrence = i.occurrence AND t.split_scope = i.split_scope
+  AND t.category_source = 'manual' AND t.category_id = $4::uuid
+`
+
+type UnmergeCategoryManualTransactionsParams struct {
+	Now    time.Time
+	UserID uuid.UUID
+	ID     uuid.UUID
+	IntoID uuid.UUID
+}
+
+// The transactions of the labels that went back.
+func (q *Queries) UnmergeCategoryManualTransactions(ctx context.Context, arg UnmergeCategoryManualTransactionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, unmergeCategoryManualTransactions,
+		arg.Now,
+		arg.UserID,
+		arg.ID,
+		arg.IntoID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unmergeCategoryMovedBudget = `-- name: UnmergeCategoryMovedBudget :execrows
+UPDATE budgets b SET category_id = i.category_id, updated_at = $1
+FROM category_archive_items i
+WHERE i.user_id = $2 AND i.category_id = $3::uuid AND i.kind = 'budget' AND i.ref_id = $4::uuid
+  AND b.user_id = i.user_id AND b.category_id = $4::uuid AND b.amount_minor = i.amount_minor
+`
+
+type UnmergeCategoryMovedBudgetParams struct {
+	Now    time.Time
+	UserID uuid.UUID
+	ID     uuid.UUID
+	IntoID uuid.UUID
+}
+
+// A budget that moved to the target goes back while the target's budget is still that amount.
+func (q *Queries) UnmergeCategoryMovedBudget(ctx context.Context, arg UnmergeCategoryMovedBudgetParams) (int64, error) {
+	result, err := q.db.Exec(ctx, unmergeCategoryMovedBudget,
+		arg.Now,
+		arg.UserID,
+		arg.ID,
+		arg.IntoID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unmergeCategoryOwnBudget = `-- name: UnmergeCategoryOwnBudget :execrows
+INSERT INTO budgets (user_id, category_id, amount_minor, updated_at)
+SELECT i.user_id, i.category_id, i.amount_minor, $1
+FROM category_archive_items i
+WHERE i.user_id = $2 AND i.category_id = $3::uuid AND i.kind = 'budget' AND i.ref_id IS NULL
+ON CONFLICT (user_id, category_id) DO NOTHING
+`
+
+type UnmergeCategoryOwnBudgetParams struct {
+	Now    time.Time
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+// A budget the merge took off (the target kept its own) is set again.
+func (q *Queries) UnmergeCategoryOwnBudget(ctx context.Context, arg UnmergeCategoryOwnBudgetParams) (int64, error) {
+	result, err := q.db.Exec(ctx, unmergeCategoryOwnBudget, arg.Now, arg.UserID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unmergeCategoryOwnName = `-- name: UnmergeCategoryOwnName :exec
+DELETE FROM category_aliases a USING category_archive_items i
+WHERE i.user_id = $1 AND i.category_id = $2::uuid AND i.kind = 'own_name'
+  AND a.user_id = i.user_id AND a.name_n = i.name_n AND a.category_id = $3::uuid
+`
+
+type UnmergeCategoryOwnNameParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+	IntoID uuid.UUID
+}
+
+// Its own name stops meaning the target, so it means the category again.
+func (q *Queries) UnmergeCategoryOwnName(ctx context.Context, arg UnmergeCategoryOwnNameParams) error {
+	_, err := q.db.Exec(ctx, unmergeCategoryOwnName, arg.UserID, arg.ID, arg.IntoID)
+	return err
+}
+
+const unmergeCategoryRuleTransactions = `-- name: UnmergeCategoryRuleTransactions :execrows
+UPDATE transactions t SET category_id = i.category_id, updated_at = $1
+FROM category_archive_items i
+JOIN rules r ON r.id = i.ref_id AND r.user_id = i.user_id AND r.set_category_id = i.category_id
+WHERE i.user_id = $2 AND i.category_id = $3::uuid AND i.kind = 'rule'
+  AND t.user_id = i.user_id AND t.category_source = 'rule' AND t.category_rule_id = r.id
+  AND t.category_id = $4::uuid
+`
+
+type UnmergeCategoryRuleTransactionsParams struct {
+	Now    time.Time
+	UserID uuid.UUID
+	ID     uuid.UUID
+	IntoID uuid.UUID
+}
+
+// The transactions those rules set (a reclassification afterwards would do the same; done here so
+// that the counts are right at once).
+func (q *Queries) UnmergeCategoryRuleTransactions(ctx context.Context, arg UnmergeCategoryRuleTransactionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, unmergeCategoryRuleTransactions,
+		arg.Now,
+		arg.UserID,
+		arg.ID,
+		arg.IntoID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unmergeCategoryRules = `-- name: UnmergeCategoryRules :execrows
+UPDATE rules r SET set_category_id = i.category_id
+FROM category_archive_items i
+WHERE i.user_id = $1 AND i.category_id = $2::uuid AND i.kind = 'rule'
+  AND r.user_id = i.user_id AND r.id = i.ref_id AND r.set_category_id = $3::uuid
+`
+
+type UnmergeCategoryRulesParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+	IntoID uuid.UUID
+}
+
+func (q *Queries) UnmergeCategoryRules(ctx context.Context, arg UnmergeCategoryRulesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, unmergeCategoryRules, arg.UserID, arg.ID, arg.IntoID)
 	if err != nil {
 		return 0, err
 	}

@@ -17,6 +17,7 @@ export const keys = {
   categories: ['categories'] as const,
   categoryStats: ['categoryStats'] as const,
   archivedCategories: ['archivedCategories'] as const,
+  mergedCategories: ['mergedCategories'] as const,
   rules: ['rules'] as const,
   rulePreview: (matchKey: string) => ['rulePreview', matchKey] as const,
   ruleSuggestions: ['ruleSuggestions'] as const,

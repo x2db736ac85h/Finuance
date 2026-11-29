@@ -118,6 +118,32 @@ func (a *api) ArchivedCategories(ctx context.Context, _ gen.ArchivedCategoriesRe
 	return out, nil
 }
 
+// UnmergeCategory takes a merge back (Phase 28).
+func (a *api) UnmergeCategory(ctx context.Context, req gen.UnmergeCategoryRequestObject) (gen.UnmergeCategoryResponseObject, error) {
+	u := identity(ctx).User.ID
+	c, err := a.ledger.UnmergeCategory(ctx, u, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	a.reclassifyAfter(ctx, u) // its rules are its own again: what they set follows
+	return gen.UnmergeCategory200JSONResponse{Id: c.ID, Name: c.Name}, nil
+}
+
+// MergedCategories lists the merged categories (Settings → Categories).
+func (a *api) MergedCategories(ctx context.Context, _ gen.MergedCategoriesRequestObject) (gen.MergedCategoriesResponseObject, error) {
+	list, err := a.ledger.MergedCategories(ctx, identity(ctx).User.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(gen.MergedCategories200JSONResponse, len(list))
+	for i := range list {
+		c := &list[i]
+		out[i] = gen.MergedCategory{Id: c.ID, Name: c.Name, MergedAt: c.MergedAt, Into: gen.NamedRef{Id: c.Into.ID, Name: c.Into.Name},
+			Labels: c.Labels, Rules: c.Rules, BankNames: c.BankNames, HasBudget: c.Budgets > 0, Goals: c.Goals}
+	}
+	return out, nil
+}
+
 // MergeCategory merges a category into another one.
 func (a *api) MergeCategory(ctx context.Context, req gen.MergeCategoryRequestObject) (gen.MergeCategoryResponseObject, error) {
 	u := identity(ctx).User.ID

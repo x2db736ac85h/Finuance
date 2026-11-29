@@ -4622,6 +4622,21 @@ type MergeSuggestionList struct {
 	Suggestions []MergeSuggestion `json:"suggestions"`
 }
 
+// MergedCategory defines model for MergedCategory.
+type MergedCategory struct {
+	BankNames int64              `json:"bankNames"`
+	Goals     int64              `json:"goals"`
+	HasBudget bool               `json:"hasBudget"`
+	Id        openapi_types.UUID `json:"id"`
+	Into      NamedRef           `json:"into"`
+
+	// Labels Labels set by hand that the merge moved.
+	Labels   int64     `json:"labels"`
+	MergedAt time.Time `json:"mergedAt"`
+	Name     string    `json:"name"`
+	Rules    int64     `json:"rules"`
+}
+
 // Meta defines model for Meta.
 type Meta struct {
 	// AssistantEnabled Whether at least one assistant connection is configured.
@@ -7323,6 +7338,13 @@ type ClientInterface interface {
 	// Corresponds with GET /categories/archived (the `ArchivedCategories` operationId).
 	ArchivedCategories(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MergedCategories The merged categories (Settings → Categories)
+	//
+	// Newest merge first: what was merged into what and when, with what the merge wrote down (labels set by hand, rules, bank names, a budget, goals). A merge made before 0.9 is not listed: it deleted its category. A merged category whose target was deleted for good is among the archived ones.
+	//
+	// Corresponds with GET /categories/merged (the `MergedCategories` operationId).
+	MergedCategories(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CategoryStats Every category with its counts (Settings → Categories)
 	//
 	// Transactions over all accounts, how many were categorised by hand and by rules, and the other bank category names that map to the category (left by renames and merges).
@@ -7362,7 +7384,7 @@ type ClientInterface interface {
 	// Corresponds with POST /categories/{id}/archive (the `ArchiveCategory` operationId).
 	ArchiveCategory(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// MergeCategoryWithBody Merge a category into another one and delete it
+	// MergeCategoryWithBody Merge a category into another one
 	//
 	// Its transactions, manual categories, rules, bank names and (when the target has none) its budget move to `intoId`.
 	//
@@ -7371,7 +7393,7 @@ type ClientInterface interface {
 	// Corresponds with POST /categories/{id}/merge (the `MergeCategory` operationId).
 	MergeCategoryWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// MergeCategory Merge a category into another one and delete it
+	// MergeCategory Merge a category into another one
 	//
 	// Its transactions, manual categories, rules, bank names and (when the target has none) its budget move to `intoId`.
 	//
@@ -7386,6 +7408,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /categories/{id}/unarchive (the `UnarchiveCategory` operationId).
 	UnarchiveCategory(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UnmergeCategory Take a merge back
+	//
+	// The merged category is in use again and gets back what the merge wrote down, where it still points at the category it was merged into: a label that still says that category (one changed since stays), a rule's action, goals, bank names, and its budget (moved back while the target's is still that amount, or set again when the target kept its own). The transactions follow their labels, rules and bank names. `409 conflict` when a category in use has the same name (rename or merge that one first); `404` for a category that is not merged.
+	//
+	// Corresponds with POST /categories/{id}/unmerge (the `UnmergeCategory` operationId).
+	UnmergeCategory(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReportClientEventWithBody Report an error of the web app
 	//
@@ -10290,6 +10319,23 @@ func (c *Client) ArchivedCategories(ctx context.Context, reqEditors ...RequestEd
 	return c.Client.Do(req)
 }
 
+// MergedCategories The merged categories (Settings → Categories)
+//
+// Newest merge first: what was merged into what and when, with what the merge wrote down (labels set by hand, rules, bank names, a budget, goals). A merge made before 0.9 is not listed: it deleted its category. A merged category whose target was deleted for good is among the archived ones.
+//
+// Corresponds with GET /categories/merged (the `MergedCategories` operationId).
+func (c *Client) MergedCategories(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMergedCategoriesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CategoryStats Every category with its counts (Settings → Categories)
 //
 // Transactions over all accounts, how many were categorised by hand and by rules, and the other bank category names that map to the category (left by renames and merges).
@@ -10379,7 +10425,7 @@ func (c *Client) ArchiveCategory(ctx context.Context, id Id, reqEditors ...Reque
 	return c.Client.Do(req)
 }
 
-// MergeCategoryWithBody Merge a category into another one and delete it
+// MergeCategoryWithBody Merge a category into another one
 //
 // Its transactions, manual categories, rules, bank names and (when the target has none) its budget move to `intoId`.
 //
@@ -10398,7 +10444,7 @@ func (c *Client) MergeCategoryWithBody(ctx context.Context, id Id, contentType s
 	return c.Client.Do(req)
 }
 
-// MergeCategory Merge a category into another one and delete it
+// MergeCategory Merge a category into another one
 //
 // Its transactions, manual categories, rules, bank names and (when the target has none) its budget move to `intoId`.
 //
@@ -10424,6 +10470,23 @@ func (c *Client) MergeCategory(ctx context.Context, id Id, body MergeCategoryJSO
 // Corresponds with POST /categories/{id}/unarchive (the `UnarchiveCategory` operationId).
 func (c *Client) UnarchiveCategory(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUnarchiveCategoryRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UnmergeCategory Take a merge back
+//
+// The merged category is in use again and gets back what the merge wrote down, where it still points at the category it was merged into: a label that still says that category (one changed since stays), a rule's action, goals, bank names, and its budget (moved back while the target's is still that amount, or set again when the target kept its own). The transactions follow their labels, rules and bank names. `409 conflict` when a category in use has the same name (rename or merge that one first); `404` for a category that is not merged.
+//
+// Corresponds with POST /categories/{id}/unmerge (the `UnmergeCategory` operationId).
+func (c *Client) UnmergeCategory(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUnmergeCategoryRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -15973,6 +16036,33 @@ func NewArchivedCategoriesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewMergedCategoriesRequest constructs an http.Request for the MergedCategories method
+func NewMergedCategoriesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/categories/merged")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCategoryStatsRequest constructs an http.Request for the CategoryStats method
 func NewCategoryStatsRequest(server string) (*http.Request, error) {
 	var err error
@@ -16179,6 +16269,40 @@ func NewUnarchiveCategoryRequest(server string, id Id) (*http.Request, error) {
 	}
 
 	operationPath := fmt.Sprintf("/categories/%s/unarchive", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUnmergeCategoryRequest constructs an http.Request for the UnmergeCategory method
+func NewUnmergeCategoryRequest(server string, id Id) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/categories/%s/unmerge", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -21503,6 +21627,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /categories/archived (the `ArchivedCategories` operationId).
 	ArchivedCategoriesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ArchivedCategoriesResponse, error)
 
+	// MergedCategoriesWithResponse The merged categories (Settings → Categories)
+	//
+	// Newest merge first: what was merged into what and when, with what the merge wrote down (labels set by hand, rules, bank names, a budget, goals). A merge made before 0.9 is not listed: it deleted its category. A merged category whose target was deleted for good is among the archived ones.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /categories/merged (the `MergedCategories` operationId).
+	MergedCategoriesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*MergedCategoriesResponse, error)
+
 	// CategoryStatsWithResponse Every category with its counts (Settings → Categories)
 	//
 	// Transactions over all accounts, how many were categorised by hand and by rules, and the other bank category names that map to the category (left by renames and merges).
@@ -21548,7 +21681,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /categories/{id}/archive (the `ArchiveCategory` operationId).
 	ArchiveCategoryWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*ArchiveCategoryResponse, error)
 
-	// MergeCategoryWithBodyWithResponse Merge a category into another one and delete it
+	// MergeCategoryWithBodyWithResponse Merge a category into another one
 	//
 	// Its transactions, manual categories, rules, bank names and (when the target has none) its budget move to `intoId`.
 	//
@@ -21557,7 +21690,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /categories/{id}/merge (the `MergeCategory` operationId).
 	MergeCategoryWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MergeCategoryResponse, error)
 
-	// MergeCategoryWithResponse Merge a category into another one and delete it
+	// MergeCategoryWithResponse Merge a category into another one
 	//
 	// Its transactions, manual categories, rules, bank names and (when the target has none) its budget move to `intoId`.
 	//
@@ -21574,6 +21707,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /categories/{id}/unarchive (the `UnarchiveCategory` operationId).
 	UnarchiveCategoryWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*UnarchiveCategoryResponse, error)
+
+	// UnmergeCategoryWithResponse Take a merge back
+	//
+	// The merged category is in use again and gets back what the merge wrote down, where it still points at the category it was merged into: a label that still says that category (one changed since stays), a rule's action, goals, bank names, and its budget (moved back while the target's is still that amount, or set again when the target kept its own). The transactions follow their labels, rules and bank names. `409 conflict` when a category in use has the same name (rename or merge that one first); `404` for a category that is not merged.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /categories/{id}/unmerge (the `UnmergeCategory` operationId).
+	UnmergeCategoryWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*UnmergeCategoryResponse, error)
 
 	// ReportClientEventWithBodyWithResponse Report an error of the web app
 	//
@@ -26254,6 +26396,54 @@ func (r ArchivedCategoriesResponse) ContentType() string {
 	return ""
 }
 
+type MergedCategoriesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]MergedCategory
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MergedCategoriesResponse) GetJSON200() *[]MergedCategory {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r MergedCategoriesResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r MergedCategoriesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MergedCategoriesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MergedCategoriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MergedCategoriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CategoryStatsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -26526,6 +26716,54 @@ func (r UnarchiveCategoryResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UnarchiveCategoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UnmergeCategoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NamedRef
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UnmergeCategoryResponse) GetJSON200() *NamedRef {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r UnmergeCategoryResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UnmergeCategoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UnmergeCategoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UnmergeCategoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UnmergeCategoryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -32997,6 +33235,21 @@ func (c *ClientWithResponses) ArchivedCategoriesWithResponse(ctx context.Context
 	return ParseArchivedCategoriesResponse(rsp)
 }
 
+// MergedCategoriesWithResponse The merged categories (Settings → Categories)
+//
+// Newest merge first: what was merged into what and when, with what the merge wrote down (labels set by hand, rules, bank names, a budget, goals). A merge made before 0.9 is not listed: it deleted its category. A merged category whose target was deleted for good is among the archived ones.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /categories/merged (the `MergedCategories` operationId).
+func (c *ClientWithResponses) MergedCategoriesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*MergedCategoriesResponse, error) {
+	rsp, err := c.MergedCategories(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMergedCategoriesResponse(rsp)
+}
+
 // CategoryStatsWithResponse Every category with its counts (Settings → Categories)
 //
 // Transactions over all accounts, how many were categorised by hand and by rules, and the other bank category names that map to the category (left by renames and merges).
@@ -33072,7 +33325,7 @@ func (c *ClientWithResponses) ArchiveCategoryWithResponse(ctx context.Context, i
 	return ParseArchiveCategoryResponse(rsp)
 }
 
-// MergeCategoryWithBodyWithResponse Merge a category into another one and delete it
+// MergeCategoryWithBodyWithResponse Merge a category into another one
 //
 // Its transactions, manual categories, rules, bank names and (when the target has none) its budget move to `intoId`.
 //
@@ -33087,7 +33340,7 @@ func (c *ClientWithResponses) MergeCategoryWithBodyWithResponse(ctx context.Cont
 	return ParseMergeCategoryResponse(rsp)
 }
 
-// MergeCategoryWithResponse Merge a category into another one and delete it
+// MergeCategoryWithResponse Merge a category into another one
 //
 // Its transactions, manual categories, rules, bank names and (when the target has none) its budget move to `intoId`.
 //
@@ -33115,6 +33368,21 @@ func (c *ClientWithResponses) UnarchiveCategoryWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseUnarchiveCategoryResponse(rsp)
+}
+
+// UnmergeCategoryWithResponse Take a merge back
+//
+// The merged category is in use again and gets back what the merge wrote down, where it still points at the category it was merged into: a label that still says that category (one changed since stays), a rule's action, goals, bank names, and its budget (moved back while the target's is still that amount, or set again when the target kept its own). The transactions follow their labels, rules and bank names. `409 conflict` when a category in use has the same name (rename or merge that one first); `404` for a category that is not merged.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /categories/{id}/unmerge (the `UnmergeCategory` operationId).
+func (c *ClientWithResponses) UnmergeCategoryWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*UnmergeCategoryResponse, error) {
+	rsp, err := c.UnmergeCategory(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUnmergeCategoryResponse(rsp)
 }
 
 // ReportClientEventWithBodyWithResponse Report an error of the web app
@@ -37727,6 +37995,39 @@ func ParseArchivedCategoriesResponse(rsp *http.Response) (*ArchivedCategoriesRes
 	return response, nil
 }
 
+// ParseMergedCategoriesResponse parses an HTTP response from a MergedCategoriesWithResponse call
+func ParseMergedCategoriesResponse(rsp *http.Response) (*MergedCategoriesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MergedCategoriesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []MergedCategory
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCategoryStatsResponse parses an HTTP response from a CategoryStatsWithResponse call
 func ParseCategoryStatsResponse(rsp *http.Response) (*CategoryStatsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -37895,6 +38196,39 @@ func ParseUnarchiveCategoryResponse(rsp *http.Response) (*UnarchiveCategoryRespo
 	}
 
 	response := &UnarchiveCategoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NamedRef
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUnmergeCategoryResponse parses an HTTP response from a UnmergeCategoryWithResponse call
+func ParseUnmergeCategoryResponse(rsp *http.Response) (*UnmergeCategoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UnmergeCategoryResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

@@ -235,6 +235,8 @@ type Category struct {
 	NameN      string
 	CreatedAt  time.Time
 	ArchivedAt *time.Time
+	MergedInto *uuid.UUID
+	MergedAt   *time.Time
 }
 
 type CategoryAlias struct {
