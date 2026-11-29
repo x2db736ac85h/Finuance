@@ -59,7 +59,7 @@ function PictureForm() {
     <div className="set-card" id="picture">
       <div className="lbl">Picture</div>
       <div className="pic-row">
-        <Avatar name={name} src={version === undefined ? undefined : pictureUrl(id, version)} className="lg" />
+        <Avatar name={name} src={version === undefined ? undefined : pictureUrl(id, version)} className="face" />
         <div className="pic-actions">
           <Button
             disabled={busy}

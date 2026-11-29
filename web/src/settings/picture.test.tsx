@@ -62,7 +62,7 @@ describe('the profile picture', () => {
     // no picture: initials, and nothing to remove
     expect(within(await card()).getByRole('button', { name: 'Choose a picture' })).toBeTruthy();
     expect(within(await card()).queryByRole('button', { name: 'Remove picture' })).toBeNull();
-    expect((await card()).querySelector('.avatar.lg')?.textContent).toBe('A');
+    expect((await card()).querySelector('.avatar.face')?.textContent).toBe('A');
     expect((await card()).textContent).toContain('Your friends and the members of your shared groups see it');
 
     // chosen: prepared in the browser, sent as a JPEG with the web app's header
@@ -74,7 +74,7 @@ describe('the profile picture', () => {
     expect(squareAvatar).toHaveBeenCalledWith(file);
     // shown from its address with the version, in the card and on the title bar's button
     await waitFor(async () => {
-      expect((await card()).querySelector('.avatar.lg img')?.getAttribute('src')).toBe(
+      expect((await card()).querySelector('.avatar.face img')?.getAttribute('src')).toBe(
         `/api/v1/users/${ME}/picture?v=1`,
       );
     });
@@ -84,7 +84,7 @@ describe('the profile picture', () => {
     // changed: a new version, so a new address
     await user.upload(within(await card()).getByLabelText('Picture file'), file);
     await waitFor(async () => {
-      expect((await card()).querySelector('.avatar.lg img')?.getAttribute('src')).toContain('?v=2');
+      expect((await card()).querySelector('.avatar.face img')?.getAttribute('src')).toContain('?v=2');
     });
     // removed: initials again
     await user.click(within(await card()).getByRole('button', { name: 'Remove picture' }));
@@ -92,7 +92,7 @@ describe('the profile picture', () => {
       expect(sent.at(-1)?.method).toBe('DELETE');
     });
     await waitFor(async () => {
-      expect((await card()).querySelector('.avatar.lg img')).toBeNull();
+      expect((await card()).querySelector('.avatar.face img')).toBeNull();
     });
     expect(within(await card()).getByRole('button', { name: 'Choose a picture' })).toBeTruthy();
   });
