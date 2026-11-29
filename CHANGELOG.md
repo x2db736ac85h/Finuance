@@ -45,6 +45,14 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
 
 ### Changed
 
+- **The left pane is gone; the accounts are a menu on the logo.** Rest the pointer on the logo
+  and name, click it, or press Enter on it: every account with its count, *New cash account* and
+  *Import files…*. The title bar's sidebar button and the administrator's default "Show the
+  sidebar" went with the pane.
+- **Importing lives in Settings → Data**: the drop zone with Browse, *Import known layouts without
+  review* (it was in General), and every imported file by account with its menu. A new account
+  still opens on the big drop zone, files dropped on the transactions list are imported, and
+  ⌘/Ctrl O opens the picker from anywhere.
 - **Nothing leaves its card any more** when a page is squeezed (the assistant open beside it, half
   a window): a button's label shortens with "…", rows of words and buttons wrap, and the section
   list of Settings and Administration folds to icons by itself. A button beside the list's heading

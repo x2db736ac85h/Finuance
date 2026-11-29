@@ -159,7 +159,7 @@ A job is inserted in the same transaction as the change that needs it, and carri
 |---|---|
 | `api/` | The typed client (`openapi-fetch`), TanStack Query hooks, problem handling |
 | `stores/` | Zustand stores and the preferences sync |
-| `shell/`, `ui/`, `styles/` | Title bar, sidebar, keyboard manager; primitives (popover, modal, toast); the theme tokens |
+| `shell/`, `ui/`, `styles/` | Title bar with the accounts menu on the logo, keyboard manager; primitives (popover, modal, toast); the theme tokens |
 | `auth/`, `settings/`, `admin/` | Sign-in, the user's settings, the administration panel (`/admin/:section`) |
 | `import/`, `table/`, `groups/`, `duplicates/`, `rules/`, `cash/` | The import window and queue, the transaction table, labels, duplicate review, rules, hand-typed transactions |
 | `insights/`, `charts/`, `overview/` | The insight pane and window, chart components, the monthly overview |
