@@ -62,6 +62,17 @@ func (a *api) AssistantStatus(ctx context.Context, req gen.AssistantStatusReques
 			locked := true
 			out.ThinkingLocked = &locked
 		}
+		// the mode proposals are applied in: the person's own, unless the administrator fixed one
+		set, err := a.ai.Chats.Settings(ctx, identity(ctx).User.ID)
+		if err != nil {
+			return nil, err
+		}
+		mode, locked := assistant.EffectiveApplyMode(a.ai.Runner.Choice(ctx).ApplyMode, set.ApplyMode)
+		applyMode := gen.ApplyMode(mode)
+		out.ApplyMode = &applyMode
+		if locked {
+			out.ApplyModeLocked = &locked
+		}
 	}
 	if a.ai != nil && !a.ai.Runner.Choice(ctx).People {
 		out.Choice = gen.AssistantStatusChoiceAdmin
@@ -156,11 +167,8 @@ func (a *api) PutAssistantSettings(ctx context.Context, req gen.PutAssistantSett
 		return nil, err
 	}
 	in := assistant.Settings{RetentionDays: req.Body.RetentionDays, CloudConsent: req.Body.CloudConsent}
-	if req.Body.AutoApply != nil {
-		in.AutoApply = make([]string, len(*req.Body.AutoApply))
-		for i, x := range *req.Body.AutoApply {
-			in.AutoApply[i] = string(x)
-		}
+	if req.Body.ApplyMode != nil {
+		in.ApplyMode = string(*req.Body.ApplyMode)
 	}
 	if d := req.Body.Digest; d != nil {
 		in.Digest = &assistant.DigestSettings{Schedule: string(d.Schedule), Hour: d.Hour, Weekday: d.Weekday, TimeZone: d.TimeZone,
@@ -182,11 +190,8 @@ func (a *api) PutAssistantSettings(ctx context.Context, req gen.PutAssistantSett
 }
 
 func settingsDTO(s assistant.Settings) gen.AssistantSettings {
-	auto := make([]gen.AssistantSettingsAutoApply, len(s.AutoApply))
-	for i, x := range s.AutoApply {
-		auto[i] = gen.AssistantSettingsAutoApply(x)
-	}
-	out := gen.AssistantSettings{RetentionDays: s.RetentionDays, CloudConsent: s.CloudConsent, AutoApply: &auto,
+	mode := gen.ApplyMode(s.ApplyMode)
+	out := gen.AssistantSettings{RetentionDays: s.RetentionDays, CloudConsent: s.CloudConsent, ApplyMode: &mode,
 		DigestNextAt: s.DigestNextAt, TokensToday: &s.TokensToday}
 	if d := s.Digest; d != nil {
 		out.Digest = &gen.AssistantDigest{Schedule: gen.AssistantDigestSchedule(d.Schedule), Hour: d.Hour, Weekday: d.Weekday,

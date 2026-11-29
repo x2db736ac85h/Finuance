@@ -155,6 +155,14 @@ test('a proposal changes nothing until Apply; Apply categorises the rows, Undo p
   await page.getByRole('button', { name: 'Remove ✦ AI assisted' }).click();
   await page.goto('/settings/activity');
   await expect(page.getByRole('list', { name: 'Assistant changes' })).toContainText('undone');
+  // the change is the block of its question; Reapply puts it back from its record (Phase 28)
+  const block = page.getByRole('list', { name: 'Assistant changes' }).getByRole('listitem').first();
+  await expect(block.getByRole('button', { name: 'chat' })).toBeVisible();
+  await block.getByRole('button', { name: 'Reapply' }).click();
+  await expect.poll(() => count('=Internet')).toBe(14);
+  await expect(block).not.toContainText('undone');
+  await block.getByRole('button', { name: 'Undo all' }).click();
+  await expect.poll(() => count('=Internet')).toBe(0);
   expect(seen.foreign).toEqual([]);
   expect(seen.errors).toEqual([]);
 });

@@ -3,7 +3,7 @@
 // the normal endpoints with the user's session. An applied card offers Undo (ADR 0030), and an
 // undone one Apply again.
 
-import { useAIChanges, useApplyProposal, useRevertAIChange, type Proposal } from '../api/hooks/assistant';
+import { useChatAIChanges, useApplyProposal, useRevertAIChange, type Proposal } from '../api/hooks/assistant';
 import { fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { fmtInt, fmtMoney, plural } from '../lib/format';
@@ -11,9 +11,7 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { aiToast as toast } from '../ui/toastStore';
 import { useChat } from './chatStore';
-
-/** The panel applies an opted-in proposal by itself only up to this many transactions (ADR 0030). */
-export const AUTO_APPLY_MAX_ROWS = 50;
+import { useApplyMode, waitsBecause } from './mode';
 
 /** The card's headline, e.g. "Set the category Internet for 14 transactions". */
 export function proposalTitle(p: Proposal): string {
@@ -134,10 +132,14 @@ export function ProposalCard({ proposal: p, chatId, onShow }: Props) {
   const markApplied = useChat((s) => s.markApplied);
   // the newest change of this proposal: open (Undo) or undone (Apply again); none for proposals
   // applied before changes were recorded
-  const changes = useAIChanges(done);
+  // looked up by the chat (Phase 28): the first page of every change missed an older card's
+  const changes = useChatAIChanges(chatId, done);
   const revert = useRevertAIChange();
-  const mine = changes.data?.pages[0]?.changes.find((c) => c.chatId === chatId && c.proposalKey === p.key);
+  const mine = changes.data?.find((c) => c.proposalKey === p.key);
   const undone = done && mine?.revertedAt !== undefined;
+  // in AUTO a card that still waits says why (Phase 28)
+  const { mode } = useApplyMode(true);
+  const waits = mode === 'auto' && p.action !== 'remember' ? waitsBecause(p) : undefined;
   const creates =
     p.removeGroup || p.clearCategory
       ? ''
@@ -228,7 +230,13 @@ export function ProposalCard({ proposal: p, chatId, onShow }: Props) {
             Show in table
           </Button>
         )}
-        {!done && <span className="hint">Nothing changes until you apply it.</span>}
+        {!done && (
+          <span className="hint">
+            {waits
+              ? `Waits for your click although you are in AUTO mode: ${waits}.`
+              : 'Nothing changes until you apply it.'}
+          </span>
+        )}
       </div>
     </div>
   );

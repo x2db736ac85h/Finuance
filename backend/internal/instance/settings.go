@@ -57,6 +57,10 @@ type Assistant struct {
 	// LockThinking takes the thinking level out of people's hands (Phase 27): every question then
 	// runs at the model's default (the administrator's tuning for it, or the app's "auto").
 	LockThinking bool `json:"lockThinking,omitempty"`
+	// ApplyMode fixes for everyone how the assistant's proposals are applied (Phase 28): "auto" (the
+	// kinds that may be are applied without a click) or "manual" (every one waits for a click).
+	// "" lets each person choose in their own settings.
+	ApplyMode string `json:"applyMode,omitempty"`
 }
 
 // MaxCloudNote is the longest note on a cloud provider's retention.
@@ -178,6 +182,9 @@ func (s Settings) Validate() error {
 		}
 		if a.ModelChoice != "" && a.ModelChoice != ModelChoiceAdmin && a.ModelChoice != ModelChoicePeople {
 			ve.Add("assistant.modelChoice", "must be admin or people")
+		}
+		if a.ApplyMode != "" && a.ApplyMode != "auto" && a.ApplyMode != "manual" {
+			ve.Add("assistant.applyMode", "must be auto or manual, or left out for people to choose")
 		}
 		if a.DefaultConnection != "" && !connectionName.MatchString(a.DefaultConnection) {
 			ve.Add("assistant.defaultConnection", "must be a connection's name")

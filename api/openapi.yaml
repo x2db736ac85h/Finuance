@@ -2819,6 +2819,11 @@ paths:
       summary: The changes the assistant made, newest first
       tags: [assistant]
       parameters:
+        - name: chatId
+          in: query
+          required: false
+          description: Only the changes of this chat (a proposal's card looks its own change up with it).
+          schema: { type: string, format: uuid }
         - { name: cursor, in: query, required: false, schema: { type: string, maxLength: 80 } }
         - { name: limit, in: query, required: false, schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 50 } }
       responses:
@@ -2828,6 +2833,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AIChangesPage"
+        default:
+          $ref: "#/components/responses/Problem"
+  /ai-changes/blocks:
+    get:
+      operationId: listAIChangeBlocks
+      summary: The assistant's changes, one block per question
+      description: >-
+        The applied proposals of one answer form a block, the block that changed last first. A block
+        stays when its chat is deleted or expires (`chatExists` is then false): the record of what
+        changed is kept until the account goes, with Undo and Reapply. Changes recorded before 0.9
+        form one block per chat.
+      tags: [assistant]
+      parameters:
+        - { name: offset, in: query, required: false, schema: { type: integer, format: int32, minimum: 0, maximum: 1000000, default: 0 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, format: int32, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        "200":
+          description: One page of blocks.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [blocks]
+                properties:
+                  blocks:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AIChangeBlock"
+                  next:
+                    type: integer
+                    format: int32
+                    description: The offset of the next page; absent at the end.
         default:
           $ref: "#/components/responses/Problem"
   /ai-changes/{id}/revert:
@@ -2849,6 +2887,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AIChangeRevert"
+        default:
+          $ref: "#/components/responses/Problem"
+  /ai-changes/{id}/reapply:
+    post:
+      operationId: reapplyAIChange
+      summary: Put back a change that was undone
+      description: >-
+        The mirror of the revert, for a change undone by mistake: writes back what the change had set
+        and makes again what it had created (a category, a group, a rule, a goal, an added
+        transaction), from the change's own record, so it works after the chat is gone. It is the
+        person's request; the assistant can't call it. `409 changed_since` when anything the change
+        touched is not as the undo left it (nothing is written then). `409 conflict` when the change
+        is in effect, when its proposal was applied again from the chat meanwhile, for a change in a
+        shared group (done again in the group), and for an added transaction or a goal recorded
+        before 0.9, whose records don't hold enough to make them again.
+      tags: [assistant]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: In effect again.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [change, rows]
+                properties:
+                  change:
+                    $ref: "#/components/schemas/AIChange"
+                  rows: { type: integer, description: Transactions changed or added again. }
         default:
           $ref: "#/components/responses/Problem"
   /admin/users:
@@ -4023,6 +4092,7 @@ components:
             - duplicates.reset
             - assistant.action_applied
             - assistant.change_reverted
+            - assistant.change_reapplied
             - admin.user_created
             - admin.role_changed
             - admin.user_disabled
@@ -7054,6 +7124,25 @@ components:
           description: >-
             The administrator keeps the thinking level: a question's `settings.think` is ignored and the
             model's default applies. Absent when people may choose.
+        applyMode:
+          description: >-
+            The mode in effect for this person, which is their own unless the administrator fixed one.
+          allOf:
+            - $ref: "#/components/schemas/ApplyMode"
+        applyModeLocked:
+          type: boolean
+          description: The administrator fixed the mode for everyone; the person's own choice doesn't apply. Absent otherwise.
+    ApplyMode:
+      type: string
+      enum: [manual, auto]
+      description: >-
+        How the assistant's proposals are applied. `manual`: every proposal waits for a click. `auto`:
+        categories, groups, rules, budgets, goals, added transactions and receipt notes are applied when
+        the answer to the person's own question is complete. In both modes a proposal waits for a click
+        when it shares with a shared group or changes a shared split, takes rows out of a group or a
+        category off, touches more than 50 transactions, or comes from a digest. The server decides:
+        a request that claims "applied automatically" is refused where the mode or the proposal doesn't
+        allow it.
     AssistantConnection:
       type: object
       additionalProperties: false
@@ -7151,16 +7240,13 @@ components:
             type: string
             maxLength: 40
           description: Names of the cloud connections the user agreed to send their data to.
-        autoApply:
-          type: array
-          maxItems: 16
+        applyMode:
           description: >-
-            Proposal actions the panel applies by itself (ADR 0030); never a digest's proposals or one
-            touching more than 50 transactions. Sharing with a shared group and changing a shared split
-            always wait for a click. Left out of a PUT, the stored list stays.
-          items:
-            type: string
-            enum: [set_category, set_group, create_rule, set_budget, add_expense, create_goal, update_goal]
+            The person's own choice of how the assistant's proposals are applied (ADR 0030): `manual`
+            (the default), or `auto`. Left out of a PUT, the stored one stays. An administrator can fix
+            the mode for everyone; the status then says which applies (`applyMode`, `applyModeLocked`).
+          allOf:
+            - $ref: "#/components/schemas/ApplyMode"
         digest:
           $ref: "#/components/schemas/AssistantDigest"
         memory:
@@ -8516,6 +8602,12 @@ components:
           description: >-
             People can't choose how hard the model thinks: every question runs at the model's default (its
             tuning's level, or auto). Absent or false: people choose.
+        applyMode:
+          description: >-
+            The mode proposals are applied in, for everyone. Absent: each person chooses in their own
+            assistant settings.
+          allOf:
+            - $ref: "#/components/schemas/ApplyMode"
     AdviceInput:
       type: object
       additionalProperties: false
@@ -8904,6 +8996,42 @@ components:
         appliedAt: { type: string, format: date-time }
         revertedAt: { type: string, format: date-time }
         items: { type: integer, description: How many transactions, groups, categories and rules it touched. }
+        messageId:
+          type: integer
+          format: int64
+          description: The answer that proposed it; absent for changes recorded before 0.9.
+        summary:
+          type: string
+          description: >-
+            What the change was, in a line ("Category Rachunki · 14 transactions"), written when it was
+            applied; empty for changes recorded before 0.9.
+        reappliedAt:
+          type: string
+          format: date-time
+          description: When an undone change was put back from Settings → Activity.
+    AIChangeBlock:
+      type: object
+      additionalProperties: false
+      description: The applied proposals of one answer (or, for older changes, of one chat).
+      required: [chatId, at, chatExists, changes]
+      properties:
+        chatId: { type: string, format: uuid }
+        messageId: { type: integer, format: int64 }
+        at:
+          type: string
+          format: date-time
+          description: When the question was answered.
+        chatExists:
+          type: boolean
+          description: False once the chat was deleted or expired.
+        chatTitle:
+          type: string
+          description: The chat's title, while it exists.
+        changes:
+          type: array
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/AIChange"
     AIChangesPage:
       type: object
       additionalProperties: false

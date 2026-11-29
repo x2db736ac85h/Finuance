@@ -54,6 +54,7 @@ never	PUT /api/v1/admin/themes/{id}/status
 read	GET /api/v1/accounts
 read	GET /api/v1/advice/{slug}
 read	GET /api/v1/ai-changes
+read	GET /api/v1/ai-changes/blocks
 read	GET /api/v1/assistant/chats
 read	GET /api/v1/assistant/chats/{id}
 read	GET /api/v1/assistant/chats/{id}/attachments/{attachmentId}
@@ -127,6 +128,7 @@ write	PATCH /api/v1/shared-groups/{id}
 write	PATCH /api/v1/shared-groups/{id}/expenses/{expenseId}
 write	PATCH /api/v1/transactions/{id}
 write	POST /api/v1/accounts
+write	POST /api/v1/ai-changes/{id}/reapply
 write	POST /api/v1/ai-changes/{id}/revert
 write	POST /api/v1/assistant/chats
 write	POST /api/v1/assistant/chats/{id}/attachments

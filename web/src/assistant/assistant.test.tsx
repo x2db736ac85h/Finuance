@@ -936,8 +936,8 @@ describe('ChatPanel', () => {
     });
   });
 
-  it('applies the kinds of proposals the user opted into by itself, up to 50 transactions (ADR 0030)', async () => {
-    st.settings = { retentionDays: 2, cloudConsent: [], autoApply: ['set_category'] };
+  it('in AUTO mode applies a finished answer’s proposals by itself, up to 50 transactions (ADR 0030, Phase 28)', async () => {
+    st.settings = { retentionDays: 2, cloudConsent: [], applyMode: 'auto' };
     const proposal = (key: string, matched: number): Schemas['ActionProposal'] => ({
       key,
       action: 'set_category',
@@ -996,15 +996,207 @@ describe('ChatPanel', () => {
     renderApp('/transactions/all');
     const p = await panel();
     await user.type(await within(p).findByRole('textbox', { name: 'Question' }), 'Categorise my bills{Enter}');
+    // the mode is in view under the question field before anything is asked
+    expect((await within(p).findByRole('button', { name: 'AUTO' })).className).toContain('auto');
     const cards = await within(p).findAllByRole('group', { name: 'Proposed change' });
     expect(await within(cards[0] as HTMLElement).findByText('✓ Applied automatically')).toBeTruthy();
-    // the one above the limit waits for Apply
+    // the one above the limit waits for Apply, and says why although the mode is AUTO
     expect(within(cards[1] as HTMLElement).getByRole('button', { name: 'Apply' })).toBeTruthy();
+    expect(
+      within(cards[1] as HTMLElement).getByText(
+        'Waits for your click although you are in AUTO mode: it touches more than 50 transactions.',
+      ),
+    ).toBeTruthy();
     expect(bulk).toEqual([{ key: '00000000000000d1', auto: 'true' }]);
     expect(within(cards[0] as HTMLElement).getByRole('button', { name: 'Undo' })).toBeTruthy();
   });
 
-  it('applies nothing by itself without the setting', async () => {
+  it('shows the mode under the question field and switches it with a click or Alt+A (Phase 28)', async () => {
+    const user = userEvent.setup();
+    renderApp('/transactions/all');
+    const p = await panel();
+    // everybody starts in MANUAL
+    const line = (await within(p).findByText(/each change waits for your Apply/)).closest('.chat-mode') as HTMLElement;
+    const button = () => within(line).getByRole('button');
+    await waitFor(() => {
+      expect(button().hasAttribute('disabled')).toBe(false);
+    });
+    expect(button().textContent).toBe('MANUAL');
+    expect(button().className).not.toContain('auto');
+    await user.click(button());
+    await waitFor(() => {
+      expect(st.settingsPuts.at(-1)?.applyMode).toBe('auto');
+    });
+    await within(line).findByText(/the assistant applies its changes itself/);
+    expect(button().textContent).toBe('AUTO');
+    expect(button().className).toContain('auto');
+    // Alt+A while typing a question: the mode changes, the letter isn't typed
+    const question = within(p).getByRole('textbox', { name: 'Question' });
+    await user.click(question);
+    await user.keyboard('{Alt>}a{/Alt}');
+    await waitFor(() => {
+      expect(st.settingsPuts.at(-1)?.applyMode).toBe('manual');
+    });
+    await within(line).findByText(/each change waits for your Apply/);
+    expect((question as HTMLTextAreaElement).value).toBe('');
+    // a plain "a" is a letter
+    await user.keyboard('a');
+    expect((question as HTMLTextAreaElement).value).toBe('a');
+    expect(st.settingsPuts).toHaveLength(2);
+  });
+
+  it('shows a mode the administrator set for everyone and doesn’t let it be changed (Phase 28)', async () => {
+    // the person's own choice is AUTO; the administrator's MANUAL is what applies
+    st.settings = { retentionDays: 2, cloudConsent: [], applyMode: 'auto' };
+    st.status = { ...status(), applyMode: 'manual', applyModeLocked: true };
+    const proposal: Schemas['ActionProposal'] = {
+      key: '00000000000000d4',
+      action: 'set_category',
+      matched: 1,
+      ids: ['00000000-0000-4000-8000-000000000001'],
+      categoryName: 'X',
+      categoryId: '00000000-0000-4000-8000-0000000000c2',
+      sample: [],
+    };
+    st.answer = streamed([
+      ['step', { index: 0, tool: 'propose_action', args: {}, summary: 's', result: '{}', proposal }],
+      ['done', { messageSeq: 4, meta }],
+    ]);
+    let applied = 0;
+    server.use(
+      http.post(`${API}/transactions/bulk`, () => {
+        applied++;
+        return HttpResponse.json({ updated: 1 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/transactions/all');
+    const p = await panel();
+    const line = (await within(p).findByText(/Set by the administrator\./)).closest('.chat-mode') as HTMLElement;
+    const button = within(line).getByRole('button', { name: 'MANUAL' });
+    expect(button.hasAttribute('disabled')).toBe(true);
+    expect(button.title).toBe('The administrator set the mode for everyone');
+    await user.keyboard('{Alt>}a{/Alt}');
+    await user.type(within(p).getByRole('textbox', { name: 'Question' }), 'Categorise{Enter}');
+    const card = await within(p).findByRole('group', { name: 'Proposed change' });
+    expect(within(card).getByRole('button', { name: 'Apply' })).toBeTruthy();
+    expect(within(card).getByText('Nothing changes until you apply it.')).toBeTruthy();
+    expect(applied).toBe(0);
+    expect(st.settingsPuts).toEqual([]);
+    // the settings say the same
+    fireEvent.click(within(p).getByTitle('Assistant settings'));
+    expect(await within(p).findByText('The administrator set the mode for everyone.')).toBeTruthy();
+    expect(within(p).getByRole('button', { name: 'MANUAL' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('gives an answer with several proposals one bar: approve all, undo all, review one by one (Phase 28)', async () => {
+    const proposal = (n: number): Schemas['ActionProposal'] => ({
+      key: `00000000000000f${String(n)}`,
+      action: 'set_category',
+      matched: n,
+      ids: Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(n * 100 + i).padStart(12, '0')}`),
+      categoryName: `Cat ${String(n)}`,
+      categoryId: `00000000-0000-4000-8000-0000000000c${String(n)}`,
+      sample: [],
+    });
+    st.answer = streamed([
+      ...[1, 2, 3].map(
+        (n) =>
+          [
+            'step',
+            { index: n - 1, tool: 'propose_action', args: {}, summary: 's', result: '{}', proposal: proposal(n) },
+          ] as [string, unknown],
+      ),
+      ['content', { delta: 'Three proposals.' }],
+      ['done', { messageSeq: 4, meta }],
+    ]);
+    const bulk: string[] = [];
+    server.use(
+      http.post(`${API}/transactions/bulk`, ({ request }) => {
+        const key = request.headers.get('X-Assistant-Proposal') ?? '';
+        // the second one can't be applied: the rest wait, and the bar says so
+        if (key.endsWith('f2') && bulk.filter((k) => k.endsWith('f2')).length === 0) {
+          bulk.push(key);
+          return problem(409, 'account_busy', 'The account is busy. Try again in a moment.');
+        }
+        bulk.push(key);
+        db.aiChanges.push({
+          id: `00000000-0000-4000-8000-0000000000e${key.slice(-1)}`,
+          chatId: CHAT,
+          proposalKey: key,
+          action: 'set_category',
+          auto: false,
+          appliedAt: `2026-11-06T11:0${key.slice(-1)}:00Z`,
+          items: 1,
+        });
+        return HttpResponse.json({ updated: 1 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/transactions/all');
+    const p = await panel();
+    await user.type(await within(p).findByRole('textbox', { name: 'Question' }), 'Categorise everything{Enter}');
+    const bar = await within(p).findByRole('group', { name: 'All proposed changes' });
+    await within(bar).findByText('3 proposed changes: 3 waiting, 0 in effect');
+    // nothing was applied by itself: the mode is MANUAL
+    expect(bulk).toEqual([]);
+    // review one by one: the first card that waits gets the focus on its Apply
+    await user.click(within(bar).getByRole('button', { name: 'Review one by one' }));
+    const cards = within(p).getAllByRole('group', { name: 'Proposed change' });
+    expect(document.activeElement).toBe(within(cards[0] as HTMLElement).getByRole('button', { name: 'Apply' }));
+
+    // approve all: in order; it stops where one fails and the rest wait
+    await user.click(within(bar).getByRole('button', { name: 'Approve all (3)' }));
+    await within(bar).findByText('3 proposed changes: 2 waiting, 1 in effect');
+    expect(bulk.map((k) => k.slice(-2))).toEqual(['f1', 'f2']);
+    expect(await screen.findByText(/^Applied 1 of 3; then: The account is busy/)).toBeTruthy();
+    // again: the two that are left
+    await user.click(within(bar).getByRole('button', { name: 'Approve all (2)' }));
+    await within(bar).findByText('3 proposed changes: 0 waiting, 3 in effect');
+    expect(bulk.map((k) => k.slice(-2))).toEqual(['f1', 'f2', 'f2', 'f3']);
+    expect(within(bar).getByRole<HTMLButtonElement>('button', { name: 'Approve all' }).disabled).toBe(true);
+    // each card says so too, found by its chat however many changes there are
+    for (const card of cards) expect(await within(card).findByText('✓ Applied')).toBeTruthy();
+
+    // undo all: every change of this answer, and the bar counts them back
+    await user.click(within(bar).getByRole('button', { name: 'Undo all (3)' }));
+    await within(bar).findByText('3 proposed changes: 3 waiting, 0 in effect');
+    expect(db.aiChanges.every((c) => c.revertedAt)).toBe(true);
+    expect(within(bar).getByRole<HTMLButtonElement>('button', { name: 'Undo all' }).disabled).toBe(true);
+  });
+
+  it('shows no bar over a single proposal', async () => {
+    st.answer = streamed([
+      [
+        'step',
+        {
+          index: 0,
+          tool: 'propose_action',
+          args: {},
+          summary: 's',
+          result: '{}',
+          proposal: {
+            key: '00000000000000f9',
+            action: 'set_category',
+            matched: 1,
+            ids: ['00000000-0000-4000-8000-000000000001'],
+            categoryName: 'X',
+            categoryId: '00000000-0000-4000-8000-0000000000c2',
+            sample: [],
+          },
+        },
+      ],
+      ['done', { messageSeq: 4, meta }],
+    ]);
+    const user = userEvent.setup();
+    renderApp('/transactions/all');
+    const p = await panel();
+    await user.type(await within(p).findByRole('textbox', { name: 'Question' }), 'Categorise{Enter}');
+    await within(p).findByRole('group', { name: 'Proposed change' });
+    expect(within(p).queryByRole('group', { name: 'All proposed changes' })).toBeNull();
+  });
+
+  it('applies nothing by itself in MANUAL mode', async () => {
     st.answer = streamed([
       [
         'step',
@@ -1110,12 +1302,17 @@ describe('ChatSettings', () => {
       expect(st.settingsPuts).toEqual([{ retentionDays: null, cloudConsent: [] }]);
     });
     expect(await within(p).findByText(/Chats are kept until you delete them/)).toBeTruthy();
-    // the kinds of proposals applied by themselves (ADR 0030); the shared ones always wait for a click
-    expect(within(p).queryByRole('checkbox', { name: 'Share with a shared group' })).toBeNull();
-    expect(within(p).queryByRole('checkbox', { name: 'Change how a shared expense is split' })).toBeNull();
-    fireEvent.click(within(p).getByRole('checkbox', { name: 'Set or remove a budget' }));
+    // AUTO and MANUAL (Phase 28): one switch where the list of kinds was; what always waits is said
+    const mode = within(p).getByRole('group', { name: 'Mode' });
+    expect(within(mode).getByRole('button', { name: 'MANUAL' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(p).queryByRole('checkbox', { name: 'Set or remove a budget' })).toBeNull();
+    expect(within(p).getByText(/shares with a shared group or changes a split/)).toBeTruthy();
+    fireEvent.click(within(mode).getByRole('button', { name: 'AUTO' }));
     await waitFor(() => {
-      expect(st.settingsPuts.at(-1)?.autoApply).toEqual(['set_budget']);
+      expect(st.settingsPuts.at(-1)?.applyMode).toBe('auto');
+    });
+    await waitFor(() => {
+      expect(within(mode).getByRole('button', { name: 'AUTO' }).getAttribute('aria-pressed')).toBe('true');
     });
   });
 

@@ -2,11 +2,14 @@ package httpapi
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/store/db"
+	tu "github.com/x2db736ac85h/finuance/backend/testutil"
 )
 
 // TestAIChangesHTTP: a proposal applied through the normal endpoints with the assistant's headers
@@ -229,69 +232,234 @@ func TestProposalsV2HTTP(t *testing.T) {
 	}
 }
 
-// TestAutoApplyHTTP: the kinds of proposals the panel may apply by itself are a setting (kept when
-// a client leaves it out), and an Apply marked X-Assistant-Auto is recorded as automatic.
-func TestAutoApplyHTTP(t *testing.T) {
+// TestApplyModeHTTP: AUTO and MANUAL (Phase 28). The mode is the person's own setting (kept when a
+// client leaves it out) unless the administrator fixed one for everyone; the status says which
+// applies; and the server decides what "applied automatically" may be: an Apply that claims it is
+// refused in MANUAL and recorded as automatic in AUTO, whoever chose the mode.
+func TestApplyModeHTTP(t *testing.T) {
 	e, _ := mockEnv(t, nil)
+	t.Cleanup(func() {
+		if _, err := tu.Require(t, testDB).Owner.Exec(context.Background(), `UPDATE instance_settings SET doc = '{}'`); err != nil {
+			t.Error(err)
+		}
+	})
 	b, _ := demoBrowser(t, e)
-	s := b.do("GET", "/assistant/settings", nil)
-	if auto := s.body["autoApply"].([]any); len(auto) != 0 {
-		t.Fatalf("default autoApply = %v", auto)
+	boss, _ := e.adminBrowser(t, strings.Replace(testEmail(t), "@", "-boss@", 1))
+	status := func() (mode string, locked bool) {
+		t.Helper()
+		s := b.do("GET", "/assistant/status", nil)
+		expect(t, s, 200, "")
+		mode, _ = s.body["applyMode"].(string)
+		locked, _ = s.body["applyModeLocked"].(bool)
+		return mode, locked
 	}
-	put := b.do("PUT", "/assistant/settings", map[string]any{"retentionDays": 2, "cloudConsent": []any{}, "autoApply": []any{"set_group", "set_category", "set_group"}})
-	expect(t, put, 200, "")
-	if auto := put.body["autoApply"].([]any); len(auto) != 2 || auto[0] != "set_category" || auto[1] != "set_group" {
-		t.Errorf("autoApply = %v", auto)
+	save := func(body map[string]any) resp {
+		body["retentionDays"], body["cloudConsent"] = 7, []any{}
+		return b.do("PUT", "/assistant/settings", body)
 	}
-	// an older client's save leaves the list alone
-	again := b.do("PUT", "/assistant/settings", map[string]any{"retentionDays": 3, "cloudConsent": []any{}})
-	expect(t, again, 200, "")
-	if auto := again.body["autoApply"].([]any); len(auto) != 2 || num(again.body["retentionDays"]) != 3 {
-		t.Errorf("after a save without autoApply: %v", again.body)
+	forEveryone := func(mode string) {
+		t.Helper()
+		s := boss.do("GET", "/admin/settings", nil)
+		assistant := map[string]any{}
+		if mode != "" {
+			assistant["applyMode"] = mode
+		}
+		expect(t, boss.do("PUT", "/admin/settings", map[string]any{"version": s.body["version"], "defaults": map[string]any{},
+			"features": map[string]any{}, "limits": map[string]any{}, "assistant": assistant}), 200, "")
 	}
-	expect(t, b.do("PUT", "/assistant/settings", map[string]any{"retentionDays": 2, "cloudConsent": []any{}, "autoApply": []any{"delete_everything"}}), 422, "validation_failed")
-	// sharing with a shared group and changing a shared split always wait for a click (AI-1)
-	for _, kind := range []string{"add_to_shared_group", "split_expense"} {
-		expect(t, b.do("PUT", "/assistant/settings", map[string]any{"retentionDays": 2, "cloudConsent": []any{}, "autoApply": []any{"set_budget", kind}}), 422, "validation_failed")
+	// a proposal of a kind AUTO applies, in a chat of its own (so each Apply is a change of its own)
+	propose := func() (chat string, p map[string]any) {
+		t.Helper()
+		chat = b.do("POST", "/assistant/chats", nil).body["id"].(string)
+		ask := b.do("POST", "/assistant/chats/"+chat+"/messages", map[string]any{"text": `put "OPERATOR INTERNETU" in Rachunki`,
+			"settings": map[string]any{"mode": "auto", "think": "auto"}})
+		evs := parseSSE(t, ask.raw)
+		return chat, obj(t, evs[slicesIndexEv(evs, "step")].data, "proposal")
+	}
+	apply := func(chat string, p map[string]any, auto bool) resp {
+		t.Helper()
+		b.header["X-Assistant-Chat"], b.header["X-Assistant-Proposal"] = chat, p["key"].(string)
+		if auto {
+			b.header["X-Assistant-Auto"] = "true"
+		}
+		defer func() {
+			delete(b.header, "X-Assistant-Chat")
+			delete(b.header, "X-Assistant-Proposal")
+			delete(b.header, "X-Assistant-Auto")
+		}()
+		return b.do("POST", "/transactions/bulk", map[string]any{"ids": p["ids"], "category": map[string]any{"id": p["categoryId"]}})
+	}
+	changes := func() (all, automatic int) {
+		t.Helper()
+		for _, c := range b.do("GET", "/ai-changes", nil).body["changes"].([]any) {
+			all++
+			if c.(map[string]any)["auto"] == true {
+				automatic++
+			}
+		}
+		return all, automatic
 	}
 
+	// everybody starts in MANUAL: an Apply that claims to be automatic is refused and leaves no
+	// record; the same Apply as a click goes through
+	if s := b.do("GET", "/assistant/settings", nil); s.body["applyMode"] != "manual" || s.body["autoApply"] != nil {
+		t.Fatalf("default settings = %s", s.raw)
+	}
+	if mode, locked := status(); mode != "manual" || locked {
+		t.Fatalf("status = %s, locked %v; want manual, the person's own", mode, locked)
+	}
+	chat, p := propose()
+	expect(t, apply(chat, p, true), 403, "forbidden")
+	if all, _ := changes(); all != 0 {
+		t.Errorf("a refused automatic apply was recorded: %d changes", all)
+	}
+	expect(t, apply(chat, p, false), 200, "")
+	if all, automatic := changes(); all != 1 || automatic != 0 {
+		t.Errorf("after a click: %d changes, %d automatic; want 1 and 0", all, automatic)
+	}
+
+	// the person switches to AUTO; a save without the mode (an older client) keeps it; anything
+	// else than the two modes is refused, the old list of kinds included
+	put := save(map[string]any{"applyMode": "auto"})
+	expect(t, put, 200, "")
+	if put.body["applyMode"] != "auto" {
+		t.Errorf("saved = %s", put.raw)
+	}
+	if again := save(map[string]any{}); again.body["applyMode"] != "auto" {
+		t.Errorf("after a save without the mode: %s", again.raw)
+	}
+	expect(t, save(map[string]any{"applyMode": "always"}), 422, "validation_failed")
+	expect(t, save(map[string]any{"autoApply": []any{"set_category"}}), 422, "validation_failed")
+	if mode, locked := status(); mode != "auto" || locked {
+		t.Errorf("status = %s, locked %v; want auto, the person's own", mode, locked)
+	}
+	chat, p = propose()
+	expect(t, apply(chat, p, true), 200, "")
+	if all, automatic := changes(); all != 2 || automatic != 1 {
+		t.Errorf("in AUTO: %d changes, %d automatic; want 2 and 1", all, automatic)
+	}
+
+	// the administrator sets MANUAL for everyone: the person's own AUTO no longer applies, the
+	// status says so, and the server refuses whatever the browser claims
+	forEveryone("manual")
+	if mode, locked := status(); mode != "manual" || !locked {
+		t.Errorf("status = %s, locked %v; want manual, fixed by the administrator", mode, locked)
+	}
+	if s := b.do("GET", "/assistant/settings", nil); s.body["applyMode"] != "auto" {
+		t.Errorf("the person's own choice is kept for when the administrator lets go: %s", s.raw)
+	}
+	chat, p = propose()
+	expect(t, apply(chat, p, true), 403, "forbidden")
+	if all, automatic := changes(); all != 2 || automatic != 1 {
+		t.Errorf("under MANUAL for everyone: %d changes, %d automatic; want 2 and 1 as before", all, automatic)
+	}
+
+	// AUTO for everyone applies to a person whose own choice is MANUAL too
+	expect(t, save(map[string]any{"applyMode": "manual"}), 200, "")
+	forEveryone("auto")
+	if mode, locked := status(); mode != "auto" || !locked {
+		t.Errorf("status = %s, locked %v; want auto, fixed by the administrator", mode, locked)
+	}
+	expect(t, apply(chat, p, true), 200, "")
+	if all, automatic := changes(); all != 3 || automatic != 2 {
+		t.Errorf("under AUTO for everyone: %d changes, %d automatic; want 3 and 2", all, automatic)
+	}
+
+	// the administrator lets people choose again: this person's own MANUAL is back
+	forEveryone("")
+	if mode, locked := status(); mode != "manual" || locked {
+		t.Errorf("status = %s, locked %v; want manual, the person's own", mode, locked)
+	}
+	// and a mode that is none is refused for the instance as for a person
+	s := boss.do("GET", "/admin/settings", nil)
+	expect(t, boss.do("PUT", "/admin/settings", map[string]any{"version": s.body["version"], "defaults": map[string]any{},
+		"features": map[string]any{}, "limits": map[string]any{}, "assistant": map[string]any{"applyMode": "always"}}), 422, "validation_failed")
+}
+
+// TestAIChangeBlocksHTTP: the changes of one answer are a block (Phase 28) that names its chat while
+// the chat exists and stays when it is deleted; a change is undone and put back through the API,
+// each recorded in the activity log; a proposal's card finds its change by its chat; nobody else
+// sees or touches any of it.
+func TestAIChangeBlocksHTTP(t *testing.T) {
+	e, _ := mockEnv(t, nil)
+	b, _ := demoBrowser(t, e)
+	other := signedIn(t, e, "other-"+testEmail(t))
 	chat := b.do("POST", "/assistant/chats", nil).body["id"].(string)
-	ask := b.do("POST", "/assistant/chats/"+chat+"/messages", map[string]any{"text": `put "OPERATOR INTERNETU" in Rachunki`, "settings": map[string]any{"mode": "auto", "think": "auto"}})
+	ask := b.do("POST", "/assistant/chats/"+chat+"/messages", map[string]any{"text": `put "OPERATOR INTERNETU" in Rachunki`,
+		"settings": map[string]any{"mode": "auto", "think": "auto"}})
 	evs := parseSSE(t, ask.raw)
 	p := obj(t, evs[slicesIndexEv(evs, "step")].data, "proposal")
-	b.header["X-Assistant-Chat"], b.header["X-Assistant-Proposal"], b.header["X-Assistant-Auto"] = chat, p["key"].(string), "true"
+	b.header["X-Assistant-Chat"], b.header["X-Assistant-Proposal"] = chat, p["key"].(string)
 	expect(t, b.do("POST", "/transactions/bulk", map[string]any{"ids": p["ids"], "category": map[string]any{"id": p["categoryId"]}}), 200, "")
 	delete(b.header, "X-Assistant-Chat")
 	delete(b.header, "X-Assistant-Proposal")
-	delete(b.header, "X-Assistant-Auto")
-	if c := b.do("GET", "/ai-changes", nil).body["changes"].([]any)[0].(map[string]any); c["auto"] != true {
-		t.Errorf("change = %v (applied automatically)", c)
+
+	// the card's lookup: this chat's changes, with what the change was in a line
+	mine := b.do("GET", "/ai-changes?chatId="+chat, nil)
+	expect(t, mine, 200, "")
+	list := mine.body["changes"].([]any)
+	if len(list) != 1 {
+		t.Fatalf("this chat's changes = %s", mine.raw)
 	}
-	// The server decides what "automatic" may be (AI-1): once the kind is switched off, the same
-	// request is refused when it claims to be automatic and accepted as an ordinary click.
-	expect(t, b.do("PUT", "/assistant/settings", map[string]any{"retentionDays": 2, "cloudConsent": []any{}, "autoApply": []any{"set_group"}}), 200, "")
-	ask = b.do("POST", "/assistant/chats/"+chat+"/messages", map[string]any{"text": `put "OPERATOR INTERNETU" in Rachunki`, "settings": map[string]any{"mode": "auto", "think": "auto"}})
-	evs = parseSSE(t, ask.raw)
-	p = obj(t, evs[slicesIndexEv(evs, "step")].data, "proposal")
-	changes := len(b.do("GET", "/ai-changes", nil).body["changes"].([]any))
-	b.header["X-Assistant-Chat"], b.header["X-Assistant-Proposal"], b.header["X-Assistant-Auto"] = chat, p["key"].(string), "true"
-	body := map[string]any{"ids": p["ids"], "category": map[string]any{"id": p["categoryId"]}}
-	expect(t, b.do("POST", "/transactions/bulk", body), 403, "forbidden")
-	if n := len(b.do("GET", "/ai-changes", nil).body["changes"].([]any)); n != changes {
-		t.Errorf("a refused automatic apply was recorded: %d changes, had %d", n, changes)
+	change := list[0].(map[string]any)
+	id := change["id"].(string)
+	if change["summary"] == nil || !strings.HasPrefix(change["summary"].(string), "Category Rachunki · ") || change["messageId"] == nil {
+		t.Errorf("the change = %v", change)
 	}
-	delete(b.header, "X-Assistant-Auto")
-	expect(t, b.do("POST", "/transactions/bulk", body), 200, "")
-	delete(b.header, "X-Assistant-Chat")
-	delete(b.header, "X-Assistant-Proposal")
-	// still one automatic change: the one made while the kind was switched on
-	autos := 0
-	for _, c := range b.do("GET", "/ai-changes", nil).body["changes"].([]any) {
-		if c.(map[string]any)["auto"] == true {
-			autos++
+	if elsewhere := b.do("GET", "/ai-changes?chatId="+other.do("POST", "/assistant/chats", nil).body["id"].(string), nil); len(elsewhere.body["changes"].([]any)) != 0 {
+		t.Errorf("another chat's changes = %s", elsewhere.raw)
+	}
+
+	block := func() map[string]any {
+		t.Helper()
+		r := b.do("GET", "/ai-changes/blocks", nil)
+		expect(t, r, 200, "")
+		blocks := r.body["blocks"].([]any)
+		if len(blocks) != 1 || r.body["next"] != nil {
+			t.Fatalf("blocks = %s", r.raw)
 		}
+		return blocks[0].(map[string]any)
 	}
-	if autos != 1 {
-		t.Errorf("%d changes recorded as automatic, want 1", autos)
+	if bl := block(); bl["chatId"] != chat || bl["chatExists"] != true || bl["chatTitle"] == nil || len(bl["changes"].([]any)) != 1 ||
+		bl["messageId"] == nil {
+		t.Errorf("the block while its chat exists = %v", bl)
+	}
+	// the chat goes; the block stays, without a title
+	expect(t, b.do("DELETE", "/assistant/chats/"+chat, nil), 204, "")
+	if bl := block(); bl["chatExists"] != false || bl["chatTitle"] != nil || len(bl["changes"].([]any)) != 1 {
+		t.Errorf("the block after its chat was deleted = %v", bl)
+	}
+
+	// undone, then put back, from the record alone
+	expect(t, b.do("POST", "/ai-changes/"+id+"/reapply", nil), 409, "conflict") // in effect: nothing to reapply
+	expect(t, b.do("POST", "/ai-changes/"+id+"/revert", nil), 200, "")
+	re := b.do("POST", "/ai-changes/"+id+"/reapply", nil)
+	expect(t, re, 200, "")
+	if c := obj(t, re.body, "change"); c["revertedAt"] != nil || c["reappliedAt"] == nil || num(re.body["rows"]) != len(p["ids"].([]any)) {
+		t.Errorf("reapplied = %s", re.raw)
+	}
+	expect(t, b.do("POST", "/ai-changes/"+id+"/reapply", nil), 409, "conflict")
+	if c := block()["changes"].([]any)[0].(map[string]any); c["revertedAt"] != nil || c["reappliedAt"] == nil {
+		t.Errorf("the block's change after the reapply = %v", c)
+	}
+	// both are in the person's activity log
+	got := actions(t, b)
+	if !slices.Contains(got, "assistant.change_reverted") || !slices.Contains(got, "assistant.change_reapplied") {
+		t.Errorf("activity = %v", got)
+	}
+	// nobody else's: not listed, not reappliable, not found
+	if r := other.do("GET", "/ai-changes/blocks", nil); len(r.body["blocks"].([]any)) != 0 {
+		t.Errorf("another person's blocks = %s", r.raw)
+	}
+	expect(t, other.do("POST", "/ai-changes/"+id+"/reapply", nil), 404, "not_found")
+	expect(t, e.browser().do("GET", "/ai-changes/blocks", nil), 401, "unauthenticated")
+	for _, q := range []string{"limit=0", "limit=51", "offset=-1", "chatId=nope"} {
+		path := "/ai-changes/blocks?" + q
+		if strings.HasPrefix(q, "chatId") {
+			path = "/ai-changes?" + q
+		}
+		if r := b.do("GET", path, nil); r.code != 422 {
+			t.Errorf("%s = %d, want 422", path, r.code)
+		}
 	}
 }

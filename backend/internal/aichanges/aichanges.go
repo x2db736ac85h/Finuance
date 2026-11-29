@@ -46,7 +46,32 @@ type Change struct {
 	AppliedAt   time.Time  `json:"appliedAt"`
 	RevertedAt  *time.Time `json:"revertedAt,omitempty"`
 	Items       int        `json:"items"`
+	// Phase 28: the answer that proposed it (nil for changes from before), what it was in a line,
+	// and when an undone change was put back from Activity.
+	MessageID   *int64     `json:"messageId,omitempty"`
+	Summary     string     `json:"summary,omitempty"`
+	ReappliedAt *time.Time `json:"reappliedAt,omitempty"`
 }
+
+// Block is the changes of one question: the proposals of one answer that were applied. Changes
+// recorded before answers were (MessageID nil) form one block per chat.
+type Block struct {
+	ChatID    uuid.UUID
+	MessageID *int64
+	// At is when the question was answered (for older changes: when the first of them was applied).
+	At time.Time
+	// ChatExists is false once the chat was deleted or expired; the block stays, with Undo and
+	// Reapply. ChatTitle is the chat's title while it exists.
+	ChatExists bool
+	ChatTitle  string
+	Changes    []Change // newest first
+}
+
+// MaxBlockChanges bounds the changes listed in one block (a question makes a few dozen at most).
+const MaxBlockChanges = 500
+
+// MaxBlocks bounds a page of blocks.
+const MaxBlocks = 50
 
 // Page is one page of changes, newest first; Next continues it.
 type Page struct {
@@ -57,8 +82,43 @@ type Page struct {
 // MaxPage bounds a page.
 const MaxPage = 100
 
-// List returns the user's changes, newest first.
-func (s *Service) List(ctx context.Context, userID uuid.UUID, cursor string, limit int32) (Page, error) {
+// Blocks returns the user's changes grouped by the question that made them, the block that
+// changed last first; offset pages through them (next is 0 at the end).
+func (s *Service) Blocks(ctx context.Context, userID uuid.UUID, offset, limit int32) (blocks []Block, next int32, err error) {
+	if limit <= 0 || limit > MaxBlocks {
+		limit = 20
+	}
+	offset = max(offset, 0)
+	err = s.st.WithUserReadOnly(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
+		rows, err := q.ListAIChangeBlocks(ctx, db.ListAIChangeBlocksParams{UserID: userID, PageSize: limit + 1, PageOffset: offset})
+		if err != nil {
+			return err
+		}
+		if len(rows) > int(limit) {
+			rows, next = rows[:limit], offset+limit
+		}
+		for _, r := range rows {
+			b := Block{ChatID: r.ChatID, MessageID: r.MessageID, At: r.AskedAt, ChatExists: r.ChatExists, ChatTitle: r.ChatTitle}
+			cs, err := q.ListAIChangesOfBlock(ctx, db.ListAIChangesOfBlockParams{UserID: userID, ChatID: r.ChatID, MessageID: r.MessageID,
+				PageSize: MaxBlockChanges})
+			if err != nil {
+				return err
+			}
+			for i := range cs {
+				c := &cs[i]
+				b.Changes = append(b.Changes, Change{ID: c.ID, ChatID: c.ChatID, ProposalKey: c.ProposalKey, Action: c.Action,
+					Auto: c.Auto, AppliedAt: c.AppliedAt, RevertedAt: c.RevertedAt, Items: int(c.Items),
+					MessageID: c.MessageID, Summary: c.Summary, ReappliedAt: c.ReappliedAt})
+			}
+			blocks = append(blocks, b)
+		}
+		return nil
+	})
+	return blocks, next, err
+}
+
+// List returns the user's changes, newest first; with a chat, only that chat's.
+func (s *Service) List(ctx context.Context, userID uuid.UUID, chatID *uuid.UUID, cursor string, limit int32) (Page, error) {
 	if limit <= 0 || limit > MaxPage {
 		limit = 50
 	}
@@ -75,18 +135,20 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, cursor string, lim
 	}
 	var out Page
 	err := s.st.WithUserReadOnly(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
-		rows, err := q.ListAIChanges(ctx, db.ListAIChangesParams{UserID: userID, BeforeApplied: before, BeforeID: beforeID, PageSize: limit + 1})
+		rows, err := q.ListAIChanges(ctx, db.ListAIChangesParams{UserID: userID, ChatID: chatID, BeforeApplied: before, BeforeID: beforeID, PageSize: limit + 1})
 		if err != nil {
 			return err
 		}
-		for i, r := range rows {
+		for i := range rows {
+			r := &rows[i]
 			if i == int(limit) {
 				last := out.Changes[len(out.Changes)-1]
 				out.Next = last.AppliedAt.UTC().Format(time.RFC3339Nano) + "_" + last.ID.String()
 				break
 			}
 			out.Changes = append(out.Changes, Change{ID: r.ID, ChatID: r.ChatID, ProposalKey: r.ProposalKey, Action: r.Action,
-				Auto: r.Auto, AppliedAt: r.AppliedAt, RevertedAt: r.RevertedAt, Items: int(r.Items)})
+				Auto: r.Auto, AppliedAt: r.AppliedAt, RevertedAt: r.RevertedAt, Items: int(r.Items),
+				MessageID: r.MessageID, Summary: r.Summary, ReappliedAt: r.ReappliedAt})
 		}
 		return nil
 	})
@@ -144,7 +206,8 @@ func (s *Service) Revert(ctx context.Context, userID, id uuid.UUID, enqueue rule
 			return err
 		}
 		res.Change = Change{ID: c.ID, ChatID: c.ChatID, ProposalKey: c.ProposalKey, Action: c.Action, Auto: c.Auto,
-			AppliedAt: c.AppliedAt, RevertedAt: &now, Items: len(items)}
+			AppliedAt: c.AppliedAt, RevertedAt: &now, Items: len(items), MessageID: c.MessageID, Summary: c.Summary,
+			ReappliedAt: c.ReappliedAt}
 		if res.Reclassify && enqueue != nil {
 			return enqueue(ctx, tx)
 		}

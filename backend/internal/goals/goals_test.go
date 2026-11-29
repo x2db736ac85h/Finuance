@@ -242,7 +242,7 @@ func TestGoalAIChanges(t *testing.T) {
 	}
 	changeOf := func(key string) uuid.UUID {
 		t.Helper()
-		page, err := undo.List(e.ctx, e.u, "", 50)
+		page, err := undo.List(e.ctx, e.u, nil, "", 50)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -289,5 +289,86 @@ func TestGoalAIChanges(t *testing.T) {
 	}
 	if _, err := undo.Revert(e.ctx, e.u, changeOf("00000000000000a3"), nil); !errors.Is(err, platform.ErrChangedSince) {
 		t.Errorf("revert after a manual change: %v", err)
+	}
+}
+
+// TestGoalReapply: a goal the assistant created and one it changed are undone, then put back from
+// their records (Phase 28): the created one under its old id with its kind and currency, the
+// changed one with the values the change had set; both can be undone again; a goal changed by
+// hand since the undo is left alone.
+func TestGoalReapply(t *testing.T) {
+	e := newEnv(t)
+	undo := aichanges.New(e.st, e.l, platform.FixedClock{T: time.Date(2026, 11, 6, 13, 0, 0, 0, time.UTC)})
+	chat := platform.NewID()
+	ai := func(key, action string) context.Context {
+		return ledger.WithAIOrigin(e.ctx, ledger.AIOrigin{ChatID: chat, ProposalKey: key, Action: action})
+	}
+	change := func(key string) uuid.UUID {
+		t.Helper()
+		page, err := undo.List(e.ctx, e.u, nil, "", 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range page.Changes {
+			if c.ProposalKey == key {
+				return c.ID
+			}
+		}
+		t.Fatalf("no change for %s", key)
+		return uuid.Nil
+	}
+
+	created, err := e.s.Create(ai("00000000000000b1", "create_goal"), e.u, goals.Input{Name: "Auto", Kind: goals.KindSave,
+		TargetMinor: ptr(int64(500_000)), Deadline: d(2027, 6, 30)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := change("00000000000000b1")
+	if _, err := undo.Revert(e.ctx, e.u, id, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := undo.Reapply(e.ctx, e.u, id, nil); err != nil {
+		t.Fatalf("reapply of a created goal: %v", err)
+	}
+	back, err := e.s.Get(e.ctx, e.u, created.ID)
+	if err != nil || back.Name != "Auto" || back.Kind != goals.KindSave || *back.TargetMinor != 500_000 || back.Deadline != d(2027, 6, 30) ||
+		back.Currency != created.Currency || back.StartsOn != created.StartsOn || !back.AI {
+		t.Fatalf("the goal after the reapply = %+v (%v), was %+v", back, err, created)
+	}
+	if _, err := undo.Revert(e.ctx, e.u, id, nil); err != nil {
+		t.Fatalf("undo after the reapply: %v", err)
+	}
+	if _, err := e.s.Get(e.ctx, e.u, created.ID); !errors.Is(err, ledger.ErrNotFound) {
+		t.Errorf("the second undo left the goal: %v", err)
+	}
+
+	g := e.save(t, goals.Input{Name: "Mine", Kind: goals.KindSave, TargetMinor: ptr(int64(500_000)), Deadline: d(2027, 6, 30)})
+	upd := goals.Input{Name: "Mine", TargetMinor: ptr(int64(800_000)), Deadline: d(2027, 12, 31), Version: g.Version}
+	if _, err := e.s.Update(ai("00000000000000b2", "update_goal"), e.u, g.ID, upd); err != nil {
+		t.Fatal(err)
+	}
+	id = change("00000000000000b2")
+	if _, err := undo.Revert(e.ctx, e.u, id, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := undo.Reapply(e.ctx, e.u, id, nil); err != nil {
+		t.Fatalf("reapply of a changed goal: %v", err)
+	}
+	if g, err = e.s.Get(e.ctx, e.u, g.ID); err != nil || *g.TargetMinor != 800_000 || g.Deadline != d(2027, 12, 31) {
+		t.Errorf("after the reapply %v %+v", err, g)
+	}
+	// the record follows the goal's new version, so the change can be undone again
+	if _, err := undo.Revert(e.ctx, e.u, id, nil); err != nil {
+		t.Fatalf("undo after the reapply: %v", err)
+	}
+	if g, err = e.s.Get(e.ctx, e.u, g.ID); err != nil || *g.TargetMinor != 500_000 {
+		t.Errorf("after the second undo %v %+v", err, g)
+	}
+	// renamed by hand since the undo: the reapply would overwrite that, so it is refused
+	if _, err := e.s.Update(e.ctx, e.u, g.ID, goals.Input{Name: "Renamed", TargetMinor: ptr(int64(500_000)), Deadline: d(2027, 6, 30), Version: g.Version}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := undo.Reapply(e.ctx, e.u, id, nil); !errors.Is(err, platform.ErrChangedSince) {
+		t.Errorf("reapply after a manual change: %v", err)
 	}
 }

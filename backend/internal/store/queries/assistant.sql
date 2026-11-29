@@ -5,12 +5,12 @@ SELECT * FROM assistant_settings WHERE user_id = @user_id;
 
 -- name: UpsertAssistantSettings :one
 -- retention_days NULL keeps chats until the user deletes them.
-INSERT INTO assistant_settings (user_id, retention_days, cloud_consent, auto_apply, digest, digest_hour, digest_weekday,
+INSERT INTO assistant_settings (user_id, retention_days, cloud_consent, apply_mode, digest, digest_hour, digest_weekday,
                                 digest_time_zone, digest_connection, digest_model, updated_at)
-VALUES (@user_id, sqlc.narg(retention_days), @cloud_consent, @auto_apply, @digest, @digest_hour, @digest_weekday,
+VALUES (@user_id, sqlc.narg(retention_days), @cloud_consent, @apply_mode, @digest, @digest_hour, @digest_weekday,
         @digest_time_zone, @digest_connection, @digest_model, @now)
 ON CONFLICT (user_id) DO UPDATE
-SET retention_days = excluded.retention_days, cloud_consent = excluded.cloud_consent, auto_apply = excluded.auto_apply,
+SET retention_days = excluded.retention_days, cloud_consent = excluded.cloud_consent, apply_mode = excluded.apply_mode,
     digest = excluded.digest, digest_hour = excluded.digest_hour, digest_weekday = excluded.digest_weekday,
     digest_time_zone = excluded.digest_time_zone, digest_connection = excluded.digest_connection,
     digest_model = excluded.digest_model, updated_at = excluded.updated_at

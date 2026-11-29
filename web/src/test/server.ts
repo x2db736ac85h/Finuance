@@ -29,6 +29,8 @@ export type Db = {
   notificationsRead: number;
   /** The assistant's changes (ADR 0030); the fake revert marks one undone. */
   aiChanges: Schemas['AIChange'][];
+  /** The chats that still exist, by id, with their titles (a block names its chat while it does). */
+  aiChats: Record<string, string>;
   /** Rows the fake query endpoint pages through (no filtering). */
   transactions: Schemas['TransactionRow'][];
   duplicatesSkipped: number;
@@ -86,6 +88,7 @@ export const freshDb = (): Db => ({
   notifications: [],
   notificationsRead: 0,
   aiChanges: [],
+  aiChats: {},
   defaults: {},
   themes: [],
   user: {
@@ -205,7 +208,43 @@ export const server = setupServer(
     }),
   ),
   http.get(`${API}/me/activity`, () => authed(() => HttpResponse.json({ events: [] }))),
-  http.get(`${API}/ai-changes`, () => authed(() => HttpResponse.json({ changes: db.aiChanges }))),
+  http.get(`${API}/ai-changes`, ({ request }) =>
+    authed(() => {
+      const chat = new URL(request.url).searchParams.get('chatId');
+      return HttpResponse.json({ changes: db.aiChanges.filter((c) => !chat || c.chatId === chat) });
+    }),
+  ),
+  // one block per answer (chat and message), the block changed last first, as the server groups them
+  http.get(`${API}/ai-changes/blocks`, () =>
+    authed(() => {
+      const blocks = new Map<string, Schemas['AIChangeBlock']>();
+      for (const c of [...db.aiChanges].sort((a, b) => b.appliedAt.localeCompare(a.appliedAt))) {
+        const key = `${c.chatId}:${String(c.messageId ?? '')}`;
+        const title = db.aiChats[c.chatId];
+        const b = blocks.get(key) ?? {
+          chatId: c.chatId,
+          ...(c.messageId === undefined ? {} : { messageId: c.messageId }),
+          at: c.appliedAt,
+          chatExists: title !== undefined,
+          ...(title ? { chatTitle: title } : {}),
+          changes: [],
+        };
+        b.changes.push(c);
+        blocks.set(key, b);
+      }
+      return HttpResponse.json({ blocks: [...blocks.values()] });
+    }),
+  ),
+  http.post(`${API}/ai-changes/:id/reapply`, ({ params }) =>
+    authed(() => {
+      const c = db.aiChanges.find((x) => x.id === params['id']);
+      if (!c) return problem(404, 'not_found', 'Not found.');
+      if (!c.revertedAt) return problem(409, 'conflict', 'In effect.');
+      delete c.revertedAt;
+      c.reappliedAt = '2026-11-06T13:00:00Z';
+      return HttpResponse.json({ change: c, rows: c.items });
+    }),
+  ),
   http.post(`${API}/ai-changes/:id/revert`, ({ params }) =>
     authed(() => {
       const c = db.aiChanges.find((x) => x.id === params['id']);

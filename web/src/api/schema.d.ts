@@ -2119,6 +2119,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai-changes/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The assistant's changes, one block per question
+         * @description The applied proposals of one answer form a block, the block that changed last first. A block stays when its chat is deleted or expires (`chatExists` is then false): the record of what changed is kept until the account goes, with Undo and Reapply. Changes recorded before 0.9 form one block per chat.
+         */
+        get: operations["listAIChangeBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai-changes/{id}/revert": {
         parameters: {
             query?: never;
@@ -2133,6 +2153,26 @@ export interface paths {
          * @description Puts back what the change replaced, through the same functions as an edit by hand. `409 changed_since` when anything it touched is different now (nothing is undone then), `409 conflict` when it was undone already. Groups and categories it created are deleted only when nothing uses them any more.
          */
         post: operations["revertAIChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-changes/{id}/reapply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put back a change that was undone
+         * @description The mirror of the revert, for a change undone by mistake: writes back what the change had set and makes again what it had created (a category, a group, a rule, a goal, an added transaction), from the change's own record, so it works after the chat is gone. It is the person's request; the assistant can't call it. `409 changed_since` when anything the change touched is not as the undo left it (nothing is written then). `409 conflict` when the change is in effect, when its proposal was applied again from the chat meanwhile, for a change in a shared group (done again in the group), and for an added transaction or a goal recorded before 0.9, whose records don't hold enough to make them again.
+         */
+        post: operations["reapplyAIChange"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2824,7 +2864,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            action: "auth.login" | "auth.login_failed" | "auth.logout" | "auth.password_changed" | "auth.session_revoked" | "auth.sessions_revoked" | "auth.token_created" | "auth.token_revoked" | "auth.second_factor_enabled" | "auth.second_factor_disabled" | "auth.second_step_failed" | "auth.recovery_code_used" | "auth.recovery_codes_replaced" | "import.committed" | "import.deleted" | "account.deleted" | "export.csv" | "export.data" | "rules.applied" | "legacy.import_started" | "duplicates.decided" | "duplicates.reset" | "assistant.action_applied" | "assistant.change_reverted" | "admin.user_created" | "admin.role_changed" | "admin.user_disabled" | "admin.user_enabled" | "admin.password_reset" | "admin.sessions_revoked" | "admin.limits_changed" | "admin.user_deleted" | "admin.settings_changed" | "admin.theme_approved" | "admin.theme_retired" | "admin.advice_changed" | "admin.advice_deleted" | "admin.assistant_changed" | "admin.second_factor_removed" | "transaction.added" | "transaction.edited" | "transaction.deleted" | "transaction.merged" | "friend.added" | "friend.removed" | "friend.code_failed" | "shared.created" | "shared.deleted" | "shared.archived" | "shared.invited" | "shared.joined" | "shared.declined" | "shared.left" | "shared.member_removed" | "shared.settled";
+            action: "auth.login" | "auth.login_failed" | "auth.logout" | "auth.password_changed" | "auth.session_revoked" | "auth.sessions_revoked" | "auth.token_created" | "auth.token_revoked" | "auth.second_factor_enabled" | "auth.second_factor_disabled" | "auth.second_step_failed" | "auth.recovery_code_used" | "auth.recovery_codes_replaced" | "import.committed" | "import.deleted" | "account.deleted" | "export.csv" | "export.data" | "rules.applied" | "legacy.import_started" | "duplicates.decided" | "duplicates.reset" | "assistant.action_applied" | "assistant.change_reverted" | "assistant.change_reapplied" | "admin.user_created" | "admin.role_changed" | "admin.user_disabled" | "admin.user_enabled" | "admin.password_reset" | "admin.sessions_revoked" | "admin.limits_changed" | "admin.user_deleted" | "admin.settings_changed" | "admin.theme_approved" | "admin.theme_retired" | "admin.advice_changed" | "admin.advice_deleted" | "admin.assistant_changed" | "admin.second_factor_removed" | "transaction.added" | "transaction.edited" | "transaction.deleted" | "transaction.merged" | "friend.added" | "friend.removed" | "friend.code_failed" | "shared.created" | "shared.deleted" | "shared.archived" | "shared.invited" | "shared.joined" | "shared.declined" | "shared.left" | "shared.member_removed" | "shared.settled";
             /** @description The affected record (import, account, session, chat …), if any. */
             entityId?: string;
             /** @description The client address; absent for actions of a background job. */
@@ -4502,7 +4542,16 @@ export interface components {
             cloudNote?: string;
             /** @description The administrator keeps the thinking level: a question's `settings.think` is ignored and the model's default applies. Absent when people may choose. */
             thinkingLocked?: boolean;
+            /** @description The mode in effect for this person, which is their own unless the administrator fixed one. */
+            applyMode?: components["schemas"]["ApplyMode"];
+            /** @description The administrator fixed the mode for everyone; the person's own choice doesn't apply. Absent otherwise. */
+            applyModeLocked?: boolean;
         };
+        /**
+         * @description How the assistant's proposals are applied. `manual`: every proposal waits for a click. `auto`: categories, groups, rules, budgets, goals, added transactions and receipt notes are applied when the answer to the person's own question is complete. In both modes a proposal waits for a click when it shares with a shared group or changes a shared split, takes rows out of a group or a category off, touches more than 50 transactions, or comes from a digest. The server decides: a request that claims "applied automatically" is refused where the mode or the proposal doesn't allow it.
+         * @enum {string}
+         */
+        ApplyMode: "manual" | "auto";
         AssistantConnection: {
             /** @example lmstudio */
             name: string;
@@ -4559,8 +4608,8 @@ export interface components {
             retentionDays: number | null;
             /** @description Names of the cloud connections the user agreed to send their data to. */
             cloudConsent: string[];
-            /** @description Proposal actions the panel applies by itself (ADR 0030); never a digest's proposals or one touching more than 50 transactions. Sharing with a shared group and changing a shared split always wait for a click. Left out of a PUT, the stored list stays. */
-            autoApply?: ("set_category" | "set_group" | "create_rule" | "set_budget" | "add_expense" | "create_goal" | "update_goal")[];
+            /** @description The person's own choice of how the assistant's proposals are applied (ADR 0030): `manual` (the default), or `auto`. Left out of a PUT, the stored one stays. An administrator can fix the mode for everyone; the status then says which applies (`applyMode`, `applyModeLocked`). */
+            applyMode?: components["schemas"]["ApplyMode"];
             digest?: components["schemas"]["AssistantDigest"];
             memory?: components["schemas"]["AssistantMemory"];
             /**
@@ -5294,6 +5343,8 @@ export interface components {
             cloudNote?: string;
             /** @description People can't choose how hard the model thinks: every question runs at the model's default (its tuning's level, or auto). Absent or false: people choose. */
             lockThinking?: boolean;
+            /** @description The mode proposals are applied in, for everyone. Absent: each person chooses in their own assistant settings. */
+            applyMode?: components["schemas"]["ApplyMode"];
         };
         AdviceInput: {
             slug: string;
@@ -5538,6 +5589,36 @@ export interface components {
             revertedAt?: string;
             /** @description How many transactions */
             items: number;
+            /**
+             * Format: int64
+             * @description The answer that proposed it; absent for changes recorded before 0.9.
+             */
+            messageId?: number;
+            /** @description What the change was, in a line ("Category Rachunki · 14 transactions"), written when it was applied; empty for changes recorded before 0.9. */
+            summary?: string;
+            /**
+             * Format: date-time
+             * @description When an undone change was put back from Settings → Activity.
+             */
+            reappliedAt?: string;
+        };
+        /** @description The applied proposals of one answer (or, for older changes, of one chat). */
+        AIChangeBlock: {
+            /** Format: uuid */
+            chatId: string;
+            /** Format: int64 */
+            messageId?: number;
+            /**
+             * Format: date-time
+             * @description When the question was answered.
+             */
+            at: string;
+            /** @description False once the chat was deleted or expired. */
+            chatExists: boolean;
+            /** @description The chat's title, while it exists. */
+            chatTitle?: string;
+            /** @description Newest first. */
+            changes: components["schemas"]["AIChange"][];
         };
         AIChangesPage: {
             changes: components["schemas"]["AIChange"][];
@@ -8933,6 +9014,8 @@ export interface operations {
     listAIChanges: {
         parameters: {
             query?: {
+                /** @description Only the changes of this chat (a proposal's card looks its own change up with it). */
+                chatId?: string;
                 cursor?: string;
                 limit?: number;
             };
@@ -8949,6 +9032,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AIChangesPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAIChangeBlocks: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of blocks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        blocks: components["schemas"]["AIChangeBlock"][];
+                        /**
+                         * Format: int32
+                         * @description The offset of the next page; absent at the end.
+                         */
+                        next?: number;
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -8972,6 +9086,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AIChangeRevert"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    reapplyAIChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description In effect again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        change: components["schemas"]["AIChange"];
+                        /** @description Transactions changed or added again. */
+                        rows: number;
+                    };
                 };
             };
             default: components["responses"]["Problem"];

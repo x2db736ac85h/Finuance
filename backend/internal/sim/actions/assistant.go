@@ -192,7 +192,7 @@ func assistantApply(ctx context.Context, a *sim.Actor) error {
 	}
 	for i := range ans.proposals {
 		p := &ans.proposals[i]
-		if p.Action != gen.ActionProposalActionSetCategory || p.Ids == nil || len(*p.Ids) == 0 {
+		if p.Action != gen.SetCategory || p.Ids == nil || len(*p.Ids) == 0 {
 			continue
 		}
 		hc, hp := headers(chat, p.Key)
@@ -230,7 +230,8 @@ func assistantRevert(ctx context.Context, a *sim.Actor) error {
 	if err := sim.Expect("assistant's changes", r.HTTPResponse, http.StatusOK); err != nil {
 		return err
 	}
-	for _, c := range r.JSON200.Changes {
+	for i := range r.JSON200.Changes {
+		c := &r.JSON200.Changes[i]
 		if c.RevertedAt != nil {
 			continue
 		}
@@ -280,7 +281,7 @@ func assistantReceipt(ctx context.Context, a *sim.Actor) error {
 	}
 	for i := range ans.proposals {
 		p := &ans.proposals[i]
-		if p.Action != gen.ActionProposalActionAttachReceipt || p.Ids == nil || len(*p.Ids) == 0 {
+		if p.Action != gen.AttachReceipt || p.Ids == nil || len(*p.Ids) == 0 {
 			continue
 		}
 		hc, hp := headers(chat, p.Key)

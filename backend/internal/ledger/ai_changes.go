@@ -3,9 +3,14 @@ package ledger
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/store/db"
@@ -20,6 +25,13 @@ type AIOrigin struct {
 	ProposalKey string
 	Action      string
 	Auto        bool
+	// The answer that held the proposal and when it was written (Phase 28): Activity groups the
+	// changes of one question into a block. Nil when the handler couldn't tell.
+	MessageID *int64
+	AskedAt   *time.Time
+	// Summary is the change in a line, kept with the record because the proposal's own text goes
+	// with its chat (at most 200 characters).
+	Summary string
 }
 
 type aiOriginKey struct{}
@@ -68,7 +80,8 @@ func RecordAIChange(ctx context.Context, q *db.Queries, clock platform.Clock, us
 		return nil
 	}
 	changeID, err := q.OpenAIChange(ctx, db.OpenAIChangeParams{ID: platform.NewID(), UserID: userID, ChatID: o.ChatID,
-		ProposalKey: o.ProposalKey, Action: o.Action, Auto: o.Auto, Now: clock.Now()})
+		ProposalKey: o.ProposalKey, Action: o.Action, Auto: o.Auto, Now: clock.Now(),
+		MessageID: o.MessageID, AskedAt: o.AskedAt, Summary: o.Summary})
 	if err != nil {
 		return fmt.Errorf("open ai change: %w", err)
 	}
@@ -141,4 +154,54 @@ func (l *Ledger) AnnotateTx(ctx context.Context, q *db.Queries, userID uuid.UUID
 		return 0, nil
 	}
 	return l.annotateTx(withoutAIOrigin(ctx), q, userID, ids, patch)
+}
+
+// RestoreCreatedTx makes again, under its old id and name, a category or a group an AI change had
+// created and its undo deleted (Reapply), so that what the change put into it can go back. It does
+// nothing when the entity is still there, and records no AI change itself.
+// platform.ErrChangedSince when another category or group has taken the name.
+func (l *Ledger) RestoreCreatedTx(ctx context.Context, q *db.Queries, userID uuid.UUID, entity string, id uuid.UUID, st CreatedState) error {
+	name := strings.TrimSpace(st.Name)
+	if name == "" {
+		return fmt.Errorf("ai change item: a created %s without a name", entity)
+	}
+	taken := func(err error) error {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return fmt.Errorf("another %s is named %q now: %w", entity, name, platform.ErrChangedSince)
+		}
+		return err
+	}
+	switch entity {
+	case AIEntityCategory:
+		if _, err := q.GetCategory(ctx, db.GetCategoryParams{UserID: userID, ID: id}); err == nil {
+			return nil
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		// as CreateCategory: the new category takes over its name from an alias of it
+		if err := q.DeleteCategoryAlias(ctx, db.DeleteCategoryAliasParams{UserID: userID, NameN: nameKey(name)}); err != nil {
+			return err
+		}
+		_, err := q.CreateCategory(ctx, db.CreateCategoryParams{ID: id, UserID: userID, Name: name, NameN: nameKey(name)})
+		return taken(err)
+	case AIEntityGroup:
+		if _, err := q.GetGroup(ctx, db.GetGroupParams{UserID: userID, ID: id}); err == nil {
+			return nil
+		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		rows, err := q.ListGroups(ctx, userID)
+		if err != nil {
+			return err
+		}
+		existing := make([]Group, len(rows))
+		for i, g := range rows {
+			existing[i] = groupOf(g)
+		}
+		_, err = q.CreateGroup(ctx, db.CreateGroupParams{ID: id, UserID: userID, Name: name, NameN: nameKey(name),
+			Color: int16(NextGroupColor(existing))}) //nolint:gosec // 0…7
+		return taken(err)
+	}
+	return fmt.Errorf("ai change item: %s is not created by name", entity)
 }

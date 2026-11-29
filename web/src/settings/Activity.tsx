@@ -2,27 +2,12 @@
 // the account's activity log, newest first, with the address and browser of each action. The
 // server keeps the log for a year; nothing here can change it.
 
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
-
 import { useActivity, type ActivityAction, type ActivityEvent } from '../api/hooks/activity';
-import {
-  openChangesIn,
-  useAIChanges,
-  useAllAIChanges,
-  useRevertAIChange,
-  useRevertAIChanges,
-  type AIChange,
-} from '../api/hooks/assistant';
-import { useViews } from '../stores/viewStore';
-import { toast } from '../ui/toastStore';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
+import { AssistantChanges } from './AssistantBlocks';
 import { fmtInt, plural } from '../lib/format';
 import { Button } from '../ui/Button';
-import { TextInput } from '../ui/inputs';
-import { Modal } from '../ui/Modal';
-import { txPath } from '../lib/paths';
 
 type Meta = NonNullable<ActivityEvent['meta']>;
 
@@ -63,6 +48,9 @@ const DESCRIBE: Record<ActivityAction, (m: Meta) => string> = {
     (str(m, 'action') === 'create_rule' ? '' : ` for ${plural(int(m, 'rows'), 'transaction')}`),
   'assistant.change_reverted': (m) =>
     `Undid an assistant change: ${PROPOSAL[str(m, 'action')] ?? 'a change'}` +
+    (int(m, 'rows') > 0 ? ` for ${plural(int(m, 'rows'), 'transaction')}` : ''),
+  'assistant.change_reapplied': (m) =>
+    `Reapplied an assistant change: ${PROPOSAL[str(m, 'action')] ?? 'a change'}` +
     (int(m, 'rows') > 0 ? ` for ${plural(int(m, 'rows'), 'transaction')}` : ''),
   // Administrators' actions: the administrator's own log names the account (`email`); the
   // account's log only says an administrator did it (`by`).
@@ -141,187 +129,6 @@ function byAdmin(m: Meta): boolean {
 
 export function describeActivity(e: ActivityEvent): string {
   return DESCRIBE[e.action](e.meta ?? {});
-}
-
-/** One AI change in words, e.g. "Set a category · 14 transactions and 1 more". */
-function describeChange(c: AIChange): string {
-  const what = PROPOSAL[c.action] ?? 'a change';
-  return what.charAt(0).toUpperCase() + what.slice(1) + ` · ${plural(c.items, 'item')}`;
-}
-
-/**
- * Undo many of the assistant's changes at once (Phase 27): all of them, or the ones applied in a
- * period. It says how many before anything happens, and afterwards how many it had to leave.
- */
-function UndoSeveral({ onClose }: { onClose: () => void }) {
-  const all = useAllAIChanges();
-  const revert = useRevertAIChanges();
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const chosen = openChangesIn(all.data ?? [], from, to);
-  const period = from || to;
-  return (
-    <Modal
-      open
-      size="sm"
-      title="Undo the assistant’s changes"
-      onClose={onClose}
-      actions={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button
-            variant="danger"
-            disabled={revert.isPending || chosen.length === 0}
-            onClick={() => {
-              revert.mutate(chosen, {
-                onSuccess: ({ undone, left }) => {
-                  toast(
-                    left
-                      ? `Undone ${plural(undone, 'change')}. ${plural(left, 'change')} left as ${left === 1 ? 'it is' : 'they are'}: something ${left === 1 ? 'it' : 'they'} touched was changed since.`
-                      : `Undone ${plural(undone, 'change')}`,
-                    { ms: 6000 },
-                  );
-                  onClose();
-                },
-                onError: (e) => {
-                  toast(errorMessage(e), { kind: 'error' });
-                },
-              });
-            }}
-          >
-            {revert.isPending ? 'Undoing…' : `Undo ${plural(chosen.length, 'change')}`}
-          </Button>
-        </>
-      }
-    >
-      <div className="adm-form">
-        <p className="hint">
-          Leave both days empty for everything the assistant ever changed, or give a period. Each change is put back as
-          Undo does it one by one, the newest first; a change is left alone when something it touched was changed since.
-        </p>
-        <div className="form-row">
-          <label className="st-col">
-            From
-            <TextInput
-              type="date"
-              value={from}
-              max={to || undefined}
-              onChange={(e) => {
-                setFrom(e.target.value);
-              }}
-            />
-          </label>
-          <label className="st-col">
-            To
-            <TextInput
-              type="date"
-              value={to}
-              min={from || undefined}
-              onChange={(e) => {
-                setTo(e.target.value);
-              }}
-            />
-          </label>
-        </div>
-        <p role="status">
-          {all.isError
-            ? errorMessage(all.error)
-            : all.isLoading
-              ? 'Counting…'
-              : chosen.length
-                ? `${plural(chosen.length, 'change')} in effect ${period ? 'in this period' : 'in all'}.`
-                : `Nothing to undo ${period ? 'in this period' : ''}`.trim() + '.'}
-        </p>
-      </div>
-    </Modal>
-  );
-}
-
-function AssistantChanges() {
-  const q = useAIChanges();
-  const revert = useRevertAIChange();
-  const navigate = useNavigate();
-  const patch = useViews((s) => s.patch);
-  const [bulk, setBulk] = useState(false);
-  const changes = q.data?.pages.flatMap((p) => p.changes) ?? [];
-  // only once the assistant changed something (a failed read stays quiet: the log below works)
-  if (changes.length === 0) return null;
-  return (
-    <div className="set-card">
-      <div className="lbl">Assistant changes</div>
-      <p className="hint">
-        What the assistant's proposals changed, newest first. Undo puts back what was there, as long as nothing was
-        changed since.
-      </p>
-      {q.isError && <p className="set-err">{errorMessage(q.error)}</p>}
-      <ul className="set-list" aria-label="Assistant changes">
-        {changes.map((c) => (
-          <li key={c.id}>
-            <div className="set-li-main">
-              <b>{describeChange(c)}</b>
-              {c.auto && <span className="tag">applied automatically</span>}
-              {c.revertedAt && <span className="tag">undone</span>}
-              <span className="hint">
-                {fmtDateTime(c.appliedAt)}
-                {c.revertedAt ? ` · undone ${fmtDateTime(c.revertedAt)}` : ''}
-              </span>
-            </div>
-            {!c.revertedAt && (
-              <Button
-                size="sm"
-                disabled={revert.isPending}
-                onClick={() => {
-                  revert.mutate(c.id, {
-                    onSuccess: () => {
-                      toast('Undone');
-                    },
-                    onError: (e) => {
-                      toast(errorMessage(e), { kind: 'error' });
-                    },
-                  });
-                }}
-              >
-                Undo
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
-      <div className="set-row">
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            patch('all', { aiOnly: true });
-            void navigate(txPath());
-          }}
-        >
-          Show AI in Transactions
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            setBulk(true);
-          }}
-        >
-          Mass undo
-        </Button>
-        {bulk && (
-          <UndoSeveral
-            onClose={() => {
-              setBulk(false);
-            }}
-          />
-        )}
-        {q.hasNextPage && (
-          <Button size="sm" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
-            {q.isFetchingNextPage ? 'Loading…' : 'Load more'}
-          </Button>
-        )}
-      </div>
-    </div>
-  );
 }
 
 export function ActivitySettings() {

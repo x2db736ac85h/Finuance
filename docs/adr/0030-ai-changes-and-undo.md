@@ -83,3 +83,33 @@ that a proposal was applied, not what it replaced.
   route would repeat the per-change checks on the server for a list a person has dozens of.
 - The assistant still writes nothing itself (the maintainer, 2026-11-26).
 
+## Addendum (Phase 28, 2026-11-29)
+
+- **AUTO and MANUAL replace the list of kinds** (the maintainer, 2026-11-28). A person has one
+  mode (`assistant_settings.apply_mode`, migration 00037: whoever had ticked a kind starts in AUTO,
+  everybody else in MANUAL). AUTO applies the kinds that change the person's own data (categories,
+  groups, rules, budgets, goals, added transactions, receipt notes); what shares with a shared
+  group, changes a split, takes something away, touches more than 50 rows or comes from a digest
+  waits for a click in both modes. An administrator can fix one mode for everyone
+  (`assistant.applyMode` in the instance settings); the status says the mode in effect and whether
+  it is fixed. `MayAutoApply` takes the mode in effect, so the server refuses an automatic apply in
+  MANUAL whatever a browser sends. A line to remember keeps its own switch: it is no change to data.
+- **A block per question.** A change now records the answer that held its proposal
+  (`message_id`, `asked_at`; no foreign key, like the chat) and what it was in a line (`summary`),
+  written when it is applied (migration 00038). Activity groups the changes of one answer into a
+  block. The summary is the only text kept: the proposal's own words live in the chat and go with
+  it, the block stays and says "(removed)". Changes from before form one block per chat.
+- **Reapply** (`POST /ai-changes/{id}/reapply`) is the undo's mirror, for an undo made by mistake.
+  It is a request of the person from Settings, never of the assistant, and runs through the same
+  ledger functions as an edit by hand, in one transaction: everything the change touched must be
+  as the undo left it (`409 changed_since` otherwise, nothing written); then what the change had
+  created is made again under its old id (a category or group by its name, a rule, a goal, an added
+  transaction: their records hold enough for that since this release) and the recorded "after" is
+  written. The change is then in effect again, with `reapplied_at`, and can be undone again; a
+  goal's record follows its new version for that. **Not reapplied from here:** a change in a shared
+  group (other people see it; it is done again in the group), and an added transaction or a created
+  goal recorded before this release (`409 conflict`, with the reason).
+- **Still no bulk route.** Undo all, Reapply and Mass undo send one request per change, newest
+  first for undo and oldest first for reapply; a change that answers `409` is left and counted.
+- The first rule stands: the assistant writes nothing itself.
+

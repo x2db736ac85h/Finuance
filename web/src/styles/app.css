@@ -2976,6 +2976,47 @@ body.has-qbar .toast {
 .chat-in .ib.think-btn:disabled {
   opacity: 0.5;
 }
+/* one bar for all the proposals of an answer (Phase 28) */
+.pr-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0.375rem 0;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--elev);
+  font-size: 0.75rem;
+}
+.pr-bar-n {
+  flex: 1 1 10rem;
+  color: var(--text-2);
+}
+/* the mode changes are applied in (Phase 28): one line under the question, the mode a button */
+.chat-mode {
+  margin-top: 0.375rem;
+  font-size: 0.6875rem;
+  color: var(--text-2);
+}
+.chat-mode-b {
+  padding: 0 0.3125rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.chat-mode-b.auto {
+  border-color: var(--pos);
+  color: var(--pos);
+}
+.chat-mode-b:disabled {
+  cursor: default;
+}
 .chat-hint {
   font-size: 0.65rem;
   color: var(--muted);

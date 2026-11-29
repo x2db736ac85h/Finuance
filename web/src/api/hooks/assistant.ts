@@ -494,6 +494,61 @@ export function useRevertAIChange() {
   });
 }
 
+export type AIChangeBlock = Schemas['AIChangeBlock'];
+
+/** One chat's changes (Phase 28): a proposal's card finds its own among them, however old. */
+export function useChatAIChanges(chatId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: [...keys.aiChanges, 'chat', chatId],
+    enabled: enabled && chatId !== null,
+    queryFn: async () =>
+      data(await api.GET('/ai-changes', { params: { query: { chatId: chatId ?? '', limit: 100 } } })).changes,
+  });
+}
+
+/** The assistant's changes as one block per question, the block changed last first (Phase 28). */
+export function useAIChangeBlocks() {
+  return useInfiniteQuery({
+    queryKey: [...keys.aiChanges, 'blocks'],
+    queryFn: async ({ pageParam }) =>
+      data(await api.GET('/ai-changes/blocks', { params: { query: pageParam ? { offset: pageParam } : {} } })),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.next ?? undefined,
+  });
+}
+
+/**
+ * Puts undone changes back, oldest first, one request each (Phase 28): the mirror of the bulk undo.
+ * A change that can't be put back (something it touched was changed since, or it is a kind that
+ * isn't reapplied from here) is left and counted; any other failure stops the run.
+ */
+export function useReapplyAIChanges() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (changes: readonly AIChange[]) => {
+      let reapplied = 0;
+      let left = 0;
+      const order = [...changes].sort((a, b) => a.appliedAt.localeCompare(b.appliedAt));
+      for (const c of order) {
+        try {
+          data(await api.POST('/ai-changes/{id}/reapply', { params: { path: { id: c.id } } }));
+          reapplied++;
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 409) left++;
+          else throw e;
+        }
+      }
+      return { reapplied, left };
+    },
+    onSettled: () => {
+      invalidateClassified(qc);
+      invalidateGroups(qc);
+      for (const key of [keys.rules, keys.aiChanges, keys.activity, keys.accounts, keys.shared, keys.goals])
+        void qc.invalidateQueries({ queryKey: key });
+    },
+  });
+}
+
 /** Every change of the assistant's, newest first (all pages; a person has dozens, not thousands). */
 export async function fetchAllAIChanges(): Promise<AIChange[]> {
   const out: AIChange[] = [];

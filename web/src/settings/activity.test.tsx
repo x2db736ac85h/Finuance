@@ -32,44 +32,93 @@ const ev = (id: number, action: ActivityAction, extra: Partial<ActivityEvent> = 
 });
 
 describe('activity', () => {
-  it("lists the assistant's changes with Undo and shows the rows it changed", async () => {
+  it("lists the assistant's changes as one block per question, with undo, reapply and the rows it changed (Phase 28)", async () => {
     db.accounts = [account({ txCount: 2 })];
     db.transactions = [txRow(1, { ai: true }), txRow(2)];
     server.use(http.get(`${API}/categories`, () => HttpResponse.json([])));
+    const CHAT = '00000000-0000-4000-8000-0000000000f1';
+    const GONE = '00000000-0000-4000-8000-0000000000f2';
+    const change = (n: number, over: Partial<Schemas['AIChange']>): Schemas['AIChange'] => ({
+      id: `00000000-0000-4000-8000-0000000000e${String(n)}`,
+      chatId: CHAT,
+      proposalKey: `00000000000000e${String(n)}`,
+      action: 'add_expense',
+      auto: false,
+      appliedAt: `2026-11-06T11:0${String(n)}:00Z`,
+      items: 1,
+      messageId: 7,
+      summary: `Added Shop ${String(n)}`,
+      ...over,
+    });
     db.aiChanges = [
-      {
-        id: '00000000-0000-4000-8000-0000000000e2',
-        chatId: '00000000-0000-4000-8000-0000000000f1',
-        proposalKey: '00000000000000e1',
-        action: 'set_category',
-        auto: true,
-        appliedAt: '2026-11-06T11:00:00Z',
-        items: 15,
-      },
-      {
-        id: '00000000-0000-4000-8000-0000000000e1',
-        chatId: '00000000-0000-4000-8000-0000000000f1',
-        proposalKey: '00000000000000e2',
-        action: 'create_rule',
-        auto: false,
-        appliedAt: '2026-11-05T11:00:00Z',
-        revertedAt: '2026-11-05T12:00:00Z',
-        items: 1,
-      },
+      // one question: three added transactions and a category, one of them undone already
+      change(1, {}),
+      change(2, { auto: true }),
+      change(3, { revertedAt: '2026-11-06T12:00:00Z' }),
+      change(4, { action: 'set_category', summary: 'Category Rachunki · 14 transactions', items: 14 }),
+      // an older question in a chat that is gone, recorded before summaries were
+      change(5, { chatId: GONE, messageId: 3, action: 'create_rule', appliedAt: '2026-11-01T09:00:00Z', summary: '' }),
     ];
+    db.aiChats = { [CHAT]: 'Shops of the week' };
     const user = userEvent.setup();
     const { router } = renderApp('/settings/activity');
     const list = await screen.findByRole('list', { name: 'Assistant changes' });
-    const [open, undone] = within(list).getAllByRole('listitem');
-    expect(open?.textContent).toContain('Set a category · 15 items');
-    expect(open?.textContent).toContain('applied automatically');
-    expect(undone?.textContent).toContain('undone');
-    expect(within(undone as HTMLElement).queryByRole('button', { name: 'Undo' })).toBeNull();
-    await user.click(within(open as HTMLElement).getByRole('button', { name: 'Undo' }));
+    const blocks = within(list).getAllByRole('listitem');
+    // two blocks, not five lines; each says what it changed in counts
+    expect(blocks).toHaveLength(2);
+    const [recent, old] = blocks as [HTMLElement, HTMLElement];
+    expect(recent.textContent).toContain('3 added transactions, 1 category change');
+    expect(recent.textContent).toContain('1 undone');
+    expect(old.textContent).toContain('1 rule');
+    // the chat is linked while it exists; a block whose chat is gone says so and stays
+    expect(within(recent).getByRole('button', { name: 'chat' }).title).toBe('Open the chat “Shops of the week”');
+    expect(within(old).getByText('(removed)')).toBeTruthy();
+    expect(within(old).queryByRole('button', { name: 'chat' })).toBeNull();
+    expect(within(old).getByRole('button', { name: 'Undo all' })).toBeTruthy();
+
+    // opened, a block lists its changes, each with its own button
+    await user.click(within(recent).getByRole('button', { name: /3 added transactions/ }));
+    const rows = within(recent).getAllByRole('listitem');
+    expect(rows).toHaveLength(4);
+    expect(within(recent).getByText('Category Rachunki · 14 transactions')).toBeTruthy();
+    expect(within(recent).getByText('applied automatically')).toBeTruthy();
+    // one of them undone by itself
+    await user.click(within(recent).getByRole('button', { name: 'Undo: Added Shop 1' }));
     await waitFor(() => {
-      expect(within(list).getAllByText('undone')).toHaveLength(2);
+      expect(db.aiChanges[0]?.revertedAt).toBeTruthy();
     });
-    expect(db.aiChanges[0]?.revertedAt).toBeTruthy();
+    await within(recent).findByText('2 undone');
+    // the rest at once
+    await user.click(within(recent).getByRole('button', { name: 'Undo all (2)' }));
+    await waitFor(() => {
+      expect(db.aiChanges.filter((c) => c.chatId === CHAT).every((c) => c.revertedAt)).toBe(true);
+    });
+    await within(recent).findByText('4 undone');
+    expect(within(recent).queryByRole('button', { name: /Undo all/ })).toBeNull();
+    // and put back: one, then all that are left
+    await user.click(within(recent).getByRole('button', { name: 'Reapply: Category Rachunki · 14 transactions' }));
+    await waitFor(() => {
+      expect(db.aiChanges[3]?.revertedAt).toBeUndefined();
+    });
+    expect(await within(recent).findByText('reapplied')).toBeTruthy();
+    await user.click(within(recent).getByRole('button', { name: 'Reapply (3)' }));
+    await waitFor(() => {
+      expect(db.aiChanges.filter((c) => c.chatId === CHAT).some((c) => c.revertedAt)).toBe(false);
+    });
+    // nothing undone is left in the block (the toasts come one at a time, so the block is what tells)
+    await waitFor(() => {
+      expect(within(recent).queryByText(/undone/)).toBeNull();
+    });
+    expect(within(recent).getAllByText('reapplied')).toHaveLength(4);
+    // the block whose chat is gone works the same from its record
+    await user.click(within(old).getByRole('button', { name: 'Undo all' }));
+    await waitFor(() => {
+      expect(db.aiChanges[4]?.revertedAt).toBeTruthy();
+    });
+    await user.click(await within(old).findByRole('button', { name: 'Reapply' }));
+    await waitFor(() => {
+      expect(db.aiChanges[4]?.revertedAt).toBeUndefined();
+    });
 
     await user.click(screen.getByRole('button', { name: 'Show AI in Transactions' }));
     expect(router.state.location.pathname).toBe('/transactions/all');
@@ -78,7 +127,7 @@ describe('activity', () => {
     expect(db.queries.at(-1)?.context.aiAssisted).toBe(true);
   });
 
-  it('undoes several of the assistant’s changes: a period or all, leaving what was changed since (Phase 27)', async () => {
+  it('undoes several of the assistant’s changes: a period or all, chosen from a list, leaving what was changed since (Phase 27, Phase 28)', async () => {
     const change = (n: number, day: string, over: Partial<Schemas['AIChange']> = {}): Schemas['AIChange'] => ({
       id: `00000000-0000-4000-8000-0000000000e${String(n)}`,
       chatId: '00000000-0000-4000-8000-0000000000f1',
@@ -111,27 +160,40 @@ describe('activity', () => {
     renderApp('/settings/activity');
     await screen.findByRole('list', { name: 'Assistant changes' });
     await user.click(screen.getByRole('button', { name: 'Mass undo' }));
-    const dlg = await screen.findByRole('dialog', { name: 'Undo the assistant’s changes' });
-    // everything still in effect: three (the one undone already doesn't count)
-    expect(await within(dlg).findByText('3 changes in effect in all.')).toBeTruthy();
-    // a period
+    const dlg = await screen.findByRole('dialog', { name: 'Mass undo' });
+    // everything still in effect: three (the one undone already doesn't count), each in the list, ticked
+    expect(await within(dlg).findByText('3 of 3 changes in effect in all chosen.')).toBeTruthy();
+    const listed = () => within(within(dlg).getByRole('list', { name: 'Changes to undo' })).getAllByRole('checkbox');
+    expect(listed()).toHaveLength(3);
+    expect(listed().every((c) => (c as HTMLInputElement).checked)).toBe(true);
+    // a period narrows the list
     fireEvent.change(within(dlg).getByLabelText('From'), { target: { value: '2026-11-10' } });
     fireEvent.change(within(dlg).getByLabelText('To'), { target: { value: '2026-11-12' } });
-    expect(within(dlg).getByRole('status').textContent).toBe('2 changes in effect in this period.');
+    expect(within(dlg).getByRole('status').textContent).toBe('2 of 2 changes in effect in this period chosen.');
+    expect(listed()).toHaveLength(2);
     fireEvent.change(within(dlg).getByLabelText('To'), { target: { value: '2026-11-09' } });
     expect(within(dlg).getByRole('status').textContent).toBe('Nothing to undo in this period.');
+    expect(within(dlg).queryByRole('list', { name: 'Changes to undo' })).toBeNull();
     expect(within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Undo 0 changes' }).disabled).toBe(true);
-    fireEvent.change(within(dlg).getByLabelText('To'), { target: { value: '2026-11-12' } });
+    // all of time again, with one unticked: it stays, whatever the period
+    fireEvent.change(within(dlg).getByLabelText('From'), { target: { value: '' } });
+    fireEvent.change(within(dlg).getByLabelText('To'), { target: { value: '' } });
+    await user.click(listed()[0] as HTMLElement); // the newest, of the 20th
+    expect(within(dlg).getByRole('status').textContent).toBe('2 of 3 changes in effect in all chosen.');
+    await user.click(within(dlg).getByRole('button', { name: 'Untick all' }));
+    expect(within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Undo 0 changes' }).disabled).toBe(true);
+    await user.click(within(dlg).getByRole('button', { name: 'Tick all' }));
+    await user.click(listed()[0] as HTMLElement);
     await user.click(within(dlg).getByRole('button', { name: 'Undo 2 changes' }));
     // newest first; one undone, one left and said so
     expect(
-      await screen.findByText('Undone 1 change. 1 change left as it is: something it touched was changed since.'),
+      await screen.findByText(/^Undone 1 change\. 1 change left as it is: something it touched was changed since/),
     ).toBeTruthy();
     expect(asked).toEqual(['e3', 'e2']);
     expect(db.aiChanges.find((c) => c.id.endsWith('e2'))?.revertedAt).toBeTruthy();
     expect(db.aiChanges.find((c) => c.id.endsWith('e4'))?.revertedAt).toBeUndefined();
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Undo the assistant’s changes' })).toBeNull();
+      expect(screen.queryByRole('dialog', { name: 'Mass undo' })).toBeNull();
     });
   });
 

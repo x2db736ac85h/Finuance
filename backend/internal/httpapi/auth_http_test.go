@@ -188,10 +188,14 @@ type resp struct {
 func testChoice(adm *admin.Service) func(context.Context) assistant.Choice {
 	return func(ctx context.Context) assistant.Choice {
 		s, _, err := adm.Settings(ctx)
-		if err != nil || s.Assistant == nil || s.Assistant.ModelChoice == "" {
+		if err != nil {
 			return assistant.Choice{People: true}
 		}
-		return assistant.Choice{People: s.Assistant.PeopleChoose(), Connection: s.Assistant.Connection()}
+		c := assistant.ChoiceOf(s.Assistant) // the app's own reading of the settings
+		if s.Assistant == nil || s.Assistant.ModelChoice == "" {
+			c.People = true
+		}
+		return c
 	}
 }
 

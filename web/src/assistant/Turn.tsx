@@ -12,6 +12,7 @@ import type { AiTurn, UiTurn } from './chatStore';
 import { errorText } from './errors';
 import { Markdown } from './md';
 import { ProposalCard } from './Proposal';
+import { ProposalBar } from './ProposalBar';
 
 const NICE: Record<string, string> = {
   search_transactions: 'Searched transactions',
@@ -175,6 +176,13 @@ export function TurnView({
           }}
         />
       ))}
+      {/* several proposals: one bar for all of them, above their cards (Phase 28); a line to remember is not one of them */}
+      {!turn.pending && (
+        <ProposalBar
+          chatId={chatId}
+          proposals={turn.steps.flatMap((s) => (s.proposal && s.proposal.action !== 'remember' ? [s.proposal] : []))}
+        />
+      )}
       {turn.steps.map(
         (s, i) =>
           s.proposal && (

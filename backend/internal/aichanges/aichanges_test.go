@@ -110,7 +110,7 @@ func (e *env) ai(action, key string) context.Context {
 
 func (e *env) changes() []aichanges.Change {
 	e.t.Helper()
-	p, err := e.s.List(e.ctx, e.u, "", 0)
+	p, err := e.s.List(e.ctx, e.u, nil, "", 0)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestAIChangeRecordedWithTheChange(t *testing.T) {
 		t.Errorf("changes after a failed write = %d, want 1", len(cs))
 	}
 	// nobody else sees the change, nor can undo it
-	if p, err := other.s.List(other.ctx, other.u, "", 0); err != nil || len(p.Changes) != 0 {
+	if p, err := other.s.List(other.ctx, other.u, nil, "", 0); err != nil || len(p.Changes) != 0 {
 		t.Errorf("another user sees %+v, %v", p.Changes, err)
 	}
 	if _, err := other.s.Revert(other.ctx, other.u, cs[0].ID, nil); !errors.Is(err, ledger.ErrNotFound) {

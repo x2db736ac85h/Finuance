@@ -117,7 +117,7 @@ func (q *Queries) ExportAIChanges(ctx context.Context, userID uuid.UUID) ([]Expo
 }
 
 const getAIChangeForUpdate = `-- name: GetAIChangeForUpdate :one
-SELECT id, chat_id, proposal_key, action, auto, applied_at, reverted_at
+SELECT id, chat_id, proposal_key, action, auto, applied_at, reverted_at, message_id, summary, reapplied_at
 FROM ai_changes WHERE user_id = $1 AND id = $2
 FOR UPDATE
 `
@@ -135,6 +135,9 @@ type GetAIChangeForUpdateRow struct {
 	Auto        bool
 	AppliedAt   time.Time
 	RevertedAt  *time.Time
+	MessageID   *int64
+	Summary     string
+	ReappliedAt *time.Time
 }
 
 func (q *Queries) GetAIChangeForUpdate(ctx context.Context, arg GetAIChangeForUpdateParams) (GetAIChangeForUpdateRow, error) {
@@ -148,8 +151,69 @@ func (q *Queries) GetAIChangeForUpdate(ctx context.Context, arg GetAIChangeForUp
 		&i.Auto,
 		&i.AppliedAt,
 		&i.RevertedAt,
+		&i.MessageID,
+		&i.Summary,
+		&i.ReappliedAt,
 	)
 	return i, err
+}
+
+const listAIChangeBlocks = `-- name: ListAIChangeBlocks :many
+SELECT c.chat_id, c.message_id,
+       max(c.applied_at)::timestamptz AS last_at,
+       min(coalesce(c.asked_at, c.applied_at))::timestamptz AS asked_at,
+       coalesce((SELECT ch.title FROM assistant_chats ch WHERE ch.user_id = $1 AND ch.id = c.chat_id), '')::text AS chat_title,
+       EXISTS (SELECT 1 FROM assistant_chats ch WHERE ch.user_id = $1 AND ch.id = c.chat_id) AS chat_exists
+FROM ai_changes c
+WHERE c.user_id = $1
+GROUP BY c.chat_id, c.message_id
+ORDER BY last_at DESC, c.chat_id, c.message_id NULLS FIRST
+LIMIT $3 OFFSET $2
+`
+
+type ListAIChangeBlocksParams struct {
+	UserID     uuid.UUID
+	PageOffset int32
+	PageSize   int32
+}
+
+type ListAIChangeBlocksRow struct {
+	ChatID     uuid.UUID
+	MessageID  *int64
+	LastAt     time.Time
+	AskedAt    time.Time
+	ChatTitle  string
+	ChatExists bool
+}
+
+// The changes grouped by the question that made them (chat and answer), the block changed last
+// first. Changes from before message_id was recorded form one block per chat. The chat's title is
+// there while the chat is.
+func (q *Queries) ListAIChangeBlocks(ctx context.Context, arg ListAIChangeBlocksParams) ([]ListAIChangeBlocksRow, error) {
+	rows, err := q.db.Query(ctx, listAIChangeBlocks, arg.UserID, arg.PageOffset, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAIChangeBlocksRow
+	for rows.Next() {
+		var i ListAIChangeBlocksRow
+		if err := rows.Scan(
+			&i.ChatID,
+			&i.MessageID,
+			&i.LastAt,
+			&i.AskedAt,
+			&i.ChatTitle,
+			&i.ChatExists,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAIChangeItems = `-- name: ListAIChangeItems :many
@@ -196,17 +260,19 @@ func (q *Queries) ListAIChangeItems(ctx context.Context, arg ListAIChangeItemsPa
 }
 
 const listAIChanges = `-- name: ListAIChanges :many
-SELECT c.id, c.chat_id, c.proposal_key, c.action, c.auto, c.applied_at, c.reverted_at,
+SELECT c.id, c.chat_id, c.proposal_key, c.action, c.auto, c.applied_at, c.reverted_at, c.message_id, c.summary, c.reapplied_at,
        (SELECT count(*) FROM ai_change_items i WHERE i.change_id = c.id)::int AS items
 FROM ai_changes c
 WHERE c.user_id = $1
-  AND ($2::timestamptz IS NULL OR (c.applied_at, c.id) < ($2::timestamptz, $3::uuid))
+  AND ($2::uuid IS NULL OR c.chat_id = $2::uuid)
+  AND ($3::timestamptz IS NULL OR (c.applied_at, c.id) < ($3::timestamptz, $4::uuid))
 ORDER BY c.applied_at DESC, c.id DESC
-LIMIT $4
+LIMIT $5
 `
 
 type ListAIChangesParams struct {
 	UserID        uuid.UUID
+	ChatID        *uuid.UUID
 	BeforeApplied *time.Time
 	BeforeID      uuid.UUID
 	PageSize      int32
@@ -220,12 +286,17 @@ type ListAIChangesRow struct {
 	Auto        bool
 	AppliedAt   time.Time
 	RevertedAt  *time.Time
+	MessageID   *int64
+	Summary     string
+	ReappliedAt *time.Time
 	Items       int32
 }
 
+// Newest first; with a chat, only that chat's (a proposal's card looks its change up this way).
 func (q *Queries) ListAIChanges(ctx context.Context, arg ListAIChangesParams) ([]ListAIChangesRow, error) {
 	rows, err := q.db.Query(ctx, listAIChanges,
 		arg.UserID,
+		arg.ChatID,
 		arg.BeforeApplied,
 		arg.BeforeID,
 		arg.PageSize,
@@ -245,6 +316,9 @@ func (q *Queries) ListAIChanges(ctx context.Context, arg ListAIChangesParams) ([
 			&i.Auto,
 			&i.AppliedAt,
 			&i.RevertedAt,
+			&i.MessageID,
+			&i.Summary,
+			&i.ReappliedAt,
 			&i.Items,
 		); err != nil {
 			return nil, err
@@ -255,6 +329,92 @@ func (q *Queries) ListAIChanges(ctx context.Context, arg ListAIChangesParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const listAIChangesOfBlock = `-- name: ListAIChangesOfBlock :many
+SELECT c.id, c.chat_id, c.proposal_key, c.action, c.auto, c.applied_at, c.reverted_at, c.message_id, c.summary, c.reapplied_at,
+       (SELECT count(*) FROM ai_change_items i WHERE i.change_id = c.id)::int AS items
+FROM ai_changes c
+WHERE c.user_id = $1 AND c.chat_id = $2
+  AND c.message_id IS NOT DISTINCT FROM $3::bigint
+ORDER BY c.applied_at DESC, c.id DESC
+LIMIT $4
+`
+
+type ListAIChangesOfBlockParams struct {
+	UserID    uuid.UUID
+	ChatID    uuid.UUID
+	MessageID *int64
+	PageSize  int32
+}
+
+type ListAIChangesOfBlockRow struct {
+	ID          uuid.UUID
+	ChatID      uuid.UUID
+	ProposalKey string
+	Action      string
+	Auto        bool
+	AppliedAt   time.Time
+	RevertedAt  *time.Time
+	MessageID   *int64
+	Summary     string
+	ReappliedAt *time.Time
+	Items       int32
+}
+
+// One block's changes, newest first.
+func (q *Queries) ListAIChangesOfBlock(ctx context.Context, arg ListAIChangesOfBlockParams) ([]ListAIChangesOfBlockRow, error) {
+	rows, err := q.db.Query(ctx, listAIChangesOfBlock,
+		arg.UserID,
+		arg.ChatID,
+		arg.MessageID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAIChangesOfBlockRow
+	for rows.Next() {
+		var i ListAIChangesOfBlockRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChatID,
+			&i.ProposalKey,
+			&i.Action,
+			&i.Auto,
+			&i.AppliedAt,
+			&i.RevertedAt,
+			&i.MessageID,
+			&i.Summary,
+			&i.ReappliedAt,
+			&i.Items,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markAIChangeReapplied = `-- name: MarkAIChangeReapplied :exec
+UPDATE ai_changes SET reverted_at = NULL, reapplied_at = $1 WHERE user_id = $2 AND id = $3
+`
+
+type MarkAIChangeReappliedParams struct {
+	Now    *time.Time
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+// An undone change put back: it is in effect again. The unique index allows one open change per
+// proposal, so this fails when the proposal was applied again from its chat meanwhile.
+func (q *Queries) MarkAIChangeReapplied(ctx context.Context, arg MarkAIChangeReappliedParams) error {
+	_, err := q.db.Exec(ctx, markAIChangeReapplied, arg.Now, arg.UserID, arg.ID)
+	return err
 }
 
 const markAIChangeReverted = `-- name: MarkAIChangeReverted :exec
@@ -274,8 +434,8 @@ func (q *Queries) MarkAIChangeReverted(ctx context.Context, arg MarkAIChangeReve
 
 const openAIChange = `-- name: OpenAIChange :one
 
-INSERT INTO ai_changes (id, user_id, chat_id, proposal_key, action, auto, applied_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO ai_changes (id, user_id, chat_id, proposal_key, action, auto, applied_at, message_id, asked_at, summary)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 ON CONFLICT (user_id, chat_id, proposal_key) WHERE reverted_at IS NULL
 DO UPDATE SET auto = ai_changes.auto
 RETURNING id
@@ -289,6 +449,9 @@ type OpenAIChangeParams struct {
 	Action      string
 	Auto        bool
 	Now         time.Time
+	MessageID   *int64
+	AskedAt     *time.Time
+	Summary     string
 }
 
 // Changes the assistant made (Phase 20, ADR 0030). User-owned with forced RLS; written in the same
@@ -304,6 +467,9 @@ func (q *Queries) OpenAIChange(ctx context.Context, arg OpenAIChangeParams) (uui
 		arg.Action,
 		arg.Auto,
 		arg.Now,
+		arg.MessageID,
+		arg.AskedAt,
+		arg.Summary,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)

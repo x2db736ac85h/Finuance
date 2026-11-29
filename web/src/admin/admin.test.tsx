@@ -773,6 +773,22 @@ describe('administration', () => {
     await waitFor(() => {
       expect(settingsPuts.at(-1)?.assistant).toMatchObject({ modelChoice: 'people', lockThinking: true });
     });
+    // AUTO or MANUAL for everyone, or each person's choice (Phase 28): written only when it is set
+    const mode = within(choiceCard).getByLabelText<HTMLSelectElement>('How the assistant’s changes are applied');
+    expect(mode.value).toBe('');
+    expect(settingsPuts.at(-1)?.assistant).not.toHaveProperty('applyMode');
+    fireEvent.change(mode, { target: { value: 'manual' } });
+    await userEvent.click(within(choiceCard).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(settingsPuts.at(-1)?.assistant).toMatchObject({ lockThinking: true, applyMode: 'manual' });
+    });
+    await waitFor(() => {
+      expect(
+        within(who.closest('.set-card') as HTMLElement).getByLabelText<HTMLSelectElement>(
+          'How the assistant’s changes are applied',
+        ).value,
+      ).toBe('manual');
+    });
 
     // a connection's models and use
     await userEvent.click(screen.getByRole('button', { name: 'Models' }));

@@ -368,8 +368,15 @@ type Querier interface {
 	LinkImportRow(ctx context.Context, arg LinkImportRowParams) error
 	// Commit step 2: link every staged row to its transaction, new or pre-existing (provenance).
 	LinkImportRows(ctx context.Context, arg LinkImportRowsParams) (int64, error)
+	// The changes grouped by the question that made them (chat and answer), the block changed last
+	// first. Changes from before message_id was recorded form one block per chat. The chat's title is
+	// there while the chat is.
+	ListAIChangeBlocks(ctx context.Context, arg ListAIChangeBlocksParams) ([]ListAIChangeBlocksRow, error)
 	ListAIChangeItems(ctx context.Context, arg ListAIChangeItemsParams) ([]ListAIChangeItemsRow, error)
+	// Newest first; with a chat, only that chat's (a proposal's card looks its change up this way).
 	ListAIChanges(ctx context.Context, arg ListAIChangesParams) ([]ListAIChangesRow, error)
+	// One block's changes, newest first.
+	ListAIChangesOfBlock(ctx context.Context, arg ListAIChangesOfBlockParams) ([]ListAIChangesOfBlockRow, error)
 	ListAccessTokens(ctx context.Context, userID uuid.UUID) ([]AccessToken, error)
 	ListAccounts(ctx context.Context, userID uuid.UUID) ([]Account, error)
 	// Administrators (not disabled) without a confirmed second factor; for the settings page's warning.
@@ -448,6 +455,9 @@ type Querier interface {
 	// as the other writer locks: FOR UPDATE also blocked the foreign-key checks of a label edit's
 	// annotation, which then waited past its lock timeout or deadlocked with this job (PLAN 25.17).
 	LockUserAccounts(ctx context.Context, userID uuid.UUID) error
+	// An undone change put back: it is in effect again. The unique index allows one open change per
+	// proposal, so this fails when the proposal was applied again from its chat meanwhile.
+	MarkAIChangeReapplied(ctx context.Context, arg MarkAIChangeReappliedParams) error
 	MarkAIChangeReverted(ctx context.Context, arg MarkAIChangeRevertedParams) error
 	MarkAssistantAttachmentsSent(ctx context.Context, arg MarkAssistantAttachmentsSentParams) error
 	// Marks the given notifications read, or every unread one when ids is NULL.
