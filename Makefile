@@ -58,7 +58,7 @@ help: ## List targets
 ##@ Quality
 
 .PHONY: check
-check: lint typecheck test gen-check fixtures-check check-private check-env-details check-sealed check-toolchain check-no-float check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks ## Lint, typecheck, unit tests, codegen drift, fixture drift, private-data, environment-details, sealed-secret, toolchain, float, prod-Compose, k8s bootstrap, port-forward, pin, workflow and ZAP hook checks
+check: lint typecheck test gen-check fixtures-check check-private check-env-details check-sealed check-toolchain check-no-float check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, private-data, environment-details, sealed-secret, toolchain, float, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks
 	@echo "check: ok"
 
 .PHONY: check-compose-prod
@@ -311,6 +311,14 @@ sim-up: $(ENV_FILE) .env.lab web-dist ## The lab: a simulation instance, the moc
 .PHONY: sim-down
 sim-down: ## Stop the lab and keep its database (SIM_RESET=1 drops the database volume as well)
 	$(LAB_COMPOSE) down $(if $(SIM_RESET),--volumes,)
+
+.PHONY: sim-follow sim-unfollow check-lab-follow
+sim-follow: ## The lab follows main: a pull that moves main in this clone rebuilds a running lab (a git hook; tools/lab-follow.sh)
+	@tools/lab-follow.sh install
+sim-unfollow: ## Take the lab's hook away again
+	@tools/lab-follow.sh remove
+check-lab-follow: ## The lab's hook rebuilds after a pull of main with the lab up, and only then
+	@tools/lab-follow-test.sh
 
 .PHONY: test-e2e-sim
 test-e2e-sim: ## Playwright's specs of the simulator's page against the running lab (make sim-up first)

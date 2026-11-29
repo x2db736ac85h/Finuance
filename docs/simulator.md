@@ -41,7 +41,24 @@ make sim-password ANIMAL=fox   # sign in to the lab as an animal and look at its
 make test-e2e-sim              # the tuning page's browser tests against the lab
 tools/check-lab.sh             # actions, Prometheus and Loki checked from outside
 make sim-down                  # stop it (SIM_RESET=1 drops the lab's database too)
+make sim-follow                # from now on, a pull that moves main rebuilds the running lab
 ```
+
+**The lab runs what was built last.** Nothing updates it by itself: it is the tree as it was at the
+last `make sim-up`. `make sim-follow` installs a git hook (`tools/lab-follow.sh`) so that a `git
+pull` that moves `main` in this clone rebuilds the lab in the background; the lab's database is
+kept. It does nothing on another branch, nothing while the lab is stopped, and never changes the
+working tree. Its output is in `.git/lab-follow.log` (readable by you alone: it holds the page's
+address with its token), and `tools/lab-follow.sh status` shows the last rebuild.
+`make sim-unfollow` takes the hook away. A rebuild takes a few minutes and uses the machine while
+it runs.
+
+**What is the lab's stays on this machine.** `.env.lab` (the seed, the control token, the lab
+administrator's password, the instance key) is ignored by git and never part of an image; a key an
+administrator enters in the lab (a model provider's, for example) is sealed in the lab's own
+database volume. The lab's images are built and tagged locally (`finuance-backend:dev`) and never
+pushed; released images are built by CI from a clean checkout. The homelab and the lab share
+nothing: no database, no secret, no image.
 
 `make sim-up` writes `.env.lab` once (the seed, the control token and the lab administrator's password, random; and an instance key, which seals what an administrator enters such as a connection's API key, unless `.env` or `.env.lab` already sets one) and prints the page's
 address with the token in its fragment.
