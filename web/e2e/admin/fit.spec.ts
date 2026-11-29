@@ -2,7 +2,7 @@
 // does for Settings. Runs as the administrator and changes nothing.
 import { expect, test } from '@playwright/test';
 
-import { fitProblems, widenAssistant } from '../fit';
+import { fitProblems, resetAssistant, widenAssistant } from '../fit';
 
 const ADMIN_EMAIL = process.env['E2E_ADMIN_EMAIL'] ?? 'admin@example.test';
 const ADMIN_PASSWORD = process.env['E2E_ADMIN_PASSWORD'] ?? 'e2e admin password long enough';
@@ -34,4 +34,6 @@ test('Administration: every control stays inside its card at any width, with the
       }
     }
   }
+  // the administrator is every instance spec's: leave the panel as it was found
+  await resetAssistant(page);
 });
