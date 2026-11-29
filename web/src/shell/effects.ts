@@ -5,7 +5,7 @@ import { useEffect, useMemo } from 'react';
 import { useMeta } from '../api/hooks/me';
 import { applyScale } from '../styles/scale';
 import { resolveLook, watchTheme } from '../styles/theme';
-import { NARROW_PX, useUi } from '../stores/uiStore';
+import { useUi } from '../stores/uiStore';
 
 /**
  * data-theme, data-theme-id and --ui-scale on <html>; auto sizing is re-evaluated on resize
@@ -33,21 +33,4 @@ export function useAppearance(): void {
       window.removeEventListener('resize', onResize);
     };
   }, [scalePref, step]);
-}
-
-/** Legacy resize handler: collapse the sidebar below 900 px, restore it when the window widens. */
-export function useSidebarAutoCollapse(): void {
-  const setNarrow = useUi((s) => s.setNarrow);
-  useEffect(() => {
-    let was = window.innerWidth < NARROW_PX;
-    const onResize = () => {
-      const narrow = window.innerWidth < NARROW_PX;
-      if (narrow !== was) setNarrow(narrow);
-      was = narrow;
-    };
-    window.addEventListener('resize', onResize);
-    return () => {
-      window.removeEventListener('resize', onResize);
-    };
-  }, [setNarrow]);
 }

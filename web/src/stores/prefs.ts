@@ -82,7 +82,8 @@ export type PrefsDoc = {
   cardOrder: string[] | null;
   catMode: CatMode;
   cfg: ChartCfg;
-  sbOpen: boolean;
+  /** The left pane, open or not. Read from older documents, not used since Phase 28: the pane is gone. */
+  sbOpen?: boolean;
   /** The section list of Settings and Administration shows icons only (Phase 28). */
   navFolded?: boolean;
   ai: AiPrefs;

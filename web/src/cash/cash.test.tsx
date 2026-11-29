@@ -7,7 +7,7 @@ import type { Schemas } from '../api/client';
 import { account, API, db, resetDb, server, txRow } from '../test/server';
 import { renderApp, warmUpApp } from '../test/render';
 
-// Cash accounts (ADR 0029): a wallet created from the sidebar, transactions typed into it with
+// Cash accounts (ADR 0029): a wallet created from the accounts menu on the logo, transactions typed into it with
 // the toolbar's Add (or N), changed and deleted from the inspector.
 
 const WALLET = '00000000-0000-4000-8000-0000000000b9';
@@ -101,10 +101,11 @@ afterEach(() => {
 });
 
 describe('cash accounts', () => {
-  it('creates a cash account from the sidebar and opens it', async () => {
+  it('creates a cash account from the accounts menu and opens it', async () => {
     const user = userEvent.setup();
     renderApp('/transactions/all');
-    await user.click(await screen.findByRole('button', { name: 'New cash account' }));
+    await user.click(await screen.findByRole('button', { name: 'Accounts' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'New cash account' }));
     const dialog = await screen.findByRole('dialog', { name: 'New cash account' });
     await user.clear(within(dialog).getByLabelText('Name'));
     await user.type(within(dialog).getByLabelText('Name'), 'Portfel');
@@ -188,7 +189,8 @@ describe('cash accounts', () => {
     expect(added[0]).toMatchObject({ accountId: db.accounts[0]?.id, amountMinor: -1250, payee: 'Piekarnia' });
     added = [];
 
-    await user.click(screen.getByRole('link', { name: /Portfel/ }));
+    await user.click(screen.getByRole('button', { name: 'Accounts' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Portfel/ }));
     await screen.findByRole('button', { name: 'Add' });
     await user.keyboard('n');
     const dialog = await screen.findByRole('dialog', { name: 'Add a transaction' });

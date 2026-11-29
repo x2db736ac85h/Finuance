@@ -7,12 +7,13 @@ import { useNavigate } from 'react-router';
 
 import { useMeta, type User } from '../api/hooks/me';
 import { pictureUrl, usePictures } from '../api/hooks/pictures';
-import { sidebarShown, useUi } from '../stores/uiStore';
+import { useUi } from '../stores/uiStore';
 import { useViews, viewOf } from '../stores/viewStore';
 import { Icon } from '../ui/Icon';
+import type { Account } from '../api/hooks/accounts';
 import { IconButton } from '../ui/IconButton';
+import { AccountsMenu } from './AccountsMenu';
 import { modKey } from '../ui/Kbd';
-import { Logo } from '../ui/Logo';
 import { Menu, MenuItem } from '../ui/Menu';
 import { usePopover } from '../ui/Popover';
 import { NotificationsButton } from './Notifications';
@@ -24,6 +25,9 @@ const SEARCH_MS = 120;
 
 type Props = {
   user: User;
+  /** The accounts and their transactions in all, for the menu on the logo. */
+  accounts: readonly Account[];
+  total: number;
   viewId: string;
   hasData: boolean;
   searchRef: RefObject<HTMLInputElement | null>;
@@ -39,6 +43,8 @@ type Props = {
 
 export function TitleBar({
   user,
+  accounts,
+  total,
   viewId,
   hasData,
   searchRef,
@@ -49,9 +55,8 @@ export function TitleBar({
   onToggleShared,
 }: Props) {
   const vizOpen = useUi((s) => s.vizOpen);
-  const sbShown = useUi(sidebarShown);
   const aiOpen = useUi((s) => s.ai.open);
-  const { toggleSidebar, toggleViz, showViz, setAiOpen } = useUi.getState();
+  const { toggleViz, showViz, setAiOpen } = useUi.getState();
   const settings = usePopover();
   const account = usePopover();
   const mine = usePictures().data?.get(user.id);
@@ -63,14 +68,6 @@ export function TitleBar({
 
   return (
     <header className="titlebar">
-      <IconButton
-        icon="sidebar"
-        title="Toggle sidebar"
-        aria-pressed={sbShown}
-        onClick={() => {
-          toggleSidebar();
-        }}
-      />
       <IconButton
         icon="chart"
         title="Transactions, with the charts pane (T)"
@@ -100,8 +97,7 @@ export function TitleBar({
         <IconButton icon="swap" title="Shared (S)" on={inShared} aria-pressed={inShared} onClick={onToggleShared} />
       )}
       <div className="brand">
-        <Logo />
-        <span className="name">Finuance</span>
+        <AccountsMenu accounts={accounts} total={total} />
         {/* a lab for the traffic simulator (Phase 25): most of its users are synthetic */}
         {meta?.simulation && (
           <span className="tag lab" title="A lab instance: the traffic simulator's synthetic users work here">

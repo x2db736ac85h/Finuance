@@ -98,7 +98,7 @@ test('two friends share a trip, add expenses and settle up', async ({ browser })
   await expect(alex.getByRole('region', { name: 'Balances' })).toContainText('Everyone is settled up.');
   await expect(alex.getByRole('region', { name: 'Expenses', exact: true })).toContainText('Muzeum');
 
-  // neither sees the other's accounts: Bo's sidebar and API show only Bo's own
+  // neither sees the other's accounts: Bo's accounts menu and API show only Bo's own
   await bo.goto('/transactions/all');
   await expect(bo.getByText('Portfel Alexa')).toHaveCount(0);
   const boAccounts = (await (await bo.request.get('/api/v1/accounts')).json()) as { name: string }[];

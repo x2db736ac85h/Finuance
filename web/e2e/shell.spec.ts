@@ -1,26 +1,36 @@
-// First end-to-end flow (PLAN task 8.13): sign up → load demo data → the sidebar shows the demo
+// First end-to-end flow (PLAN task 8.13): sign up → load demo data → the accounts menu shows the demo
 // account with its count; settings persist across a reload; sign out and back in.
 import { expect, test } from '@playwright/test';
 
 import { PASSWORD as password, signUp } from './helpers';
 
-test('sign up, load demo data, see the demo account in the sidebar', async ({ page }) => {
+test('sign up, load demo data, see the demo account in the accounts menu', async ({ page }) => {
   await signUp(page);
   await page.getByRole('button', { name: 'Load demo data' }).click();
   await expect(page.getByRole('status')).toContainText(/Loaded demo data: [\d\s,.  ]+ transactions/);
   await expect(page).toHaveURL(/\/transactions\/[0-9a-f-]{36}$/);
 
-  // The sidebar is hidden by default (v7); the toggle shows it.
-  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
-  const explorer = page.getByRole('navigation', { name: 'Explorer' });
-  const demo = explorer.getByRole('link', { name: /Demo account/ });
+  // The accounts are a menu on the logo (Phase 28): it opens when the pointer rests on it.
+  await page.getByRole('button', { name: 'Accounts' }).hover();
+  const menu = page.getByRole('menu', { name: 'Accounts' });
+  const demo = menu.getByRole('menuitem', { name: /Demo account/ });
   await expect(demo).toBeVisible();
-  await expect(demo.locator('xpath=..')).toHaveClass(/\bon\b/);
+  await expect(demo).toHaveClass(/\bon\b/);
   await expect(demo.locator('.tag')).toHaveText('demo');
-  await expect(demo.locator('.fc')).toHaveText(/^[1-9][\d\s,.  ]*$/);
+  await expect(demo.locator('.hint')).toHaveText(/[1-9][\d\s,.  ]*$/);
+  // ... and goes when the pointer has left it
+  await page.mouse.move(640, 600);
+  await expect(menu).toBeHidden();
+  // by keyboard: Enter opens it on its first entry, which leads to every account
+  await page.getByRole('button', { name: 'Accounts' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(menu.getByRole('menuitem', { name: /All accounts/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/transactions\/all$/);
+  await expect(menu).toBeHidden();
 });
 
-test('theme, size and sidebar persist across a reload', async ({ page }) => {
+test('theme and size persist across a reload', async ({ page }) => {
   // the computer is in dark mode: the switch shows that, and turning it off chooses light for good
   await page.emulateMedia({ colorScheme: 'dark' });
   await signUp(page);
@@ -33,17 +43,15 @@ test('theme, size and sidebar persist across a reload', async ({ page }) => {
   await page.getByRole('slider', { name: 'Interface size' }).focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
   // the debounced save has to land before the reload
   await expect
     .poll(async () => (await (await page.request.get('/api/v1/preferences')).json()) as unknown, { timeout: 5000 })
-    .toMatchObject({ prefs: { theme: 'light', ui: 'auto', uiStep: 1, sbOpen: true } });
+    .toMatchObject({ prefs: { theme: 'light', ui: 'auto', uiStep: 1 } });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('html')).toHaveAttribute('style', /--ui-scale: 1\.23/);
-  await expect(page.getByRole('navigation', { name: 'Explorer' })).toBeVisible();
 });
 
 test('sign out and sign back in', async ({ page }) => {

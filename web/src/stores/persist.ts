@@ -12,7 +12,7 @@ import { resetQueue } from '../import/queue';
 import { useSelection } from './selectionStore';
 import type { ParsedPrefs, PrefsDoc } from './prefs';
 import { PrefsSync } from './prefsSync';
-import { collectUi, NARROW_PX, uiDefaults, useUi } from './uiStore';
+import { collectUi, uiDefaults, useUi } from './uiStore';
 import { collectViews, useViews } from './viewStore';
 
 export function collectPrefs(): PrefsDoc {
@@ -20,7 +20,7 @@ export function collectPrefs(): PrefsDoc {
 }
 
 export function applyPrefs(p: ParsedPrefs): void {
-  useUi.getState().hydrate(p, window.innerWidth < NARROW_PX);
+  useUi.getState().hydrate(p);
   useViews.getState().hydrate(p);
 }
 

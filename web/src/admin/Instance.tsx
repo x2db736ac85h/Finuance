@@ -126,13 +126,6 @@ function SettingsForm({ doc }: { doc: Doc }) {
             setD({ ...d, noViz: !on });
           }}
         />
-        <Checkbox
-          label="Show the sidebar"
-          checked={d.sbOpen === true}
-          onChange={(on) => {
-            setD({ ...d, sbOpen: on });
-          }}
-        />
         <fieldset className="adm-cards">
           <legend>Charts shown</legend>
           {CARD_KEYS.map((k) => (

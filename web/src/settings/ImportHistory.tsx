@@ -1,4 +1,4 @@
-// Import history in the sidebar (PLAN task 9.5): an account's imports under it, newest first, with
+// Import history (PLAN task 9.5; in Settings → Data since Phase 28): an account's imports, newest first, with
 // status, new/duplicate counts and the source label (b1, b2 … when files come from different
 // layouts). Each import has a menu: Download original, Re-map and reprocess, Delete.
 
