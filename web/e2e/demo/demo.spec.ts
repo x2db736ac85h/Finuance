@@ -12,9 +12,11 @@ test('a visitor tries the demo and gets their own demo year', async ({ page, bro
   await page.getByRole('button', { name: 'Try the demo' }).click();
   await expect(page).toHaveURL(/\/transactions\/all$/);
   await expect(page.getByText('Demo — your data is deleted after 24 hours.')).toBeVisible();
-  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
-  const explorer = page.getByRole('navigation', { name: 'Explorer' });
-  await expect(explorer.getByRole('link', { name: /Demo account/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Accounts' }).click();
+  await expect(
+    page.getByRole('menu', { name: 'Accounts' }).getByRole('menuitem', { name: /Demo account/ }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('row').nth(5)).toBeVisible();
 
   const me = (await (await page.request.get('/api/v1/me', { headers: API_HEADERS })).json()) as { isDemo: boolean };

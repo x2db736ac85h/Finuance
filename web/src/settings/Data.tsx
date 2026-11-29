@@ -11,6 +11,7 @@ import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
+import { ImportSettings } from './ImportData';
 
 /** GET /me/export is a plain download: same-origin cookie, no CSRF header needed for GET. */
 export const EXPORT_URL = '/api/v1/me/export';
@@ -31,6 +32,7 @@ export function DataSettings() {
   const last = runs.data?.[0];
   return (
     <>
+      <ImportSettings />
       <div className="set-card">
         <div className="lbl">Import from the single-file app</div>
         <p className="hint">

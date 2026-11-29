@@ -15,7 +15,15 @@ import {
   useInteractions,
   useRole,
 } from '@floating-ui/react';
-import { useCallback, useContext, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useContext,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 
 import { uiScale } from '../styles/scale';
 import { useLayer } from './layers';
@@ -32,6 +40,9 @@ type Props = {
   role?: 'dialog' | 'menu';
   className?: string;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
+  /** For a popover that also opens on hover: the pointer is over it, or left it. */
+  onPointerEnter?: (e: PointerEvent<HTMLDivElement>) => void;
+  onPointerLeave?: (e: PointerEvent<HTMLDivElement>) => void;
   children: ReactNode;
 };
 
@@ -44,6 +55,8 @@ export function Popover({
   role = 'dialog',
   className,
   onKeyDown,
+  onPointerEnter,
+  onPointerLeave,
   children,
 }: Props) {
   const { refs, floatingStyles, context } = useFloating({
@@ -88,7 +101,7 @@ export function Popover({
           className={className ? `pop ${className}` : 'pop'}
           style={{ ...floatingStyles, width: w }}
           aria-label={label}
-          {...getFloatingProps({ onKeyDown })}
+          {...getFloatingProps({ onKeyDown, onPointerEnter, onPointerLeave })}
         >
           {children}
         </div>

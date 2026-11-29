@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -185,7 +185,7 @@ describe('shell', () => {
     }
   });
 
-  it('loads demo data: toast, demo account in the sidebar, navigation to it', async () => {
+  it('loads demo data: toast, the demo account in the menu on the logo, navigation to it', async () => {
     const demo = account({
       id: '00000000-0000-4000-8000-0000000000d1',
       name: 'Demo account',
@@ -205,14 +205,58 @@ describe('shell', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(`/transactions/${demo.id}`);
     });
-    await user.click(screen.getByRole('button', { name: 'Toggle sidebar' }));
-    const nav = screen.getByRole('navigation', { name: 'Explorer' });
-    const link = within(nav).getByRole('link', { name: /Demo account/ });
-    expect(link.parentElement?.className).toBe('fi acc on');
-    expect(within(link).getByText('demo')).toBeTruthy();
-    expect(within(link).getByText((412).toLocaleString())).toBeTruthy();
-    expect(within(nav).getByRole('link', { name: /All accounts/ })).toBeTruthy();
+    // the left pane is gone (Phase 28): the accounts are a menu on the logo, the one in view marked
+    expect(screen.queryByRole('button', { name: 'Toggle sidebar' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Explorer' })).toBeNull();
+    const brand = screen.getByRole('button', { name: 'Accounts' });
+    expect(brand.getAttribute('aria-expanded')).toBe('false');
+    await user.click(brand);
+    const menu = await screen.findByRole('menu', { name: 'Accounts' });
+    expect(brand.getAttribute('aria-expanded')).toBe('true');
+    const item = within(menu).getByRole('menuitem', { name: /Demo account/ });
+    expect(item.className).toBe('mi on');
+    expect(within(item).getByText('demo')).toBeTruthy();
+    expect(item.textContent).toContain((412).toLocaleString());
+    expect(within(menu).getByRole('menuitem', { name: /All accounts/ }).className).toBe('mi');
     expect(app()?.className).not.toContain('is-empty');
+    // choosing an entry goes there and closes the menu
+    await user.click(within(menu).getByRole('menuitem', { name: /All accounts/ }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/transactions/all');
+    });
+    expect(screen.queryByRole('menu', { name: 'Accounts' })).toBeNull();
+  });
+
+  it('the accounts menu works from the keyboard and leads to importing and a new cash account', async () => {
+    db.accounts = [account({ txCount: 3 })];
+    const user = userEvent.setup();
+    const { router } = renderApp('/');
+    const brand = await screen.findByRole('button', { name: 'Accounts' });
+    brand.focus();
+    await user.keyboard('{Enter}');
+    const menu = await screen.findByRole('menu', { name: 'Accounts' });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: /All accounts/ }));
+    });
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu', { name: 'Accounts' })).toBeNull();
+    expect(document.activeElement).toBe(brand);
+    await user.keyboard('{Enter}');
+    await user.click(
+      within(await screen.findByRole('menu', { name: 'Accounts' })).getByRole('menuitem', { name: 'Import files…' }),
+    );
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/settings/data');
+    });
+    await user.click(screen.getByRole('button', { name: 'Accounts' }));
+    await user.click(
+      within(await screen.findByRole('menu', { name: 'Accounts' })).getByRole('menuitem', { name: 'New cash account' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: /cash account/i });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /cash account/i })).toBeNull();
+    });
   });
 
   it('explains a failed demo load', async () => {
@@ -224,13 +268,14 @@ describe('shell', () => {
   });
 
   it('applies saved preferences before the first render', async () => {
+    // sbOpen is an older document's: the left pane it opened is gone, and it changes nothing
     db.prefs = { version: 4, prefs: { theme: 'light', ui: 1.2, sbOpen: true } };
     db.accounts = [account({ txCount: 3 })];
     renderApp('/');
-    await screen.findByRole('navigation', { name: 'Explorer' });
+    await screen.findByRole('button', { name: 'Accounts' });
     expect(document.documentElement.dataset['theme']).toBe('light');
     expect(document.documentElement.style.getPropertyValue('--ui-scale')).toBe('1.2');
-    expect(app()?.className).not.toContain('no-sb');
+    expect(screen.queryByRole('navigation', { name: 'Explorer' })).toBeNull();
     expect(db.puts).toHaveLength(0);
   });
 
@@ -368,25 +413,6 @@ describe('shell', () => {
     expect(document.activeElement).not.toBe(search);
   });
 
-  it('collapses the sidebar on a narrow window and restores it (legacy)', async () => {
-    db.prefs = { version: 1, prefs: { sbOpen: true } };
-    renderApp('/');
-    await screen.findByRole('navigation', { name: 'Explorer' });
-    expect(app()?.className).not.toContain('no-sb');
-    const resize = (w: number) => {
-      act(() => {
-        window.innerWidth = w;
-        window.dispatchEvent(new Event('resize'));
-      });
-    };
-    const before = window.innerWidth;
-    resize(800);
-    expect(app()?.className).toContain('no-sb');
-    resize(1200);
-    expect(app()?.className).not.toContain('no-sb');
-    resize(before);
-  });
-
   it('sends a signed-out visitor to the sign-in page and back', async () => {
     db.signedIn = false;
     const user = userEvent.setup();
@@ -441,7 +467,7 @@ describe('shell', () => {
   });
 });
 
-describe('sidebar import history', () => {
+describe('import history (Settings → Data since Phase 28)', () => {
   type Summary = import('../api/client').Schemas['ImportSummary'];
   const imp = (over: Partial<Summary>, withAccount = true): Summary => ({
     id: '00000000-0000-4000-8000-0000000000c1',
@@ -456,8 +482,7 @@ describe('sidebar import history', () => {
     ...over,
   });
 
-  it('folds out an account’s imports with counts, labels and a menu', async () => {
-    db.prefs = { version: 1, prefs: { sbOpen: true } };
+  it('lists each account’s imports with counts, labels and a menu', async () => {
     db.accounts = [account({ txCount: 10 })];
     db.imports = [
       imp({ profileLabel: 'b2' }),
@@ -481,14 +506,13 @@ describe('sidebar import history', () => {
       }),
     );
     const user = userEvent.setup();
-    renderApp('/');
-    const nav = await screen.findByRole('navigation', { name: 'Explorer' });
+    renderApp('/settings/data');
+    const nav = (await screen.findByText('Imported files')).closest('.set-card') as HTMLElement;
     // previews without an account are listed on their own
     expect(await within(nav).findByText('Not imported yet')).toBeTruthy();
     expect(within(nav).getByText('draft.csv')).toBeTruthy();
 
-    await user.click(within(nav).getByRole('button', { name: 'Show imports' }));
-    const row = within(nav).getByText('styczen.csv').closest('.fi') as HTMLElement;
+    const row = (await within(nav).findByText('styczen.csv')).closest('.fi') as HTMLElement;
     expect(within(row).getByText('b2').className).toBe('tag src');
     expect(within(row).getByText('+10 · 2 dup')).toBeTruthy();
     expect(within(nav).getByText('luty.csv').closest('.fi')?.className).toContain('err');
@@ -508,9 +532,12 @@ describe('sidebar import history', () => {
 });
 
 describe('import settings', () => {
-  it('turns the fast path off on Settings → General and saves it', async () => {
+  it('turns the fast path off on Settings → Data and saves it; the drop zone is there', async () => {
     const user = userEvent.setup();
-    renderApp('/settings/general');
+    renderApp('/settings/data');
+    expect((await screen.findByRole('button', { name: /Drop CSV files or browse/ })).getAttribute('data-drop')).toBe(
+      'files',
+    );
     const box = await screen.findByRole('checkbox', { name: 'Import known layouts without review' });
     expect((box as HTMLInputElement).checked).toBe(true);
     await user.click(box);

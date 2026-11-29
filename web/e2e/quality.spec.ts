@@ -74,18 +74,14 @@ test('keyboard map: search, open, assistant, shortcuts, Esc', async ({ page }) =
   await expect(keys).toBeHidden();
 });
 
-test('a 720 px window: the sidebar folds away and popovers stay on screen', async ({ page }) => {
+test('a 720 px window: popovers stay on screen', async ({ page }) => {
   await signUp(page);
   await importViaApi(page, 'Demo', 'demo/demo-legacy.csv');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/transactions/all');
   await expect(page.locator('tr[data-i]').first()).toBeVisible();
-  const sidebar = page.getByRole('complementary', { name: 'Accounts' });
-  await page.getByRole('button', { name: 'Toggle sidebar' }).click();
-  await expect(sidebar).toBeVisible();
 
   await page.setViewportSize({ width: 720, height: 800 });
-  await expect(sidebar).toBeHidden();
   const inside = (box: { x: number; y: number; width: number; height: number } | null) => {
     expect(box).not.toBeNull();
     if (!box) return;
@@ -100,9 +96,11 @@ test('a 720 px window: the sidebar folds away and popovers stay on screen', asyn
   inside(await page.locator('.pop').first().boundingBox());
   await page.keyboard.press('Escape');
 
-  // wide again: the sidebar comes back as it was
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(sidebar).toBeVisible();
+  // the accounts menu on the logo (the name is hidden at this width, the logo is the button)
+  await page.getByRole('button', { name: 'Accounts' }).click();
+  await expect(page.getByRole('menu', { name: 'Accounts' })).toBeVisible();
+  inside(await page.locator('.pop').first().boundingBox());
+  await page.keyboard.press('Escape');
 });
 
 test("a form in a dialog keeps away from the dialog's edge", async ({ page }) => {
@@ -110,11 +108,10 @@ test("a form in a dialog keeps away from the dialog's edge", async ({ page }) =>
   await importViaApi(page, 'Demo', 'demo/demo-legacy.csv');
   await page.goto('/transactions/all');
   await expect(page.locator('tr[data-i]').first()).toBeVisible();
-  const sidebar = page.getByRole('complementary', { name: 'Accounts' });
-  if (!(await sidebar.isVisible())) await page.getByRole('button', { name: 'Toggle sidebar' }).click();
 
   // a cash account, then a transaction typed into it
-  await sidebar.getByText('New cash account').click();
+  await page.getByRole('button', { name: 'Accounts' }).click();
+  await page.getByRole('menuitem', { name: 'New cash account' }).click();
   const account = page.getByRole('dialog', { name: 'New cash account' });
   await expect(account).toBeVisible();
   expect(await dialogInset(page)).toBeGreaterThanOrEqual(12);

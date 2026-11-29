@@ -10,7 +10,7 @@ import { fmtInt, fmtMoney, fmtSize, plural } from '../lib/format';
 import { errorMessage } from '../lib/errors';
 import { fmtDay } from '../lib/dates';
 import { parsePrefs } from '../stores/prefs';
-import { NARROW_PX, useUi } from '../stores/uiStore';
+import { useUi } from '../stores/uiStore';
 import { Button } from '../ui/Button';
 import { Checkbox, Select, TextInput, type Option } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
@@ -260,7 +260,7 @@ function Review({
     start.mutate(built, {
       onSuccess: (r) => {
         if (prefs) {
-          useUi.getState().hydrate(parsePrefs(legacyPrefs(opened.prefs)), window.innerWidth < NARROW_PX);
+          useUi.getState().hydrate(parsePrefs(legacyPrefs(opened.prefs)));
         }
         onStarted(r.id);
       },

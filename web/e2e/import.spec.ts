@@ -32,11 +32,12 @@ async function mapColumn(page: Page, column: string, role: string) {
   await page.getByRole('menuitem', { name: new RegExp(`^${escaped}(\\s*auto)?$`) }).click();
 }
 
-/** The sidebar count of an account (opens the sidebar if needed). */
-async function sidebarCount(page: Page, account: string) {
-  const nav = page.getByRole('navigation', { name: 'Explorer' });
-  if (!(await nav.isVisible())) await page.getByRole('button', { name: 'Toggle sidebar' }).click();
-  return nav.getByRole('link', { name: new RegExp(account) }).locator('.fc');
+/** An account's count in the accounts menu on the logo (the menu is opened and closed again). */
+async function expectCount(page: Page, account: string, count: string) {
+  await page.getByRole('button', { name: 'Accounts' }).click();
+  const item = page.getByRole('menu', { name: 'Accounts' }).getByRole('menuitem', { name: new RegExp(account) });
+  await expect(item.locator('.hint')).toHaveText(new RegExp(`(^|\\s)${count}$`));
+  await page.keyboard.press('Escape');
 }
 
 /** Transactions of the user through the API, newest first. */
@@ -71,16 +72,15 @@ test('overlapping files: counts match the oracle, delete, duplicate file', async
     `Imported ${String(newB)} transactions · ${String(ab.dupes)} duplicates skipped from B_mar-may.csv`,
   );
   await expect(win(page)).toBeHidden();
-  await expect(await sidebarCount(page, 'Overlap')).toHaveText(String(ab.rowCount));
+  await expectCount(page, 'Overlap', String(ab.rowCount));
 
   // Delete A: what B also contains stays, so B's rows remain.
-  const nav = page.getByRole('navigation', { name: 'Explorer' });
-  await nav.getByRole('button', { name: 'Show imports' }).click();
-  await nav.getByRole('button', { name: 'Actions for A_jan-mar.csv' }).click();
+  await page.goto('/settings/data');
+  await page.getByRole('button', { name: 'Actions for A_jan-mar.csv' }).click();
   await page.getByRole('menuitem', { name: 'Delete…' }).click();
   await page.getByRole('dialog', { name: 'Delete import' }).getByRole('button', { name: 'Delete import' }).click();
   await expect(page.getByRole('status')).toContainText('Deleted the import of A_jan-mar.csv');
-  await expect(await sidebarCount(page, 'Overlap')).toHaveText(String(newB + ab.dupes));
+  await expectCount(page, 'Overlap', String(newB + ab.dupes));
 
   // The same bytes again: reported with a link, nothing imported.
   await openFiles(page, B);
@@ -162,12 +162,15 @@ test('fast path: a known layout is imported at once and Undo removes it', async 
     .getByRole('button', { name: /^Import \d+ transactions$/ })
     .click();
   await expect(page).toHaveURL(/\/transactions\/[0-9a-f-]{36}$/);
-  const before = await (await sidebarCount(page, 'Fast')).textContent();
+  await page.getByRole('button', { name: 'Accounts' }).click();
+  const hint = page.getByRole('menu', { name: 'Accounts' }).getByRole('menuitem', { name: /Fast/ }).locator('.hint');
+  const before = ((await hint.textContent()) ?? '').trim().split(/\s+/).at(-1);
+  await page.keyboard.press('Escape');
 
   await openFiles(page, B);
   const toast = page.getByRole('status');
   await expect(toast).toContainText('from B_mar-may.csv');
   await toast.getByRole('button', { name: 'Undo' }).click();
   await expect(toast).toContainText('Removed the import of B_mar-may.csv');
-  await expect(await sidebarCount(page, 'Fast')).toHaveText(before ?? '');
+  await expectCount(page, 'Fast', before ?? '');
 });

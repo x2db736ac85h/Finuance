@@ -14,7 +14,7 @@ import { escapeSelection, extendSelection, moveSelection } from '../table/contro
 import { Inspector } from '../table/Inspector';
 import { TableStatus } from '../table/TableStatus';
 import { useMeta, type User } from '../api/hooks/me';
-import { sidebarShown, useUi } from '../stores/uiStore';
+import { useUi } from '../stores/uiStore';
 import { useViews, viewOf } from '../stores/viewStore';
 import { addTarget } from './Views';
 import { TooltipLayer } from '../ui/Tooltip';
@@ -23,12 +23,11 @@ import { CashAccountDialog } from '../cash/CashAccountDialog';
 import { useCashDialogs } from '../cash/store';
 import { TransactionDialog } from '../cash/TransactionDialog';
 import { DropOverlay } from './DropOverlay';
-import { useAppearance, useSidebarAutoCollapse } from './effects';
+import { useAppearance } from './effects';
 import { FILE_ACCEPT, importFiles, openFilePicker, registerPicker } from './files';
 import { useGlobalKeys } from './keys';
 import { KeyboardShortcuts } from './KeyboardShortcuts';
 import { loadOverview } from '../overview/Overview';
-import { Sidebar } from './Sidebar';
 import { StatusBar } from './StatusBar';
 import { TitleBar } from './TitleBar';
 import { inSharedPath, isViewPath, modeOf, sharedPath, txPath, viewIdOf, viewPath } from '../lib/paths';
@@ -40,11 +39,9 @@ const ChatPanel = lazy(async () => ({ default: (await import('../assistant/ChatP
 
 export function AppShell({ user }: { user: User }) {
   useAppearance();
-  useSidebarAutoCollapse();
   const navigate = useNavigate();
   const location = useLocation();
   const viewId = viewIdOf(location.pathname);
-  const sbShown = useUi(sidebarShown);
   // table or overview comes from the address alone, so the shell and the page change together (U2)
   const mode = modeOf(location.pathname);
   const vizOpen = useUi((s) => s.vizOpen);
@@ -165,7 +162,8 @@ export function AppShell({ user }: { user: User }) {
 
   const cls = [
     'app',
-    !sbShown && 'no-sb',
+    // the left pane is gone since Phase 28; the styles' two-column layout is the one without it
+    'no-sb',
     !vizOpen && 'no-viz',
     mode === 'ov' && !inSettings && !inShared && 'mode-ov',
     inShared && 'mode-sh',
@@ -187,6 +185,8 @@ export function AppShell({ user }: { user: User }) {
       )}
       <TitleBar
         user={user}
+        accounts={list}
+        total={total}
         viewId={viewId}
         hasData={hasData}
         searchRef={searchRef}
@@ -197,7 +197,6 @@ export function AppShell({ user }: { user: User }) {
         onToggleShared={toggleShared}
       />
       <div className="main">
-        <Sidebar accounts={list} total={total} email={user.email} />
         <section className="content">
           <Outlet context={{ hasData, user } satisfies ShellContext} />
         </section>

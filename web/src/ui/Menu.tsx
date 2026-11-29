@@ -1,7 +1,7 @@
 // A popover menu of `.mi` items, operable with the keyboard: ↑/↓/Home/End move between items,
 // Enter or Space activates, Esc closes (Popover).
 
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 
 import { Icon } from './Icon';
 import type { IconName } from './icons';
@@ -15,6 +15,9 @@ type MenuProps = {
   width?: number;
   /** Shown above the items (a `.pop-h`). */
   header?: ReactNode;
+  className?: string;
+  onPointerEnter?: (e: PointerEvent<HTMLDivElement>) => void;
+  onPointerLeave?: (e: PointerEvent<HTMLDivElement>) => void;
   children: ReactNode;
 };
 

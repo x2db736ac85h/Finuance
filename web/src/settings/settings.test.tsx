@@ -215,12 +215,13 @@ describe('settings', () => {
     expect(password).toBe('my password 123');
   });
 
-  it('sends unknown sections to General, where the import setting lives', async () => {
+  it('sends unknown sections to General; the import setting lives in Data since Phase 28', async () => {
     const { router } = renderApp('/settings/nope');
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/settings/general');
     });
-    expect(await screen.findByRole('checkbox', { name: 'Import known layouts without review' })).toBeTruthy();
+    expect(await screen.findByText('Appearance')).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Import known layouts without review' })).toBeNull();
   });
 });
 
@@ -462,6 +463,5 @@ describe('browserName', () => {
     }
     renderApp('/settings/general');
     expect(await screen.findByText('Appearance')).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: 'Import known layouts without review' })).toBeTruthy();
   });
 });

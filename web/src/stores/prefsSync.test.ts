@@ -121,15 +121,15 @@ describe('PrefsSync', () => {
     startSync(srv.put, { version: 1, prefs: { theme: 'dark', ui: 'auto' } });
     // another browser saves a new size meanwhile
     srv.state.version = 2;
-    srv.state.prefs = { theme: 'dark', ui: 1.3, sbOpen: true };
+    srv.state.prefs = { theme: 'dark', ui: 1.3, navFolded: true };
     useUi.getState().setTheme('light');
     await vi.advanceTimersByTimeAsync(500);
     expect(srv.calls.map((c) => c.version)).toEqual([1, 2]);
     expect(srv.state.version).toBe(3);
-    expect(srv.state.prefs).toMatchObject({ theme: 'light', ui: 1.3, sbOpen: true });
+    expect(srv.state.prefs).toMatchObject({ theme: 'light', ui: 1.3, navFolded: true });
     // the stores show the merged document
     expect(useUi.getState().uiScalePref).toBe(1.3);
-    expect(useUi.getState().sidebarOpen).toBe(true);
+    expect(useUi.getState().navFolded).toBe(true);
     expect(useUi.getState().themePref).toBe('light');
     // and nothing else is pending
     await vi.advanceTimersByTimeAsync(2000);

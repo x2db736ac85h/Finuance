@@ -21,7 +21,8 @@ export const fixture = (rel: string) => `../testdata/fixtures/${rel}`;
 
 /** Opens files the way ⌘O and Browse do (the app's hidden file input). */
 export async function openFiles(page: Page, ...rel: string[]): Promise<void> {
-  await page.locator('input[type=file]').setInputFiles(rel.map(fixture));
+  // the statements' input, not the backup's on Settings → Data
+  await page.locator('input[type=file][accept*=".csv"]').setInputFiles(rel.map(fixture));
 }
 
 export const API_HEADERS = { 'X-Finuance-Client': 'web' };

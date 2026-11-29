@@ -1,5 +1,5 @@
 // UI state (PLAN §7.4): app-wide toggles and settings, ported from the legacy S.* globals.
-// Everything here except sidebarAutoCollapsed and the transient dialogs is persisted (see
+// Everything here except the transient dialogs is persisted (see
 // collectUi); hydrate applies a parsed preferences document.
 
 import { create } from 'zustand';
@@ -20,9 +20,6 @@ import {
   type PrefsDoc,
 } from './prefs';
 
-/** Below this window width the sidebar collapses by itself (legacy). */
-export const NARROW_PX = 900;
-
 export type UiState = {
   themePref: ThemePref;
   /** Colour theme id ('' = the instance's default). */
@@ -32,10 +29,6 @@ export type UiState = {
   uiScalePref: UiScalePref;
   /** The size slider's step around the auto size (used while uiScalePref is auto). */
   uiStep: SizeStep;
-  /** The user's choice (persisted as sbOpen). Hidden by default (v7). */
-  sidebarOpen: boolean;
-  /** Hidden because the window is narrow; restored when it widens again. Not persisted. */
-  sidebarAutoCollapsed: boolean;
   /** Settings and Administration: the section list as icons only, by the person's choice (Phase 28). */
   navFolded: boolean;
   vizOpen: boolean;
@@ -59,10 +52,6 @@ export type UiState = {
   setUiScale: (s: UiScalePref) => void;
   /** The size slider: auto, moved by a step (replaces a fixed size from older documents). */
   setUiStep: (step: SizeStep) => void;
-  /** The title-bar toggle: shows or hides the sidebar and forgets any auto-collapse. */
-  toggleSidebar: () => void;
-  /** Called when the window crosses NARROW_PX (legacy resize handler). */
-  setNarrow: (narrow: boolean) => void;
   toggleNavFolded: () => void;
   toggleViz: () => void;
   showViz: () => void;
@@ -79,7 +68,7 @@ export type UiState = {
   setCardOrder: (order: string[]) => void;
   setCatMode: (m: CatMode) => void;
   setCfg: (change: Partial<ChartCfg>) => void;
-  hydrate: (p: ParsedPrefs, narrow: boolean) => void;
+  hydrate: (p: ParsedPrefs) => void;
 };
 
 export const uiDefaults = {
@@ -88,8 +77,6 @@ export const uiDefaults = {
   myThemes: [],
   uiScalePref: 'auto',
   uiStep: 0,
-  sidebarOpen: false,
-  sidebarAutoCollapsed: false,
   navFolded: false,
   vizOpen: true,
   paneHeight: '',
@@ -127,19 +114,6 @@ export const useUi = create<UiState>()((set, get) => ({
   },
   setUiStep: (uiStep) => {
     set({ uiScalePref: 'auto', uiStep });
-  },
-  toggleSidebar: () => {
-    set((s) => {
-      const shown = s.sidebarOpen && !s.sidebarAutoCollapsed;
-      return { sidebarOpen: !shown, sidebarAutoCollapsed: false };
-    });
-  },
-  setNarrow: (narrow) => {
-    set((s) => {
-      if (narrow && s.sidebarOpen && !s.sidebarAutoCollapsed) return { sidebarAutoCollapsed: true };
-      if (!narrow && s.sidebarAutoCollapsed) return { sidebarAutoCollapsed: false };
-      return {};
-    });
   },
   toggleNavFolded: () => {
     set((s) => ({ navFolded: !s.navFolded }));
@@ -181,16 +155,13 @@ export const useUi = create<UiState>()((set, get) => ({
   setCfg: (change) => {
     set((s) => ({ cfg: { ...s.cfg, ...change } }));
   },
-  hydrate: (p, narrow) => {
+  hydrate: (p) => {
     set((s) => ({
       themePref: p.theme ?? s.themePref,
       themeId: p.themeId ?? s.themeId,
       myThemes: p.myThemes ?? s.myThemes,
       uiScalePref: p.ui ?? s.uiScalePref,
       uiStep: p.uiStep ?? s.uiStep,
-      sidebarOpen: p.sbOpen ?? s.sidebarOpen,
-      // legacy applyPrefs: a saved open sidebar on a narrow window starts auto-collapsed
-      sidebarAutoCollapsed: (p.sbOpen ?? s.sidebarOpen) && narrow,
       navFolded: p.navFolded ?? s.navFolded,
       vizOpen: p.noViz === undefined ? s.vizOpen : !p.noViz,
       paneHeight: p.vizH ?? s.paneHeight,
@@ -219,13 +190,9 @@ export function collectUi(s: UiState): Omit<PrefsDoc, 'v' | 'views'> {
     cardOrder: s.cardOrder,
     catMode: s.catMode,
     cfg: s.cfg,
-    sbOpen: s.sidebarOpen,
     ...(s.navFolded ? { navFolded: true } : {}),
     ai: s.ai,
     importFastPath: s.importFastPath,
     ruleHints: s.ruleHints,
   };
 }
-
-/** Whether the sidebar is on screen. */
-export const sidebarShown = (s: UiState) => s.sidebarOpen && !s.sidebarAutoCollapsed;

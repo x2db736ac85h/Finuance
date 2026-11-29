@@ -449,7 +449,7 @@ describe('the Shared tab', () => {
     // the page holds both since Phase 26 (U8): with friends still on it stays, for them
     db.features = { ...db.features, sharedGroups: false, friends: false };
     renderApp('/transactions/all');
-    await screen.findByRole('button', { name: 'Toggle sidebar' });
+    await screen.findByRole('button', { name: 'Accounts' });
     expect(screen.queryByRole('button', { name: /^Shared/ })).toBeNull();
   });
 });
