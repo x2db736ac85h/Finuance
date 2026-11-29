@@ -119,10 +119,14 @@ if [ -x tools/check-sealed.sh ]; then
   tools/check-sealed.sh || die "the sealed-secret check failed on the exported tree"
 fi
 if command -v gitleaks >/dev/null 2>&1; then
+  # the rules are in .github/ since Phase 28, where gitleaks doesn't look by itself; a tree
+  # without the file (this script's own tests) is scanned with the default rules
+  cfg=()
+  [ ! -f .github/gitleaks.toml ] || cfg=(--config .github/gitleaks.toml)
   if [ "$history" = 1 ]; then
-    gitleaks git --config .github/gitleaks.toml --no-banner --redact . || die "gitleaks found something in the history"
+    gitleaks git "${cfg[@]}" --no-banner --redact . || die "gitleaks found something in the history"
   else
-    gitleaks dir --no-banner --redact . || die "gitleaks found something in the exported tree"
+    gitleaks dir "${cfg[@]}" --no-banner --redact . || die "gitleaks found something in the exported tree"
   fi
 else
   echo "publish-public: gitleaks is not installed; its scan was skipped" >&2
