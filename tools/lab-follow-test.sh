@@ -46,6 +46,11 @@ g pull -q --ff-only >/dev/null 2>&1
 grep -q "the lab runs $(git rev-parse --short HEAD)" .git/lab-follow.log || fail "the log doesn't name the commit"
 [ "$(stat -c %a .git/lab-follow.log)" = 600 ] || fail "the log is readable by others"
 
+# ... but what the rebuild writes keeps the usual file mode: a web server in the image has to read it
+commit_upstream mode
+(umask 022 && LAB_FOLLOW_BUILD="echo page > $tmp/page.html" g pull -q --ff-only >/dev/null 2>&1)
+[ "$(stat -c %a "$tmp/page.html" 2>/dev/null)" = 644 ] || fail "the rebuild's files are mode $(stat -c %a "$tmp/page.html" 2>/dev/null), not 644"
+
 # a pull that brings nothing runs no hook
 g pull -q --ff-only >/dev/null 2>&1
 [ "$(count)" = 1 ] || fail "a pull without news rebuilt"

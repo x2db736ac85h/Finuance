@@ -71,7 +71,10 @@ hook)
   fi
   sha="$(git rev-parse --short HEAD)"
   run() {
-    umask 077
+    # only the log is private. The rebuild keeps the caller's file mode: with a private one the web
+    # files are built unreadable for the web server in the image, and every page answers 403
+    # (which is what the first version of this hook did to the lab)
+    (umask 077 && : >>"$log" && chmod 600 "$log")
     exec 9>"$lock"
     if ! flock -n 9; then
       say "a rebuild is running already; this pull is in the next one"
