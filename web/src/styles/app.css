@@ -2735,7 +2735,7 @@ body.has-qbar .toast {
 }
 .inv-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
   gap: 0.625rem;
 }
 .inv-grid.sm {
@@ -2854,6 +2854,9 @@ body.has-qbar .toast {
 }
 .chat {
   width: 25rem;
+  /* never more than half the room (Phase 28): a width saved in a larger window, or dragged before
+     the limit existed, is held here too. Maximise (.chat-max) and the narrow overlay are apart. */
+  max-width: max(50%, 18.75rem);
   flex: none;
   border-left: 1px solid var(--border);
   background: var(--bg-2);
@@ -2999,15 +3002,16 @@ body.has-qbar .toast {
   font-size: 0.6875rem;
   color: var(--text-2);
 }
+/* the mode: a chip no higher than the line's own text (Phase 28, second batch) */
 .chat-mode-b {
-  padding: 0 0.3125rem;
+  padding: 0 0.25rem;
   border: 1px solid var(--border);
   border-radius: 0.25rem;
   background: none;
   color: var(--text);
   font: inherit;
+  line-height: 1.25;
   font-weight: 600;
-  letter-spacing: 0.02em;
   cursor: pointer;
 }
 .chat-mode-b.auto {
@@ -3408,6 +3412,7 @@ body.has-qbar .toast {
   position: absolute;
   inset: 0;
   width: auto !important;
+  max-width: none;
   z-index: 30;
   border-left: 0;
   box-shadow: none;
@@ -3664,7 +3669,7 @@ body.has-qbar .toast {
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
   gap: 0.5rem;
 }
 .prompt-gallery li button {

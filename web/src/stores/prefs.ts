@@ -83,6 +83,8 @@ export type PrefsDoc = {
   catMode: CatMode;
   cfg: ChartCfg;
   sbOpen: boolean;
+  /** The section list of Settings and Administration shows icons only (Phase 28). */
+  navFolded?: boolean;
   ai: AiPrefs;
   importFastPath: boolean;
   /** Rule suggestions the user dismissed or turned into a rule (`categoryId:payeeGroup`, PLAN 15.10). */
@@ -224,6 +226,7 @@ export function parsePrefs(raw: unknown): ParsedPrefs {
   if (oneOf(raw['catMode'], ['donut', 'bars'] as const)) out.catMode = raw['catMode'];
   if (raw['cfg'] !== undefined) out.cfg = parseCfg(raw['cfg']);
   if (typeof raw['sbOpen'] === 'boolean') out.sbOpen = raw['sbOpen'];
+  if (typeof raw['navFolded'] === 'boolean') out.navFolded = raw['navFolded'];
   if (raw['ai'] !== undefined) out.ai = parseAi(raw['ai']);
   if (typeof raw['importFastPath'] === 'boolean') out.importFastPath = raw['importFastPath'];
   if (isStrings(raw['ruleHints'])) out.ruleHints = raw['ruleHints'].slice(-MAX_RULE_HINTS);

@@ -12,6 +12,25 @@ import { Popover, usePopover } from './Popover';
 import { Toaster } from './Toast';
 import { toast, useToasts } from './toastStore';
 
+describe('Button', () => {
+  it('wraps a label of words so that it can shorten, and leaves other content alone (Phase 28)', () => {
+    render(
+      <>
+        <Button>Create account</Button>
+        <Button>Undo all ({3})</Button>
+        <Button>
+          <b>Bold</b>
+        </Button>
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Create account' }).querySelector('.btn-t')?.textContent).toBe(
+      'Create account',
+    );
+    expect(screen.getByRole('button', { name: 'Undo all (3)' }).querySelector('.btn-t')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Bold' }).querySelector('.btn-t')).toBeNull();
+  });
+});
+
 function PopoverDemo() {
   const p = usePopover();
   return (

@@ -252,7 +252,7 @@ span.avatar.face {
    when the window is narrow, the button then starts its own line at the left */
 .set-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr));
   align-items: end;
   gap: 0.5rem 0.625rem;
 }
@@ -385,16 +385,6 @@ span.avatar.face {
   margin: 0;
   color: var(--text-2);
 }
-@media (max-width: 40rem) {
-  .settings {
-    flex-direction: column;
-  }
-  .set-nav {
-    width: auto;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
-}
 
 /* dev-only /__ui gallery */
 .gallery {
@@ -424,7 +414,7 @@ span.avatar.face {
 }
 .gal-icons {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(7rem, 100%), 1fr));
   gap: 0.5rem;
   font-size: 0.6875rem;
   color: var(--text-2);
@@ -482,7 +472,7 @@ span.avatar.face {
 }
 .map-ed {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
   gap: 0.375rem 1rem;
   padding: 0.25rem 0 0.25rem;
 }
@@ -1140,7 +1130,7 @@ textarea.inp.ins-note {
 /* Colour theme picker (Settings → Appearance, Phase 19): one card per theme with both variants. */
 .theme-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(7.5rem, 100%), 1fr));
   gap: 0.5rem;
   margin-top: 0.375rem;
 }
@@ -1390,7 +1380,7 @@ textarea.inp.ins-note {
 /* Adding a connection: the provider cards, and the fields a provider already knows (Phase 26, U12) */
 .prov-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
   gap: 0.5rem;
 }
 .prov-card {
@@ -1769,7 +1759,7 @@ textarea.inp.ins-note {
 }
 .recovery-codes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr));
   gap: 0.375rem 0.75rem;
   margin: 0.5rem 0;
   padding: 0;
@@ -1791,7 +1781,7 @@ textarea.inp.ins-note {
 }
 .adm-limits {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
   gap: 0.5rem 0.75rem;
 }
 .adm-cards {
@@ -1810,7 +1800,7 @@ textarea.inp.ins-note {
 }
 .adm-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
   gap: 0.5rem;
 }
 .adm-tile {
@@ -1906,7 +1896,7 @@ button.adm-tile.on {
 }
 .adm-editor {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
   gap: 1rem;
 }
 .adm-variant {
@@ -2066,7 +2056,7 @@ button.adm-tile.on {
 }
 .sh-friends-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
   gap: 1rem;
   align-items: stretch;
 }
@@ -2687,4 +2677,148 @@ textarea.inp.memory-text {
   resize: vertical;
   font: inherit;
   font-size: 0.8125rem;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Phase 28 (28.18, 28.21): a control never leaves its card. Labels shorten, rows wrap, and the
+   page reacts to the room it really has (the assistant beside it takes room the window still has),
+   so these are container rules, not window rules. e2e/fit.spec.ts keeps them.
+   --------------------------------------------------------------------------------------------- */
+.settings {
+  position: relative;
+}
+.set-nav .sec-h {
+  justify-content: space-between;
+}
+.set-nav .mi {
+  text-decoration: none;
+}
+.set-nav .nav-l {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the list as icons: by the person's choice, or because the page is narrow */
+.set-nav.icons {
+  width: 2.75rem;
+  padding-inline: 0.375rem;
+}
+.set-nav.icons .nav-t,
+.set-nav.icons .nav-l {
+  display: none;
+}
+.set-nav.icons .sec-h,
+.set-nav.icons .mi {
+  justify-content: center;
+  padding: 0;
+}
+/* opened over a narrow page until a section is chosen; the page keeps the icons' room */
+.set-nav.over {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 12;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.set-nav.over + .set-body {
+  margin-left: 2.75rem;
+}
+.set-body {
+  container-type: inline-size;
+}
+/* nothing in a card is wider than the card */
+.set-card,
+.set-card > *,
+.set-head > *,
+.set-row > *,
+.set-actions > *,
+.set-fields > *,
+.adm-form > *,
+.set-list li > * {
+  min-width: 0;
+}
+/* a long word (an address, an id) breaks only when it has to; it never sets a column's width */
+.set-card {
+  overflow-wrap: break-word;
+}
+.adm-chart figcaption {
+  flex-wrap: wrap;
+}
+.adm-chart figcaption > * {
+  white-space: nowrap;
+}
+/* a code sample in a hint breaks like the words around it when the card is narrow */
+.set-card .hint code {
+  white-space: normal;
+}
+.btn {
+  min-width: 0;
+  max-width: 100%;
+}
+/* a button's words give way with "…" before the button leaves its place */
+.btn-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.btn > .ico {
+  flex: none;
+}
+.sel,
+.inp {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+/* a select keeps room for a few letters and its arrow */
+.sel {
+  min-width: min(4.5rem, 100%);
+}
+/* rows of words and buttons: the buttons go under the words before the words are crushed */
+.set-actions,
+.set-row,
+.set-list li {
+  flex-wrap: wrap;
+}
+.set-li-main {
+  flex-basis: 9rem;
+}
+.set-row .inp {
+  flex-basis: 7rem;
+}
+/* every auto-fit and auto-fill grid of the app has min(N, 100%) as its column's floor, so one
+   column is never wider than its box */
+.pic-row,
+.pager,
+.set-card .st-line {
+  flex-wrap: wrap;
+}
+.set-card .st-line {
+  row-gap: 0.25rem;
+}
+/* a choice of a few words (System, Dark, Light): its parts shorten before it leaves the card */
+.set-card .seg {
+  max-width: 100%;
+}
+.set-card .seg button {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pager {
+  row-gap: 0.25rem;
+}
+@container (max-width: 30rem) {
+  .set-card {
+    padding-inline: 0.625rem;
+  }
+  /* account activity: a kind's name over its bar of days */
+  .ab-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ab-row.ab-ends > span:first-child {
+    display: none;
+  }
 }

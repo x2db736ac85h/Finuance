@@ -57,6 +57,13 @@ const SUGGEST = [
 ];
 
 const MIN_W = 300;
+/** The widest the panel is dragged to: half the room beside it (Phase 28; it was 85 %). Maximise is apart. */
+export const MAX_SHARE = 0.5;
+
+/** The panel's width while dragging: never under its minimum, never over half the main area. */
+export function panelWidth(wanted: number, main: number, scale: number): number {
+  return Math.round(Math.max(MIN_W * scale, Math.min(main * MAX_SHARE, wanted)));
+}
 /** Photos per question (the API's limit). */
 const MAX_PHOTOS = 3;
 
@@ -343,8 +350,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
     handle.classList.add('on');
     const move = (ev: globalThis.PointerEvent) => {
       const main = panel.parentElement?.clientWidth ?? window.innerWidth;
-      const w = Math.max(MIN_W * uiScale(), Math.min(main * 0.85, startW + startX - ev.clientX));
-      panel.style.width = `${String(Math.round(w))}px`;
+      panel.style.width = `${String(panelWidth(startW + startX - ev.clientX, main, uiScale()))}px`;
     };
     const up = () => {
       handle.classList.remove('on');
@@ -596,11 +602,14 @@ export function ChatPanel({ viewId }: { viewId: string }) {
               setAi({ thinking });
             }}
           />
-          <IconButton icon={busy ? 'stop' : 'send'} title={busy ? 'Stop' : 'Send (Enter)'} type="submit" />
+          <IconButton
+            icon={busy ? 'stop' : 'send'}
+            title={busy ? 'Stop' : 'Send (Enter; Shift+Enter for a new line)'}
+            type="submit"
+          />
         </div>
         {/* the mode changes are applied in, where it is always in view (Phase 28) */}
         <div className="chat-mode">
-          You are in{' '}
           <button
             type="button"
             className={applyMode.mode === 'auto' ? 'chat-mode-b auto' : 'chat-mode-b'}
@@ -608,17 +617,16 @@ export function ChatPanel({ viewId }: { viewId: string }) {
             title={
               applyMode.locked
                 ? 'The administrator set the mode for everyone'
-                : `Switch to ${applyMode.mode === 'auto' ? 'MANUAL' : 'AUTO'} (Alt+A)`
+                : applyMode.mode === 'auto'
+                  ? 'The assistant applies its changes itself, and you can undo them. Switch to manual (Alt+A)'
+                  : 'Each change waits for your Apply. Switch to auto (Alt+A)'
             }
             onClick={applyMode.toggle}
           >
-            {applyMode.mode === 'auto' ? 'AUTO' : 'MANUAL'}
+            {applyMode.mode}
           </button>{' '}
-          mode now:{' '}
-          {applyMode.mode === 'auto'
-            ? 'the assistant applies its changes itself, and you can undo them.'
-            : 'each change waits for your Apply.'}
-          {applyMode.locked ? ' Set by the administrator.' : ''}
+          {applyMode.mode === 'auto' ? 'applies changes itself' : 'each change waits for Apply'}
+          {applyMode.locked ? ' · set by the administrator' : ''}
         </div>
         <div className="chat-hint">
           {editing !== null && (
@@ -637,7 +645,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
               ·{' '}
             </span>
           )}
-          {`${ai.scope === 'view' ? 'Current view' : 'All data'} · ${plural(rows, 'row')} · Enter to send, Shift+Enter for a new line`}
+          {`${ai.scope === 'view' ? 'Current view' : 'All data'} · ${plural(rows, 'row')}`}
           {chatId && settings.data?.retentionDays != null
             ? ` · kept ${plural(settings.data.retentionDays, 'day')}`
             : ''}

@@ -2,12 +2,12 @@
 // only. It shows accounts and counts, never anyone's financial data. A lazy chunk: most users never
 // load it.
 
-import { Navigate, NavLink, useOutletContext, useParams } from 'react-router';
+import { Navigate, useOutletContext, useParams } from 'react-router';
 
 import { useDeveloperInfo } from '../api/hooks/admin';
 import type { ShellContext } from '../shell/AppShell';
-import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
+import { SectionNav } from '../ui/SectionNav';
 import { AssistantAdmin } from './Assistant';
 import { DeveloperAdmin } from './Developer';
 import { InstanceSettings } from './Instance';
@@ -41,19 +41,13 @@ export function AdminPage() {
   const Body = current.Body;
   return (
     <div className="settings">
-      <nav className="set-nav" aria-label="Administration">
-        <div className="sec-h">Administration</div>
-        {sections.map((s) => (
-          <NavLink key={s.id} to={`/admin/${s.id}`} className={({ isActive }) => (isActive ? 'mi on' : 'mi')}>
-            <Icon name={s.icon} />
-            {s.label}
-          </NavLink>
-        ))}
-        <NavLink to="/settings/general" className="mi">
-          <Icon name="cog" />
-          Settings
-        </NavLink>
-      </nav>
+      <SectionNav
+        label="Administration"
+        items={[
+          ...sections.map((s) => ({ to: `/admin/${s.id}`, icon: s.icon, label: s.label })),
+          { to: '/settings/general', icon: 'cog', label: 'Settings' },
+        ]}
+      />
       <div className="set-body">
         <h1>{current.label}</h1>
         <Body />

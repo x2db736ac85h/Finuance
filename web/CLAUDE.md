@@ -5,6 +5,9 @@
 - CSS sizes in rem (hairlines and SVG text in px). Charts draw in logical units via `<Svg w h>`.
 - Server data via TanStack Query hooks in `src/api/hooks`; UI state in Zustand stores. No fetch calls in components.
 - No `any`. No `dangerouslySetInnerHTML`. Format money/dates only via `src/lib/format.ts` and `src/lib/dates.ts`.
+- **A control never leaves its card** (Phase 28): labels shorten with "…" (`Button` wraps a text label for that), rows wrap,
+  an auto grid's column floor is `min(N, 100%)`, and a rule that depends on room is a container query or measures the
+  page's own area, never the window (the assistant beside a page takes room the window still has). `e2e/fit.ts` checks it.
 - Sentence-case copy; actions keep the same verb through the flow; errors explain how to fix.
 
 ## Recipes

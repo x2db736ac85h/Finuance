@@ -1,10 +1,10 @@
 // /settings/:section (PLAN §7.3, task 8.9): a section list on the left, the section on the right.
 
-import { Navigate, NavLink, useOutletContext, useParams } from 'react-router';
+import { Navigate, useOutletContext, useParams } from 'react-router';
 
 import { useScrollToHash } from '../lib/useScrollToHash';
 import type { ShellContext } from '../shell/AppShell';
-import { Icon } from '../ui/Icon';
+import { SectionNav } from '../ui/SectionNav';
 import { RulesSettings } from '../rules/RulesSettings';
 import { ActivitySettings } from './Activity';
 import { CategoriesSettings } from './Categories';
@@ -58,22 +58,14 @@ export function SettingsPage() {
   const Body = BODY[current.id];
   return (
     <div className="settings">
-      <nav className="set-nav" aria-label="Settings">
-        <div className="sec-h">Settings</div>
-        {sections.map((s) => (
-          <NavLink key={s.id} to={`/settings/${s.id}`} className={({ isActive }) => (isActive ? 'mi on' : 'mi')}>
-            <Icon name={s.icon} />
-            {s.label}
-          </NavLink>
-        ))}
-        {/* Administrators also reach the panel from here, not only from the account menu */}
-        {user.isAdmin && (
-          <NavLink to="/admin/users" className="mi">
-            <Icon name="cog" />
-            Administration
-          </NavLink>
-        )}
-      </nav>
+      <SectionNav
+        label="Settings"
+        items={[
+          ...sections.map((s) => ({ to: `/settings/${s.id}`, icon: s.icon, label: s.label })),
+          // Administrators also reach the panel from here, not only from the account menu
+          ...(user.isAdmin ? [{ to: '/admin/users', icon: 'cog' as const, label: 'Administration' }] : []),
+        ]}
+      />
       <div className="set-body">
         <h1>{current.label}</h1>
         <Body />

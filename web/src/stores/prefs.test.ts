@@ -4,6 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { cardOrder, parsePrefs } from './prefs';
 
 describe('parsePrefs', () => {
+  it('reads the folded section list only as a yes or no (Phase 28)', () => {
+    expect(parsePrefs({ navFolded: true }).navFolded).toBe(true);
+    expect(parsePrefs({ navFolded: 'yes' })).not.toHaveProperty('navFolded');
+  });
+
   it('keeps valid values', () => {
     const p = parsePrefs({
       v: 1,

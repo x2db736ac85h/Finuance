@@ -36,6 +36,8 @@ export type UiState = {
   sidebarOpen: boolean;
   /** Hidden because the window is narrow; restored when it widens again. Not persisted. */
   sidebarAutoCollapsed: boolean;
+  /** Settings and Administration: the section list as icons only, by the person's choice (Phase 28). */
+  navFolded: boolean;
   vizOpen: boolean;
   paneHeight: string;
   cards: string[];
@@ -61,6 +63,7 @@ export type UiState = {
   toggleSidebar: () => void;
   /** Called when the window crosses NARROW_PX (legacy resize handler). */
   setNarrow: (narrow: boolean) => void;
+  toggleNavFolded: () => void;
   toggleViz: () => void;
   showViz: () => void;
   setAiOpen: (open: boolean) => void;
@@ -87,6 +90,7 @@ export const uiDefaults = {
   uiStep: 0,
   sidebarOpen: false,
   sidebarAutoCollapsed: false,
+  navFolded: false,
   vizOpen: true,
   paneHeight: '',
   cards: [...CARD_KEYS],
@@ -137,6 +141,9 @@ export const useUi = create<UiState>()((set, get) => ({
       return {};
     });
   },
+  toggleNavFolded: () => {
+    set((s) => ({ navFolded: !s.navFolded }));
+  },
   toggleViz: () => {
     set((s) => ({ vizOpen: !s.vizOpen }));
   },
@@ -184,6 +191,7 @@ export const useUi = create<UiState>()((set, get) => ({
       sidebarOpen: p.sbOpen ?? s.sidebarOpen,
       // legacy applyPrefs: a saved open sidebar on a narrow window starts auto-collapsed
       sidebarAutoCollapsed: (p.sbOpen ?? s.sidebarOpen) && narrow,
+      navFolded: p.navFolded ?? s.navFolded,
       vizOpen: p.noViz === undefined ? s.vizOpen : !p.noViz,
       paneHeight: p.vizH ?? s.paneHeight,
       cards: p.cards ?? s.cards,
@@ -212,6 +220,7 @@ export function collectUi(s: UiState): Omit<PrefsDoc, 'v' | 'views'> {
     catMode: s.catMode,
     cfg: s.cfg,
     sbOpen: s.sidebarOpen,
+    ...(s.navFolded ? { navFolded: true } : {}),
     ai: s.ai,
     importFastPath: s.importFastPath,
     ruleHints: s.ruleHints,

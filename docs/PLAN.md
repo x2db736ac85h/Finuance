@@ -4,6 +4,8 @@
 > **Purpose:** rebuild the single-file `finuance.html` MVP (formerly CSV Inspector) as a separated frontend/backend, multi-user, self-hostable personal-finance application that is production-grade and portfolio-worthy.
 > **Scope:** web app only. **No desktop app** in this plan (see §1.4).
 > **Name:** **Finuance** (formerly CSV Inspector; purple book-with-$ logo). Code identifiers, env vars and DB roles use `finuance` / `FINUANCE_`.
+> **Phase 28's second batch (2026-11-29)** is at the end of Phase 28 in §9.
+>
 > **Revision 6 (2026-11-28):** a new Phase 28 (corrections and control) before the new interface, which becomes Phase 29; Release 1.0 becomes Phase 30. Revision 5 (2026-11-16) is the plan after the repository became public: Phases 22–30, security first. §1–§8 describe Phases 0–18 as specified; what was built later is in the ADRs and in `docs/COMPONENTS.md`. See [Revision history](#revision-history).
 
 ---
@@ -5111,6 +5113,45 @@ waits). A card finds its change by its chat, not in the list's first page.
   themes.
 
 **Gate (the maintainer):** an evening with `v0.9.0-rc.1` on the homelab; then the second batch.
+
+#### The second batch (the maintainer's list of 2026-11-29)
+
+Found with `v0.9.0-rc.1` in use: controls run out of their cards when a page is squeezed (most of
+all with the assistant open beside it), the left pane takes room for what a menu can do, and
+several texts are too long. Decisions: accounts are chosen from a drop-down on the logo and name
+(simple for now: it opens on hover, a click or Enter); the assistant's Maximise stays full screen
+and only dragging stops at half the window; the list of imported files moves to Settings → Data
+with the drop zone. No new dependency, no API or schema change. Ships as `v0.9.0-rc.2`.
+
+Pull request 7 (`phase/28-fit`):
+
+28.18 **A control never leaves its card.** Labels shorten with "…", rows wrap, grids never have a
+column wider than their box, and the page reacts to the room it really has, not the window's.
+The rule is in `web/CLAUDE.md` and `docs/a11y.md`; `web/e2e/fit.spec.ts` and
+`web/e2e/admin/fit.spec.ts` keep it on every Settings and Administration page at three widths,
+alone and with the assistant at its widest.
+
+28.19 **Shorter words**: the assistant's mode line (a lowercase chip and four words), the hint
+under it, Profile's hints, "Nothing yet" in notifications.
+
+28.20 **The assistant stops at half the window** when dragged; Maximise is unchanged.
+
+28.21 **Section lists fold to icons** in Settings and Administration: a button beside the
+heading, the choice kept; by itself where the page is narrow, then opening over the page.
+
+Pull request 8 (`phase/28-shell`):
+
+28.22 **Accounts on the logo; the left pane goes.** The logo and name open a menu with every
+account, *New cash account* and *Import files…*. The title bar's sidebar button goes.
+
+28.23 **Import lives in Settings → Data**: the drop zone with Browse, *Import known layouts
+without review*, and the imported files by account with review and delete. A new account still
+opens on the big drop zone, and files dropped on the transactions list are imported.
+
+28.24 **Documents**: features, accessibility, PARITY (the legacy pane is a deliberate
+difference), the README's pictures.
+
+**Release:** `v0.9.0-rc.2` after pull request 8, on the homelab by digest.
 
 ---
 

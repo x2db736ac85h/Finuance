@@ -398,12 +398,12 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
                 applyMode.set(m);
               }}
             >
-              {m === 'auto' ? 'AUTO' : 'MANUAL'}
+              {m}
             </button>
           ))}
         </span>
         <p className="hint">
-          MANUAL: every change the assistant proposes waits for your Apply. AUTO: categories, groups, rules, budgets,
+          Manual: every change the assistant proposes waits for your Apply. Auto: categories, groups, rules, budgets,
           goals, added transactions and receipt notes are applied as soon as the answer is complete, at most{' '}
           {AUTO_APPLY_MAX_ROWS} transactions at a time; each can be undone on its card or in Settings → Activity. In
           both modes a change waits for your click when it shares with a shared group or changes a split, or takes a

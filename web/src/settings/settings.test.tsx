@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import type { Schemas } from '../api/client';
 import { renderApp, warmUpApp } from '../test/render';
+import { useUi } from '../stores/uiStore';
 import { useToasts } from '../ui/toastStore';
 import { API, db, problem, resetDb, server } from '../test/server';
 import { themeFileText } from '../styles/themeFile';
@@ -29,6 +30,27 @@ const FF = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14.5; rv:131.0) Gecko/2010010
 const CHROME = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
 describe('settings', () => {
+  it('folds the section list to icons and opens it again; the choice is kept (Phase 28)', async () => {
+    const user = userEvent.setup();
+    renderApp('/settings/general');
+    const nav = await screen.findByRole('navigation', { name: 'Settings' });
+    expect(nav.className).not.toContain('icons');
+    await user.click(within(nav).getByRole('button', { name: 'Show icons only' }));
+    expect(nav.className).toContain('icons');
+    expect(useUi.getState().navFolded).toBe(true);
+    // as icons every section still has its name, for a screen reader and as a tooltip
+    const profile = within(nav).getByRole('link', { name: 'Profile' });
+    expect(profile.getAttribute('title')).toBe('Profile');
+    const open = within(nav).getByRole('button', { name: 'Show the section names' });
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    await user.click(profile);
+    expect(await screen.findByRole('heading', { name: 'Profile', level: 1 })).toBeTruthy();
+    expect(nav.className).toContain('icons');
+    await user.click(open);
+    expect(nav.className).not.toContain('icons');
+    expect(useUi.getState().navFolded).toBe(false);
+  });
+
   it('lists sessions and signs out another browser', async () => {
     db.sessions = [
       {

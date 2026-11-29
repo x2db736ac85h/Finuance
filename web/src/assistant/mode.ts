@@ -69,8 +69,8 @@ export function useApplyMode(enabled: boolean): {
         onSuccess: () => {
           toast(
             next === 'auto'
-              ? 'AUTO mode: the assistant applies its changes itself. You can undo each one.'
-              : 'MANUAL mode: each change waits for your Apply.',
+              ? 'Auto mode: the assistant applies its changes itself. You can undo each one.'
+              : 'Manual mode: each change waits for your Apply.',
           );
         },
         onError: (e) => {

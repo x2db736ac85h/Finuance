@@ -234,7 +234,7 @@ export function ProposalCard({ proposal: p, chatId, onShow }: Props) {
         {!done && (
           <span className="hint">
             {waits
-              ? `Waits for your click although you are in AUTO mode: ${waits}.`
+              ? `Waits for your click although you are in auto mode: ${waits}.`
               : 'Nothing changes until you apply it.'}
           </span>
         )}

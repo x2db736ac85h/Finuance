@@ -63,7 +63,7 @@ describe('the profile picture', () => {
     expect(within(await card()).getByRole('button', { name: 'Choose a picture' })).toBeTruthy();
     expect(within(await card()).queryByRole('button', { name: 'Remove picture' })).toBeNull();
     expect((await card()).querySelector('.avatar.face')?.textContent).toBe('A');
-    expect((await card()).textContent).toContain('Your friends and the members of your shared groups see it');
+    expect((await card()).textContent).toContain('Seen by your friends and shared-group members');
 
     // chosen: prepared in the browser, sent as a JPEG with the web app's header
     const file = new File([new Uint8Array(2048)], 'me.png', { type: 'image/png' });

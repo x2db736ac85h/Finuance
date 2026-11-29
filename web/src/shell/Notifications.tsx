@@ -137,10 +137,7 @@ export function NotificationsButton() {
         <div className="nt">
           <div className="nt-h">Notifications</div>
           {items.length + answers.length === 0 ? (
-            <p className="hint nt-empty">
-              Nothing yet. Friends, shared groups and the assistant (its digests, and answers that finished while you
-              were elsewhere) tell you here.
-            </p>
+            <p className="hint nt-empty">Nothing yet</p>
           ) : (
             <ul className="nt-list">
               {answers.map((a) => (

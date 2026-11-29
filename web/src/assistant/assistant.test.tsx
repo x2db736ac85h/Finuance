@@ -358,7 +358,7 @@ describe('ChatPanel', () => {
     expect(await within(p).findByAltText('Photo to send')).toBeTruthy();
     expect(uploads).toEqual([`${CHAT} image/jpeg`]); // the chat was created first
     // a photo alone asks about the receipt
-    fireEvent.click(within(p).getByRole('button', { name: 'Send (Enter)' }));
+    fireEvent.click(within(p).getByRole('button', { name: /^Send \(Enter/ }));
     await waitFor(() => {
       expect(st.sent).toHaveLength(1);
     });
@@ -533,7 +533,7 @@ describe('ChatPanel', () => {
     };
     const first = renderApp('/transactions/all');
     const p = await panel();
-    await within(p).findByRole('button', { name: 'Send (Enter)' });
+    await within(p).findByRole('button', { name: /^Send \(Enter/ });
     expect(within(p).queryByRole('button', { name: /^Thinking/ })).toBeNull();
     first.unmount();
     // kept by the administrator: there, but it offers nothing
@@ -997,14 +997,14 @@ describe('ChatPanel', () => {
     const p = await panel();
     await user.type(await within(p).findByRole('textbox', { name: 'Question' }), 'Categorise my bills{Enter}');
     // the mode is in view under the question field before anything is asked
-    expect((await within(p).findByRole('button', { name: 'AUTO' })).className).toContain('auto');
+    expect((await within(p).findByRole('button', { name: 'auto' })).className).toContain('auto');
     const cards = await within(p).findAllByRole('group', { name: 'Proposed change' });
     expect(await within(cards[0] as HTMLElement).findByText('✓ Applied automatically')).toBeTruthy();
     // the one above the limit waits for Apply, and says why although the mode is AUTO
     expect(within(cards[1] as HTMLElement).getByRole('button', { name: 'Apply' })).toBeTruthy();
     expect(
       within(cards[1] as HTMLElement).getByText(
-        'Waits for your click although you are in AUTO mode: it touches more than 50 transactions.',
+        'Waits for your click although you are in auto mode: it touches more than 50 transactions.',
       ),
     ).toBeTruthy();
     expect(bulk).toEqual([{ key: '00000000000000d1', auto: 'true' }]);
@@ -1016,19 +1016,19 @@ describe('ChatPanel', () => {
     renderApp('/transactions/all');
     const p = await panel();
     // everybody starts in MANUAL
-    const line = (await within(p).findByText(/each change waits for your Apply/)).closest('.chat-mode') as HTMLElement;
+    const line = (await within(p).findByText(/each change waits for Apply/)).closest('.chat-mode') as HTMLElement;
     const button = () => within(line).getByRole('button');
     await waitFor(() => {
       expect(button().hasAttribute('disabled')).toBe(false);
     });
-    expect(button().textContent).toBe('MANUAL');
+    expect(button().textContent).toBe('manual');
     expect(button().className).not.toContain('auto');
     await user.click(button());
     await waitFor(() => {
       expect(st.settingsPuts.at(-1)?.applyMode).toBe('auto');
     });
-    await within(line).findByText(/the assistant applies its changes itself/);
-    expect(button().textContent).toBe('AUTO');
+    await within(line).findByText(/applies changes itself/);
+    expect(button().textContent).toBe('auto');
     expect(button().className).toContain('auto');
     // Alt+A while typing a question: the mode changes, the letter isn't typed
     const question = within(p).getByRole('textbox', { name: 'Question' });
@@ -1037,7 +1037,7 @@ describe('ChatPanel', () => {
     await waitFor(() => {
       expect(st.settingsPuts.at(-1)?.applyMode).toBe('manual');
     });
-    await within(line).findByText(/each change waits for your Apply/);
+    await within(line).findByText(/each change waits for Apply/);
     expect((question as HTMLTextAreaElement).value).toBe('');
     // a plain "a" is a letter
     await user.keyboard('a');
@@ -1072,8 +1072,8 @@ describe('ChatPanel', () => {
     const user = userEvent.setup();
     renderApp('/transactions/all');
     const p = await panel();
-    const line = (await within(p).findByText(/Set by the administrator\./)).closest('.chat-mode') as HTMLElement;
-    const button = within(line).getByRole('button', { name: 'MANUAL' });
+    const line = (await within(p).findByText(/set by the administrator/)).closest('.chat-mode') as HTMLElement;
+    const button = within(line).getByRole('button', { name: 'manual' });
     expect(button.hasAttribute('disabled')).toBe(true);
     expect(button.title).toBe('The administrator set the mode for everyone');
     await user.keyboard('{Alt>}a{/Alt}');
@@ -1086,7 +1086,7 @@ describe('ChatPanel', () => {
     // the settings say the same
     fireEvent.click(within(p).getByTitle('Assistant settings'));
     expect(await within(p).findByText('The administrator set the mode for everyone.')).toBeTruthy();
-    expect(within(p).getByRole('button', { name: 'MANUAL' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(p).getByRole('button', { name: 'manual' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   it('gives an answer with several proposals one bar: approve all, undo all, review one by one (Phase 28)', async () => {
@@ -1304,15 +1304,15 @@ describe('ChatSettings', () => {
     expect(await within(p).findByText(/Chats are kept until you delete them/)).toBeTruthy();
     // AUTO and MANUAL (Phase 28): one switch where the list of kinds was; what always waits is said
     const mode = within(p).getByRole('group', { name: 'Mode' });
-    expect(within(mode).getByRole('button', { name: 'MANUAL' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(mode).getByRole('button', { name: 'manual' }).getAttribute('aria-pressed')).toBe('true');
     expect(within(p).queryByRole('checkbox', { name: 'Set or remove a budget' })).toBeNull();
     expect(within(p).getByText(/shares with a shared group or changes a split/)).toBeTruthy();
-    fireEvent.click(within(mode).getByRole('button', { name: 'AUTO' }));
+    fireEvent.click(within(mode).getByRole('button', { name: 'auto' }));
     await waitFor(() => {
       expect(st.settingsPuts.at(-1)?.applyMode).toBe('auto');
     });
     await waitFor(() => {
-      expect(within(mode).getByRole('button', { name: 'AUTO' }).getAttribute('aria-pressed')).toBe('true');
+      expect(within(mode).getByRole('button', { name: 'auto' }).getAttribute('aria-pressed')).toBe('true');
     });
   });
 
