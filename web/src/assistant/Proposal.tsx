@@ -39,6 +39,7 @@ export function proposalTitle(p: Proposal): string {
     case 'add_expense':
       return (
         `Add ${p.amount ? fmtMoney(p.amount) : ''} paid to “${p.payee ?? ''}” on ${fmtDay(p.date)} to ${p.accountName ?? ''}` +
+        (p.description ? ` · ${p.description}` : '') +
         (p.categoryName ? ` · ${p.categoryName}` : '')
       );
     case 'add_to_shared_group':

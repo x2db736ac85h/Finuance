@@ -2633,8 +2633,11 @@ type ActionProposal struct {
 	ClearCategory *bool `json:"clearCategory,omitempty"`
 
 	// Date add_expense: the day of the payment.
-	Date            *openapi_types.Date `json:"date,omitempty"`
-	ExpenseCategory *string             `json:"expenseCategory,omitempty"`
+	Date *openapi_types.Date `json:"date,omitempty"`
+
+	// Description add_expense: what it was for; it becomes the transaction's description.
+	Description     *string `json:"description,omitempty"`
+	ExpenseCategory *string `json:"expenseCategory,omitempty"`
 
 	// ExpenseId split_expense: the shared expense (date, amount, payee, note are its values).
 	ExpenseId *openapi_types.UUID `json:"expenseId,omitempty"`

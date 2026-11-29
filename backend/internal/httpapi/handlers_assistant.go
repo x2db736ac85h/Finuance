@@ -477,6 +477,9 @@ func proposalDTO(p *assistant.Proposal) *gen.ActionProposal {
 		}
 		out.Split = &gen.ProposalSplit{Mode: gen.ProposalSplitMode(sp.Mode), Members: ms}
 	}
+	if p.Description != "" {
+		out.Description = &p.Description
+	}
 	if p.ReceiptLine != "" {
 		out.ReceiptLine = &p.ReceiptLine
 	}

@@ -103,8 +103,10 @@ type Proposal struct {
 	Currency          string     `json:"currency,omitempty"`    // add_expense, set_budget
 	Payee             string     `json:"payee,omitempty"`
 	Note              string     `json:"note,omitempty"`
-	SharedGroupID     *uuid.UUID `json:"sharedGroupId,omitempty"` // add_to_shared_group (GroupID is its linked personal group), split_expense
-	SharedGroupName   string     `json:"sharedGroupName,omitempty"`
+	// add_expense (Phase 28): what it was for, stored as the row's description, which the search reads
+	Description     string     `json:"description,omitempty"`
+	SharedGroupID   *uuid.UUID `json:"sharedGroupId,omitempty"` // add_to_shared_group (GroupID is its linked personal group), split_expense
+	SharedGroupName string     `json:"sharedGroupName,omitempty"`
 	// split_expense: the expense (Date, AmountMinor, Currency, Payee and Note are its values, sent
 	// back unchanged for a typed one) and its new split
 	ExpenseID       *uuid.UUID     `json:"expenseId,omitempty"`

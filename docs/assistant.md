@@ -24,7 +24,7 @@ Every lookup is shown under the answer, with exactly what went back to the model
 
 The assistant never changes your data. When you ask it to ("put these in Groceries", "make a rule for ŻABKA", "label these as Italy trip"), it proposes the change and the panel shows a card: what would change, why, a few of the affected transactions and *Show in table*. Nothing happens until you click **Apply**; the change then goes through the same requests as when you make it yourself. A proposal changes exactly the transactions it listed when it was made (at most 1,000), and a new category or group is created first. Applied proposals are logged without any content (ADR 0019).
 
-Since Phase 20 the assistant can also propose a category's budget, a cash expense typed into a cash account, sharing transactions with a shared group, a new split of one of your shared expenses, and a new or changed goal. Every applied proposal is recorded with what it replaced (ADR 0030): the table marks the rows with ✦ (*Source* says Assistant for a row it added; "Only what the assistant changed" in the Columns menu filters them), and **Undo** on the card or in Settings → Activity → *Assistant changes* puts everything back, as long as nothing was changed since (otherwise it says so and changes nothing). Under the question field the panel says which mode you are in, **MANUAL** or **AUTO** (see "AUTO and MANUAL" below).
+Since Phase 20 the assistant can also propose a category's budget, a cash expense typed into a cash account, sharing transactions with a shared group, a new split of one of your shared expenses, and a new or changed goal. Every applied proposal is recorded with what it replaced (ADR 0030): the table marks the rows with ✦ (*Source* says Assistant for a row it added; "Only what the assistant changed" in the Columns menu filters them), and **Undo** on the card or in Settings → Activity → *Assistant changes* puts everything back, as long as nothing was changed since (otherwise it says so and changes nothing). Since 0.9 the assistant also **reads the notes** on your transactions: its search looks for the words of a question in a transaction's own text and in your note on it, and shows the note with the row. When it adds a transaction, what it was for goes into the transaction's *description* (which the search reads) and not only into a note, so it can find later what it added ("the lunch with Anna"). Under the question field the panel says which mode you are in, **MANUAL** or **AUTO** (see "AUTO and MANUAL" below).
 
 ### AUTO and MANUAL
 
@@ -197,7 +197,8 @@ own contract and your account's settings over this page.
 ### What leaves the instance
 
 Exactly what leaves for any cloud connection: the question, the photos attached to it, and the
-transactions the model looks up through its tools (payees, amounts, dates, titles, categories).
+transactions the model looks up through its tools (payees, amounts, dates, titles, categories, and
+since 0.9 the notes you wrote on them).
 Runs of digits of account-number length are shortened first; photos go as they are. Each person
 agrees once per connection, and the dialog names the provider (and for Google Cloud the location:
 "Google Cloud (Vertex AI), in europe-west4") with the administrator's note on what is kept. A

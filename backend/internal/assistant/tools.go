@@ -173,6 +173,7 @@ type toolRow struct {
 	Kind     string      `json:"kind,omitempty"`
 	Group    string      `json:"group,omitempty"`
 	Account  string      `json:"account,omitempty"`
+	Note     string      `json:"note,omitempty"` // the person's note on the row, cut like the title
 }
 
 func (t *Tools) search(ctx context.Context, userID uuid.UUID, sc Scope, a args) (Outcome, error) {
@@ -200,7 +201,7 @@ func (t *Tools) search(ctx context.Context, userID uuid.UUID, sc Scope, a args) 
 			r := &rows[i]
 			row := toolRow{ID: i, Date: r.BookedOn.String(), Amount: amount(r.AmountMinor, r.Currency),
 				Payee: sc.mask(ingest.Collapse(r.Payee)), Category: sc.mask(r.Category), Title: sc.mask(clip(ingest.Collapse(r.Description), 80)),
-				Kind: sc.mask(r.TxType), Group: sc.mask(r.Group)}
+				Kind: sc.mask(r.TxType), Group: sc.mask(r.Group), Note: sc.mask(clip(ingest.Collapse(r.Note), 120))}
 			if sc.MultiAccount {
 				row.Account = r.Account
 			}

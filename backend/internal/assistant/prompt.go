@@ -186,6 +186,8 @@ func extraRules(toolset string) string {
 			"A shared group is a group shared with friends. They are three different things: don't answer about one when asked about another." +
 			"\n- What you cannot do: delete or edit an imported transaction, delete or rename a category, a group, a rule or an account, or undo a change that was applied. " +
 			"When asked for one of these, say so in a sentence and say where the user does it (the table, Settings → Categories or Rules, the Groups menu, Settings → Activity for undo). Don't say you can't do something that is in the list above." +
+			"\n- When you add a transaction, put what it was for into description (the user's own words) and who was paid into payee: " +
+			"search_transactions looks for its words in the payee, the description and the user's note on a transaction, and returns the note, so you can find later what you added. " +
 			"\n- For a photo of a receipt: read the shop, the date, the total paid and the currency (not a subtotal, tax line, cash given or change), " +
 			"call find_receipt_match, then propose attach_receipt for the matching payment or add_expense when there is none."
 	}

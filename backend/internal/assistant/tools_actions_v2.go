@@ -19,6 +19,8 @@ import (
 
 const maxExpensePayee = 200 // ledger maxManualPayee
 
+const maxExpenseDescription = 500 // ledger maxManualDescription
+
 // findCategory resolves a category by name ignoring case, accents and spacing.
 func (t *Tools) findCategory(ctx context.Context, userID uuid.UUID, name string) (*query.NamedRef, error) {
 	cats, err := t.eng.CategoryRefs(ctx, userID)
@@ -177,6 +179,9 @@ func (t *Tools) proposeExpense(ctx context.Context, userID uuid.UUID, sc Scope, 
 	}
 	if note, ok := cleanText(a.str("note"), 500); ok {
 		p.Note = note
+	}
+	if what, ok := cleanText(a.str("description"), maxExpenseDescription); ok {
+		p.Description = what
 	}
 	if name, ok := cleanText(a.str("to_category"), maxProposalName); ok {
 		p.CategoryName = name

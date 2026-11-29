@@ -326,6 +326,8 @@ export async function applyProposal(p: Proposal, chatId: string, auto = false): 
             bookedOn: p.date ?? '',
             amountMinor: p.amount?.amountMinor ?? 0,
             payee: p.payee ?? '',
+            // what it was for goes into the description, where the search (and the assistant) finds it
+            ...(p.description ? { description: p.description } : {}),
             ...(categoryId ? { categoryId } : {}),
             ...(p.note ? { note: p.note } : {}),
           },

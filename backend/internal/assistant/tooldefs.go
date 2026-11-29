@@ -85,7 +85,8 @@ var toolDefs = []llm.Tool{
 			`"deadline":{"type":"string","description":"create_goal, update_goal: the goal's last day, YYYY-MM-DD"},` +
 			`"goal_status":{"type":"string","enum":["active","done","archived"],"description":"update_goal: close or reopen a goal"},` +
 			`"date":{"type":"string","description":"add_expense: the day of the payment; attach_receipt: the receipt's date; YYYY-MM-DD"},` +
-			`"note":{"type":"string","description":"add_expense: an optional note"},` +
+			`"description":{"type":"string","description":"add_expense: what it was for, in the user's words (\"lunch with Anna\"). It becomes the transaction's description, which search_transactions finds by its words"},` +
+			`"note":{"type":"string","description":"add_expense: an optional remark besides the description; search_transactions finds and returns notes too"},` +
 			`"memory_line":{"type":"string","description":"remember: one short sentence about the user or how they want answers, in their language (never an account number, a password or anything they did not say)"},` +
 			`"income":{"type":"boolean","description":"add_expense: true when the money came in (a refund, a gift, cash wages); the amount stays positive"},` +
 			`"add_anyway":{"type":"boolean","description":"add_expense: true only after the tool said a payment of this amount exists already and the user confirmed it is a second one"},` +

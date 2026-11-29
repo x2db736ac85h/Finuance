@@ -7510,6 +7510,9 @@ components:
           type: string
         note:
           type: string
+        description:
+          type: string
+          description: "add_expense: what it was for; it becomes the transaction's description."
         sharedGroupId:
           type: string
           format: uuid

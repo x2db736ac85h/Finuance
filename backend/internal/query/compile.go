@@ -234,7 +234,15 @@ func searchPreds(expr, search string, a *args) []string {
 
 // toolFilter compiles the assistant's lookup filter (port of legacy aiFilter).
 func toolFilter(f ToolFilter, a *args, joins map[Join]bool) []string {
-	out := searchPreds("t.search_text", f.Query, a)
+	// The assistant's words are looked for in the row's own text and in the person's note on it
+	// (Phase 28): what the assistant wrote into a note it must be able to find again. Each word may
+	// be in either; the table's search box keeps to the row's text.
+	toks := ingest.FieldsJS(ingest.Norm(f.Query))
+	out := make([]string, 0, len(toks))
+	for _, tok := range toks {
+		p := a.add(contains(tok))
+		out = append(out, "(t.search_text LIKE "+p+" OR t.note_n LIKE "+p+")")
+	}
 	if f.DateFrom != nil {
 		out = append(out, "t.booked_on >= "+a.add(f.DateFrom.String())+"::date")
 	}

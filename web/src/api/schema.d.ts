@@ -4749,6 +4749,8 @@ export interface components {
             amount?: components["schemas"]["Money"];
             payee?: string;
             note?: string;
+            /** @description add_expense: what it was for; it becomes the transaction's description. */
+            description?: string;
             /**
              * Format: uuid
              * @description add_to_shared_group: the shared group (groupId is the user's personal group linked to it).
