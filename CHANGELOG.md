@@ -50,6 +50,15 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
   (Administration → Users, or the default for everyone) or the connection's budget (Administration
   → Assistant). It used to show `limit assistantTokensPerDay (200000) reached`, which reads like
   the connection's budget and isn't.
+- **The assistant reads the notes on your transactions**, finds a transaction by the words of its
+  note, and writes what a new transaction was for into its description, so it finds again what it
+  added. A cloud model gets notes masked like other text; the agreement names them.
+- **The assistant's memory is up to ten files** in Settings → Profile (ADR 0048; it was one note in
+  Settings → General, which becomes the file "General"). A question gets the files marked *Always
+  include* and the ones whose words fit it, chosen without a model call; of the rest the model sees
+  the titles and can read one. A line the assistant proposes to remember names its file.
+  Migration 00039. `/assistant/settings` no longer carries `memory.text`; the files are at
+  `/assistant/memories`.
 - **Chats are kept seven days by default** (it was two). People whose setting says two days are
   moved to seven; the choice of one to seven days, or until deleted, is where it was.
 - Settings: *Export theme* and *Import theme* sit on Appearance's heading line; the Profile forms

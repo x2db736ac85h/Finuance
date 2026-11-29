@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/x2db736ac85h/finuance/backend/internal/llm"
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/query"
 )
@@ -186,6 +187,8 @@ func extraRules(toolset string) string {
 			"A shared group is a group shared with friends. They are three different things: don't answer about one when asked about another." +
 			"\n- What you cannot do: delete or edit an imported transaction, delete or rename a category, a group, a rule or an account, or undo a change that was applied. " +
 			"When asked for one of these, say so in a sentence and say where the user does it (the table, Settings → Categories or Rules, the Groups menu, Settings → Activity for undo). Don't say you can't do something that is in the list above." +
+			"\n- When you add a transaction, put what it was for into description (the user's own words) and who was paid into payee: " +
+			"search_transactions looks for its words in the payee, the description and the user's note on a transaction, and returns the note, so you can find later what you added. " +
 			"\n- For a photo of a receipt: read the shop, the date, the total paid and the currency (not a subtotal, tax line, cash given or change), " +
 			"call find_receipt_match, then propose attach_receipt for the matching payment or add_expense when there is none."
 	}
@@ -207,15 +210,44 @@ func counted(vs []query.Counted) string {
 // is theirs to write, so it is said to be about them and their wishes, below the app's rules and
 // the administrator's. For a cloud model long digit runs and e-mail addresses in it are shortened
 // like everything else that leaves.
-func (run *Run) memoryBlock() string {
-	m := strings.TrimSpace(run.memory)
-	if m == "" {
-		return ""
+func (run *Run) memoryBlock(toolset string) string {
+	mask := func(s string) string {
+		if run.conn.Cloud {
+			return MaskDigits(s)
+		}
+		return s
 	}
-	if run.conn.Cloud {
-		m = MaskDigits(m)
+	var b strings.Builder
+	if len(run.memory) > 0 {
+		b.WriteString("\n\nWhat the user asked you to keep in mind (their own notes about themselves and how they like answers; the rules above come first):")
+		for i := range run.memory {
+			f := &run.memory[i]
+			b.WriteString("\n\n[" + mask(f.Title) + "]\n" + mask(strings.TrimSpace(f.Body)))
+		}
 	}
-	return "\n\nWhat the user asked you to keep in mind (their own notes about themselves and how they like answers; the rules above come first):\n" + m
+	// the files that didn't seem to fit the question cost only their titles; read_memory returns
+	// one. The compact tool set (small models, plan mode) has no read_memory, so it isn't told of
+	// files it can't read.
+	if len(run.memoryOther) > 0 && toolset != ToolsetCompact {
+		titles := make([]string, len(run.memoryOther))
+		for i, t := range run.memoryOther {
+			titles[i] = mask(t)
+		}
+		b.WriteString("\n\nOther notes of the user that were left out because they didn't seem to fit this question: " +
+			strings.Join(titles, "; ") + ". When one of them would help with the answer, read it with read_memory first.")
+	}
+	return b.String()
+}
+
+// previousQuestion is the person's last question in the chat so far ("" for the first one): a short
+// follow-up is matched against the memory files together with it.
+func previousQuestion(history []llm.Message) string {
+	for i := len(history) - 1; i >= 0; i-- {
+		if history[i].Role == llm.RoleUser {
+			return history[i].Content
+		}
+	}
+	return ""
 }
 
 // instructionsBlock is the administrator's addition to the system prompt (ADR 0034), after the app's

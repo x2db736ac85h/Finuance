@@ -691,8 +691,9 @@ export function ChatPanel({ viewId }: { viewId: string }) {
           <div className="modal-form conn">
             <p>
               <b>{consentFor.label}</b> {cloudWho(consentFor)} Your questions, the photos you attach (receipts), your
-              memory note if you keep one, and the transactions the model looks up (payees, amounts, dates, titles) will
-              be sent there. Long numbers such as account numbers are shortened first; photos are sent as they are.
+              memory files a question uses, and the transactions the model looks up (payees, amounts, dates, titles and
+              your notes on them) will be sent there. Long numbers such as account numbers are shortened first; photos
+              are sent as they are.
             </p>
             {status.data?.cloudNote && (
               <p className="cloud-note">

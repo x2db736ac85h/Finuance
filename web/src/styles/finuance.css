@@ -2560,6 +2560,18 @@ button.adm-tile.on {
 }
 
 /* the assistant's memory (Settings → General): a note of a few lines */
+.mem-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+/* a memory file's row: in a narrow column the buttons go under the text instead of squeezing it */
+.mem-list li {
+  flex-wrap: wrap;
+}
+.mem-list .set-li-main {
+  flex: 1 1 14rem;
+}
 textarea.inp.memory-text {
   height: auto;
   min-height: 7rem;

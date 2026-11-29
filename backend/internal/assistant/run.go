@@ -207,17 +207,20 @@ func NewRunner(cfg RunnerConfig) *Runner {
 
 // Run is a validated question with its reserved slot. Execute or Release it.
 type Run struct {
-	r        *Runner
-	userID   uuid.UUID
-	req      Request
-	chat     Chat
-	history  []llm.Message
-	conn     *Connection
-	model    ModelInfo
-	images   []llm.Image // the question's photos
-	extra    string      // the administrator's instructions, read when the run starts
-	memory   string      // the person's note for the assistant, when it is on (ADR 0046)
-	released sync.Once
+	r       *Runner
+	userID  uuid.UUID
+	req     Request
+	chat    Chat
+	history []llm.Message
+	conn    *Connection
+	model   ModelInfo
+	images  []llm.Image // the question's photos
+	extra   string      // the administrator's instructions, read when the run starts
+	// the person's memory files chosen for this question, and the titles of the ones left out
+	// (Phase 28); both empty while the memory is off
+	memory      []MemoryFile
+	memoryOther []string
+	released    sync.Once
 }
 
 // Prepare checks a question and reserves the user's run slot.
@@ -521,9 +524,12 @@ func (run *Run) Execute(ctx context.Context, emit func(Event)) {
 	if r.cfg.Instructions != nil {
 		run.extra = r.cfg.Instructions(ctx)
 	}
-	// the person's own note, when they keep one and it is on (a failed read costs the note, not the answer)
+	// the person's memory files that fit this question, when the memory is on (a failed read costs
+	// the memory, not the answer)
 	if st, err := r.cfg.Chats.Settings(ctx, run.userID); err == nil && st.Memory != nil && st.Memory.Enabled {
-		run.memory = st.Memory.Text
+		if files, err := r.cfg.Chats.Memories(ctx, run.userID); err == nil {
+			run.memory, run.memoryOther = SelectMemories(files, run.req.Text, previousQuestion(run.history))
+		}
 	}
 	if t := run.model.Tuning; t != nil && strings.TrimSpace(t.ExtraPrompt) != "" {
 		run.extra = strings.TrimSpace(run.extra + "\n" + t.ExtraPrompt)
@@ -832,7 +838,7 @@ func (run *Run) runTools(ctx context.Context, emit func(Event), sc Scope, facts 
 	if toolset == "" {
 		toolset = ToolsetFull
 	}
-	system := SystemPrompt(UserTime(run.r.cfg.Clock.Now(), run.req.TimeZone), facts, sc, toolset, run.conn.Cloud) + instructionsBlock(run.extra) + run.memoryBlock()
+	system := SystemPrompt(UserTime(run.r.cfg.Clock.Now(), run.req.TimeZone), facts, sc, toolset, run.conn.Cloud) + instructionsBlock(run.extra) + run.memoryBlock(toolset)
 	defs := ToolDefs(toolset)
 	// The history is trimmed once, before the first round (issue 109): a round's thinking block goes
 	// back in the next one, and the model binds it to everything sent before it, so what came
@@ -967,7 +973,7 @@ func (run *Run) runPlan(ctx context.Context, emit func(Event), sc Scope, facts *
 	if toolset == "" {
 		toolset = ToolsetCompact
 	}
-	system := SystemPrompt(UserTime(run.r.cfg.Clock.Now(), run.req.TimeZone), facts, sc, toolset, run.conn.Cloud) + instructionsBlock(run.extra) + run.memoryBlock()
+	system := SystemPrompt(UserTime(run.r.cfg.Clock.Now(), run.req.TimeZone), facts, sc, toolset, run.conn.Cloud) + instructionsBlock(run.extra) + run.memoryBlock(toolset)
 	hist := trimHistory(history, true, run.noThink(), system, run.budget())
 	zero := 0.0
 	plan, err := run.complete(ctx, emit, t, llm.Request{System: system + planInstructions(ToolDefs(toolset)), Messages: hist, Temperature: &zero, KeepAlive: run.keepAlive()}, false)

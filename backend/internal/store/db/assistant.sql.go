@@ -39,6 +39,17 @@ func (q *Queries) AddAssistantUsage(ctx context.Context, arg AddAssistantUsagePa
 	return err
 }
 
+const countAssistantMemories = `-- name: CountAssistantMemories :one
+SELECT count(*) FROM assistant_memories WHERE user_id = $1
+`
+
+func (q *Queries) CountAssistantMemories(ctx context.Context, userID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countAssistantMemories, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUnsentAssistantAttachments = `-- name: CountUnsentAssistantAttachments :one
 SELECT count(*) FROM assistant_attachments WHERE user_id = $1 AND chat_id = $2 AND message_seq IS NULL
 `
@@ -142,6 +153,23 @@ type DeleteAssistantChatsBeforeParams struct {
 // Retention: chats whose last message is older than the cutoff.
 func (q *Queries) DeleteAssistantChatsBefore(ctx context.Context, arg DeleteAssistantChatsBeforeParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteAssistantChatsBefore, arg.UserID, arg.Cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteAssistantMemory = `-- name: DeleteAssistantMemory :execrows
+DELETE FROM assistant_memories WHERE user_id = $1 AND id = $2
+`
+
+type DeleteAssistantMemoryParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) DeleteAssistantMemory(ctx context.Context, arg DeleteAssistantMemoryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAssistantMemory, arg.UserID, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -330,7 +358,7 @@ func (q *Queries) GetAssistantChat(ctx context.Context, arg GetAssistantChatPara
 
 const getAssistantSettings = `-- name: GetAssistantSettings :one
 
-SELECT user_id, retention_days, cloud_consent, updated_at, digest, digest_hour, digest_weekday, digest_time_zone, digest_connection, digest_model, memory, memory_enabled, memory_auto, apply_mode FROM assistant_settings WHERE user_id = $1
+SELECT user_id, retention_days, cloud_consent, updated_at, digest, digest_hour, digest_weekday, digest_time_zone, digest_connection, digest_model, memory_enabled, memory_auto, apply_mode FROM assistant_settings WHERE user_id = $1
 `
 
 // The assistant's settings, chats and messages (PLAN §4.8; migration 00006).
@@ -348,7 +376,6 @@ func (q *Queries) GetAssistantSettings(ctx context.Context, userID uuid.UUID) (A
 		&i.DigestTimeZone,
 		&i.DigestConnection,
 		&i.DigestModel,
-		&i.Memory,
 		&i.MemoryEnabled,
 		&i.MemoryAuto,
 		&i.ApplyMode,
@@ -419,6 +446,46 @@ func (q *Queries) InsertAssistantAttachment(ctx context.Context, arg InsertAssis
 		arg.Now,
 	)
 	return err
+}
+
+const insertAssistantMemory = `-- name: InsertAssistantMemory :one
+INSERT INTO assistant_memories (id, user_id, title, when_to_use, body, pinned, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+RETURNING id, user_id, title, when_to_use, body, pinned, created_at, updated_at
+`
+
+type InsertAssistantMemoryParams struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Title     string
+	WhenToUse string
+	Body      string
+	Pinned    bool
+	Now       time.Time
+}
+
+func (q *Queries) InsertAssistantMemory(ctx context.Context, arg InsertAssistantMemoryParams) (AssistantMemory, error) {
+	row := q.db.QueryRow(ctx, insertAssistantMemory,
+		arg.ID,
+		arg.UserID,
+		arg.Title,
+		arg.WhenToUse,
+		arg.Body,
+		arg.Pinned,
+		arg.Now,
+	)
+	var i AssistantMemory
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Title,
+		&i.WhenToUse,
+		&i.Body,
+		&i.Pinned,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const insertAssistantMessage = `-- name: InsertAssistantMessage :one
@@ -547,6 +614,40 @@ func (q *Queries) ListAssistantChats(ctx context.Context, userID uuid.UUID) ([]A
 	return items, nil
 }
 
+const listAssistantMemories = `-- name: ListAssistantMemories :many
+SELECT id, user_id, title, when_to_use, body, pinned, created_at, updated_at FROM assistant_memories WHERE user_id = $1 ORDER BY pinned DESC, lower(title), id
+`
+
+// A person's memory files: the pinned ones first, then by title.
+func (q *Queries) ListAssistantMemories(ctx context.Context, userID uuid.UUID) ([]AssistantMemory, error) {
+	rows, err := q.db.Query(ctx, listAssistantMemories, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AssistantMemory
+	for rows.Next() {
+		var i AssistantMemory
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Title,
+			&i.WhenToUse,
+			&i.Body,
+			&i.Pinned,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAssistantMessages = `-- name: ListAssistantMessages :many
 SELECT id, chat_id, user_id, seq, role, content, reasoning, tool_calls, tool_call_id, replay, steps, meta, error, created_at FROM assistant_messages WHERE user_id = $1 AND chat_id = $2 ORDER BY seq
 `
@@ -644,27 +745,26 @@ func (q *Queries) MarkAssistantAttachmentsSent(ctx context.Context, arg MarkAssi
 	return err
 }
 
-const setAssistantMemory = `-- name: SetAssistantMemory :exec
-INSERT INTO assistant_settings (user_id, memory, memory_enabled, memory_auto, updated_at)
-VALUES ($1, $2, $3, $4, $5)
+const setAssistantMemorySwitches = `-- name: SetAssistantMemorySwitches :exec
+INSERT INTO assistant_settings (user_id, memory_enabled, memory_auto, updated_at)
+VALUES ($1, $2, $3, $4)
 ON CONFLICT (user_id) DO UPDATE
-SET memory = excluded.memory, memory_enabled = excluded.memory_enabled, memory_auto = excluded.memory_auto,
-    updated_at = excluded.updated_at
+SET memory_enabled = excluded.memory_enabled, memory_auto = excluded.memory_auto, updated_at = excluded.updated_at
 `
 
-type SetAssistantMemoryParams struct {
+type SetAssistantMemorySwitchesParams struct {
 	UserID        uuid.UUID
-	Memory        string
 	MemoryEnabled bool
 	MemoryAuto    bool
 	Now           time.Time
 }
 
-// The memory alone (Phase 27): the other settings of a new row take their defaults.
-func (q *Queries) SetAssistantMemory(ctx context.Context, arg SetAssistantMemoryParams) error {
-	_, err := q.db.Exec(ctx, setAssistantMemory,
+// Whether the memory files go into the prompt and whether a proposed line is added without a click
+// (Phase 27; the files themselves are in assistant_memories since Phase 28). The other settings of
+// a new row take their defaults.
+func (q *Queries) SetAssistantMemorySwitches(ctx context.Context, arg SetAssistantMemorySwitchesParams) error {
+	_, err := q.db.Exec(ctx, setAssistantMemorySwitches,
 		arg.UserID,
-		arg.Memory,
 		arg.MemoryEnabled,
 		arg.MemoryAuto,
 		arg.Now,
@@ -782,6 +882,46 @@ func (q *Queries) UpdateAssistantChat(ctx context.Context, arg UpdateAssistantCh
 	return err
 }
 
+const updateAssistantMemory = `-- name: UpdateAssistantMemory :one
+UPDATE assistant_memories SET title = $1, when_to_use = $2, body = $3, pinned = $4, updated_at = $5
+WHERE user_id = $6 AND id = $7
+RETURNING id, user_id, title, when_to_use, body, pinned, created_at, updated_at
+`
+
+type UpdateAssistantMemoryParams struct {
+	Title     string
+	WhenToUse string
+	Body      string
+	Pinned    bool
+	Now       time.Time
+	UserID    uuid.UUID
+	ID        uuid.UUID
+}
+
+func (q *Queries) UpdateAssistantMemory(ctx context.Context, arg UpdateAssistantMemoryParams) (AssistantMemory, error) {
+	row := q.db.QueryRow(ctx, updateAssistantMemory,
+		arg.Title,
+		arg.WhenToUse,
+		arg.Body,
+		arg.Pinned,
+		arg.Now,
+		arg.UserID,
+		arg.ID,
+	)
+	var i AssistantMemory
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Title,
+		&i.WhenToUse,
+		&i.Body,
+		&i.Pinned,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const upsertAssistantSettings = `-- name: UpsertAssistantSettings :one
 INSERT INTO assistant_settings (user_id, retention_days, cloud_consent, apply_mode, digest, digest_hour, digest_weekday,
                                 digest_time_zone, digest_connection, digest_model, updated_at)
@@ -792,7 +932,7 @@ SET retention_days = excluded.retention_days, cloud_consent = excluded.cloud_con
     digest = excluded.digest, digest_hour = excluded.digest_hour, digest_weekday = excluded.digest_weekday,
     digest_time_zone = excluded.digest_time_zone, digest_connection = excluded.digest_connection,
     digest_model = excluded.digest_model, updated_at = excluded.updated_at
-RETURNING user_id, retention_days, cloud_consent, updated_at, digest, digest_hour, digest_weekday, digest_time_zone, digest_connection, digest_model, memory, memory_enabled, memory_auto, apply_mode
+RETURNING user_id, retention_days, cloud_consent, updated_at, digest, digest_hour, digest_weekday, digest_time_zone, digest_connection, digest_model, memory_enabled, memory_auto, apply_mode
 `
 
 type UpsertAssistantSettingsParams struct {
@@ -836,7 +976,6 @@ func (q *Queries) UpsertAssistantSettings(ctx context.Context, arg UpsertAssista
 		&i.DigestTimeZone,
 		&i.DigestConnection,
 		&i.DigestModel,
-		&i.Memory,
 		&i.MemoryEnabled,
 		&i.MemoryAuto,
 		&i.ApplyMode,

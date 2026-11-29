@@ -16,13 +16,34 @@ SET retention_days = excluded.retention_days, cloud_consent = excluded.cloud_con
     digest_model = excluded.digest_model, updated_at = excluded.updated_at
 RETURNING *;
 
--- name: SetAssistantMemory :exec
--- The memory alone (Phase 27): the other settings of a new row take their defaults.
-INSERT INTO assistant_settings (user_id, memory, memory_enabled, memory_auto, updated_at)
-VALUES (@user_id, @memory, @memory_enabled, @memory_auto, @now)
+-- name: SetAssistantMemorySwitches :exec
+-- Whether the memory files go into the prompt and whether a proposed line is added without a click
+-- (Phase 27; the files themselves are in assistant_memories since Phase 28). The other settings of
+-- a new row take their defaults.
+INSERT INTO assistant_settings (user_id, memory_enabled, memory_auto, updated_at)
+VALUES (@user_id, @memory_enabled, @memory_auto, @now)
 ON CONFLICT (user_id) DO UPDATE
-SET memory = excluded.memory, memory_enabled = excluded.memory_enabled, memory_auto = excluded.memory_auto,
-    updated_at = excluded.updated_at;
+SET memory_enabled = excluded.memory_enabled, memory_auto = excluded.memory_auto, updated_at = excluded.updated_at;
+
+-- name: ListAssistantMemories :many
+-- A person's memory files: the pinned ones first, then by title.
+SELECT * FROM assistant_memories WHERE user_id = @user_id ORDER BY pinned DESC, lower(title), id;
+
+-- name: CountAssistantMemories :one
+SELECT count(*) FROM assistant_memories WHERE user_id = @user_id;
+
+-- name: InsertAssistantMemory :one
+INSERT INTO assistant_memories (id, user_id, title, when_to_use, body, pinned, created_at, updated_at)
+VALUES (@id, @user_id, @title, @when_to_use, @body, @pinned, @now, @now)
+RETURNING *;
+
+-- name: UpdateAssistantMemory :one
+UPDATE assistant_memories SET title = @title, when_to_use = @when_to_use, body = @body, pinned = @pinned, updated_at = @now
+WHERE user_id = @user_id AND id = @id
+RETURNING *;
+
+-- name: DeleteAssistantMemory :execrows
+DELETE FROM assistant_memories WHERE user_id = @user_id AND id = @id;
 
 -- name: CreateAssistantChat :one
 INSERT INTO assistant_chats (id, user_id, title, connection, model, kind, created_at, updated_at)

@@ -141,6 +141,17 @@ type AssistantConnectionUsage struct {
 	Runs       int32
 }
 
+type AssistantMemory struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Title     string
+	WhenToUse string
+	Body      string
+	Pinned    bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type AssistantMessage struct {
 	ID         int64
 	ChatID     uuid.UUID
@@ -180,7 +191,6 @@ type AssistantSetting struct {
 	DigestTimeZone   string
 	DigestConnection string
 	DigestModel      string
-	Memory           string
 	MemoryEnabled    bool
 	MemoryAuto       bool
 	ApplyMode        string

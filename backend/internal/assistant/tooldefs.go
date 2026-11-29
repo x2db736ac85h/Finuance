@@ -54,6 +54,9 @@ var toolDefs = []llm.Tool{
 		"subscriptions, sharing costs) written for this app. Use it for general money questions, not for the user's own numbers.",
 		Parameters: json.RawMessage(`{"type":"object","properties":{"query":{"type":"string","description":"The topic, e.g. emergency fund"},` +
 			`"language":{"type":"string","description":"Two-letter code of the question's language, e.g. en"}},"required":["query"]}`)},
+	{Name: ToolMemory, Description: "Read one of the user's own notes for you that was left out of this prompt (the prompt names their titles). " +
+		"Use it only when such a note would help answer the question.",
+		Parameters: json.RawMessage(`{"type":"object","properties":{"title":{"type":"string","description":"The note's title, as the prompt names it"}},"required":["title"]}`)},
 	{Name: ToolPropose, Description: "Propose a change for the user to confirm: put transactions in a category (set_category) or a group (set_group), " +
 		"take them out of their group again (set_group with remove_from_group) or take a hand-set category off (set_category with clear_category), " +
 		"create a rule that categorises a payee from now on (create_rule), set or remove a category's monthly budget (set_budget), " +
@@ -85,8 +88,10 @@ var toolDefs = []llm.Tool{
 			`"deadline":{"type":"string","description":"create_goal, update_goal: the goal's last day, YYYY-MM-DD"},` +
 			`"goal_status":{"type":"string","enum":["active","done","archived"],"description":"update_goal: close or reopen a goal"},` +
 			`"date":{"type":"string","description":"add_expense: the day of the payment; attach_receipt: the receipt's date; YYYY-MM-DD"},` +
-			`"note":{"type":"string","description":"add_expense: an optional note"},` +
+			`"description":{"type":"string","description":"add_expense: what it was for, in the user's words (\"lunch with Anna\"). It becomes the transaction's description, which search_transactions finds by its words"},` +
+			`"note":{"type":"string","description":"add_expense: an optional remark besides the description; search_transactions finds and returns notes too"},` +
 			`"memory_line":{"type":"string","description":"remember: one short sentence about the user or how they want answers, in their language (never an account number, a password or anything they did not say)"},` +
+			`"memory_file":{"type":"string","description":"remember: the title of the user's note the sentence belongs in (one named in the prompt), or a short title for a new note; leave out for General"},` +
 			`"income":{"type":"boolean","description":"add_expense: true when the money came in (a refund, a gift, cash wages); the amount stays positive"},` +
 			`"add_anyway":{"type":"boolean","description":"add_expense: true only after the tool said a payment of this amount exists already and the user confirmed it is a second one"},` +
 			`"shared_group":{"type":"string","description":"add_to_shared_group, split_expense: the shared group's name"},` +

@@ -24,7 +24,7 @@ Every lookup is shown under the answer, with exactly what went back to the model
 
 The assistant never changes your data. When you ask it to ("put these in Groceries", "make a rule for ŻABKA", "label these as Italy trip"), it proposes the change and the panel shows a card: what would change, why, a few of the affected transactions and *Show in table*. Nothing happens until you click **Apply**; the change then goes through the same requests as when you make it yourself. A proposal changes exactly the transactions it listed when it was made (at most 1,000), and a new category or group is created first. Applied proposals are logged without any content (ADR 0019).
 
-Since Phase 20 the assistant can also propose a category's budget, a cash expense typed into a cash account, sharing transactions with a shared group, a new split of one of your shared expenses, and a new or changed goal. Every applied proposal is recorded with what it replaced (ADR 0030): the table marks the rows with ✦ (*Source* says Assistant for a row it added; "Only what the assistant changed" in the Columns menu filters them), and **Undo** on the card or in Settings → Activity → *Assistant changes* puts everything back, as long as nothing was changed since (otherwise it says so and changes nothing). Under the question field the panel says which mode you are in, **MANUAL** or **AUTO** (see "AUTO and MANUAL" below).
+Since Phase 20 the assistant can also propose a category's budget, a cash expense typed into a cash account, sharing transactions with a shared group, a new split of one of your shared expenses, and a new or changed goal. Every applied proposal is recorded with what it replaced (ADR 0030): the table marks the rows with ✦ (*Source* says Assistant for a row it added; "Only what the assistant changed" in the Columns menu filters them), and **Undo** on the card or in Settings → Activity → *Assistant changes* puts everything back, as long as nothing was changed since (otherwise it says so and changes nothing). Since 0.9 the assistant also **reads the notes** on your transactions: its search looks for the words of a question in a transaction's own text and in your note on it, and shows the note with the row. When it adds a transaction, what it was for goes into the transaction's *description* (which the search reads) and not only into a note, so it can find later what it added ("the lunch with Anna"). Under the question field the panel says which mode you are in, **MANUAL** or **AUTO** (see "AUTO and MANUAL" below).
 
 ### AUTO and MANUAL
 
@@ -59,7 +59,7 @@ Since 0.8 it can also propose the opposite of two of these: taking transactions 
 
 ### Memory
 
-Since 0.8 you can keep a note for the assistant in **Settings → General → Assistant memory**: a few lines about you and how you like answers ("I am paid on the 10th", "answer in Polish"), at most 4,000 characters, about 1,000 tokens. While it is on it is added to every question, after the app's own rules, so it costs those tokens each time; switch it off to keep it without using it, or clear it. The assistant never writes it: when you say something lasting about yourself it proposes a line to remember, which you add with a click, or which is added by itself when **Automatic memories** is on in the assistant's settings (off by default). With a cloud connection the note goes to the provider like your questions, with long numbers shortened; the agreement says so (ADR 0046).
+You can keep notes for the assistant in **Settings → Profile → Assistant memory**: up to ten **memory files** (since 0.9; 0.8 had one note, which became the file "General"). A file has a title, a line saying when to use it ("rent, bills, the flat, czynsz"), a text of at most 4,000 characters, and a mark **Always include**. A question gets the files marked "always" and the ones whose words fit it: its words are compared with each file's title and "when to use" line first, then with its text, in the api and without asking a model, so choosing costs no time and no tokens. At most three files are chosen this way. Of the others the model sees only the titles and can read one when it needs it. So a note about your car costs nothing when you ask about rent; write the "when to use" line with the words you would ask with, in the languages you ask in. Switch the memory off to keep it without using it. The assistant never writes it: when you say something lasting about yourself it proposes a line to remember and names the file it belongs in, which you add with a click, or which is added by itself when **Automatic memories** is on in the assistant's settings (off by default). With a cloud connection the chosen files go to the provider like your questions, with long numbers shortened; the agreement says so (ADR 0046, ADR 0048).
 
 ### Receipts by photo
 
@@ -197,7 +197,8 @@ own contract and your account's settings over this page.
 ### What leaves the instance
 
 Exactly what leaves for any cloud connection: the question, the photos attached to it, and the
-transactions the model looks up through its tools (payees, amounts, dates, titles, categories).
+transactions the model looks up through its tools (payees, amounts, dates, titles, categories, and
+since 0.9 the notes you wrote on them).
 Runs of digits of account-number length are shortened first; photos go as they are. Each person
 agrees once per connection, and the dialog names the provider (and for Google Cloud the location:
 "Google Cloud (Vertex AI), in europe-west4") with the administrator's note on what is kept. A
@@ -393,7 +394,7 @@ It lists each connection's chat models with their detected capabilities. Then it
 
 ## Measuring quality: `make eval-assistant`
 
-`make eval-assistant CONNECTION=… MODEL=… [THINK=…]` runs the 76 golden questions in `evals/assistant/` against a real model and rebuilds `docs/evals.md`. See `evals/assistant/README.md`.
+`make eval-assistant CONNECTION=… MODEL=… [THINK=…]` runs the 78 golden questions in `evals/assistant/` against a real model and rebuilds `docs/evals.md`. See `evals/assistant/README.md`.
 
 Against Vertex AI (synthetic demo data, your own Google login, no key anywhere):
 

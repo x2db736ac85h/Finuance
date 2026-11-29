@@ -103,8 +103,10 @@ type Proposal struct {
 	Currency          string     `json:"currency,omitempty"`    // add_expense, set_budget
 	Payee             string     `json:"payee,omitempty"`
 	Note              string     `json:"note,omitempty"`
-	SharedGroupID     *uuid.UUID `json:"sharedGroupId,omitempty"` // add_to_shared_group (GroupID is its linked personal group), split_expense
-	SharedGroupName   string     `json:"sharedGroupName,omitempty"`
+	// add_expense (Phase 28): what it was for, stored as the row's description, which the search reads
+	Description     string     `json:"description,omitempty"`
+	SharedGroupID   *uuid.UUID `json:"sharedGroupId,omitempty"` // add_to_shared_group (GroupID is its linked personal group), split_expense
+	SharedGroupName string     `json:"sharedGroupName,omitempty"`
 	// split_expense: the expense (Date, AmountMinor, Currency, Payee and Note are its values, sent
 	// back unchanged for a typed one) and its new split
 	ExpenseID       *uuid.UUID     `json:"expenseId,omitempty"`
@@ -124,6 +126,8 @@ type Proposal struct {
 	ClearCategory bool `json:"clearCategory,omitempty"`
 	// remember (ADR 0046): the line to add to the person's memory
 	MemoryLine string `json:"memoryLine,omitempty"`
+	// remember (Phase 28): the title of the memory file the line goes into ("" = General)
+	MemoryFile string `json:"memoryFile,omitempty"`
 }
 
 // ProposalSplit is a split_expense's new split, in the API's SharedSplit form plus names.
@@ -310,6 +314,11 @@ func (t *Tools) propose(ctx context.Context, userID uuid.UUID, sc Scope, a args)
 			return proposalError(fmt.Sprintf("memory_line must be one short sentence to remember, 1–%d characters", maxMemoryLine)), nil
 		}
 		p := &Proposal{Action: action, Reason: reason, MemoryLine: line, Matched: 1, Sample: []ProposalRow{}}
+		// the file the line belongs in: one of the person's, or a title for a new one; without it
+		// the line goes into "General"
+		if file, ok := cleanText(a.str("memory_file"), MaxMemoryTitle); ok {
+			p.MemoryFile = file
+		}
 		return proposalOutcome(sc, p, "a line to remember"), nil
 	}
 	return proposalError("action must be set_category, set_group, create_rule, set_budget, add_expense, add_to_shared_group, split_expense, create_goal, update_goal, attach_receipt or remember"), nil

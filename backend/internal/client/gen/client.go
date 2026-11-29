@@ -2633,8 +2633,11 @@ type ActionProposal struct {
 	ClearCategory *bool `json:"clearCategory,omitempty"`
 
 	// Date add_expense: the day of the payment.
-	Date            *openapi_types.Date `json:"date,omitempty"`
-	ExpenseCategory *string             `json:"expenseCategory,omitempty"`
+	Date *openapi_types.Date `json:"date,omitempty"`
+
+	// Description add_expense: what it was for; it becomes the transaction's description.
+	Description     *string `json:"description,omitempty"`
+	ExpenseCategory *string `json:"expenseCategory,omitempty"`
 
 	// ExpenseId split_expense: the shared expense (date, amount, payee, note are its values).
 	ExpenseId *openapi_types.UUID `json:"expenseId,omitempty"`
@@ -2656,6 +2659,9 @@ type ActionProposal struct {
 
 	// Matched The transactions it changes (set_*) or the rule matches now (create_rule).
 	Matched int `json:"matched"`
+
+	// MemoryFile remember: the title of the memory file the line goes into; absent for General.
+	MemoryFile *string `json:"memoryFile,omitempty"`
 
 	// MemoryLine remember: the line to add to the person's memory.
 	MemoryLine *string             `json:"memoryLine,omitempty"`
@@ -3164,13 +3170,10 @@ type AssistantErrorEvent struct {
 	MessageSeq *int   `json:"messageSeq,omitempty"`
 }
 
-// AssistantMemory The assistant's memory (ADR 0046): one note of the person's, added to the system prompt of their questions while `enabled`. With `auto` a line the assistant proposes to remember is added without a click. Left out of a PUT, the stored memory stays.
+// AssistantMemory The two switches of the assistant's memory. While `enabled`, the person's memory files that fit a question go into its system prompt (`/assistant/memories`; until 0.9 this held one note as `text`). With `auto` a line the assistant proposes to remember is added without a click. Left out of a PUT, the stored switches stay.
 type AssistantMemory struct {
 	Auto    bool `json:"auto"`
 	Enabled bool `json:"enabled"`
-
-	// Text At most 4,000 characters (about 1,000 tokens); '' for none.
-	Text string `json:"text"`
 }
 
 // AssistantMessageRequest defines model for AssistantMessageRequest.
@@ -3288,7 +3291,7 @@ type AssistantSettings struct {
 	// DigestNextAt When the next digest is due (null when they are off). Ignored in a PUT.
 	DigestNextAt *time.Time `json:"digestNextAt,omitempty"`
 
-	// Memory The assistant's memory (ADR 0046): one note of the person's, added to the system prompt of their questions while `enabled`. With `auto` a line the assistant proposes to remember is added without a click. Left out of a PUT, the stored memory stays.
+	// Memory The two switches of the assistant's memory. While `enabled`, the person's memory files that fit a question go into its system prompt (`/assistant/memories`; until 0.9 this held one note as `text`). With `auto` a line the assistant proposes to remember is added without a click. Left out of a PUT, the stored switches stay.
 	Memory *AssistantMemory `json:"memory,omitempty"`
 
 	// RetentionDays Days a chat is kept after its last message; null keeps chats until they are deleted.
@@ -4523,6 +4526,30 @@ type MemberPaidShare struct {
 	MemberId   openapi_types.UUID `json:"memberId"`
 	PaidMinor  int64              `json:"paidMinor"`
 	ShareMinor int64              `json:"shareMinor"`
+}
+
+// MemoryFile One of a person's notes for the assistant. A question's prompt gets the pinned files and the ones whose words fit the question; of the others only the titles, which the model can read on demand.
+type MemoryFile struct {
+	Body      string             `json:"body"`
+	Id        openapi_types.UUID `json:"id"`
+	Pinned    bool               `json:"pinned"`
+	Title     string             `json:"title"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+	WhenToUse string             `json:"whenToUse"`
+}
+
+// MemoryFileInput defines model for MemoryFileInput.
+type MemoryFileInput struct {
+	Body string `json:"body"`
+
+	// Pinned Goes into every question's prompt.
+	Pinned *bool `json:"pinned,omitempty"`
+
+	// Title What the file is about; unique among the person's files, whatever the capitals.
+	Title string `json:"title"`
+
+	// WhenToUse One line saying which questions the file is for. Its words count most when files are chosen.
+	WhenToUse *string `json:"whenToUse,omitempty"`
 }
 
 // MergeRequest defines model for MergeRequest.
@@ -6216,6 +6243,12 @@ type AdminUpdateUserJSONRequestBody = AdminUpdateUserRequest
 // SendAssistantMessageJSONRequestBody defines body for SendAssistantMessage for application/json ContentType.
 type SendAssistantMessageJSONRequestBody = AssistantMessageRequest
 
+// CreateMemoryFileJSONRequestBody defines body for CreateMemoryFile for application/json ContentType.
+type CreateMemoryFileJSONRequestBody = MemoryFileInput
+
+// UpdateMemoryFileJSONRequestBody defines body for UpdateMemoryFile for application/json ContentType.
+type UpdateMemoryFileJSONRequestBody = MemoryFileInput
+
 // PutAssistantSettingsJSONRequestBody defines body for PutAssistantSettings for application/json ContentType.
 type PutAssistantSettingsJSONRequestBody = AssistantSettings
 
@@ -6993,6 +7026,44 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /assistant/digest (the `RequestAssistantDigest` operationId).
 	RequestAssistantDigest(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMemoryFiles The person's memory files for the assistant
+	//
+	// Corresponds with GET /assistant/memories (the `ListMemoryFiles` operationId).
+	ListMemoryFiles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMemoryFileWithBody Add a memory file (at most ten)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /assistant/memories (the `CreateMemoryFile` operationId).
+	CreateMemoryFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateMemoryFile Add a memory file (at most ten)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /assistant/memories (the `CreateMemoryFile` operationId).
+	CreateMemoryFile(ctx context.Context, body CreateMemoryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMemoryFile Remove a memory file
+	//
+	// Corresponds with DELETE /assistant/memories/{id} (the `DeleteMemoryFile` operationId).
+	DeleteMemoryFile(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMemoryFileWithBody Replace a memory file
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /assistant/memories/{id} (the `UpdateMemoryFile` operationId).
+	UpdateMemoryFileWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateMemoryFile Replace a memory file
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /assistant/memories/{id} (the `UpdateMemoryFile` operationId).
+	UpdateMemoryFile(ctx context.Context, id Id, body UpdateMemoryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAssistantSettings The user's assistant settings
 	//
@@ -9621,6 +9692,104 @@ func (c *Client) StopAssistant(ctx context.Context, id openapi_types.UUID, reqEd
 // Corresponds with POST /assistant/digest (the `RequestAssistantDigest` operationId).
 func (c *Client) RequestAssistantDigest(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRequestAssistantDigestRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMemoryFiles The person's memory files for the assistant
+//
+// Corresponds with GET /assistant/memories (the `ListMemoryFiles` operationId).
+func (c *Client) ListMemoryFiles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMemoryFilesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMemoryFileWithBody Add a memory file (at most ten)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /assistant/memories (the `CreateMemoryFile` operationId).
+func (c *Client) CreateMemoryFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMemoryFileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateMemoryFile Add a memory file (at most ten)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /assistant/memories (the `CreateMemoryFile` operationId).
+func (c *Client) CreateMemoryFile(ctx context.Context, body CreateMemoryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateMemoryFileRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteMemoryFile Remove a memory file
+//
+// Corresponds with DELETE /assistant/memories/{id} (the `DeleteMemoryFile` operationId).
+func (c *Client) DeleteMemoryFile(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMemoryFileRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMemoryFileWithBody Replace a memory file
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /assistant/memories/{id} (the `UpdateMemoryFile` operationId).
+func (c *Client) UpdateMemoryFileWithBody(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMemoryFileRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateMemoryFile Replace a memory file
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /assistant/memories/{id} (the `UpdateMemoryFile` operationId).
+func (c *Client) UpdateMemoryFile(ctx context.Context, id Id, body UpdateMemoryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateMemoryFileRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -14857,6 +15026,154 @@ func NewRequestAssistantDigestRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListMemoryFilesRequest constructs an http.Request for the ListMemoryFiles method
+func NewListMemoryFilesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/assistant/memories")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateMemoryFileRequest calls the generic CreateMemoryFile builder with application/json body
+func NewCreateMemoryFileRequest(server string, body CreateMemoryFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateMemoryFileRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateMemoryFileRequestWithBody constructs an http.Request for the CreateMemoryFile method, with any body, and a specified content type
+func NewCreateMemoryFileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/assistant/memories")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteMemoryFileRequest constructs an http.Request for the DeleteMemoryFile method
+func NewDeleteMemoryFileRequest(server string, id Id) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/assistant/memories/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateMemoryFileRequest calls the generic UpdateMemoryFile builder with application/json body
+func NewUpdateMemoryFileRequest(server string, id Id, body UpdateMemoryFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateMemoryFileRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewUpdateMemoryFileRequestWithBody constructs an http.Request for the UpdateMemoryFile method, with any body, and a specified content type
+func NewUpdateMemoryFileRequestWithBody(server string, id Id, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/assistant/memories/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -20438,6 +20755,48 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /assistant/digest (the `RequestAssistantDigest` operationId).
 	RequestAssistantDigestWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RequestAssistantDigestResponse, error)
 
+	// ListMemoryFilesWithResponse The person's memory files for the assistant
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /assistant/memories (the `ListMemoryFiles` operationId).
+	ListMemoryFilesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMemoryFilesResponse, error)
+
+	// CreateMemoryFileWithBodyWithResponse Add a memory file (at most ten)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /assistant/memories (the `CreateMemoryFile` operationId).
+	CreateMemoryFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMemoryFileResponse, error)
+
+	// CreateMemoryFileWithResponse Add a memory file (at most ten)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /assistant/memories (the `CreateMemoryFile` operationId).
+	CreateMemoryFileWithResponse(ctx context.Context, body CreateMemoryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMemoryFileResponse, error)
+
+	// DeleteMemoryFileWithResponse Remove a memory file
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /assistant/memories/{id} (the `DeleteMemoryFile` operationId).
+	DeleteMemoryFileWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*DeleteMemoryFileResponse, error)
+
+	// UpdateMemoryFileWithBodyWithResponse Replace a memory file
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /assistant/memories/{id} (the `UpdateMemoryFile` operationId).
+	UpdateMemoryFileWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMemoryFileResponse, error)
+
+	// UpdateMemoryFileWithResponse Replace a memory file
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /assistant/memories/{id} (the `UpdateMemoryFile` operationId).
+	UpdateMemoryFileWithResponse(ctx context.Context, id Id, body UpdateMemoryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMemoryFileResponse, error)
+
 	// GetAssistantSettingsWithResponse The user's assistant settings
 	//
 	// How long chats are kept and which cloud connections the user agreed to (defaults before the first save).
@@ -24417,6 +24776,197 @@ func (r RequestAssistantDigestResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RequestAssistantDigestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMemoryFilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Files []MemoryFile `json:"files"`
+		Max   int          `json:"max"`
+	}
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMemoryFilesResponse) GetJSON200() *struct {
+	Files []MemoryFile `json:"files"`
+	Max   int          `json:"max"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListMemoryFilesResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMemoryFilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMemoryFilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMemoryFilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMemoryFilesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateMemoryFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *MemoryFile
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateMemoryFileResponse) GetJSON201() *MemoryFile {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r CreateMemoryFileResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateMemoryFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateMemoryFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateMemoryFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateMemoryFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMemoryFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r DeleteMemoryFileResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMemoryFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMemoryFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMemoryFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMemoryFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateMemoryFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MemoryFile
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateMemoryFileResponse) GetJSON200() *MemoryFile {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r UpdateMemoryFileResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateMemoryFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateMemoryFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateMemoryFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateMemoryFileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31194,6 +31744,84 @@ func (c *ClientWithResponses) RequestAssistantDigestWithResponse(ctx context.Con
 	return ParseRequestAssistantDigestResponse(rsp)
 }
 
+// ListMemoryFilesWithResponse The person's memory files for the assistant
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /assistant/memories (the `ListMemoryFiles` operationId).
+func (c *ClientWithResponses) ListMemoryFilesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMemoryFilesResponse, error) {
+	rsp, err := c.ListMemoryFiles(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMemoryFilesResponse(rsp)
+}
+
+// CreateMemoryFileWithBodyWithResponse Add a memory file (at most ten)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /assistant/memories (the `CreateMemoryFile` operationId).
+func (c *ClientWithResponses) CreateMemoryFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateMemoryFileResponse, error) {
+	rsp, err := c.CreateMemoryFileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMemoryFileResponse(rsp)
+}
+
+// CreateMemoryFileWithResponse Add a memory file (at most ten)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /assistant/memories (the `CreateMemoryFile` operationId).
+func (c *ClientWithResponses) CreateMemoryFileWithResponse(ctx context.Context, body CreateMemoryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateMemoryFileResponse, error) {
+	rsp, err := c.CreateMemoryFile(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateMemoryFileResponse(rsp)
+}
+
+// DeleteMemoryFileWithResponse Remove a memory file
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /assistant/memories/{id} (the `DeleteMemoryFile` operationId).
+func (c *ClientWithResponses) DeleteMemoryFileWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*DeleteMemoryFileResponse, error) {
+	rsp, err := c.DeleteMemoryFile(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMemoryFileResponse(rsp)
+}
+
+// UpdateMemoryFileWithBodyWithResponse Replace a memory file
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /assistant/memories/{id} (the `UpdateMemoryFile` operationId).
+func (c *ClientWithResponses) UpdateMemoryFileWithBodyWithResponse(ctx context.Context, id Id, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMemoryFileResponse, error) {
+	rsp, err := c.UpdateMemoryFileWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMemoryFileResponse(rsp)
+}
+
+// UpdateMemoryFileWithResponse Replace a memory file
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /assistant/memories/{id} (the `UpdateMemoryFile` operationId).
+func (c *ClientWithResponses) UpdateMemoryFileWithResponse(ctx context.Context, id Id, body UpdateMemoryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMemoryFileResponse, error) {
+	rsp, err := c.UpdateMemoryFile(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateMemoryFileResponse(rsp)
+}
+
 // GetAssistantSettingsWithResponse The user's assistant settings
 //
 // How long chats are kept and which cloud connections the user agreed to (defaults before the first save).
@@ -35430,6 +36058,137 @@ func ParseRequestAssistantDigestResponse(rsp *http.Response) (*RequestAssistantD
 	switch {
 	case rsp.StatusCode == 202:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMemoryFilesResponse parses an HTTP response from a ListMemoryFilesWithResponse call
+func ParseListMemoryFilesResponse(rsp *http.Response) (*ListMemoryFilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMemoryFilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Files []MemoryFile `json:"files"`
+			Max   int          `json:"max"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateMemoryFileResponse parses an HTTP response from a CreateMemoryFileWithResponse call
+func ParseCreateMemoryFileResponse(rsp *http.Response) (*CreateMemoryFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateMemoryFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest MemoryFile
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMemoryFileResponse parses an HTTP response from a DeleteMemoryFileWithResponse call
+func ParseDeleteMemoryFileResponse(rsp *http.Response) (*DeleteMemoryFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMemoryFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateMemoryFileResponse parses an HTTP response from a UpdateMemoryFileWithResponse call
+func ParseUpdateMemoryFileResponse(rsp *http.Response) (*UpdateMemoryFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateMemoryFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MemoryFile
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Problem

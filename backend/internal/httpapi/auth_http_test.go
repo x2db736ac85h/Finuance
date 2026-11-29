@@ -683,6 +683,9 @@ func fillEveryTable(t *testing.T, st *store.Store, u uuid.UUID) {
 	if _, err := chats.SaveSettings(ctx, u, assistant.Settings{CloudConsent: []string{"cloud"}}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := chats.CreateMemory(ctx, u, assistant.MemoryFile{Title: "General", Body: "Answer briefly."}); err != nil { // assistant_memories
+		t.Fatal(err)
+	}
 	chat, err := chats.Create(ctx, u)
 	if err != nil {
 		t.Fatal(err)

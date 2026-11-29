@@ -411,7 +411,7 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
         </p>
         {applyMode.locked && <p className="hint">The administrator set the mode for everyone.</p>}
       </fieldset>
-      {/* the memory: the note itself is in Settings → General; here only whether the assistant may add to it */}
+      {/* the memory: the files are in Settings → Profile; here only whether the assistant may add to them */}
       <fieldset className="auto-apply" disabled={!settings.data || save.isPending}>
         <legend>Memory</legend>
         <label className="chk">
@@ -420,7 +420,7 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
             checked={settings.data?.memory?.auto ?? false}
             onChange={(e) => {
               if (!settings.data) return;
-              const m = settings.data.memory ?? { enabled: true, auto: false, text: '' };
+              const m = settings.data.memory ?? { enabled: true, auto: false };
               save.mutate({ ...settings.data, memory: { ...m, auto: e.target.checked } });
             }}
           />
@@ -428,9 +428,9 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
         </label>
         <p className="hint">
           When you tell it something lasting about yourself, the assistant proposes a line to remember. On: the line is
-          added by itself. Off: you add it with a click. Read, change or clear the note in{' '}
-          <Link to="/settings/general#memory">Settings → General</Link>
-          {settings.data?.memory && !settings.data.memory.enabled ? ' (the note is switched off there now).' : '.'}
+          added by itself. Off: you add it with a click. Read, change or remove the files in{' '}
+          <Link to="/settings/profile#memory">Settings → Profile</Link>
+          {settings.data?.memory && !settings.data.memory.enabled ? ' (the memory is switched off there now).' : '.'}
         </p>
       </fieldset>
       {meta.data?.features.assistantDigests && settings.data && (

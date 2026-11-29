@@ -48,6 +48,41 @@ export function useAssistantSettings(enabled = true) {
   });
 }
 
+export type MemoryFile = Schemas['MemoryFile'];
+export type MemoryFileInput = Schemas['MemoryFileInput'];
+
+/** The person's memory files for the assistant, the pinned ones first. */
+export function useMemoryFiles(enabled = true) {
+  return useQuery({
+    queryKey: keys.memoryFiles,
+    queryFn: async () => data(await api.GET('/assistant/memories')),
+    enabled,
+  });
+}
+
+/** Adds a memory file, or replaces the one with `id`. */
+export function useSaveMemoryFile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, file }: { id?: string | undefined; file: MemoryFileInput }) =>
+      id
+        ? data(await api.PUT('/assistant/memories/{id}', { params: { path: { id } }, body: file }))
+        : data(await api.POST('/assistant/memories', { body: file })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.memoryFiles }),
+  });
+}
+
+export function useDeleteMemoryFile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await api.DELETE('/assistant/memories/{id}', { params: { path: { id } } });
+      if (res.error) throw new ApiError(res.error);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.memoryFiles }),
+  });
+}
+
 export function useSaveAssistantSettings() {
   const qc = useQueryClient();
   return useMutation({
@@ -326,6 +361,8 @@ export async function applyProposal(p: Proposal, chatId: string, auto = false): 
             bookedOn: p.date ?? '',
             amountMinor: p.amount?.amountMinor ?? 0,
             payee: p.payee ?? '',
+            // what it was for goes into the description, where the search (and the assistant) finds it
+            ...(p.description ? { description: p.description } : {}),
             ...(categoryId ? { categoryId } : {}),
             ...(p.note ? { note: p.note } : {}),
           },
@@ -406,21 +443,52 @@ export async function applyProposal(p: Proposal, chatId: string, auto = false): 
       return 1;
     }
     case 'remember': {
-      // The person's memory is one of their settings, not a change to their data: the line is
-      // added through the settings' own request, without the headers that record a data change
-      // (ADR 0046). They read, change and clear it in Settings → General.
-      const cur = data(await api.GET('/assistant/settings'));
-      const memory = cur.memory ?? { enabled: true, auto: false, text: '' };
-      const text = addMemoryLine(memory.text, p.memoryLine ?? '');
-      if (text !== memory.text)
-        data(await api.PUT('/assistant/settings', { body: { ...cur, memory: { ...memory, text } } }));
+      // The person's memory is theirs to keep, not a change to their data: the line is added
+      // through the memory files' own requests, without the headers that record a data change
+      // (ADR 0046). It goes into the file the proposal names, or into "General"; a file that
+      // doesn't exist yet is made. They read, change and remove the files in Settings → Profile.
+      const { files, max } = data(await api.GET('/assistant/memories'));
+      const title = p.memoryFile?.trim() || GENERAL_MEMORY;
+      const file = files.find((f) => f.title.toLocaleLowerCase() === title.toLocaleLowerCase());
+      if (!file) {
+        if (files.length >= max) throw memoryProblem(`You keep at most ${String(max)} memory files`);
+        // "General" is read with every question, as the single note was; a file on a subject is
+        // chosen by its words, and the title is the first of them
+        const body = {
+          title,
+          whenToUse: '',
+          body: addMemoryLine('', p.memoryLine ?? ''),
+          pinned: title === GENERAL_MEMORY,
+        };
+        data(await api.POST('/assistant/memories', { body }));
+        return 1;
+      }
+      const text = addMemoryLine(file.body, p.memoryLine ?? '');
+      if (text !== file.body)
+        data(
+          await api.PUT('/assistant/memories/{id}', {
+            params: { path: { id: file.id } },
+            body: { title: file.title, whenToUse: file.whenToUse, body: text, pinned: file.pinned },
+          }),
+        );
       return 1;
     }
   }
 }
 
-/** The longest memory, as the server has it. */
+/** The longest memory file, as the server has it. */
 export const MEMORY_MAX_CHARS = 4000;
+/** The file a remembered line goes into when the assistant names none. */
+export const GENERAL_MEMORY = 'General';
+
+const memoryProblem = (what: string) =>
+  new ApiError({
+    type: '/problems/validation_failed',
+    code: 'validation_failed',
+    status: 422,
+    title: 'Validation failed',
+    detail: `${what}. Shorten or remove one in Settings → Profile, then apply this again.`,
+  });
 
 /**
  * A memory with one more line. The same line twice stays once (a proposal applied again after a
@@ -432,14 +500,7 @@ export function addMemoryLine(text: string, line: string): string {
   const has = text.split('\n').some((l) => l.trim().toLocaleLowerCase() === add.toLocaleLowerCase());
   if (has) return text;
   const next = text.trim() ? `${text.trim()}\n${add}` : add;
-  if (next.length > MEMORY_MAX_CHARS)
-    throw new ApiError({
-      type: '/problems/validation_failed',
-      code: 'validation_failed',
-      status: 422,
-      title: 'Validation failed',
-      detail: 'Your memory is full. Shorten it in Settings → General, then apply this again.',
-    });
+  if (next.length > MEMORY_MAX_CHARS) throw memoryProblem('This memory file is full');
   return next;
 }
 

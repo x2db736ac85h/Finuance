@@ -29,7 +29,7 @@ const ExportFormatVersion = 1
 //
 //	manifest.json           format version, export time, the user
 //	<entity>.json           accounts, categories, groups, budgets, annotations, dedupe overrides,
-//	                        imports (metadata), investments, preferences, assistant (settings and
+//	                        imports (metadata), investments, preferences, assistant (settings, memory files and
 //	                        chats with their turns), rules, category aliases, activity (the
 //	                        audit log), friends (display names only), notifications, shared
 //	                        groups (as the user sees them: members, expenses, settlements), the
@@ -150,7 +150,16 @@ func (a *api) assistantExport(ctx context.Context, u uuid.UUID) (map[string]any,
 		chats = append(chats, gen.AssistantChatDetail{Id: ch.ID, Title: ch.Title, Kind: gen.AssistantChatKind(ch.Kind), Connection: ch.Connection, Model: ch.Model,
 			CreatedAt: ch.CreatedAt, UpdatedAt: ch.UpdatedAt, NoTools: ch.NoTools, Turns: turnsOf(msgs)})
 	}
-	return map[string]any{"settings": settingsDTO(s), "chats": chats}, nil
+	// the memory files (Phase 28): the person's own notes for the assistant
+	files, err := a.ai.Chats.Memories(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	memories := make([]gen.MemoryFile, len(files))
+	for i := range files {
+		memories[i] = memoryFileDTO(&files[i])
+	}
+	return map[string]any{"settings": settingsDTO(s), "memories": memories, "chats": chats}, nil
 }
 
 func (a *api) writeExportZip(ctx context.Context, w io.Writer, userID uuid.UUID, docs map[string]any, now time.Time) error {

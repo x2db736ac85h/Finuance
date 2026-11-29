@@ -180,7 +180,7 @@ func (a *api) PutAssistantSettings(ctx context.Context, req gen.PutAssistantSett
 		}
 	}
 	if m := req.Body.Memory; m != nil {
-		in.Memory = &assistant.Memory{Enabled: m.Enabled, Auto: m.Auto, Text: m.Text}
+		in.Memory = &assistant.Memory{Enabled: m.Enabled, Auto: m.Auto}
 	}
 	s, err := c.SaveSettings(ctx, identity(ctx).User.ID, in)
 	if err != nil {
@@ -198,7 +198,7 @@ func settingsDTO(s assistant.Settings) gen.AssistantSettings {
 			TimeZone: d.TimeZone, Connection: d.Connection, Model: d.Model}
 	}
 	if m := s.Memory; m != nil {
-		out.Memory = &gen.AssistantMemory{Enabled: m.Enabled, Auto: m.Auto, Text: m.Text}
+		out.Memory = &gen.AssistantMemory{Enabled: m.Enabled, Auto: m.Auto}
 	}
 	return out
 }
@@ -443,6 +443,9 @@ func proposalDTO(p *assistant.Proposal) *gen.ActionProposal {
 	if p.RemoveGroup {
 		out.RemoveGroup = &p.RemoveGroup
 	}
+	if p.MemoryFile != "" {
+		out.MemoryFile = &p.MemoryFile
+	}
 	if p.MemoryLine != "" {
 		out.MemoryLine = &p.MemoryLine
 	}
@@ -476,6 +479,9 @@ func proposalDTO(p *assistant.Proposal) *gen.ActionProposal {
 			}
 		}
 		out.Split = &gen.ProposalSplit{Mode: gen.ProposalSplitMode(sp.Mode), Members: ms}
+	}
+	if p.Description != "" {
+		out.Description = &p.Description
 	}
 	if p.ReceiptLine != "" {
 		out.ReceiptLine = &p.ReceiptLine
@@ -724,4 +730,67 @@ func (a *api) GetAssistantAttachment(ctx context.Context, req gen.GetAssistantAt
 		return nil, err
 	}
 	return gen.GetAssistantAttachment200ImagejpegResponse{Body: bytes.NewReader(data), ContentLength: int64(len(data))}, nil
+}
+
+func memoryFileDTO(f *assistant.MemoryFile) gen.MemoryFile {
+	return gen.MemoryFile{Id: f.ID, Title: f.Title, WhenToUse: f.WhenToUse, Body: f.Body, Pinned: f.Pinned, UpdatedAt: f.UpdatedAt}
+}
+
+func memoryFileIn(b *gen.MemoryFileInput) assistant.MemoryFile {
+	return assistant.MemoryFile{Title: b.Title, WhenToUse: deref(b.WhenToUse), Body: b.Body, Pinned: deref(b.Pinned)}
+}
+
+// ListMemoryFiles returns the person's memory files (Phase 28).
+func (a *api) ListMemoryFiles(ctx context.Context, _ gen.ListMemoryFilesRequestObject) (gen.ListMemoryFilesResponseObject, error) {
+	c, err := a.chats()
+	if err != nil {
+		return nil, err
+	}
+	files, err := c.Memories(ctx, identity(ctx).User.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := gen.ListMemoryFiles200JSONResponse{Files: make([]gen.MemoryFile, len(files)), Max: assistant.MaxMemoryFiles}
+	for i := range files {
+		out.Files[i] = memoryFileDTO(&files[i])
+	}
+	return out, nil
+}
+
+// CreateMemoryFile adds a memory file.
+func (a *api) CreateMemoryFile(ctx context.Context, req gen.CreateMemoryFileRequestObject) (gen.CreateMemoryFileResponseObject, error) {
+	c, err := a.chats()
+	if err != nil {
+		return nil, err
+	}
+	f, err := c.CreateMemory(ctx, identity(ctx).User.ID, memoryFileIn(req.Body))
+	if err != nil {
+		return nil, err
+	}
+	return gen.CreateMemoryFile201JSONResponse(memoryFileDTO(&f)), nil
+}
+
+// UpdateMemoryFile replaces a memory file.
+func (a *api) UpdateMemoryFile(ctx context.Context, req gen.UpdateMemoryFileRequestObject) (gen.UpdateMemoryFileResponseObject, error) {
+	c, err := a.chats()
+	if err != nil {
+		return nil, err
+	}
+	f, err := c.UpdateMemory(ctx, identity(ctx).User.ID, req.Id, memoryFileIn(req.Body))
+	if err != nil {
+		return nil, err
+	}
+	return gen.UpdateMemoryFile200JSONResponse(memoryFileDTO(&f)), nil
+}
+
+// DeleteMemoryFile removes a memory file.
+func (a *api) DeleteMemoryFile(ctx context.Context, req gen.DeleteMemoryFileRequestObject) (gen.DeleteMemoryFileResponseObject, error) {
+	c, err := a.chats()
+	if err != nil {
+		return nil, err
+	}
+	if err := c.DeleteMemory(ctx, identity(ctx).User.ID, req.Id); err != nil {
+		return nil, err
+	}
+	return gen.DeleteMemoryFile204Response{}, nil
 }
