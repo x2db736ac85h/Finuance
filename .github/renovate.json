@@ -105,6 +105,12 @@
       "minimumReleaseAge": null
     },
     {
+      "description": "Images this repository builds itself (Compose and the rehearsal name them without a registry: finuance-backend:dev). They are on no registry; looked up on Docker Hub they answer 401, which is the dashboard's \"Error obtaining docker token\"",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["/^finuance-(backend|web|sim|llmmock)$/"],
+      "enabled": false
+    },
+    {
       "description": "Postgres majors change the data layout; upgrade deliberately",
       "matchPackageNames": ["postgres", "ghcr.io/cloudnative-pg/postgresql"],
       "matchUpdateTypes": ["major"],
