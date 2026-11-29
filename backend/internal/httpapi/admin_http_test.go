@@ -229,8 +229,20 @@ func TestInstanceSettingsHTTP(t *testing.T) {
 	meta := e.browser().do("GET", "/meta", nil)
 	f := meta.body["features"].(map[string]any)
 	d := meta.body["defaults"].(map[string]any)
-	if f["overview"] != false || f["assistant"] != true || d["themeId"] != "grove" || d["noViz"] != true {
+	if f["overview"] != false || f["assistant"] != true || f["personalThemes"] != false || d["themeId"] != "grove" || d["noViz"] != true {
 		t.Errorf("meta = %v", meta.body)
+	}
+	// people may make their own themes once an administrator says so (28.33)
+	doc["defaults"] = map[string]any{"themeId": "grove"}
+	doc["features"] = map[string]any{"overview": false, "personalThemes": true}
+	r = boss.do("PUT", "/admin/settings", doc)
+	expect(t, r, 200, "")
+	doc["version"] = r.body["version"]
+	if got := boss.do("GET", "/admin/settings", nil).body["features"].(map[string]any)["personalThemes"]; got != true {
+		t.Errorf("the settings say personalThemes = %v", got)
+	}
+	if got := e.browser().do("GET", "/meta", nil).body["features"].(map[string]any)["personalThemes"]; got != true {
+		t.Errorf("meta says personalThemes = %v", got)
 	}
 	e.clock.Add(11e9) // other replicas see the change within the cache time; this one at once
 

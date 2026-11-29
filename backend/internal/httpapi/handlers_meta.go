@@ -69,7 +69,7 @@ func (a *api) GetMeta(ctx context.Context, _ gen.GetMetaRequestObject) (gen.GetM
 		ConfirmPassword: a.cfg.ConfirmPassword, Simulation: a.cfg.Simulation,
 		AssistantEnabled: a.conns().Enabled() && f.Assistant, Themes: []gen.PublicTheme{},
 		Features: gen.Features{Overview: f.Overview, Assistant: f.Assistant, AssistantDigests: f.AssistantDigests && !a.cfg.DemoMode,
-			Friends: f.Friends, SharedGroups: f.SharedGroups}}
+			Friends: f.Friends, SharedGroups: f.SharedGroups, PersonalThemes: f.PersonalThemes && !a.cfg.DemoMode}}
 	if a.admin != nil {
 		pub, err := a.admin.Public(ctx)
 		if err != nil {

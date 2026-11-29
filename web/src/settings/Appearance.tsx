@@ -9,13 +9,21 @@ import { useMeta } from '../api/hooks/me';
 import { fmtPct } from '../lib/format';
 import { SIZE_STEPS, sliderStep, uiScale, type SizeStep } from '../styles/scale';
 import { LIGHT_QUERY, resolveLook, resolveTheme, type ThemePref } from '../styles/theme';
-import { MY_THEMES_MAX, parseThemeFile, THEME_FILE_MAX_BYTES, themeFileName, themeFileText } from '../styles/themeFile';
+import {
+  MY_THEMES_MAX,
+  parseThemeFile,
+  THEME_FILE_MAX_BYTES,
+  themeFileName,
+  themeFileText,
+  type MyTheme,
+} from '../styles/themeFile';
 import { BUILTIN_THEMES, type ThemeTokens } from '../styles/themes';
 import { useUi } from '../stores/uiStore';
 import { saveBlob } from '../table/Toolbar';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { toast } from '../ui/toastStore';
+import { ThemeMaker } from './ThemeMaker';
 
 const THEMES: [ThemePref, string][] = [
   ['system', 'System'],
@@ -255,6 +263,9 @@ function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
   const meta = useMeta().data;
   const input = useRef<HTMLInputElement>(null);
   const [problems, setProblems] = useState<string[]>([]);
+  // making and changing themes of one's own, when the administrator allows it (28.33)
+  const personal = meta?.features.personalThemes === true;
+  const [maker, setMaker] = useState<{ editing?: MyTheme } | null>(null);
   const all: ThemeChoice[] = [
     ...BUILTIN_THEMES,
     ...myThemes.map((t) => ({ ...t, description: '' })),
@@ -286,6 +297,18 @@ function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
   };
   const actions = (
     <div className="set-actions">
+      {personal && (
+        <Button
+          size="sm"
+          icon="plus"
+          title="Make a colour theme of your own; only you see it"
+          onClick={() => {
+            setMaker({});
+          }}
+        >
+          Create theme
+        </Button>
+      )}
       <Button
         size="sm"
         icon="download"
@@ -325,7 +348,20 @@ function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
       />
     </div>
   );
-  if (problems.length === 0 && myThemes.length === 0) return { actions, below: null };
+  const makerWindow = maker && (
+    <ThemeMaker
+      starts={[...(current ? [current] : []), ...all.filter((t) => t.id !== current?.id)].map((t) => ({
+        id: t.id,
+        name: t.name,
+        tokens: t.tokens,
+      }))}
+      editing={maker.editing}
+      onClose={() => {
+        setMaker(null);
+      }}
+    />
+  );
+  if (problems.length === 0 && myThemes.length === 0) return { actions, below: makerWindow ?? null };
   const below = (
     <div className="st-col theme-files">
       {problems.length > 0 && (
@@ -339,13 +375,24 @@ function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
         </div>
       )}
       {myThemes.length > 0 && (
-        <ul className="set-list" aria-label="Imported themes">
+        <ul className="set-list" aria-label="Your themes">
           {myThemes.map((t) => (
             <li key={t.id}>
               <div className="set-li-main">
                 <b>{t.name}</b>
-                <span className="tag src">imported</span>
+                <span className="tag src">yours</span>
               </div>
+              {personal && (
+                <Button
+                  size="sm"
+                  aria-label={`Change the theme ${t.name}`}
+                  onClick={() => {
+                    setMaker({ editing: t });
+                  }}
+                >
+                  Change
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="danger"
@@ -361,6 +408,7 @@ function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
           ))}
         </ul>
       )}
+      {makerWindow}
     </div>
   );
   return { actions, below };

@@ -1,7 +1,7 @@
 // Administration → Usage: how much the instance holds and how busy it was, counts only. On top a
 // chart of one figure over time (Phase 28); the tiles under it choose which.
 
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 
 import { useInstanceUsage, useUsageHistory, type UsageHistoryDay } from '../api/hooks/admin';
 import { fmtDay } from '../lib/dates';
@@ -40,6 +40,30 @@ const RANGES: Option<string>[] = [
   { value: '365', label: 'A year' },
 ];
 
+/** The lightest and the deepest shade of a day's bar, as the share of the accent in it (28.32). */
+export const HEAT_MIN = 14;
+export const HEAT_MAX = 40;
+
+/**
+ * A day's bar in the last 30 days: as long as its share of the column's largest day, from the left,
+ * and the deeper the larger, like a heat map, from HEAT_MIN to HEAT_MAX % of the accent. A day of
+ * nothing has no bar.
+ */
+export function barOf(value: number, peak: number): { width: string; heat: string } | null {
+  if (value <= 0 || peak <= 0) return null;
+  const share = Math.min(1, value / peak);
+  return {
+    width: `${(share * 100).toFixed(1)}%`,
+    heat: `${String(Math.round(HEAT_MIN + share * (HEAT_MAX - HEAT_MIN)))}%`,
+  };
+}
+
+function Bar({ value, peak }: { value: number; peak: number }) {
+  const b = barOf(value, peak);
+  if (!b) return null;
+  return <span className="adm-bar" style={{ width: b.width, '--heat': b.heat } as CSSProperties} aria-hidden="true" />;
+}
+
 export function UsageAdmin() {
   const usage = useInstanceUsage(30);
   const [metricKey, setMetricKey] = useState('transactions');
@@ -47,7 +71,9 @@ export function UsageAdmin() {
   const history = useUsageHistory(Number(range));
   const u = usage.data;
   if (!u) return <div className="set-card">{usage.isError ? errorMessage(usage.error) : 'Loading…'}</div>;
-  const peak = Math.max(1, ...u.days.map((d) => Math.max(d.imports, d.questions)));
+  // each column against its own largest day, so the shades compare days, not columns
+  const peakImports = Math.max(1, ...u.days.map((d) => d.imports));
+  const peakQuestions = Math.max(1, ...u.days.map((d) => d.questions));
   const tokens = u.days.reduce((n, d) => n + d.tokens, 0);
   // what each tile shows now; the chart shows the same figure over time
   const now: Record<string, string> = {
@@ -166,16 +192,12 @@ export function UsageAdmin() {
                 <tr key={d.day}>
                   <td>{fmtDay(d.day)}</td>
                   <td className="num">
-                    <span className="adm-bar" style={{ width: `${(d.imports / peak) * 100}%` }} aria-hidden="true" />
-                    {fmtInt(d.imports)}
+                    <Bar value={d.imports} peak={peakImports} />
+                    <span className="adm-n">{fmtInt(d.imports)}</span>
                   </td>
                   <td className="num">
-                    <span
-                      className="adm-bar alt"
-                      style={{ width: `${(d.questions / peak) * 100}%` }}
-                      aria-hidden="true"
-                    />
-                    {fmtInt(d.questions)}
+                    <Bar value={d.questions} peak={peakQuestions} />
+                    <span className="adm-n">{fmtInt(d.questions)}</span>
                   </td>
                   <td className="num">{fmtInt(d.tokens)}</td>
                 </tr>

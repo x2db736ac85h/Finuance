@@ -45,6 +45,20 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
 
 ### Changed
 
+- **The assistant's panel, tidied.** The prompt gallery opens over the panel, not the window.
+  The example questions and *Prompt gallery* sit in the middle with accent outlines; the line of
+  transaction counts and dates went. The question field grows to four lines and back, and a
+  prompt's `[blanks]` are marked until you change them. The mode line reads *auto (changes auto
+  approved)* or *manual (changes require approval)*, without a toast, and the line under it went.
+  In the assistant's settings *Test* and its result share one line, a failure is an *Error* button
+  whose bubble holds the whole message to read and copy, and every description is a sentence.
+- **Settings and Administration:** the section list's button stays where it is when the list folds.
+- **Administration → Usage:** the bars of the last 30 days grow from the left, shaded by size.
+- **People's own colour themes**, when an administrator allows it (Defaults and features →
+  *Colour themes*): *Create theme* in Settings → General, with the administrators' editor, and
+  *Change* on one's own themes; seen by nobody else. Managed centrally by default, as before.
+  **For API clients:** `/meta`'s `features` has `personalThemes`; the instance settings take
+  `features.personalThemes: true`.
 - **The left pane is gone; the accounts are a menu on the logo.** Rest the pointer on the logo
   and name, click it, or press Enter on it: every account with its count, *New cash account* and
   *Import files…*. The title bar's sidebar button and the administrator's default "Show the
@@ -111,6 +125,9 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
 
 ### Fixed
 
+- **The web image is on nginx 1.30.8** (CVE-2026-132779, a denial of service through TLS 1.3 early
+  data). The Google Cloud lab's subnet keeps VPC flow logs at their cheapest setting (Trivy's
+  GCP-0076 and GCP-0029).
 - **A local stack and the lab say what they run**: `make up` and `make sim-up` pass the version,
   the commit and its date into the build, so Administration → Developer no longer reads `dev` and
   `unknown` there. A build between two tags links its commit and no release page.

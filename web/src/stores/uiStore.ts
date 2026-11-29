@@ -49,6 +49,8 @@ export type UiState = {
   addMyTheme: (name: string, tokens: ThemeTokens) => string;
   /** Drops an imported theme; the instance's default takes over if it was the chosen one. */
   removeMyTheme: (id: string) => void;
+  /** Changes one of the person's own themes in place, keeping its id (Phase 28, 28.33). */
+  updateMyTheme: (id: string, name: string, tokens: ThemeTokens) => void;
   setUiScale: (s: UiScalePref) => void;
   /** The size slider: auto, moved by a step (replaces a fixed size from older documents). */
   setUiStep: (step: SizeStep) => void;
@@ -108,6 +110,9 @@ export const useUi = create<UiState>()((set, get) => ({
   },
   removeMyTheme: (id) => {
     set((s) => ({ myThemes: s.myThemes.filter((t) => t.id !== id), themeId: s.themeId === id ? '' : s.themeId }));
+  },
+  updateMyTheme: (id, name, tokens) => {
+    set((s) => ({ myThemes: s.myThemes.map((t) => (t.id === id ? { id, name, tokens } : t)) }));
   },
   setUiScale: (uiScalePref) => {
     set({ uiScalePref });

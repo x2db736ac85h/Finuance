@@ -5286,6 +5286,11 @@ export interface components {
             assistantDigests: boolean;
             friends: boolean;
             sharedGroups: boolean;
+            /**
+             * @description People may make their own colour themes (Settings → General); seen by their maker only.
+             *     Off: themes are managed centrally by administrators (the default).
+             */
+            personalThemes: boolean;
         };
         /**
          * @description The preferences a view starts from; the web app applies them under the user's own saved
@@ -5348,13 +5353,17 @@ export interface components {
             /** Format: int32 */
             version: number;
             defaults: components["schemas"]["ViewDefaults"];
-            /** @description Switches that are off; a missing one is on. */
+            /**
+             * @description Switches that are off; a missing one is on. Except `personalThemes`, which is on only when
+             *     true (themes are managed centrally unless an administrator lets people make their own).
+             */
             features: {
                 overview?: boolean;
                 assistant?: boolean;
                 assistantDigests?: boolean;
                 friends?: boolean;
                 sharedGroups?: boolean;
+                personalThemes?: boolean;
             };
             limits: components["schemas"]["LimitOverrides"];
             serverLimits?: components["schemas"]["ServerLimits"];

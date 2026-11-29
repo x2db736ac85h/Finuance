@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { Schemas } from '../api/client';
 import { renderApp, warmUpApp } from '../test/render';
 import { API, db, resetDb, server } from '../test/server';
+import { barOf, HEAT_MAX, HEAT_MIN } from './Usage';
 import { chartPoints } from './UsageChart';
 
 beforeAll(async () => {
@@ -117,8 +118,11 @@ describe('Administration → Usage', () => {
     await waitFor(() => {
       expect(asked).toEqual(['90', '365']);
     });
-    // the page's own table of the last days is still there
+    // the page's own table of the last days is still there, its bars drawn from the left (28.32)
     expect(screen.getByText('The last 30 days')).toBeTruthy();
+    const bars = [...document.querySelectorAll<HTMLElement>('.adm-days .adm-bar')];
+    expect(bars.map((b) => parseFloat(b.style.width))).toEqual([100, 100]);
+    expect(bars.every((b) => b.style.getPropertyValue('--heat') === `${String(HEAT_MAX)}%`)).toBe(true);
   });
 
   it('says so while there is no line to draw yet, and shows the simulator’s users where there are any', async () => {
@@ -164,5 +168,18 @@ describe('chartPoints', () => {
       { day: '2026-11-02', value: 7, estimated: false },
     ]);
     expect(flat[0]?.y).toBe(flat[1]?.y);
+  });
+});
+
+describe('the last 30 days: bars from the left, shaded by size (28.32)', () => {
+  it('makes a bar as long as its share of the column’s largest day and deeper the larger it is', () => {
+    expect(barOf(0, 10)).toBeNull();
+    expect(barOf(5, 0)).toBeNull();
+    const small = barOf(1, 10);
+    const large = barOf(10, 10);
+    expect(small).toEqual({ width: '10.0%', heat: `${String(Math.round(HEAT_MIN + 0.1 * (HEAT_MAX - HEAT_MIN)))}%` });
+    expect(large).toEqual({ width: '100.0%', heat: `${String(HEAT_MAX)}%` });
+    // not too much contrast between the smallest and the largest
+    expect(HEAT_MAX - HEAT_MIN).toBeLessThanOrEqual(30);
   });
 });
