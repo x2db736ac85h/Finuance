@@ -16,7 +16,7 @@ on:
       - "deploy/**"
       - "tools/rehearsal.sh"
       - "tools/seal-secrets.sh"
-      - "scripts/*-smoke.sh"
+      - "tools/*-smoke.sh"
       - ".github/workflows/k8s-rehearsal.yml"
 
 permissions:

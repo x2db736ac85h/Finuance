@@ -26,7 +26,7 @@ else
   while IFS= read -r -d '' f; do
     case "$f" in
       tools/check-pins-test.sh) continue ;; # its cases are meant to be refused
-      .github/workflows/*.yml | .github/workflows/*.yaml | Makefile | tools/*.sh | scripts/*.sh) ;;
+      .github/workflows/*.yml | .github/workflows/*.yaml | Makefile | tools/*.sh) ;;
       */Dockerfile* | Dockerfile*) case "$f" in *.dockerignore) continue ;; esac ;;
       deploy/helm/*/templates/*) continue ;;
       deploy/*.yaml | deploy/*.yml | tools/*.yaml | tools/*.yml) ;;

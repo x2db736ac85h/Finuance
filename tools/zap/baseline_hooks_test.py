@@ -1,4 +1,4 @@
-# Self-test of .zap/baseline_hooks.py (make check-zap-hooks): the report-uri notice is dropped, and
+# Self-test of tools/zap/baseline_hooks.py (make check-zap-hooks): the report-uri notice is dropped, and
 # every other CSP finding is kept. The alerts have the fields ZAP's API returns (pluginId, alertRef,
 # other); the notice's text is the one of the weekly scan of 2026-11-23.
 import importlib.util

@@ -2,21 +2,59 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { Icon } from './Icon';
-import legacy from '../../../legacy/finuance.html?raw';
 import { ALL_ICONS, APP_ICONS, ICONS, type IconName } from './icons';
 
+/**
+ * The icons the app started with (the single-file app's set, read from its source until that app was
+ * retired in Phase 28). The list is frozen here: components name these icons, so none is renamed.
+ */
+const FIRST_ICONS = [
+  'search',
+  'file',
+  'layers',
+  'upload',
+  'folder',
+  'plus',
+  'x',
+  'filter',
+  'up',
+  'down',
+  'columns',
+  'download',
+  'sun',
+  'moon',
+  'copy',
+  'table',
+  'sidebar',
+  'cal',
+  'tag',
+  'pen',
+  'shrink',
+  'chev',
+  'ai',
+  'send',
+  'stop',
+  'plug',
+  'cog',
+  'lock',
+  'expand',
+  'dash',
+  'type',
+  'book',
+  'chart',
+  'left',
+  'right',
+  'chevup',
+  'sliders',
+  'eyeoff',
+] as const;
+
 describe('Icon', () => {
-  it('ports every legacy icon', () => {
-    const block = legacy.slice(
-      legacy.indexOf('const ICONS = {'),
-      legacy.indexOf('\n};', legacy.indexOf('const ICONS = {')),
-    );
-    const names = [...block.matchAll(/^\s*(\w+):'<svg/gm)].map((m) => m[1]);
-    expect(names.length).toBeGreaterThan(30);
-    expect(Object.keys(ICONS).sort()).toEqual([...names].sort());
+  it('keeps the first set of icons under their names', () => {
+    expect(Object.keys(ICONS).sort()).toEqual([...FIRST_ICONS].sort());
   });
 
-  it('adds new icons without renaming a legacy one', () => {
+  it('adds new icons without renaming one of the first set', () => {
     for (const k of Object.keys(APP_ICONS)) expect(Object.keys(ICONS)).not.toContain(k);
   });
 

@@ -38,13 +38,13 @@ jobs:
           rm gitleaks.tar.gz
 
       - name: gitleaks
-        run: gitleaks git --no-banner --redact --verbose .
+        run: gitleaks git --config .github/gitleaks.toml --no-banner --redact --verbose .
 
       - name: Private-data check
         run: tools/check-private.sh && tools/check-private-test.sh
 
       - name: ZAP baseline hook
-        run: python3 -I -B .zap/baseline_hooks_test.py
+        run: python3 -I -B tools/zap/baseline_hooks_test.py
 
       # The patterns of the private environment (tools/check-env-details.sh) can't be in this
       # repository, so they come from a repository secret (PLAN task 22.9). Pull requests from
@@ -61,13 +61,13 @@ jobs:
           printf '%s\n' "$PATTERNS" >"$d/private-patterns.txt"
           FINUANCE_ENV_DIR="$d" tools/check-env-details.sh
 
-      # renovate.json is read by the hosted Renovate app, which reports errors only on its
+      # .github/renovate.json is read by the hosted Renovate app, which reports errors only on its
       # dashboard; check it here (PLAN task 22.3).
       - name: Renovate configuration
         env:
           # renovate: datasource=npm depName=renovate
           RENOVATE_VERSION: 44.253.0
-        run: npx --yes --package "renovate@${RENOVATE_VERSION}" -- renovate-config-validator --strict renovate.json
+        run: npx --yes --package "renovate@${RENOVATE_VERSION}" -- renovate-config-validator --strict .github/renovate.json
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -307,7 +307,7 @@ jobs:
       - name: osv-scanner
         run: |
           tools/bin-tools.sh osv-scanner
-          backend/bin/osv-scanner scan -L backend/go.mod -L web/package-lock.json -L tools/legacy-oracle/package-lock.json
+          backend/bin/osv-scanner scan -L backend/go.mod -L web/package-lock.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -428,33 +428,6 @@ jobs:
           GRAFANA_SECRETS_DIR="$d/grafana" tools/seal-secrets.sh homelab grafana
           unseal "$d/grafana/grafana-admin.sealed.yaml" | python3 -c 'import base64,json,sys; s=json.load(sys.stdin); assert s["metadata"]["namespace"]=="monitoring"; assert base64.b64decode(s["data"]["admin-user"])==b"admin"; assert len(base64.b64decode(s["data"]["admin-password"]))==32; print("grafana: admin login sealed for monitoring")'
 
-  oracle-fresh:
-    name: legacy oracle is fresh
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          # 22, not 26: Playwright 1.56.1's browser install hangs under Node 26 (microsoft/playwright#40724;
-          # running it works). Until Playwright moves (docs/PROGRESS.md, Follow-ups).
-          node-version: 22
-          cache: npm
-          cache-dependency-path: tools/legacy-oracle/package-lock.json
-      - name: Install oracle dependencies
-        working-directory: tools/legacy-oracle
-        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
-      - name: Synthetic fixtures match the generator
-        run: make fixtures-check
-      - name: Regenerate legacy expectations
-        run: make oracle
-      - name: No drift
-        run: |
-          git add -A -N testdata
-          git diff --exit-code --stat -- testdata || { echo "::error::make oracle changed testdata/ — run it locally and commit the result"; exit 1; }
-
   web:
     name: web (React)
     runs-on: ubuntu-24.04
@@ -478,6 +451,11 @@ jobs:
         run: npm run typecheck
       - name: Unit and component tests (Vitest)
         run: npm test
+      # The fixtures' bytes come from tools/fixtures/make-fixtures.mjs (it has no dependencies); this
+      # ran in the legacy oracle's job until that was retired (ADR 0051).
+      - name: Synthetic fixtures match the generator
+        working-directory: ${{ github.workspace }}
+        run: make fixtures-check
       - name: Build
         run: npm run build
       - name: Bundle size (initial JS ≤ 250 KB gzip, PLAN §7.12)
@@ -535,10 +513,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: screenshots-and-parity
+          name: screenshots
           path: |
             web/screenshots
-            docs/parity-report.md
           retention-days: 30
 
   e2e-sim:

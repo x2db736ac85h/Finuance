@@ -99,6 +99,16 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
 - Activity: *Show AI in Transactions* (was "Show what the assistant changed"), *Mass undo* (was
   "Undo several…").
 
+### Removed
+
+- **The single-file app this project began as, and parity with it** (ADR 0051): `legacy/`, the
+  oracle that ran it, `make oracle`, the parity end-to-end spec and `docs/PARITY.md`. They are in
+  the git history. The results recorded from it stay in `testdata/oracle/` as frozen test data.
+  The import of that app's backup (Settings → Data) still works in 0.9 and goes in 0.10.
+- **Moved in the repository:** `renovate.json` and `.gitleaks.toml` are in `.github/`; `.zap/`,
+  the smoke scripts of `scripts/` and `loadtest/` are in `tools/` (`tools/zap/`,
+  `tools/*-smoke.sh`, `tools/loadtest/`). The `make` targets are unchanged.
+
 ### Fixed
 
 - **A local stack and the lab say what they run**: `make up` and `make sim-up` pass the version,

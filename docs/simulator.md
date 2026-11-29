@@ -110,7 +110,7 @@ finuance-sim users -count=50 -out=users.json                                    
 
 `seed` rebuilds each animal's history, or imports only the days since for an animal that already has
 that profile. `make loadtest-seed` uses both on a lab, so k6 signs in as the animals
-([loadtest/README.md](../loadtest/README.md)).
+([tools/loadtest/README.md](../loadtest/README.md)).
 
 ## What the load costs
 

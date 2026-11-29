@@ -2,7 +2,7 @@
 # Auth smoke test against a running stack (PLAN task 5.9):
 #   signup → me → logout → login → change password → the old session is rejected.
 #
-#   make up && scripts/auth-smoke.sh
+#   make up && tools/auth-smoke.sh
 #
 # BASE_URL defaults to the Compose API (http://localhost:8080); ORIGIN must equal the stack's
 # FINUANCE_PUBLIC_ORIGIN (CSRF check). Needs curl only. Each run uses a fresh email address.
@@ -15,7 +15,7 @@ EMAIL="smoke-$(date +%s)-$RANDOM@example.test"
 # a new password per run: a run that stops half-way leaves no account with a known one
 PASS1="smoke-$(openssl rand -hex 16)"
 PASS2=${SMOKE_PASSWORD_NEW:-"smoke-$(openssl rand -hex 16)"}
-# An existing user instead of a sign-up, for instances with sign-up off (scripts/smoke-k8s.sh makes
+# An existing user instead of a sign-up, for instances with sign-up off (tools/smoke-k8s.sh makes
 # a throwaway user per script); the password comes from the environment only.
 if [[ -n ${SMOKE_EMAIL:-} ]]; then EMAIL=$SMOKE_EMAIL; PASS1=${SMOKE_PASSWORD:?set SMOKE_PASSWORD with SMOKE_EMAIL}; fi
 

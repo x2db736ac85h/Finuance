@@ -2,7 +2,7 @@
 
 The oracle records what the **legacy** app does. Where the rebuild intentionally behaves differently, the difference is listed here with a reason and a plan reference. A differential test may skip or transform an oracle expectation **only** if a line here covers it.
 
-> `make oracle` regenerates every folder in `testdata/oracle/` but never touches this file.
+> **Frozen since Phase 28** ([ADR 0051](../../docs/adr/0051-legacy-parity-retired.md)): the single-file app and the tool that recorded these files are retired (both are in the git history). The folders here are test data now. They are not regenerated; an expectation changes only when the app is meant to behave differently, with a row in this file.
 
 | # | Area | Legacy behaviour (oracle) | Rebuild behaviour | Reason / reference |
 |---|---|---|---|---|

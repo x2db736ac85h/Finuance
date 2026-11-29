@@ -112,7 +112,7 @@ JavaScript/TypeScript, actions, Python), at `9a5134c`: 8 alerts, each decided.
 | `go/incorrect-integer-conversion` | `backend/internal/money/parse.go` (`FromParts`) | **Fixed:** each branch now has its own bound before the conversion. Reading it showed a real slip next to it: rounding up the largest unsigned value wrapped to zero without an error. `ParseMinor` never passes such digits (its splitter refuses them first), but `FromParts` is exported; it now answers `ErrOverflow`, with a test |
 | `go/path-injection` | `backend/internal/app/probe.go` (`finuance admin llm-probe -out=dir`) | **Dismissed (won't fix):** the directory is the operator's own command-line flag, and the file name is the request path with everything outside `[A-Za-z0-9_-]` replaced |
 | `go/incorrect-integer-conversion` (reported after the fixes above) | `backend/internal/legacyimport/migrate.go` (the legacy investment rates) | **Fixed:** the rate is bounded to the 32-bit range before the conversion; on 64-bit builds nothing changes, since it is clamped to a few thousand basis points right after (`TestInvestmentRatesAreClamped`) |
-| `js/incomplete-sanitization` ×2 | `web/e2e/parity.spec.ts`, `tools/legacy-oracle/make-fixtures.mjs` (Markdown table cells) | **Fixed:** backslashes are escaped before the pipes. Both build reports from the repository's own text; the generated files are unchanged |
+| `js/incomplete-sanitization` ×2 | `web/e2e/parity.spec.ts`, `tools/fixtures/make-fixtures.mjs` (Markdown table cells) | **Fixed:** backslashes are escaped before the pipes. Both build reports from the repository's own text; the generated files are unchanged |
 
 **OpenSSF Scorecard: 2026-11-19, 6.8 of 10** (PLAN task 22.6; `scorecard.yml`, published), on
 `main` at `9a5134c`. 10 of 10: pinned dependencies, token permissions, dangerous workflows,
@@ -227,7 +227,7 @@ The observability and database charts have no findings at any severity. The tele
 `weekly.yml`:
 - **baseline** (passive) against the web app;
 - **API scan** (active) from `api/openapi.yaml`, signed in as a fresh user with demo data through
-  `.zap/hooks.py`. Four operations that would end its own session are left out (sign-out,
+  `tools/zap/hooks.py`. Four operations that would end its own session are left out (sign-out,
   delete account, change password, revoke session). Every other operation is attacked, deletes
   included: SQL, code, command, template and path injection, XSS, SSRF and the rest of ZAP's
   active rules.
@@ -276,7 +276,7 @@ the failing routes but not the reason. With the three fixes the weekly workflow 
 branch (2026-11-09): no server error in either scan, no error line from nginx or the api, and the
 k6 smoke test and the demo E2E green.
 
-Remaining alerts, each with its rule in [`.zap/rules.tsv`](../.zap/rules.tsv):
+Remaining alerts, each with its rule in [`tools/zap/rules.tsv`](../.zap/rules.tsv):
 
 | Rule | Alert | Decision |
 |---|---|---|
@@ -286,7 +286,7 @@ Remaining alerts, each with its rule in [`.zap/rules.tsv`](../.zap/rules.tsv):
 | 10106 | HTTP Only Site | IGNORE: the scan targets the Compose stack over plain HTTP. In production TLS ends at the ingress or the host's proxy (Traefik sends HSTS; `compose.prod.yaml` sets `Secure` cookies). |
 | 10049 | Storable and Cacheable Content | IGNORE: deliberate. The hashed assets are cached for a year as immutable and `index.html` is revalidated; API responses carry `Cache-Control: no-store`. |
 | 2 | Private IP Disclosure | INFO: `GET /me/sessions` shows signed-in users the address of each of their own sessions (Settings → Sessions), by design; in the scan that is the Docker network's. |
-| 10055-3 | CSP: Notices, "the report-uri directive has been deprecated" | Dropped by [`.zap/baseline_hooks.py`](../.zap/baseline_hooks.py), not in the rules file: rule 10055 holds every CSP finding, and only this one notice is accepted. The policy names `report-uri` next to `report-to` on purpose (24.8): browsers that know `report-to` ignore `report-uri`, and the others report only through it (the maintainer, 2026-11-24, after the weekly baseline of 2026-11-23 warned on it). Any other notice, or another CSP finding, still fails the scan; `make check-zap-hooks` tests both. Checked on 2026-11-24: the lab's baseline without the hook WARNs on it (3 pages) and with it passes; a test page whose policy had a wildcard source and `report-uri` still WARNed on 10055 through the hook. With a hook the baseline runs ZAP's scripted path instead of its Automation Framework, as the API scan always has; that path leaves informational alerts out of its summary, so 10109 and 10049 count as passed there (the report still lists them). |
+| 10055-3 | CSP: Notices, "the report-uri directive has been deprecated" | Dropped by [`tools/zap/baseline_hooks.py`](../.zap/baseline_hooks.py), not in the rules file: rule 10055 holds every CSP finding, and only this one notice is accepted. The policy names `report-uri` next to `report-to` on purpose (24.8): browsers that know `report-to` ignore `report-uri`, and the others report only through it (the maintainer, 2026-11-24, after the weekly baseline of 2026-11-23 warned on it). Any other notice, or another CSP finding, still fails the scan; `make check-zap-hooks` tests both. Checked on 2026-11-24: the lab's baseline without the hook WARNs on it (3 pages) and with it passes; a test page whose policy had a wildcard source and `report-uri` still WARNed on 10055 through the hook. With a hook the baseline runs ZAP's scripted path instead of its Automation Framework, as the API scan always has; that path leaves informational alerts out of its summary, so 10109 and 10049 count as passed there (the report still lists them). |
 
 Informational alerts that ZAP never counts as warnings, for the record:
 - *A client error response code was returned* (607 instances): every malformed request got a
@@ -337,7 +337,7 @@ already records the digests it signs). Checked with server-side dry runs (RUNBOO
 
 Every version the repository depends on, where it is written, and what keeps it current (PLAN
 tasks 22.3 and 22.4). `tools/check-pins.sh` (in `make check`) refuses an action by tag and an image
-by tag alone. Renovate (the hosted app, `renovate.json`) proposes updates on Mondays and security
+by tag alone. Renovate (the hosted app, `.github/renovate.json`) proposes updates on Mondays and security
 updates at once; `renovate-config-validator` checks the configuration in CI. A local
 `renovate --platform=local --dry-run=extract` of 2026-11-19 found every row below.
 
@@ -345,7 +345,7 @@ updates at once; `renovate-config-validator` checks the configuration in CI. A l
 |---|---|---|---|
 | Go | `backend/go.mod` (`toolchain`), `mise.toml`, the `golang` image of `Dockerfile.backend` | version; the image by digest; `tools/check-toolchain.sh` keeps the three equal | `gomod`, `mise`, `dockerfile` (one group) |
 | Go modules | `backend/go.mod`, `backend/go.sum` | version and checksum | `gomod` |
-| npm packages | `web/package.json`, `tools/legacy-oracle/package.json` and their lockfiles | exact version and lockfile | `npm` |
+| npm packages | `web/package.json` and its lockfile | exact version and lockfile | `npm` |
 | Base images | `deploy/docker/Dockerfile.backend`, `Dockerfile.web` | tag and digest | `dockerfile` |
 | Compose images | `deploy/compose/*.yaml`, `tools/openvas/compose.override.yaml` | tag and digest (the repository's own images by tag) | `docker-compose` |
 | Manifest images | `deploy/k8s/rehearsal`, `rustfs`, `tempo` | tag and digest | `kubernetes` |

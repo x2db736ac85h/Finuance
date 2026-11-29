@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every *.sealed.yaml must be a SealedSecret with only encrypted values: gitleaks allowlists these
-# files by name (.gitleaks.toml), so a plain Secret saved under such a name by mistake would
+# files by name (.github/gitleaks.toml), so a plain Secret saved under such a name by mistake would
 # otherwise go unnoticed. Checks this repository and, when it is cloned next to it, the private
 # environment repository that holds the homelab's SealedSecrets ($FINUANCE_ENV_DIR, default
 # ../finuance-env; ADR 0023). Part of make check.

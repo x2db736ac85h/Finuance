@@ -25,7 +25,6 @@
 | [evals.md](evals.md) | Assistant quality per model, thinking mode and toolset on the golden questions, and per model on the receipt set |
 | [perf.md](perf.md) | Performance measurements: parsing, staging, queries, the table, charts and overview with 100k rows, the bundle, the load tests (Compose and the reference cluster) |
 | [a11y.md](a11y.md) | Accessibility: what axe checks on every screen, what was fixed, the keyboard-only checklist |
-| [parity-report.md](parity-report.md) | The legacy app and Finuance on the same data, number by number (written by the parity test) |
 
 ## Elsewhere in the repository
 
@@ -34,8 +33,7 @@
 | [../CHANGELOG.md](../CHANGELOG.md), [../CONTRIBUTING.md](../CONTRIBUTING.md), [../SECURITY.md](../SECURITY.md) | Release notes, how to contribute, how to report a vulnerability |
 | [adr/README.md](adr/README.md) | The index of the decision records |
 | [../deploy/k8s/README.md](../deploy/k8s/README.md), [../deploy/helm/finuance/README.md](../deploy/helm/finuance/README.md), [../deploy/environments/homelab/README.md](../deploy/environments/homelab/README.md), [../deploy/environments/lab/README.md](../deploy/environments/lab/README.md) | The Kubernetes manifests, the application chart and its values, the reference environment's files, a lab on a cluster |
-| [../loadtest/README.md](../loadtest/README.md), [../evals/assistant/README.md](../evals/assistant/README.md) | Running the load test (and which tool is for what: k6 or the simulator) and the assistant evals |
-| [../tools/legacy-oracle/README.md](../tools/legacy-oracle/README.md), [../legacy/README.md](../legacy/README.md) | The oracle that drives the single-file prototype (it also generates the synthetic fixtures), and the prototype itself |
+| [../tools/loadtest/README.md](../tools/loadtest/README.md), [../evals/assistant/README.md](../evals/assistant/README.md) | Running the load test (and which tool is for what: k6 or the simulator) and the assistant evals |
 | [../backend/cmd/anonymize/README.md](../backend/cmd/anonymize/README.md) | The anonymiser for bank exports |
 
 ## Working documents (how the rebuild is planned and tracked)
@@ -47,10 +45,8 @@ These are written for the maintainer and the AI agent that writes most of the co
 | [PLAN.md](PLAN.md) | The full specification and the phase plan, with tasks, tests and the review gate of each phase |
 | [PROGRESS.md](PROGRESS.md) | The current phase and its tasks, the decisions that still apply, follow-ups and the backlog |
 | [ROADMAP.md](ROADMAP.md) | What has shipped, what is next and what comes later |
-| [PARITY.md](PARITY.md) | Every capability of the legacy prototype and the phase that ports (or retires) it |
 | [perf-phase7-plans.md](perf-phase7-plans.md) | Raw `EXPLAIN ANALYZE` output behind the Phase 7 query measurements |
-| [../testdata/oracle/ALLOWED_DIFFS.md](../testdata/oracle/ALLOWED_DIFFS.md) | The deliberate differences from the legacy prototype's behaviour |
-| [../legacy/DESIGN.md](../legacy/DESIGN.md) | Design notes of the single-file prototype that Finuance replaces |
+| [../testdata/oracle/ALLOWED_DIFFS.md](../testdata/oracle/ALLOWED_DIFFS.md) | The recorded results of the retired single-file app that the tests still hold the code to, and the deliberate differences from them ([ADR 0051](adr/0051-legacy-parity-retired.md)) |
 
 ## Screenshots
 

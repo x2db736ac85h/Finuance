@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: 5173,
     proxy: { '/api': { target: 'http://localhost:8080', changeOrigin: false } },
-    // Parity tests read legacy/finuance.html (?raw); only test runs may read outside web/.
+    // Tests read the recorded expectations in ../testdata/oracle; only test runs may read outside web/.
     ...(mode === 'test' ? { fs: { allow: ['..'] } } : {}),
   },
   // Maps are written for whoever builds locally, but the files don't point at them: the image

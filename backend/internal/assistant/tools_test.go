@@ -102,7 +102,7 @@ func demoUser(t *testing.T) (*env, uuid.UUID) {
 		for _, l := range strings.Split(strings.TrimRight(string(content), "\n"), "\n")[1:] {
 			refs = append(refs, strings.Split(l, ";")[9])
 		}
-		// tools/legacy-oracle/page-helpers.js assignDemoGroups: every 17th row of the file in
+		// the retired oracle's page-helpers.js assignDemoGroups: every 17th row of the file in
 		// "Wakacje nad morzem", the other "Ogród" rows in "Remont".
 		var rows []query.Row
 		for off := 0; ; off += query.MaxPageRows {

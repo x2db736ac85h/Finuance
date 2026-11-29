@@ -1,7 +1,7 @@
 # Finuance — agent instructions
 
 Finuance is a self-hosted personal-finance app for bank CSV exports: Go API + worker, PostgreSQL, React SPA.
-It is a rebuild of the single-file legacy app in `legacy/`.
+It began as a rebuild of a single-file app, which was retired in Phase 28 (its files are in the git history; parity with it is no longer a requirement).
 
 ## Start of every session
 1. Read `docs/PROGRESS.md` (current phase, open tasks, decisions) — imported below.
@@ -14,8 +14,8 @@ It is a rebuild of the single-file legacy app in `legacy/`.
 - Plan and specs: `docs/PLAN.md` (§4 domain rules, §5 schema, §6 API, §7 frontend; these describe Phases 0–18).
 - What was built after that: the ADRs from 0025 on, `docs/COMPONENTS.md` (the map), and the feature documents (`docs/admin.md`, `docs/sharing.md`, `docs/assistant.md`).
 - Findings that are not fixed yet and anything about one machine: the private environment repository (`finuance-env`), never this one. Cite its ids; do not copy its text here.
-- Behaviour not covered there: `legacy/DESIGN.md` and `legacy/finuance.html`.
-- API contract: `api/openapi.yaml`. Decisions: `docs/adr/`. Legacy parity: `docs/PARITY.md`.
+- API contract: `api/openapi.yaml`. Decisions: `docs/adr/`.
+- `testdata/oracle/` holds the old app's recorded results as frozen expectations for the importer, de-duplication, filters, charts and the overview. They are test data now: not regenerated, and changed only with a reason in `testdata/oracle/ALLOWED_DIFFS.md`.
 
 ## Hard rules
 - Only work on the current phase. Out-of-scope ideas go to the Backlog in PROGRESS.md.
@@ -37,6 +37,5 @@ It is a rebuild of the single-file legacy app in `legacy/`.
 - `make gen` — sqlc + oapi-codegen + openapi-typescript
 - `make up` / `make down` — full stack via Docker Compose (web on http://localhost:8000)
 - `make dev-api`, `make dev-worker`, `make dev-web` — local dev processes
-- `make oracle` — regenerate legacy expectations (Playwright)
 - `make fixtures` — regenerate the synthetic CSV fixtures (`make fixtures-check` is part of `make check`)
 - `make eval-assistant CONNECTION=… MODEL=…` — assistant eval suite against a real model (not part of CI)

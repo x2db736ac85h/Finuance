@@ -23,7 +23,7 @@ import (
 )
 
 // SetupDemo creates a user with the demo year imported and the groups the legacy oracle assigns
-// (tools/legacy-oracle/page-helpers.js assignDemoGroups: every 17th row of the file in "Wakacje
+// (the retired oracle's page-helpers.js assignDemoGroups: every 17th row of the file in "Wakacje
 // nad morzem", the other "Ogród" rows in "Remont").
 func SetupDemo(ctx context.Context, st *store.Store, csvPath string) (uuid.UUID, error) {
 	content, err := os.ReadFile(csvPath) //nolint:gosec // the repository's demo file

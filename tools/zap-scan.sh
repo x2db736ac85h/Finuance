@@ -2,8 +2,8 @@
 # OWASP ZAP against a running stack (PLAN 17.6; the weekly workflow and `make zap`):
 #   1. the baseline scan of the web app (passive: headers, cookies, CSP, information leaks);
 #   2. the API scan from api/openapi.yaml (active attacks on every operation), signed in as a
-#      fresh user through .zap/hooks.py.
-# Rules and the reason for each ignored one are in .zap/rules.tsv; .zap/baseline_hooks.py drops the
+#      fresh user through tools/zap/hooks.py.
+# Rules and the reason for each ignored one are in tools/zap/rules.tsv; tools/zap/baseline_hooks.py drops the
 # one CSP notice the rules can't single out (report-uri, kept on purpose). Fails when either scan reports
 # a WARN or FAIL that the rules don't ignore. Reports: $ZAP_OUT/baseline.{json,html}, $ZAP_OUT/api.json
 # (ZAP's HTML report of the much larger API scan sometimes fails to render).

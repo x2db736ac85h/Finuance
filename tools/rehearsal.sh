@@ -279,7 +279,7 @@ run_smoke() {
   wait_for 30 "worker metrics port-forward" curl -fsS http://localhost:9091/metrics
   local status=0
   for s in auth-smoke import-smoke query-smoke; do
-    CURL_CA_BUNDLE="$WORK/ca.pem" BASE_URL=$base ORIGIN=$base METRICS_URL=http://localhost:9091/metrics "scripts/$s.sh" || { status=1; break; }
+    CURL_CA_BUNDLE="$WORK/ca.pem" BASE_URL=$base ORIGIN=$base METRICS_URL=http://localhost:9091/metrics "tools/$s.sh" || { status=1; break; }
   done
   kill "$pf" 2>/dev/null || true
   return $status
@@ -290,7 +290,7 @@ smoke() {
   local t0; t0=$(date +%s)
   if [ -n "$TARGET_BASE" ]; then
     # sign-up may be off: a throwaway user per script, made in the cluster
-    BASE_URL=$BASE NAMESPACE=$NS scripts/smoke-k8s.sh
+    BASE_URL=$BASE NAMESPACE=$NS tools/smoke-k8s.sh
     timing "smoke scripts (auth, import, query) through $BASE" $(($(date +%s) - t0))
     return
   fi

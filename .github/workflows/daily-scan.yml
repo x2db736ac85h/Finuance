@@ -58,11 +58,10 @@ jobs:
         run: |
           set -euo pipefail
           (cd web && npm audit --json | node ../tools/npm-audit.mjs ../.trivyignore)
-          (cd tools/legacy-oracle && npm audit --json | node ../npm-audit.mjs ../../.trivyignore)
       - name: osv-scanner
         id: osv
         continue-on-error: true
-        run: backend/bin/osv-scanner scan -L backend/go.mod -L web/package-lock.json -L tools/legacy-oracle/package-lock.json
+        run: backend/bin/osv-scanner scan -L backend/go.mod -L web/package-lock.json
       - name: Trivy on the released images
         id: trivy
         continue-on-error: true

@@ -1,7 +1,8 @@
 # Frontend conventions (React + TS)
 
 ## Rules
-- Visual parity with `legacy/finuance.html`. Use tokens from `src/styles/tokens.css`; never hard-code colours.
+- Use tokens from `src/styles/tokens.css`; never hard-code colours. (The old single-file app was retired in Phase 28:
+  its look is no longer a requirement, and comments that say "legacy" name where a rule came from.)
 - CSS sizes in rem (hairlines and SVG text in px). Charts draw in logical units via `<Svg w h>`.
 - Server data via TanStack Query hooks in `src/api/hooks`; UI state in Zustand stores. No fetch calls in components.
 - No `any`. No `dangerouslySetInnerHTML`. Format money/dates only via `src/lib/format.ts` and `src/lib/dates.ts`.
