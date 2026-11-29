@@ -199,7 +199,7 @@ describe('activity', () => {
 
   it('shows no assistant section before the assistant changed anything', async () => {
     renderApp('/settings/activity');
-    await screen.findByRole('list', { name: 'Activity' });
+    await screen.findByText('Account activity');
     expect(screen.queryByRole('list', { name: 'Assistant changes' })).toBeNull();
   });
 
@@ -221,6 +221,8 @@ describe('activity', () => {
     );
     const user = userEvent.setup();
     renderApp('/settings/activity');
+    // the whole list is behind a button since the bars (Phase 28)
+    await user.click(await screen.findByRole('button', { name: 'Show all events' }));
     const list = await screen.findByRole('list', { name: 'Activity' });
     const items = await within(list).findAllByRole('listitem');
     expect(items).toHaveLength(50);
@@ -238,8 +240,123 @@ describe('activity', () => {
 
   it('says when nothing is recorded', async () => {
     server.use(http.get(`${API}/me/activity`, () => HttpResponse.json({ events: [] })));
+    const user = userEvent.setup();
     renderApp('/settings/activity');
+    expect(await screen.findByText('Nothing recorded in these 30 days.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Show all events' }));
     expect(await screen.findByText('Nothing recorded yet.')).toBeTruthy();
+  });
+
+  it('draws each kind of event once with a bar of days, and opens a day (Phase 28)', async () => {
+    const day = (date: string, count: number, latest: ActivityEvent) => ({ date, count, latest });
+    const asked: { days: string | null; zone: string | null }[] = [];
+    const listed: (string | null)[][] = [];
+    server.use(
+      http.get(`${API}/me/activity/days`, ({ request }) => {
+        const q = new URL(request.url).searchParams;
+        asked.push({ days: q.get('days'), zone: q.get('timeZone') });
+        const week = q.get('days') === '7';
+        return HttpResponse.json({
+          days: Number(q.get('days')),
+          from: week ? '2026-11-20' : '2026-10-28',
+          to: '2026-11-26',
+          kinds: [
+            {
+              action: 'auth.login',
+              total: 4,
+              days: [
+                day('2026-11-24', 1, ev(7, 'auth.login', { at: '2026-11-24T08:00:00Z', ip: '192.0.2.4' })),
+                day(
+                  '2026-11-25',
+                  3,
+                  ev(9, 'auth.login', { at: '2026-11-25T19:14:00Z', ip: '172.19.0.1', browser: 'Other browser' }),
+                ),
+              ],
+            },
+            {
+              action: 'auth.login_failed',
+              total: 1,
+              days: [
+                day('2026-11-25', 1, ev(8, 'auth.login_failed', { at: '2026-11-25T09:00:00Z', ip: '203.0.113.9' })),
+              ],
+            },
+            {
+              action: 'import.committed',
+              total: 1,
+              days: [day('2026-11-21', 1, ev(5, 'import.committed', { at: '2026-11-21T10:00:00Z' }))],
+            },
+          ],
+        });
+      }),
+      http.get(`${API}/me/activity`, ({ request }) => {
+        const q = new URL(request.url).searchParams;
+        listed.push([q.get('action'), q.get('day'), q.get('timeZone')]);
+        return HttpResponse.json({
+          events: q.get('action')
+            ? [
+                ev(9, 'auth.login', { ip: '172.19.0.1', browser: 'Other browser' }),
+                ev(6, 'auth.login', { ip: '192.0.2.4' }),
+              ]
+            : [],
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/activity');
+    const rows = await screen.findByRole('list', { name: 'Activity by kind' });
+    const items = within(rows).getAllByRole('listitem');
+    // each kind once, in the server's order, with how often; a failed sign-in is marked
+    expect(items.map((li) => li.querySelector('b')?.textContent)).toEqual([
+      'Signed in',
+      'Failed sign-in',
+      'Imported a file',
+    ]);
+    expect(items[0]?.querySelector('.ab-name .hint')?.textContent).toBe('4 times');
+    expect(items[1]?.textContent).toContain('attention');
+    expect(items[1]?.querySelector('.ab-dot.warn')).toBeTruthy();
+    // thirty days: thirty places in each bar, a dot on the days something happened
+    expect(items[0]?.querySelectorAll('.ab-bar > *')).toHaveLength(30);
+    expect(within(items[0] as HTMLElement).getAllByRole('button')).toHaveLength(2);
+    expect(asked[0]?.days).toBe('30');
+    expect(asked[0]?.zone).toBeTruthy(); // the browser's time zone goes with the question
+    // a dot says when, from where and with what, and how many more; to a screen reader too
+    const dot = within(items[0] as HTMLElement).getByRole('button', { name: /25\.11\.2026: 3 events/ });
+    expect(dot.getAttribute('aria-label')).toMatch(/172\.19\.0\.1 · Other browser \(and 2 more that day\)/);
+    // an event without a request says so
+    expect(
+      within(items[2] as HTMLElement)
+        .getByRole('button')
+        .getAttribute('aria-label'),
+    ).toContain('in the background');
+    // the figures as a table
+    const table = screen.getByRole('table', { name: /Account activity of the last 30 days/ });
+    expect(within(table).getAllByRole('row')).toHaveLength(5); // the header and four days
+    // focus shows the same words in the tooltip, as hovering does
+    dot.focus();
+    expect(
+      await screen.findByText(/172\.19\.0\.1 · Other browser \(and 2 more that day\)/, { selector: '.vtip, .vtip *' }),
+    ).toBeTruthy();
+    // a click opens that day's events of that kind
+    await user.click(dot);
+    const region = await screen.findByRole('region', { name: 'That day’s events' });
+    expect(region.textContent).toContain('Signed in · 25.11.2026');
+    expect(await within(region).findAllByRole('listitem')).toHaveLength(2);
+    expect(listed.at(-1)?.slice(0, 2)).toEqual(['auth.login', '2026-11-25']);
+    expect(dot.getAttribute('aria-pressed')).toBe('true');
+    await user.click(within(region).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('region', { name: 'That day’s events' })).toBeNull();
+    // seven days: asked again, seven places
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Days shown' }), '7');
+    await waitFor(() => {
+      expect(asked.at(-1)?.days).toBe('7');
+    });
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole('list', { name: 'Activity by kind' }))
+          .getAllByRole('listitem')[0]
+          ?.querySelectorAll('.ab-bar > *'),
+      ).toHaveLength(7);
+    });
   });
 });
 

@@ -2480,6 +2480,27 @@ func (e AdminListUsersParamsSort) Valid() bool {
 	}
 }
 
+// Defines values for ListActivityDaysParamsDays.
+const (
+	N30 ListActivityDaysParamsDays = 30
+	N7  ListActivityDaysParamsDays = 7
+	N90 ListActivityDaysParamsDays = 90
+)
+
+// Valid indicates whether the value is a known member of the ListActivityDaysParamsDays enum.
+func (e ListActivityDaysParamsDays) Valid() bool {
+	switch e {
+	case N30:
+		return true
+	case N7:
+		return true
+	case N90:
+		return true
+	default:
+		return false
+	}
+}
+
 // AIChange defines model for AIChange.
 type AIChange struct {
 	// Action The proposal's action (`set_category`, `set_group`, `create_rule`, …).
@@ -2694,6 +2715,30 @@ type ActionProposal struct {
 
 // ActionProposalAction defines model for ActionProposal.Action.
 type ActionProposalAction string
+
+// ActivityDays defines model for ActivityDays.
+type ActivityDays struct {
+	Days int `json:"days"`
+
+	// From The first day of the span.
+	From  openapi_types.Date `json:"from"`
+	Kinds []struct {
+		Action string `json:"action"`
+
+		// Days The days with at least one event, oldest first.
+		Days []struct {
+			Count  int                `json:"count"`
+			Date   openapi_types.Date `json:"date"`
+			Latest ActivityEvent      `json:"latest"`
+		} `json:"days"`
+
+		// Total Events of this kind in the span.
+		Total int `json:"total"`
+	} `json:"kinds"`
+
+	// To The last day of the span: today in the time zone.
+	To openapi_types.Date `json:"to"`
+}
 
 // ActivityEvent defines model for ActivityEvent.
 type ActivityEvent struct {
@@ -5911,6 +5956,9 @@ type YieldRow struct {
 	Yield         float64            `json:"yield"`
 }
 
+// ActivityTimeZone defines model for ActivityTimeZone.
+type ActivityTimeZone = string
+
 // AdminUserId defines model for AdminUserId.
 type AdminUserId = openapi_types.UUID
 
@@ -6116,7 +6164,27 @@ type ListActivityParams struct {
 	// Before Only events older than this event id (the previous page's `nextBefore`).
 	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
 	Limit  *int   `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Action Only events of this kind.
+	Action *string `form:"action,omitempty" json:"action,omitempty"`
+
+	// Day Only events of this day in `timeZone` (UTC without it).
+	Day *openapi_types.Date `form:"day,omitempty" json:"day,omitempty"`
+
+	// TimeZone An IANA time zone name (the browser's), in which days are counted; UTC without it.
+	TimeZone *ActivityTimeZone `form:"timeZone,omitempty" json:"timeZone,omitempty"`
 }
+
+// ListActivityDaysParams defines parameters for ListActivityDays.
+type ListActivityDaysParams struct {
+	Days *ListActivityDaysParamsDays `form:"days,omitempty" json:"days,omitempty"`
+
+	// TimeZone An IANA time zone name (the browser's), in which days are counted; UTC without it.
+	TimeZone *ActivityTimeZone `form:"timeZone,omitempty" json:"timeZone,omitempty"`
+}
+
+// ListActivityDaysParamsDays defines parameters for ListActivityDays.
+type ListActivityDaysParamsDays int
 
 // ListNotificationsParams defines parameters for ListNotifications.
 type ListNotificationsParams struct {
@@ -7833,6 +7901,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /me/activity (the `ListActivity` operationId).
 	ListActivity(ctx context.Context, params *ListActivityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListActivityDays The activity log as days per kind of event
+	//
+	// For the last 7, 30 or 90 days in the caller's time zone: each kind of event that happened, with the days it happened on, how often, and the newest event of each day (Settings → Activity draws a bar of days per kind). Kinds are ordered by their newest event.
+	//
+	// Corresponds with GET /me/activity/days (the `ListActivityDays` operationId).
+	ListActivityDays(ctx context.Context, params *ListActivityDaysParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExportMe Download all of the user's data
 	//
@@ -11494,6 +11569,23 @@ func (c *Client) UpdateMe(ctx context.Context, body UpdateMeJSONRequestBody, req
 // Corresponds with GET /me/activity (the `ListActivity` operationId).
 func (c *Client) ListActivity(ctx context.Context, params *ListActivityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListActivityRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListActivityDays The activity log as days per kind of event
+//
+// For the last 7, 30 or 90 days in the caller's time zone: each kind of event that happened, with the days it happened on, how often, and the newest event of each day (Settings → Activity draws a bar of days per kind). Kinds are ordered by their newest event.
+//
+// Corresponds with GET /me/activity/days (the `ListActivityDays` operationId).
+func (c *Client) ListActivityDays(ctx context.Context, params *ListActivityDaysParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListActivityDaysRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -18007,6 +18099,108 @@ func NewListActivityRequest(server string, params *ListActivityParams) (*http.Re
 
 		}
 
+		if params.Action != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Day != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "day", *params.Day, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TimeZone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timeZone", *params.TimeZone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListActivityDaysRequest constructs an http.Request for the ListActivityDays method
+func NewListActivityDaysRequest(server string, params *ListActivityDaysParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/activity/days")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Days != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "days", *params.Days, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TimeZone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timeZone", *params.TimeZone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -21941,6 +22135,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /me/activity (the `ListActivity` operationId).
 	ListActivityWithResponse(ctx context.Context, params *ListActivityParams, reqEditors ...RequestEditorFn) (*ListActivityResponse, error)
+
+	// ListActivityDaysWithResponse The activity log as days per kind of event
+	//
+	// For the last 7, 30 or 90 days in the caller's time zone: each kind of event that happened, with the days it happened on, how often, and the newest event of each day (Settings → Activity draws a bar of days per kind). Kinds are ordered by their newest event.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/activity/days (the `ListActivityDays` operationId).
+	ListActivityDaysWithResponse(ctx context.Context, params *ListActivityDaysParams, reqEditors ...RequestEditorFn) (*ListActivityDaysResponse, error)
 
 	// ExportMeWithResponse Download all of the user's data
 	//
@@ -28469,6 +28672,54 @@ func (r ListActivityResponse) ContentType() string {
 	return ""
 }
 
+type ListActivityDaysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ActivityDays
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListActivityDaysResponse) GetJSON200() *ActivityDays {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListActivityDaysResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListActivityDaysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListActivityDaysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListActivityDaysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListActivityDaysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ExportMeResponse200Headers the declared response headers of an HTTP 200 response for ExportMe
 type ExportMeResponse200Headers struct {
 	ContentDisposition *string
@@ -33803,6 +34054,21 @@ func (c *ClientWithResponses) ListActivityWithResponse(ctx context.Context, para
 		return nil, err
 	}
 	return ParseListActivityResponse(rsp)
+}
+
+// ListActivityDaysWithResponse The activity log as days per kind of event
+//
+// For the last 7, 30 or 90 days in the caller's time zone: each kind of event that happened, with the days it happened on, how often, and the newest event of each day (Settings → Activity draws a bar of days per kind). Kinds are ordered by their newest event.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/activity/days (the `ListActivityDays` operationId).
+func (c *ClientWithResponses) ListActivityDaysWithResponse(ctx context.Context, params *ListActivityDaysParams, reqEditors ...RequestEditorFn) (*ListActivityDaysResponse, error) {
+	rsp, err := c.ListActivityDays(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListActivityDaysResponse(rsp)
 }
 
 // ExportMeWithResponse Download all of the user's data
@@ -39161,6 +39427,39 @@ func ParseListActivityResponse(rsp *http.Response) (*ListActivityResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ActivityPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListActivityDaysResponse parses an HTTP response from a ListActivityDaysWithResponse call
+func ParseListActivityDaysResponse(rsp *http.Response) (*ListActivityDaysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListActivityDaysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ActivityDays
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

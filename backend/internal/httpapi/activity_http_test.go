@@ -174,3 +174,76 @@ func TestActivityActionsMatchTheAPI(t *testing.T) {
 		t.Errorf("OpenAPI actions %v\nledger actions  %v", api, got)
 	}
 }
+
+// TestActivityDaysHTTP: the activity log as days per kind of event (Phase 28), in the caller's time
+// zone; the list filtered to one kind of one day; another user sees none of it.
+func TestActivityDaysHTTP(t *testing.T) {
+	e := newTestEnv(t, nil, false)
+	email := testEmail(t)
+	b := signedIn(t, e, email)
+	b.header["User-Agent"] = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+	other := signedIn(t, e, "other-"+email)
+	expect(t, b.do("POST", "/auth/logout", nil), 204, "")
+	expect(t, b.do("POST", "/auth/login", map[string]any{"email": email, "password": "wrong password!"}), 401, "unauthenticated")
+	expect(t, b.do("POST", "/auth/login", map[string]any{"email": email, "password": password}), 200, "")
+
+	d := b.do("GET", "/me/activity/days?timeZone=Europe/Warsaw", nil)
+	expect(t, d, 200, "")
+	if d.body["days"] != float64(30) || d.body["to"] == nil || d.body["from"] == d.body["to"] {
+		t.Fatalf("the span = %v", d.body)
+	}
+	today, _ := d.body["to"].(string)
+	byAction := map[string]map[string]any{}
+	var order []string
+	for _, k := range d.body["kinds"].([]any) {
+		k := k.(map[string]any)
+		byAction[k["action"].(string)] = k
+		order = append(order, k["action"].(string))
+	}
+	// newest kind first: the sign-in that came last
+	if len(order) < 3 || order[0] != ledger.AuditLogin {
+		t.Errorf("kinds = %v, want the sign-in first", order)
+	}
+	failed := byAction[ledger.AuditLoginFailed]
+	if failed == nil || failed["total"] != float64(1) {
+		t.Fatalf("failed sign-ins = %v", failed)
+	}
+	day := failed["days"].([]any)[0].(map[string]any)
+	latest := day["latest"].(map[string]any)
+	if day["date"] != today || day["count"] != float64(1) || latest["action"] != ledger.AuditLoginFailed ||
+		latest["browser"] != "Firefox on Linux" || latest["ip"] == nil {
+		t.Errorf("the day = %v", day)
+	}
+	if in := byAction[ledger.AuditLogin]; in == nil || in["total"] != float64(1) || len(in["days"].([]any)) != 1 {
+		t.Errorf("sign-ins = %v, want the one sign-in of today (signing up is its own kind)", in)
+	}
+	// seven days hold today's events too
+	if w := b.do("GET", "/me/activity/days?days=7", nil); w.code != 200 || len(w.body["kinds"].([]any)) != len(order) {
+		t.Errorf("7 days: %d %v", w.code, w.body["kinds"])
+	}
+	// what is refused
+	expect(t, b.do("GET", "/me/activity/days?days=14", nil), 422, "")
+	expect(t, b.do("GET", "/me/activity/days?timeZone=Mars/Olympus", nil), 422, "")
+	expect(t, b.do("GET", "/me/activity/days?timeZone=../etc/passwd", nil), 422, "")
+
+	// the list, narrowed to one kind of one day
+	one := b.do("GET", "/me/activity?action=auth.login_failed&day="+today+"&timeZone=Europe/Warsaw", nil)
+	expect(t, one, 200, "")
+	if evs := one.body["events"].([]any); len(evs) != 1 || evs[0].(map[string]any)["action"] != ledger.AuditLoginFailed {
+		t.Errorf("today's failed sign-ins = %v", one.body["events"])
+	}
+	none := b.do("GET", "/me/activity?action=auth.login_failed&day=2020-01-01&timeZone=Europe/Warsaw", nil)
+	if evs := none.body["events"].([]any); none.code != 200 || len(evs) != 0 {
+		t.Errorf("a day long ago = %d %v", none.code, none.body["events"])
+	}
+	expect(t, b.do("GET", "/me/activity?action=Not+a+kind", nil), 422, "")
+
+	// another user's days hold only their own sign-up and sign-in
+	o := other.do("GET", "/me/activity/days?days=90", nil)
+	expect(t, o, 200, "")
+	for _, k := range o.body["kinds"].([]any) {
+		if k.(map[string]any)["action"] == ledger.AuditLoginFailed {
+			t.Error("another user sees the failed sign-in")
+		}
+	}
+}

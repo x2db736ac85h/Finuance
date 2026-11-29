@@ -418,6 +418,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/activity/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The activity log as days per kind of event
+         * @description For the last 7, 30 or 90 days in the caller's time zone: each kind of event that happened, with the days it happened on, how often, and the newest event of each day (Settings → Activity draws a bar of days per kind). Kinds are ordered by their newest event.
+         */
+        get: operations["listActivityDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/export": {
         parameters: {
             query?: never;
@@ -2966,6 +2986,31 @@ export interface components {
         };
         DeleteMeRequest: {
             password: string;
+        };
+        ActivityDays: {
+            days: number;
+            /**
+             * Format: date
+             * @description The first day of the span.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last day of the span: today in the time zone.
+             */
+            to: string;
+            kinds: {
+                action: string;
+                /** @description Events of this kind in the span. */
+                total: number;
+                /** @description The days with at least one event, oldest first. */
+                days: {
+                    /** Format: date */
+                    date: string;
+                    count: number;
+                    latest: components["schemas"]["ActivityEvent"];
+                }[];
+            }[];
         };
         ActivityPage: {
             events: components["schemas"]["ActivityEvent"][];
@@ -5970,6 +6015,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description An IANA time zone name (the browser's), in which days are counted; UTC without it. */
+        ActivityTimeZone: string;
         ConnectionName: string;
         AdminUserId: string;
         ThemeId: string;
@@ -6561,6 +6608,12 @@ export interface operations {
                 /** @description Only events older than this event id (the previous page's `nextBefore`). */
                 before?: number;
                 limit?: number;
+                /** @description Only events of this kind. */
+                action?: string;
+                /** @description Only events of this day in `timeZone` (UTC without it). */
+                day?: string;
+                /** @description An IANA time zone name (the browser's), in which days are counted; UTC without it. */
+                timeZone?: components["parameters"]["ActivityTimeZone"];
             };
             header?: never;
             path?: never;
@@ -6575,6 +6628,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listActivityDays: {
+        parameters: {
+            query?: {
+                days?: 7 | 30 | 90;
+                /** @description An IANA time zone name (the browser's), in which days are counted; UTC without it. */
+                timeZone?: components["parameters"]["ActivityTimeZone"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDays"];
                 };
             };
             default: components["responses"]["Problem"];

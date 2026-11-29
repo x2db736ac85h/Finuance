@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/netip"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/store/db"
 )
 
@@ -156,10 +158,24 @@ func insertAudit(ctx context.Context, q *db.Queries, userID uuid.UUID, ev AuditE
 // AuditPage returns up to limit events of the user, newest first, older than beforeID (0: from
 // the newest).
 func (l *Ledger) AuditPage(ctx context.Context, userID uuid.UUID, beforeID int64, limit int32) ([]AuditEntry, error) {
+	return l.AuditPageOf(ctx, userID, AuditFilter{BeforeID: beforeID}, limit)
+}
+
+// AuditFilter narrows a page of events: older than BeforeID (0: from the newest), of one kind
+// (Action, "" for every kind), and inside a span of time (nil: open on that side).
+type AuditFilter struct {
+	BeforeID     int64
+	Action       string
+	Since, Until *time.Time
+}
+
+// AuditPageOf is AuditPage with a filter.
+func (l *Ledger) AuditPageOf(ctx context.Context, userID uuid.UUID, f AuditFilter, limit int32) ([]AuditEntry, error) {
 	var rows []db.ListAuditEventsRow
-	err := l.st.WithUser(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
+	err := l.st.WithUserReadOnly(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
 		var err error
-		rows, err = q.ListAuditEvents(ctx, db.ListAuditEventsParams{UserID: userID, BeforeID: beforeID, PageSize: limit})
+		rows, err = q.ListAuditEvents(ctx, db.ListAuditEventsParams{UserID: userID, BeforeID: f.BeforeID, Action: f.Action,
+			Since: f.Since, Until: f.Until, PageSize: limit})
 		return err
 	})
 	if err != nil {
@@ -237,4 +253,76 @@ func truncateRunes(s string, n int) string {
 		return s
 	}
 	return string(r[:n])
+}
+
+// AuditKind is one kind of event over a span of days (Settings → Activity draws a bar per kind).
+type AuditKind struct {
+	Action string
+	Total  int
+	Days   []AuditDay // the days with at least one event, oldest first
+}
+
+// AuditDay is one local day of one kind of event.
+type AuditDay struct {
+	Date   platform.Date
+	Count  int
+	Latest AuditEntry // the newest event of the day
+}
+
+// AuditSpanDays are the spans the activity bars offer.
+var AuditSpanDays = []int{7, 30, 90}
+
+// AuditDays returns the user's events of the last days (today included) in loc, per kind and
+// local day, with the span's first and last day. Kinds are ordered by their newest event.
+func (l *Ledger) AuditDays(ctx context.Context, userID uuid.UUID, days int, loc *time.Location) (kinds []AuditKind, from, to platform.Date, err error) {
+	if !slices.Contains(AuditSpanDays, days) {
+		return nil, from, to, fmt.Errorf("%w: days must be 7, 30 or 90", ErrInvalid)
+	}
+	now := l.clock.Now().In(loc)
+	// midnight of the first day in loc (a date is built, not subtracted, so a change of clocks
+	// inside the span doesn't move it)
+	start := time.Date(now.Year(), now.Month(), now.Day()-(days-1), 0, 0, 0, 0, loc)
+	from, to = platform.DateOf(start, loc), platform.DateOf(now, loc)
+	var rows []db.AuditEventsSinceRow
+	err = l.st.WithUserReadOnly(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
+		var err error
+		rows, err = q.AuditEventsSince(ctx, db.AuditEventsSinceParams{UserID: userID, Since: start})
+		return err
+	})
+	if err != nil {
+		return nil, from, to, err
+	}
+	entries := make([]AuditEntry, len(rows))
+	for i := range rows {
+		entries[i] = auditEntry(rows[i].ID, rows[i].At, rows[i].Action, rows[i].EntityID, rows[i].Ip, rows[i].Browser, rows[i].Meta)
+	}
+	return GroupAuditDays(entries, loc), from, to, nil
+}
+
+// GroupAuditDays groups events (newest first) per kind and local day. Pure.
+func GroupAuditDays(entries []AuditEntry, loc *time.Location) []AuditKind {
+	var kinds []AuditKind
+	at := map[string]int{} // action → its place in kinds
+	for i := range entries {
+		e := &entries[i]
+		k, ok := at[e.Action]
+		if !ok { // first seen is its newest event: the kinds come out ordered by that
+			k = len(kinds)
+			at[e.Action] = k
+			kinds = append(kinds, AuditKind{Action: e.Action})
+		}
+		kind := &kinds[k]
+		kind.Total++
+		day := platform.DateOf(e.At, loc)
+		// events come newest first, so a kind's days are met newest first too
+		if n := len(kind.Days); n > 0 && kind.Days[n-1].Date == day {
+			kind.Days[n-1].Count++
+			continue
+		}
+		kind.Days = append(kind.Days, AuditDay{Date: day, Count: 1, Latest: *e})
+	}
+	for i := range kinds {
+		slices.Reverse(kinds[i].Days)
+	}
+	return kinds
 }

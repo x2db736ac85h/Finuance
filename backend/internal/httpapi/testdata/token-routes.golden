@@ -83,6 +83,7 @@ read	GET /api/v1/legacy-imports
 read	GET /api/v1/legacy-imports/{id}
 read	GET /api/v1/me
 read	GET /api/v1/me/activity
+read	GET /api/v1/me/activity/days
 read	GET /api/v1/me/export
 read	GET /api/v1/meta
 read	GET /api/v1/notifications

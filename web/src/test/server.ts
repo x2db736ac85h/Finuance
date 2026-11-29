@@ -211,6 +211,9 @@ export const server = setupServer(
     }),
   ),
   http.get(`${API}/me/activity`, () => authed(() => HttpResponse.json({ events: [] }))),
+  http.get(`${API}/me/activity/days`, () =>
+    authed(() => HttpResponse.json({ days: 30, from: '2026-10-28', to: '2026-11-26', kinds: [] })),
+  ),
   http.get(`${API}/ai-changes`, ({ request }) =>
     authed(() => {
       const chat = new URL(request.url).searchParams.get('chatId');

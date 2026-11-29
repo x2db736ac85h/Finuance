@@ -1,13 +1,12 @@
 // Settings → Activity (PLAN 17.6): the changes the assistant made, each with Undo (ADR 0030), and
-// the account's activity log, newest first, with the address and browser of each action. The
+// the account's activity as a bar of days per kind of event (ActivityBars), with the address and
+// browser of each action. The
 // server keeps the log for a year; nothing here can change it.
 
-import { useActivity, type ActivityAction, type ActivityEvent } from '../api/hooks/activity';
-import { fmtDateTime } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
+import { type ActivityAction, type ActivityEvent } from '../api/hooks/activity';
+import { ActivityBars } from './ActivityBars';
 import { AssistantChanges } from './AssistantBlocks';
 import { fmtInt, plural } from '../lib/format';
-import { Button } from '../ui/Button';
 
 type Meta = NonNullable<ActivityEvent['meta']>;
 
@@ -132,40 +131,10 @@ export function describeActivity(e: ActivityEvent): string {
 }
 
 export function ActivitySettings() {
-  const q = useActivity();
-  const events = q.data?.pages.flatMap((p) => p.events) ?? [];
   return (
     <>
       <AssistantChanges />
-      <div className="set-card">
-        <div className="lbl">Account activity</div>
-        <p className="hint">
-          Sign-ins, exports, deletions and other important changes, newest first, kept for one year. A failed sign-in
-          you don't recognise is a reason to change your password.
-        </p>
-        {q.isError && <p className="set-err">{errorMessage(q.error)}</p>}
-        {q.isSuccess && events.length === 0 && <p className="hint">Nothing recorded yet.</p>}
-        <ul className="set-list" aria-label="Activity">
-          {events.map((e) => (
-            <li key={e.id}>
-              <div className="set-li-main">
-                <b>{describeActivity(e)}</b>
-                {e.action === 'auth.login_failed' && <span className="tag warn">attention</span>}
-                <span className="hint">
-                  {fmtDateTime(e.at)}
-                  {e.ip ? ` · ${e.ip}` : ' · in the background'}
-                  {e.browser ? ` · ${e.browser}` : ''}
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-        {q.hasNextPage && (
-          <Button size="sm" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
-            {q.isFetchingNextPage ? 'Loading…' : 'Load more'}
-          </Button>
-        )}
-      </div>
+      <ActivityBars describe={describeActivity} />
     </>
   );
 }

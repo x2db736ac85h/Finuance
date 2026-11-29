@@ -63,6 +63,10 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
   the members of your shared groups see it, nobody else. It is cut to a square and made small in
   the browser and re-encoded on the server, so the file's location and camera details are never
   stored. Migration 00040.
+- **Account activity as bars** (Settings → Activity): each kind of event once, with a bar of the
+  last 7, 30 or 90 days and a dot on each day it happened. A dot shows when, from where and with
+  what browser, and opens that day's events; the whole list is behind *Show all events*.
+  `GET /me/activity/days`; `GET /me/activity` takes `action`, `day` and `timeZone`.
 - **Chats are kept seven days by default** (it was two). People whose setting says two days are
   moved to seven; the choice of one to seven days, or until deleted, is where it was.
 - Settings: *Export theme* and *Import theme* sit on Appearance's heading line; the Profile forms

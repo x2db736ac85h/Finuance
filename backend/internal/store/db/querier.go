@@ -60,6 +60,10 @@ type Querier interface {
 	ArchiveCategoryRules(ctx context.Context, arg ArchiveCategoryRulesParams) error
 	// Settings → Categories, the archived list: what unarchiving would put back, by kind.
 	ArchivedCategories(ctx context.Context, userID uuid.UUID) ([]ArchivedCategoriesRow, error)
+	// Every event since a moment, newest first, for the bars of Settings → Activity (at most 90 days;
+	// the days are counted by the caller, in the person's time zone). Bounded: a busy account's
+	// oldest days are cut off before the answer grows without limit.
+	AuditEventsSince(ctx context.Context, arg AuditEventsSinceParams) ([]AuditEventsSinceRow, error)
 	// A category's budget before an assistant change sets it (ADR 0030).
 	BudgetAmountForUpdate(ctx context.Context, arg BudgetAmountForUpdateParams) (int64, error)
 	// Among the categories in use: an archived category's name is free (migration 00030).
@@ -398,6 +402,8 @@ type Querier interface {
 	ListAssistantMemories(ctx context.Context, userID uuid.UUID) ([]AssistantMemory, error)
 	ListAssistantMessages(ctx context.Context, arg ListAssistantMessagesParams) ([]AssistantMessage, error)
 	// Newest first, a page at a time: rows with an id below before_id (0 = from the newest).
+	// Optionally one kind of event (action, '' = every kind) and a span of time (a local day's
+	// bounds, worked out by the caller in the person's time zone).
 	ListAuditEvents(ctx context.Context, arg ListAuditEventsParams) ([]ListAuditEventsRow, error)
 	ListBudgets(ctx context.Context, userID uuid.UUID) ([]ListBudgetsRow, error)
 	ListCategories(ctx context.Context, userID uuid.UUID) ([]Category, error)
