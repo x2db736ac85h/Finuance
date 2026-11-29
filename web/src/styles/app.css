@@ -3044,10 +3044,12 @@ body.has-qbar .toast {
 }
 /* the mode changes are applied in (Phase 28): one line under the question, the mode a button */
 .chat-mode {
-  margin-top: 0.375rem;
+  margin: 0 0 0.375rem 0.125rem;
   font-size: 0.6875rem;
   color: var(--text-2);
-  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* the mode: a chip no higher than the line's own text (Phase 28, second batch) */
 .chat-mode-b {
@@ -3393,6 +3395,7 @@ body.has-qbar .toast {
 .conn .hint .ico {
   width: 0.75rem;
   height: 0.75rem;
+  margin-right: 0.25rem;
   vertical-align: -0.1rem;
 }
 .conn .hint code {
@@ -3792,7 +3795,150 @@ body.has-qbar .toast {
 .prompt-gallery li button:focus-visible {
   border-color: var(--accent);
 }
+/* each prompt a box with a dotted accent outline, its [blanks] in the accent (28.36) */
+.prompt-gallery li button {
+  border: 1px dotted var(--accent);
+}
+.prompt-gallery li button:hover,
+.prompt-gallery li button:focus-visible {
+  border-style: solid;
+}
+.prompt-gallery .blank {
+  color: var(--accent);
+}
+.prompt-gallery .pg-intro {
+  font-size: 0.6875rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .prompt-gallery li button span {
   color: var(--muted);
   line-height: 1.4;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   Phase 28: the assistant's settings in four parts, with switches, sliders and segmented choices
+   (ui/Controls.tsx). The parts are cards; each control is one row.
+   --------------------------------------------------------------------------------------------- */
+.conn-sec,
+.conn > fieldset.auto-apply {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0 0 0.75rem;
+  padding: 0.75rem 0.875rem 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  background: var(--panel);
+}
+.conn > fieldset.auto-apply legend {
+  float: left;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.conn-sec h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.125rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.conn-sec h4 .ico {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--accent);
+}
+.conn-sec label,
+.conn > fieldset.auto-apply label {
+  margin: 0;
+}
+.conn > fieldset.auto-apply .hint,
+.conn-sec .hint {
+  margin: 0;
+}
+.conn-sec .conn-locked {
+  margin: 0;
+}
+.conn-sec .conn-test {
+  margin: 0;
+}
+/* one control a row: its words on the left, the control on the right */
+.ctl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+  font-size: 0.75rem;
+  color: var(--text);
+}
+.ctl-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  flex: 1 1 9rem;
+}
+.ctl-text .hint {
+  font-size: 0.6875rem;
+}
+.ctl-row .seg {
+  max-width: 100%;
+}
+.ctl-row .seg button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+/* the switch, drawn like the dark-mode switch without its pictures */
+.toggle {
+  position: relative;
+  flex: none;
+  width: 2.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 1px solid var(--border-2);
+  border-radius: 0.625rem;
+  background: var(--input);
+  cursor: pointer;
+}
+.toggle:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+.toggle.on {
+  border-color: var(--accent-solid);
+  background: var(--accent-solid);
+}
+.toggle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.toggle-thumb {
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s;
+}
+.toggle.on .toggle-thumb {
+  background: var(--on-accent);
+  transform: translateX(1rem);
+}
+@media (prefers-reduced-motion: reduce) {
+  .toggle-thumb {
+    transition: none;
+  }
+}
+/* a stepped slider inside the panel: the label is a row's words, not the panel's stacked labels */
+.conn .step-slider .size-h label {
+  display: inline;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--text);
 }

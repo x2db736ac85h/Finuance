@@ -43,7 +43,7 @@ import { dropKind, MAX_CHAT_FILE_BYTES, useChatDrops } from './drops';
 import { MAX_PDF_PAGES, pdfToImages } from './pdf';
 import { reencodePhoto } from './photos';
 import { PROMPT_GALLERY } from './prompts';
-import { blanksOf, QuestionField } from './QuestionField';
+import { blanksOf, markBlanks, QuestionField } from './QuestionField';
 import { ThinkButton } from './ThinkButton';
 import { TurnView } from './Turn';
 import { txPath } from '../lib/paths';
@@ -415,7 +415,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
           }}
         />
         <IconButton
-          icon="cog"
+          icon="notepad"
           title="Assistant settings"
           on={showCfg}
           disabled={!enabled}
@@ -565,6 +565,28 @@ export function ChatPanel({ viewId }: { viewId: string }) {
             {uploading > 0 && <span className="photo busy">Preparing…</span>}
           </div>
         )}
+        {/* the mode changes are applied in, above the question field and always in view (Phase 28) */}
+        <div className="chat-mode">
+          <button
+            type="button"
+            className={applyMode.mode === 'auto' ? 'chat-mode-b auto' : 'chat-mode-b'}
+            disabled={!applyMode.ready}
+            title={
+              applyMode.locked
+                ? 'The administrator set the mode for everyone'
+                : applyMode.mode === 'auto'
+                  ? 'The assistant applies its changes itself, and you can undo them. Switch to manual (Alt+A)'
+                  : 'Each change waits for your Apply. Switch to auto (Alt+A)'
+            }
+            onClick={applyMode.toggle}
+          >
+            {applyMode.mode}
+          </button>{' '}
+          {applyMode.mode === 'auto'
+            ? 'changes are applied right away, undo any time'
+            : 'nothing changes until you click Apply'}
+          {applyMode.locked ? ' · set by the administrator' : ''}
+        </div>
         <div className="chat-in">
           {vision && (
             <>
@@ -610,26 +632,6 @@ export function ChatPanel({ viewId }: { viewId: string }) {
             type="submit"
           />
         </div>
-        {/* the mode changes are applied in, where it is always in view (Phase 28) */}
-        <div className="chat-mode">
-          <button
-            type="button"
-            className={applyMode.mode === 'auto' ? 'chat-mode-b auto' : 'chat-mode-b'}
-            disabled={!applyMode.ready}
-            title={
-              applyMode.locked
-                ? 'The administrator set the mode for everyone'
-                : applyMode.mode === 'auto'
-                  ? 'The assistant applies its changes itself, and you can undo them. Switch to manual (Alt+A)'
-                  : 'Each change waits for your Apply. Switch to auto (Alt+A)'
-            }
-            onClick={applyMode.toggle}
-          >
-            {applyMode.mode}
-          </button>{' '}
-          {applyMode.mode === 'auto' ? '(changes auto approved)' : '(changes require approval)'}
-          {applyMode.locked ? ' · set by the administrator' : ''}
-        </div>
         {/* while a question is being edited (the scope and row count went in 28.30) */}
         {editing !== null && (
           <div className="chat-hint">
@@ -658,9 +660,8 @@ export function ChatPanel({ viewId }: { viewId: string }) {
         }}
       >
         <div className="modal-form prompt-gallery">
-          <p className="hint">
-            Choose one. The words in [brackets] are for you to change: click one to type over it, or send them as they
-            are.
+          <p className="hint pg-intro">
+            Choose a prompt, then replace its <span className="blank">[highlighted]</span> words.
           </p>
           {PROMPT_GALLERY.map((g) => (
             <section key={g.id} aria-label={g.title}>
@@ -680,7 +681,17 @@ export function ChatPanel({ viewId }: { viewId: string }) {
                       }}
                     >
                       <b>{pr.title}</b>
-                      <span>{pr.text}</span>
+                      <span>
+                        {markBlanks(pr.text, blanksOf(pr.text)).map((part, k) =>
+                          part.blank ? (
+                            <span key={k} className="blank">
+                              {part.text}
+                            </span>
+                          ) : (
+                            part.text
+                          ),
+                        )}
+                      </span>
                     </button>
                   </li>
                 ))}

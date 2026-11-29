@@ -23,6 +23,7 @@ import { THINKING, type AiPrefs, type Thinking } from '../stores/prefs';
 import { useUi } from '../stores/uiStore';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
+import { Segmented, StepSlider, Switch, type Step } from '../ui/Controls';
 import { Select, type Option } from '../ui/inputs';
 import { fixFor } from './errors';
 import { AUTO_APPLY_MAX_ROWS, useApplyMode } from './mode';
@@ -68,26 +69,33 @@ export function testLine(conn: AssistantConnection): { ok: boolean; text: string
   return { ok: true, text: parts.join(' · ') };
 }
 
-const MODES: Option<string>[] = [
-  { value: 'auto', label: 'Auto — tool calling, falls back to plan mode' },
-  { value: 'tools', label: 'Tool calling' },
-  { value: 'plan', label: 'Plan & answer (any model)' },
-];
+const MODES = [
+  { value: 'auto', label: 'Auto', title: "Calls tools, and falls back to plan mode when the model can't" },
+  { value: 'tools', label: 'Tools', title: 'The model calls the lookups itself' },
+  { value: 'plan', label: 'Plan', title: 'Plan & answer: works with any model' },
+] as const;
 const THINK_LABEL: Record<Thinking, string> = {
-  off: 'Off — fastest',
-  auto: 'Model default',
+  off: 'Off',
+  auto: 'Default',
+  low: 'Low',
+  medium: 'Med',
+  high: 'High',
+};
+const THINK_TITLE: Record<Thinking, string> = {
+  off: 'Off: the fastest answers',
+  auto: "The model's own default",
   low: 'Low',
   medium: 'Medium',
-  high: 'High — slowest, best on hard questions',
+  high: 'High: slowest, best on hard questions',
 };
-const SCOPES: Option<string>[] = [
-  { value: 'all', label: 'All imported data' },
-  { value: 'view', label: 'Only the current table view (filters & period)' },
-];
-const ROWS: Option<string>[] = ['10', '25', '50'].map((v) => ({ value: v, label: v }));
-const RETENTION: Option<string>[] = [
+const SCOPES = [
+  { value: 'all', label: 'All data', title: 'Everything you imported' },
+  { value: 'view', label: 'Current view', title: 'Only the table view in front of you (its filters and period)' },
+] as const;
+const ROWS: Step<string>[] = ['10', '25', '50'].map((v) => ({ value: v, label: v }));
+const RETENTION: Step<string>[] = [
   ...[1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: String(d), label: d === 1 ? '1 day' : `${String(d)} days` })),
-  { value: 'forever', label: 'Until I delete them' },
+  { value: 'forever', label: 'Until deleted' },
 ];
 
 type Props = {
@@ -252,183 +260,190 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
   return (
     <div className="conn">
       <h3>
-        <Icon name="plug" />
+        <Icon name="notepad" />
         Assistant settings
       </h3>
-      {locked ? (
-        <div className="conn-locked">
-          <span>
-            <b>{conn?.label ?? 'No connection'}</b>
-            {model ? ` · ${model}` : ''}
-          </span>
-          <span className="hint">Set by your administrator.</span>
-        </div>
-      ) : (
-        <>
-          <label>
-            Connection
-            <Select
-              value={conn?.name ?? ''}
-              options={(status?.connections ?? []).map((c) => ({
-                value: c.name,
-                label: c.cloud ? `${c.label} (cloud)` : c.label,
-              }))}
-              onChange={(name) => {
-                const c = status?.connections.find((x) => x.name === name);
-                setAi({ connection: name, model: '' });
-                if (c?.cloud && !(settings.data?.cloudConsent ?? []).includes(c.name)) onCloud(c);
-              }}
-            />
-          </label>
-          <label>
-            Model
-            <div className="row2 nowrap">
-              {conn && conn.models.length > 0 ? (
-                <Select
-                  value={model}
-                  options={conn.models.map((m) => ({ value: m.id, label: m.tools ? m.id : `${m.id} (plan mode)` }))}
-                  onChange={(id) => {
-                    setAi({ connection: conn.name, model: id });
-                  }}
-                />
-              ) : (
-                <span className="hint">
-                  {conn?.reachable ? 'This server offers no chat model. Load one first.' : 'Not connected.'}
-                </span>
-              )}
-            </div>
-          </label>
-        </>
-      )}
-      {/* Test and what it found on one line (28.31): a success in words, a failure as an Error button
+      <section className="conn-sec" aria-label="Model">
+        <h4>
+          <Icon name="chip" />
+          Model
+        </h4>
+        {locked ? (
+          <div className="conn-locked">
+            <span>
+              <b>{conn?.label ?? 'No connection'}</b>
+              {model ? ` · ${model}` : ''}
+            </span>
+            <span className="hint">Set by your administrator.</span>
+          </div>
+        ) : (
+          <>
+            <label>
+              Connection
+              <Select
+                value={conn?.name ?? ''}
+                options={(status?.connections ?? []).map((c) => ({
+                  value: c.name,
+                  label: c.cloud ? `${c.label} (cloud)` : c.label,
+                }))}
+                onChange={(name) => {
+                  const c = status?.connections.find((x) => x.name === name);
+                  setAi({ connection: name, model: '' });
+                  if (c?.cloud && !(settings.data?.cloudConsent ?? []).includes(c.name)) onCloud(c);
+                }}
+              />
+            </label>
+            <label>
+              Model
+              <div className="row2 nowrap">
+                {conn && conn.models.length > 0 ? (
+                  <Select
+                    value={model}
+                    options={conn.models.map((m) => ({ value: m.id, label: m.tools ? m.id : `${m.id} (plan mode)` }))}
+                    onChange={(id) => {
+                      setAi({ connection: conn.name, model: id });
+                    }}
+                  />
+                ) : (
+                  <span className="hint">
+                    {conn?.reachable ? 'This server offers no chat model. Load one first.' : 'Not connected.'}
+                  </span>
+                )}
+              </div>
+            </label>
+          </>
+        )}
+        {/* Test and what it found on one line (28.31): a success in words, a failure as an Error button
           whose bubble holds the whole message; the result stays until the next Test */}
-      <div className="conn-test">
-        {testButton}
-        <span role="status" className="conn-test-r">
-          {tested ? (
-            refresh.isPending ? (
-              <span className="hint">Checking…</span>
-            ) : refresh.isError ? (
-              <ErrorBubble title="Couldn't check" text={errorMessage(refresh.error)} />
-            ) : conn && line ? (
-              line.ok ? (
-                <span className="conn-ok" title={line.text}>
-                  ✓ {line.text}
-                </span>
-              ) : (
-                <ErrorBubble title={`Can't reach ${conn.label}`} text={line.text} />
-              )
-            ) : null
-          ) : conn?.error ? (
-            <ErrorBubble
-              title={`Can't reach ${conn.label}`}
-              text={`${conn.error.message} ${fixFor(conn.error.kind)}`.trim()}
-            />
-          ) : null}
-        </span>
-      </div>
-      {info?.loaded === false && <p className="hint">Not loaded yet: the first answer takes longer.</p>}
-      <label>
-        How the model gets data
-        <Select
+        <div className="conn-test">
+          {testButton}
+          <span role="status" className="conn-test-r">
+            {tested ? (
+              refresh.isPending ? (
+                <span className="hint">Checking…</span>
+              ) : refresh.isError ? (
+                <ErrorBubble title="Couldn't check" text={errorMessage(refresh.error)} />
+              ) : conn && line ? (
+                line.ok ? (
+                  <span className="conn-ok" title={line.text}>
+                    ✓ {line.text}
+                  </span>
+                ) : (
+                  <ErrorBubble title={`Can't reach ${conn.label}`} text={line.text} />
+                )
+              ) : null
+            ) : conn?.error ? (
+              <ErrorBubble
+                title={`Can't reach ${conn.label}`}
+                text={`${conn.error.message} ${fixFor(conn.error.kind)}`.trim()}
+              />
+            ) : null}
+          </span>
+        </div>
+        {info?.loaded === false && <p className="hint">Not loaded yet: the first answer takes longer.</p>}
+      </section>
+      {/* how it answers: few named options side by side, a number of rows on a slider (Phase 28) */}
+      <section className="conn-sec" aria-label="Answers">
+        <h4>
+          <Icon name="database" />
+          Answers
+        </h4>
+        <Segmented
+          label="Looks things up"
           value={ai.mode}
           options={MODES}
           onChange={(mode) => {
             setAi({ mode });
           }}
         />
-      </label>
-      <label>
-        Thinking
-        <Select
+        <Segmented
+          label="Thinking"
           value={ai.thinking}
-          options={THINKING.map((t) => ({ value: t, label: THINK_LABEL[t] }))}
+          options={THINKING.map((t) => ({ value: t, label: THINK_LABEL[t], title: THINK_TITLE[t] }))}
           disabled={thinkingLocked}
           onChange={(thinking) => {
             setAi({ thinking });
           }}
         />
-      </label>
-      {thinkingLocked && <p className="hint">Set by the administrator.</p>}
-      {info?.reasoning === 'none' && ai.thinking !== 'auto' && (
-        <p className="hint">No thinking control for this model.</p>
-      )}
-      <label>
-        Data the assistant may query
-        <Select
+        {thinkingLocked && <p className="hint">Set by the administrator.</p>}
+        {info?.reasoning === 'none' && ai.thinking !== 'auto' && (
+          <p className="hint">No thinking control for this model.</p>
+        )}
+        <Segmented
+          label="Data"
           value={ai.scope}
           options={SCOPES}
           onChange={(scope) => {
             setAi({ scope });
           }}
         />
-      </label>
-      <label>
-        Max rows per lookup
-        <Select
+        <StepSlider
+          label="Rows per lookup, at most"
+          steps={ROWS}
           value={String(Math.min(ai.maxRows, 50))}
-          options={ROWS}
           onChange={(v) => {
             setAi({ maxRows: Number(v) });
           }}
         />
-      </label>
-      <label>
-        Keep chats
-        <Select
+      </section>
+      <section className="conn-sec" aria-label="Changes">
+        <h4>
+          <Icon name="bolt" />
+          Changes
+        </h4>
+        <Switch
+          label="Apply changes automatically"
+          hint={
+            applyMode.locked
+              ? 'Set by the administrator.'
+              : `Up to ${String(AUTO_APPLY_MAX_ROWS)} transactions; sharing, splits and removals always wait. Alt+A.`
+          }
+          checked={applyMode.mode === 'auto'}
+          disabled={!applyMode.ready}
+          onChange={(on) => {
+            applyMode.set(on ? 'auto' : 'manual');
+          }}
+        />
+      </section>
+      {/* the memory: the files are in Settings → Profile; here only whether the assistant may add to them */}
+      <section className="conn-sec" aria-label="Memory and chats">
+        <h4>
+          <Icon name="archive" />
+          Memory and chats
+        </h4>
+        <Switch
+          label="Remember things by itself"
+          hint={
+            <>
+              Off: you add each line with a click. The files are in{' '}
+              <Link to="/settings/profile#memory">Settings → Profile</Link>
+              {settings.data?.memory && !settings.data.memory.enabled ? ' (switched off there).' : '.'}
+            </>
+          }
+          checked={settings.data?.memory?.auto ?? false}
+          disabled={!settings.data || save.isPending}
+          onChange={(on) => {
+            if (!settings.data) return;
+            const m = settings.data.memory ?? { enabled: true, auto: false };
+            save.mutate({ ...settings.data, memory: { ...m, auto: on } });
+          }}
+        />
+        <StepSlider
+          label="Keep chats"
+          steps={RETENTION}
           value={retention}
-          options={RETENTION}
           disabled={!settings.data || save.isPending}
           onChange={(v) => {
             if (!settings.data) return;
             save.mutate({ ...settings.data, retentionDays: v === 'forever' ? null : Number(v) });
           }}
         />
-      </label>
-      <fieldset className="auto-apply" disabled={!applyMode.ready}>
-        <legend>Applying changes</legend>
-        <span className="seg seg-l" role="group" aria-label="Mode">
-          {(['manual', 'auto'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              className={applyMode.mode === m ? 'on' : undefined}
-              aria-pressed={applyMode.mode === m}
-              onClick={() => {
-                applyMode.set(m);
-              }}
-            >
-              {m}
-            </button>
-          ))}
-        </span>
-        <p className="hint">
-          Auto applies changes of up to {AUTO_APPLY_MAX_ROWS} transactions when the answer is done; sharing, splits and
-          removals always wait. Undo in Settings → Activity. Alt+A switches.
-        </p>
-        {applyMode.locked && <p className="hint">Set by the administrator.</p>}
-      </fieldset>
-      {/* the memory: the files are in Settings → Profile; here only whether the assistant may add to them */}
-      <fieldset className="auto-apply" disabled={!settings.data || save.isPending}>
-        <legend>Memory</legend>
-        <label className="chk">
-          <input
-            type="checkbox"
-            checked={settings.data?.memory?.auto ?? false}
-            onChange={(e) => {
-              if (!settings.data) return;
-              const m = settings.data.memory ?? { enabled: true, auto: false };
-              save.mutate({ ...settings.data, memory: { ...m, auto: e.target.checked } });
-            }}
-          />
-          Automatic memories
-        </label>
-        <p className="hint">
-          On: lines to remember are added by themselves; off: with a click. The files are in{' '}
-          <Link to="/settings/profile#memory">Settings → Profile</Link>
-          {settings.data?.memory && !settings.data.memory.enabled ? ' (switched off there).' : '.'}
-        </p>
-      </fieldset>
+        {retention === 'forever' && (
+          <div className="conn-err" role="note">
+            Chats are kept until you delete them, with what the assistant looked up.
+          </div>
+        )}
+      </section>
       {meta.data?.features.assistantDigests && settings.data && (
         <DigestSettings
           settings={settings.data}
@@ -439,13 +454,6 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
             save.mutate(s);
           }}
         />
-      )}
-      {retention === 'forever' ? (
-        <div className="conn-err" role="note">
-          Chats are kept until you delete them, with what the assistant looked up.
-        </div>
-      ) : (
-        <p className="hint">Chats are deleted after {retention === '1' ? 'a day' : `${retention} days`}.</p>
       )}
       {conn?.cloud && (
         <p className="hint">

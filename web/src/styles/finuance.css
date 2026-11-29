@@ -388,6 +388,11 @@ span.avatar.face {
   min-height: 0;
   overflow-y: auto;
 }
+/* ... and its parts keep their height: a part that clips its own text (the gallery's one-line intro)
+   would otherwise be squeezed to nothing by the column it scrolls in */
+.modal-card > .modal-form > * {
+  flex-shrink: 0;
+}
 /* the theme maker's buttons stay in view at the foot of its body */
 .theme-maker > .set-actions {
   position: sticky;

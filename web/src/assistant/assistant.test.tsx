@@ -1018,7 +1018,9 @@ describe('ChatPanel', () => {
     renderApp('/transactions/all');
     const p = await panel();
     // everybody starts in MANUAL
-    const line = (await within(p).findByText(/changes require approval/)).closest('.chat-mode') as HTMLElement;
+    const line = (await within(p).findByText(/nothing changes until you click Apply/)).closest(
+      '.chat-mode',
+    ) as HTMLElement;
     const button = () => within(line).getByRole('button');
     await waitFor(() => {
       expect(button().hasAttribute('disabled')).toBe(false);
@@ -1029,7 +1031,7 @@ describe('ChatPanel', () => {
     await waitFor(() => {
       expect(st.settingsPuts.at(-1)?.applyMode).toBe('auto');
     });
-    await within(line).findByText(/changes auto approved/);
+    await within(line).findByText(/changes are applied right away/);
     expect(button().textContent).toBe('auto');
     // the line is the confirmation: no toast (28.30)
     expect(screen.queryByText(/Auto mode:/)).toBeNull();
@@ -1041,7 +1043,7 @@ describe('ChatPanel', () => {
     await waitFor(() => {
       expect(st.settingsPuts.at(-1)?.applyMode).toBe('manual');
     });
-    await within(line).findByText(/changes require approval/);
+    await within(line).findByText(/nothing changes until you click Apply/);
     expect((question as HTMLTextAreaElement).value).toBe('');
     // a plain "a" is a letter
     await user.keyboard('a');
@@ -1090,7 +1092,9 @@ describe('ChatPanel', () => {
     // the settings say the same
     fireEvent.click(within(p).getByTitle('Assistant settings'));
     expect(await within(p).findByText('Set by the administrator.')).toBeTruthy();
-    expect(within(p).getByRole('button', { name: 'manual' }).getAttribute('aria-pressed')).toBe('true');
+    const auto = within(p).getByRole('switch', { name: 'Apply changes automatically' });
+    expect(auto.getAttribute('aria-checked')).toBe('false');
+    expect(auto.hasAttribute('disabled')).toBe(true);
   });
 
   it('gives an answer with several proposals one bar: approve all, undo all, review one by one (Phase 28)', async () => {
@@ -1296,27 +1300,28 @@ describe('ChatSettings', () => {
     renderApp('/transactions/all');
     const p = await panel();
     fireEvent.click(await within(p).findByTitle('Assistant settings'));
-    const keep = await within(p).findByLabelText('Keep chats');
+    // the retention is a slider of steps (Phase 28), its last step "Until deleted"
+    const keep = await within(p).findByRole('slider', { name: 'Keep chats' });
     await waitFor(() => {
-      expect((keep as HTMLSelectElement).disabled).toBe(false);
+      expect((keep as HTMLInputElement).disabled).toBe(false);
     });
-    expect(within(p).getByText('Chats are deleted after 2 days.')).toBeTruthy();
-    fireEvent.change(keep, { target: { value: 'forever' } });
+    expect(keep.getAttribute('aria-valuetext')).toBe('2 days');
+    fireEvent.change(keep, { target: { value: '7' } });
     await waitFor(() => {
       expect(st.settingsPuts).toEqual([{ retentionDays: null, cloudConsent: [] }]);
     });
     expect(await within(p).findByText(/Chats are kept until you delete them/)).toBeTruthy();
-    // AUTO and MANUAL (Phase 28): one switch where the list of kinds was; what always waits is said
-    const mode = within(p).getByRole('group', { name: 'Mode' });
-    expect(within(mode).getByRole('button', { name: 'manual' }).getAttribute('aria-pressed')).toBe('true');
+    // auto or manual is a switch (Phase 28); what always waits is said beside it
+    const auto = within(p).getByRole('switch', { name: 'Apply changes automatically' });
+    expect(auto.getAttribute('aria-checked')).toBe('false');
     expect(within(p).queryByRole('checkbox', { name: 'Set or remove a budget' })).toBeNull();
     expect(within(p).getByText(/sharing, splits and removals always wait/)).toBeTruthy();
-    fireEvent.click(within(mode).getByRole('button', { name: 'auto' }));
+    fireEvent.click(auto);
     await waitFor(() => {
       expect(st.settingsPuts.at(-1)?.applyMode).toBe('auto');
     });
     await waitFor(() => {
-      expect(within(mode).getByRole('button', { name: 'auto' }).getAttribute('aria-pressed')).toBe('true');
+      expect(auto.getAttribute('aria-checked')).toBe('true');
     });
   });
 
@@ -1465,7 +1470,7 @@ describe('ChatSettings', () => {
     renderApp('/transactions/all');
     const p = await panel();
     fireEvent.click(await within(p).findByTitle('Assistant settings'));
-    expect(await within(p).findByLabelText('Keep chats')).toBeTruthy();
+    expect(await within(p).findByRole('slider', { name: 'Keep chats' })).toBeTruthy();
     expect(within(p).queryByLabelText('How often')).toBeNull();
   });
 
@@ -1473,9 +1478,9 @@ describe('ChatSettings', () => {
     renderApp('/transactions/all');
     const p = await panel();
     fireEvent.click(await within(p).findByTitle('Assistant settings'));
-    const model = await within(p).findByLabelText('Model');
+    const model = await within(p).findByRole('combobox', { name: 'Model' });
     fireEvent.change(model, { target: { value: 'gemma-3-12b' } });
-    fireEvent.change(within(p).getByLabelText('Thinking'), { target: { value: 'off' } });
+    fireEvent.click(within(within(p).getByRole('group', { name: 'Thinking' })).getByRole('button', { name: 'Off' }));
     expect(useUi.getState().ai).toMatchObject({ connection: 'lmstudio', model: 'gemma-3-12b', thinking: 'off' });
     expect(within(p).getByText(/No thinking control for this model/)).toBeTruthy();
     act(() => {
@@ -1533,7 +1538,8 @@ describe("connection checks and the administrator's choice (Phase 20 follow-ups)
     expect(within(p).getByText('· qwen3-14b', { exact: false })).toBeTruthy(); // not the saved gemma-3-12b
     expect(within(p).queryByText(/gemma-3-12b/)).toBeNull();
     expect(within(p).queryByLabelText('Connection')).toBeNull();
-    expect(within(p).queryByLabelText('Model')).toBeNull();
+    // no choice of model (the panel's part named Model only shows the administrator's)
+    expect(within(p).queryByRole('combobox', { name: 'Model' })).toBeNull();
     expect(within(p).getByText(/Not loaded yet/)).toBeTruthy();
   });
 

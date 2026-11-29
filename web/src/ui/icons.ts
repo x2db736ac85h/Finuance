@@ -213,6 +213,28 @@ export const APP_ICONS = {
     ['path', { d: 'M12 3 5 6v5c0 4.5 2.9 8.3 7 10 4.1-1.7 7-5.5 7-10V6l-7-3Z' }],
     ['path', { d: 'm9 12 2 2 4-4' }],
   ],
+  // the assistant's settings (Phase 28): a lined sheet with a pencil, not the app's cog
+  notepad: [
+    ['path', { d: 'M13 21H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v5' }],
+    ['path', { d: 'M8 7.5h6M8 11h6M8 14.5h3' }],
+    ['path', { d: 'm19.6 13.4-5.6 5.6-.6 2.6 2.6-.6 5.6-5.6a1.4 1.4 0 0 0-2-2Z' }],
+  ],
+  // the assistant's settings, by part: the model, how it answers, changes, memory and chats
+  chip: [
+    ['rect', { x: '6', y: '6', width: '12', height: '12', rx: '2' }],
+    ['rect', { x: '9.5', y: '9.5', width: '5', height: '5', rx: '0.5' }],
+    ['path', { d: 'M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3' }],
+  ],
+  database: [
+    ['ellipse', { cx: '12', cy: '5.5', rx: '7.5', ry: '2.5' }],
+    ['path', { d: 'M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13' }],
+    ['path', { d: 'M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5' }],
+  ],
+  bolt: [['path', { d: 'M13 2.5 5 13.5h6l-1 8 8-11h-6Z' }]],
+  archive: [
+    ['rect', { x: '3', y: '4', width: '18', height: '4.5', rx: '1' }],
+    ['path', { d: 'M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5M10 12.5h4' }],
+  ],
 } as const satisfies Record<string, readonly Shape[]>;
 
 export const ALL_ICONS = { ...ICONS, ...APP_ICONS };
