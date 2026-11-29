@@ -72,3 +72,23 @@ export async function widenAssistant(page: Page): Promise<void> {
   // the page beside it has been laid out again (the section list folds on a ResizeObserver)
   await page.waitForTimeout(250);
 }
+
+/**
+ * Puts the assistant's panel back as a new account has it (closed, at its own width) and waits for
+ * that to be saved: the panel's state is the signed-in person's, and a spec that left it open and
+ * wide would squeeze the pages of whichever spec signs in as the same person next.
+ */
+export async function resetAssistant(page: Page): Promise<void> {
+  if ((await page.locator('.app.has-chat').count()) > 0) {
+    await page.locator('.chat-rz').dblclick();
+    await page.locator('.titlebar .aibtn').click();
+  }
+  await page.locator('.app.has-chat').waitFor({ state: 'detached' });
+  const saved = async () => {
+    const r = await page.request.get('/api/v1/preferences');
+    const ai = ((await r.json()) as { prefs?: { ai?: { open?: boolean; width?: number } } }).prefs?.ai;
+    return ai?.open !== true && !ai?.width;
+  };
+  for (let i = 0; i < 40 && !(await saved()); i++) await page.waitForTimeout(250);
+  if (!(await saved())) throw new Error("the assistant panel's closed state was not saved");
+}
