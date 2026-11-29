@@ -77,3 +77,32 @@ func TestNormalize(t *testing.T) {
 		}
 	}
 }
+
+// TestNormalizeAvatar: a profile picture is a small square JPEG; its pixels are encoded again, so
+// nothing but pixels is stored, and what doesn't fit the limits is refused.
+func TestNormalizeAvatar(t *testing.T) {
+	img, err := NormalizeAvatar(withExif(photo(t, 256, 256)))
+	if err != nil || img.Width != 256 || img.Height != 256 || len(img.Data) > AvatarMaxBytes {
+		t.Fatalf("a 256 px square: %d × %d, %d bytes, %v", img.Width, img.Height, len(img.Data), err)
+	}
+	if bytes.Contains(img.Data, []byte("Exif")) || bytes.Contains(img.Data, []byte("GPS")) {
+		t.Error("the stored picture still holds the file's metadata")
+	}
+	if _, err := NormalizeAvatar(photo(t, AvatarMinSide, AvatarMinSide)); err != nil {
+		t.Errorf("the smallest square: %v", err)
+	}
+	for name, data := range map[string][]byte{
+		"empty":          nil,
+		"not a JPEG":     []byte("\x89PNG\r\n\x1a\n"),
+		"not square":     photo(t, 256, 128),
+		"too large":      photo(t, 257, 257),
+		"too small":      photo(t, 31, 31),
+		"cut short":      photo(t, 64, 64)[:120],
+		"over the cap":   append(photo(t, 64, 64), make([]byte, AvatarMaxInput)...),
+		"a claimed size": append([]byte{0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0xff, 0xff, 0xff, 0xff}, make([]byte, 64)...),
+	} {
+		if _, err := NormalizeAvatar(data); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: %v, want ErrInvalid", name, err)
+		}
+	}
+}

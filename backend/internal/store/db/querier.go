@@ -197,6 +197,7 @@ type Querier interface {
 	DeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
 	// A new sign-in replaces the user's earlier challenges; a completed one removes them all.
 	DeleteUserLoginChallenges(ctx context.Context, userID uuid.UUID) error
+	DeleteUserPicture(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Revoke one session by its public id: the first 8 bytes of the token hash (PLAN §6.2).
 	DeleteUserSessionByPrefix(ctx context.Context, arg DeleteUserSessionByPrefixParams) (int64, error)
 	// Log out everywhere, optionally keeping one session (pass an empty keep_token_hash to keep none).
@@ -305,6 +306,7 @@ type Querier interface {
 	GetUser(ctx context.Context, id uuid.UUID) (User, error)
 	// email is citext, so the lookup ignores case.
 	GetUserByEmail(ctx context.Context, email string) (User, error)
+	GetUserPicture(ctx context.Context, userID uuid.UUID) (GetUserPictureRow, error)
 	// A save goal on one account: everything that came in and went out (transfers included).
 	GoalAccountGrowth(ctx context.Context, arg GoalAccountGrowthParams) (int64, error)
 	// A reduce goal: money out per month for the category between two days (inclusive).
@@ -445,6 +447,8 @@ type Querier interface {
 	// context; users is not under RLS).
 	ListUserIDsAfter(ctx context.Context, arg ListUserIDsAfterParams) ([]uuid.UUID, error)
 	ListUserSessions(ctx context.Context, arg ListUserSessionsParams) ([]ListUserSessionsRow, error)
+	// Every picture the caller may see (their own among them), without the pictures themselves.
+	ListVisiblePictures(ctx context.Context) ([]ListVisiblePicturesRow, error)
 	// Serialises the writers of one account's transactions (commit, delete import, reprocess,
 	// overrides): concurrent commits of overlapping files would otherwise insert the same identities in
 	// different orders and could deadlock. NO KEY UPDATE doesn't block the FK checks of inserts.
@@ -595,6 +599,10 @@ type Querier interface {
 	SetUserPassword(ctx context.Context, arg SetUserPasswordParams) error
 	// An administrator's reset: a new one-time password the user has to replace at the next sign-in.
 	SetUserPasswordMustChange(ctx context.Context, arg SetUserPasswordMustChangeParams) error
+	// Profile pictures (Phase 28). Who may read a row is decided by the table's policies (migration
+	// 00040): the person, a friend, an active fellow member of a shared group. So these queries name
+	// no viewer: under store.WithUser a picture that is not the caller's to see is not there.
+	SetUserPicture(ctx context.Context, arg SetUserPictureParams) (int64, error)
 	// Marks a user as synthetic (the traffic simulator's users, ADR 0041). Never an administrator, and
 	// never back: a synthetic user stays one until it is deleted.
 	SetUserSynthetic(ctx context.Context, id uuid.UUID) (int64, error)

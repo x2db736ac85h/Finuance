@@ -387,6 +387,110 @@ paths:
                   $ref: "#/components/schemas/Session"
         default:
           $ref: "#/components/responses/Problem"
+  /me/picture:
+    put:
+      operationId: setMyPicture
+      summary: Set the profile picture
+      description: >-
+        A square JPEG of 32 to 256 px a side and at most 512 KiB (the web app crops and scales before
+        it sends). The server reads the dimensions before decoding and encodes the pixels again, so no
+        metadata (EXIF, location) is kept; at most 64 KiB is stored. The picture is seen by the person,
+        their friends and the active members of their shared groups. Closed to access tokens; refused
+        (`403`) on a demo instance and for a demo user. `422` for anything else that is not such a JPEG.
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PictureRef"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteMyPicture
+      summary: Remove the profile picture
+      tags: [auth]
+      responses:
+        "204":
+          description: Removed (also when there was none).
+        default:
+          $ref: "#/components/responses/Problem"
+  /pictures:
+    get:
+      operationId: listPictures
+      summary: Whose profile pictures the user may see
+      description: >-
+        The user's own picture, their friends' and those of the active members of their shared groups,
+        each with its version. The pictures themselves are at `/users/{id}/picture`.
+      tags: [auth]
+      responses:
+        "200":
+          description: One entry per person with a picture.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [pictures]
+                properties:
+                  pictures:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PictureRef"
+        default:
+          $ref: "#/components/responses/Problem"
+  /users/{id}/picture:
+    get:
+      operationId: getUserPicture
+      summary: A person's profile picture
+      description: >-
+        For the person, a friend, or an active member of a shared group the person is an active member
+        of. `404` both when the person has no picture and when it is not the caller's to see. The
+        answer is revalidated on every use (`ETag` is the version), so a picture stops being served
+        when the friendship or the membership ends.
+      tags: [auth]
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        "200":
+          description: The JPEG as stored.
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: The caller's copy is current.
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Problem"
   /me/sessions/revoke-others:
     post:
       operationId: revokeOtherSessions
@@ -7362,6 +7466,14 @@ components:
         body: { type: string }
         pinned: { type: boolean }
         updatedAt: { type: string, format: date-time }
+    PictureRef:
+      type: object
+      additionalProperties: false
+      description: A person's profile picture as a reference - the version changes with every upload.
+      required: [userId, version]
+      properties:
+        userId: { type: string, format: uuid }
+        version: { type: integer, format: int64 }
     MemoryFileInput:
       type: object
       additionalProperties: false

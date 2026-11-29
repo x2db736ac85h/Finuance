@@ -34,6 +34,7 @@ import (
 	"github.com/x2db736ac85h/finuance/backend/internal/legacyimport"
 	"github.com/x2db736ac85h/finuance/backend/internal/notify"
 	"github.com/x2db736ac85h/finuance/backend/internal/observability"
+	"github.com/x2db736ac85h/finuance/backend/internal/pictures"
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/query"
 	"github.com/x2db736ac85h/finuance/backend/internal/rules"
@@ -85,7 +86,9 @@ type Deps struct {
 	// Friends runs friend codes and friendships, Notify the in-app notifications (Phase 19). Nil in
 	// tests of the bare server: the routes answer 404.
 	Friends *friends.Service
-	Notify  *notify.Service
+	// Pictures keeps profile pictures (Phase 28). Nil in tests of the bare server.
+	Pictures *pictures.Service
+	Notify   *notify.Service
 	// AIChanges lists and undoes the assistant's changes (ADR 0030). Nil in tests of the bare server.
 	AIChanges *aichanges.Service
 	// Goals keeps savings and reduction goals (ADR 0031). Nil in tests of the bare server.
@@ -136,7 +139,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 			d.Metrics.RateLimited.WithLabelValues(limiter).Inc()
 		}
 	}
-	impl := &api{aiChanges: d.AIChanges, goals: d.Goals, advice: d.Advice, aiAdmin: d.AssistantAdmin, admin: d.Admin, friends: d.Friends, notify: d.Notify, sharing: d.Sharing, insights: ins, ai: d.Assistant, cfg: d.Config, version: d.Version, commit: d.Commit, buildDate: d.BuildDate, schemaVersion: d.SchemaVersion, prod: prod, auth: d.Auth, ledger: d.Ledger, legacy: d.Legacy, rules: d.Rules, query: d.Query, jobs: d.Jobs, cookies: newCookies(d.Config), metrics: d.Metrics, limits: newLimits(clock, d.Config.AIRatePerHour, limited)}
+	impl := &api{aiChanges: d.AIChanges, pictures: d.Pictures, goals: d.Goals, advice: d.Advice, aiAdmin: d.AssistantAdmin, admin: d.Admin, friends: d.Friends, notify: d.Notify, sharing: d.Sharing, insights: ins, ai: d.Assistant, cfg: d.Config, version: d.Version, commit: d.Commit, buildDate: d.BuildDate, schemaVersion: d.SchemaVersion, prod: prod, auth: d.Auth, ledger: d.Ledger, legacy: d.Legacy, rules: d.Rules, query: d.Query, jobs: d.Jobs, cookies: newCookies(d.Config), metrics: d.Metrics, limits: newLimits(clock, d.Config.AIRatePerHour, limited)}
 	strict := gen.NewStrictHandlerWithOptions(impl, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			ve := &platform.ValidationError{}

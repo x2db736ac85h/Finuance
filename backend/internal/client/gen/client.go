@@ -4883,6 +4883,12 @@ type Period struct {
 // PeriodPreset defines model for Period.Preset.
 type PeriodPreset string
 
+// PictureRef A person's profile picture as a reference - the version changes with every upload.
+type PictureRef struct {
+	UserId  openapi_types.UUID `json:"userId"`
+	Version int64              `json:"version"`
+}
+
 // Preferences defines model for Preferences.
 type Preferences struct {
 	// Prefs UI settings document (theme, cards, per-view state, …); the web app owns its shape. At most 256 KiB.
@@ -6187,6 +6193,11 @@ type UpdateTransactionParams struct {
 
 	// XAssistantAuto With X-Assistant-Chat and X-Assistant-Proposal, the panel applied the proposal by itself (the user opted in for its kind).
 	XAssistantAuto *AssistantAutoHeader `json:"X-Assistant-Auto,omitempty"`
+}
+
+// GetUserPictureParams defines parameters for GetUserPicture.
+type GetUserPictureParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
 }
 
 // CreateAccountJSONRequestBody defines body for CreateAccount for application/json ContentType.
@@ -7842,6 +7853,20 @@ type ClientInterface interface {
 	// Corresponds with POST /me/password (the `ChangePassword` operationId).
 	ChangePassword(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteMyPicture Remove the profile picture
+	//
+	// Corresponds with DELETE /me/picture (the `DeleteMyPicture` operationId).
+	DeleteMyPicture(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetMyPictureWithBody Set the profile picture
+	//
+	// A square JPEG of 32 to 256 px a side and at most 512 KiB (the web app crops and scales before it sends). The server reads the dimensions before decoding and encodes the pixels again, so no metadata (EXIF, location) is kept; at most 64 KiB is stored. The picture is seen by the person, their friends and the active members of their shared groups. Closed to access tokens; refused (`403`) on a demo instance and for a demo user. `422` for anything else that is not such a JPEG.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /me/picture (the `SetMyPicture` operationId).
+	SetMyPictureWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetSecondFactor Two-step sign-in of this account
 	//
 	// Corresponds with GET /me/second-factor (the `GetSecondFactor` operationId).
@@ -8008,6 +8033,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /overview (the `Overview` operationId).
 	Overview(ctx context.Context, body OverviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPictures Whose profile pictures the user may see
+	//
+	// The user's own picture, their friends' and those of the active members of their shared groups, each with its version. The pictures themselves are at `/users/{id}/picture`.
+	//
+	// Corresponds with GET /pictures (the `ListPictures` operationId).
+	ListPictures(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPreferences The user's UI preferences
 	//
@@ -8461,6 +8493,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /transactions/{id}/merge (the `MergeTransaction` operationId).
 	MergeTransaction(ctx context.Context, id Id, body MergeTransactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUserPicture A person's profile picture
+	//
+	// For the person, a friend, or an active member of a shared group the person is an active member of. `404` both when the person has no picture and when it is not the caller's to see. The answer is revalidated on every use (`ETag` is the version), so a picture stops being served when the friendship or the membership ends.
+	//
+	// Corresponds with GET /users/{id}/picture (the `GetUserPicture` operationId).
+	GetUserPicture(ctx context.Context, id Id, params *GetUserPictureParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // ListAccounts The user's accounts
@@ -11507,6 +11546,40 @@ func (c *Client) ChangePassword(ctx context.Context, body ChangePasswordJSONRequ
 	return c.Client.Do(req)
 }
 
+// DeleteMyPicture Remove the profile picture
+//
+// Corresponds with DELETE /me/picture (the `DeleteMyPicture` operationId).
+func (c *Client) DeleteMyPicture(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMyPictureRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetMyPictureWithBody Set the profile picture
+//
+// A square JPEG of 32 to 256 px a side and at most 512 KiB (the web app crops and scales before it sends). The server reads the dimensions before decoding and encodes the pixels again, so no metadata (EXIF, location) is kept; at most 64 KiB is stored. The picture is seen by the person, their friends and the active members of their shared groups. Closed to access tokens; refused (`403`) on a demo instance and for a demo user. `422` for anything else that is not such a JPEG.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /me/picture (the `SetMyPicture` operationId).
+func (c *Client) SetMyPictureWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMyPictureRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetSecondFactor Two-step sign-in of this account
 //
 // Corresponds with GET /me/second-factor (the `GetSecondFactor` operationId).
@@ -11874,6 +11947,23 @@ func (c *Client) OverviewWithBody(ctx context.Context, contentType string, body 
 // Corresponds with POST /overview (the `Overview` operationId).
 func (c *Client) Overview(ctx context.Context, body OverviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOverviewRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPictures Whose profile pictures the user may see
+//
+// The user's own picture, their friends' and those of the active members of their shared groups, each with its version. The pictures themselves are at `/users/{id}/picture`.
+//
+// Corresponds with GET /pictures (the `ListPictures` operationId).
+func (c *Client) ListPictures(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPicturesRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -12897,6 +12987,23 @@ func (c *Client) MergeTransactionWithBody(ctx context.Context, id Id, contentTyp
 // Corresponds with POST /transactions/{id}/merge (the `MergeTransaction` operationId).
 func (c *Client) MergeTransaction(ctx context.Context, id Id, body MergeTransactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMergeTransactionRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUserPicture A person's profile picture
+//
+// For the person, a friend, or an active member of a shared group the person is an active member of. `404` both when the person has no picture and when it is not the caller's to see. The answer is revalidated on every use (`ETag` is the version), so a picture stops being served when the friendship or the membership ends.
+//
+// Corresponds with GET /users/{id}/picture (the `GetUserPicture` operationId).
+func (c *Client) GetUserPicture(ctx context.Context, id Id, params *GetUserPictureParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUserPictureRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -17949,6 +18056,62 @@ func NewChangePasswordRequestWithBody(server string, contentType string, body io
 	return req, nil
 }
 
+// NewDeleteMyPictureRequest constructs an http.Request for the DeleteMyPicture method
+func NewDeleteMyPictureRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/picture")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetMyPictureRequestWithBody constructs an http.Request for the SetMyPicture method, with any body, and a specified content type
+func NewSetMyPictureRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/picture")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetSecondFactorRequest constructs an http.Request for the GetSecondFactor method
 func NewGetSecondFactorRequest(server string) (*http.Request, error) {
 	var err error
@@ -18469,6 +18632,33 @@ func NewOverviewRequestWithBody(server string, contentType string, body io.Reade
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListPicturesRequest constructs an http.Request for the ListPictures method
+func NewListPicturesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/pictures")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -20106,6 +20296,55 @@ func NewMergeTransactionRequestWithBody(server string, id Id, contentType string
 	return req, nil
 }
 
+// NewGetUserPictureRequest constructs an http.Request for the GetUserPicture method
+func NewGetUserPictureRequest(server string, id Id, params *GetUserPictureParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/users/%s/picture", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfNoneMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -21644,6 +21883,22 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /me/password (the `ChangePassword` operationId).
 	ChangePasswordWithResponse(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangePasswordResponse, error)
 
+	// DeleteMyPictureWithResponse Remove the profile picture
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /me/picture (the `DeleteMyPicture` operationId).
+	DeleteMyPictureWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteMyPictureResponse, error)
+
+	// SetMyPictureWithBodyWithResponse Set the profile picture
+	//
+	// A square JPEG of 32 to 256 px a side and at most 512 KiB (the web app crops and scales before it sends). The server reads the dimensions before decoding and encodes the pixels again, so no metadata (EXIF, location) is kept; at most 64 KiB is stored. The picture is seen by the person, their friends and the active members of their shared groups. Closed to access tokens; refused (`403`) on a demo instance and for a demo user. `422` for anything else that is not such a JPEG.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /me/picture (the `SetMyPicture` operationId).
+	SetMyPictureWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMyPictureResponse, error)
+
 	// GetSecondFactorWithResponse Two-step sign-in of this account
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -21828,6 +22083,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /overview (the `Overview` operationId).
 	OverviewWithResponse(ctx context.Context, body OverviewJSONRequestBody, reqEditors ...RequestEditorFn) (*OverviewResponse, error)
+
+	// ListPicturesWithResponse Whose profile pictures the user may see
+	//
+	// The user's own picture, their friends' and those of the active members of their shared groups, each with its version. The pictures themselves are at `/users/{id}/picture`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /pictures (the `ListPictures` operationId).
+	ListPicturesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPicturesResponse, error)
 
 	// GetPreferencesWithResponse The user's UI preferences
 	//
@@ -22319,6 +22583,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /transactions/{id}/merge (the `MergeTransaction` operationId).
 	MergeTransactionWithResponse(ctx context.Context, id Id, body MergeTransactionJSONRequestBody, reqEditors ...RequestEditorFn) (*MergeTransactionResponse, error)
+
+	// GetUserPictureWithResponse A person's profile picture
+	//
+	// For the person, a friend, or an active member of a shared group the person is an active member of. `404` both when the person has no picture and when it is not the caller's to see. The answer is revalidated on every use (`ETag` is the version), so a picture stops being served when the friendship or the membership ends.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /users/{id}/picture (the `GetUserPicture` operationId).
+	GetUserPictureWithResponse(ctx context.Context, id Id, params *GetUserPictureParams, reqEditors ...RequestEditorFn) (*GetUserPictureResponse, error)
 }
 
 type ListAccountsResponse struct {
@@ -28209,6 +28482,95 @@ func (r ChangePasswordResponse) ContentType() string {
 	return ""
 }
 
+type DeleteMyPictureResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r DeleteMyPictureResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMyPictureResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMyPictureResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMyPictureResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMyPictureResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetMyPictureResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PictureRef
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetMyPictureResponse) GetJSON200() *PictureRef {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r SetMyPictureResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetMyPictureResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetMyPictureResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetMyPictureResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetMyPictureResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetSecondFactorResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -28955,6 +29317,58 @@ func (r OverviewResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r OverviewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListPicturesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Pictures []PictureRef `json:"pictures"`
+	}
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPicturesResponse) GetJSON200() *struct {
+	Pictures []PictureRef `json:"pictures"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListPicturesResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPicturesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPicturesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPicturesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPicturesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -30713,6 +31127,63 @@ func (r MergeTransactionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r MergeTransactionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetUserPictureResponse200Headers the declared response headers of an HTTP 200 response for GetUserPicture
+type GetUserPictureResponse200Headers struct {
+	CacheControl *string
+	ETag         *string
+}
+
+// GetUserPictureResponse304Headers the declared response headers of an HTTP 304 response for GetUserPicture
+type GetUserPictureResponse304Headers struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetUserPictureResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetUserPictureResponse200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *GetUserPictureResponse304Headers
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetUserPictureResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUserPictureResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUserPictureResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUserPictureResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUserPictureResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -33227,6 +33698,34 @@ func (c *ClientWithResponses) ChangePasswordWithResponse(ctx context.Context, bo
 	return ParseChangePasswordResponse(rsp)
 }
 
+// DeleteMyPictureWithResponse Remove the profile picture
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /me/picture (the `DeleteMyPicture` operationId).
+func (c *ClientWithResponses) DeleteMyPictureWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteMyPictureResponse, error) {
+	rsp, err := c.DeleteMyPicture(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMyPictureResponse(rsp)
+}
+
+// SetMyPictureWithBodyWithResponse Set the profile picture
+//
+// A square JPEG of 32 to 256 px a side and at most 512 KiB (the web app crops and scales before it sends). The server reads the dimensions before decoding and encodes the pixels again, so no metadata (EXIF, location) is kept; at most 64 KiB is stored. The picture is seen by the person, their friends and the active members of their shared groups. Closed to access tokens; refused (`403`) on a demo instance and for a demo user. `422` for anything else that is not such a JPEG.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /me/picture (the `SetMyPicture` operationId).
+func (c *ClientWithResponses) SetMyPictureWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMyPictureResponse, error) {
+	rsp, err := c.SetMyPictureWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMyPictureResponse(rsp)
+}
+
 // GetSecondFactorWithResponse Two-step sign-in of this account
 //
 // Returns a wrapper object for the known response body format(s).
@@ -33536,6 +34035,21 @@ func (c *ClientWithResponses) OverviewWithResponse(ctx context.Context, body Ove
 		return nil, err
 	}
 	return ParseOverviewResponse(rsp)
+}
+
+// ListPicturesWithResponse Whose profile pictures the user may see
+//
+// The user's own picture, their friends' and those of the active members of their shared groups, each with its version. The pictures themselves are at `/users/{id}/picture`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /pictures (the `ListPictures` operationId).
+func (c *ClientWithResponses) ListPicturesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPicturesResponse, error) {
+	rsp, err := c.ListPictures(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPicturesResponse(rsp)
 }
 
 // GetPreferencesWithResponse The user's UI preferences
@@ -34369,6 +34883,21 @@ func (c *ClientWithResponses) MergeTransactionWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseMergeTransactionResponse(rsp)
+}
+
+// GetUserPictureWithResponse A person's profile picture
+//
+// For the person, a friend, or an active member of a shared group the person is an active member of. `404` both when the person has no picture and when it is not the caller's to see. The answer is revalidated on every use (`ETag` is the version), so a picture stops being served when the friendship or the membership ends.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /users/{id}/picture (the `GetUserPicture` operationId).
+func (c *ClientWithResponses) GetUserPictureWithResponse(ctx context.Context, id Id, params *GetUserPictureParams, reqEditors ...RequestEditorFn) (*GetUserPictureResponse, error) {
+	rsp, err := c.GetUserPicture(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUserPictureResponse(rsp)
 }
 
 // ParseListAccountsResponse parses an HTTP response from a ListAccountsWithResponse call
@@ -38578,6 +39107,68 @@ func ParseChangePasswordResponse(rsp *http.Response) (*ChangePasswordResponse, e
 	return response, nil
 }
 
+// ParseDeleteMyPictureResponse parses an HTTP response from a DeleteMyPictureWithResponse call
+func ParseDeleteMyPictureResponse(rsp *http.Response) (*DeleteMyPictureResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMyPictureResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetMyPictureResponse parses an HTTP response from a SetMyPictureWithResponse call
+func ParseSetMyPictureResponse(rsp *http.Response) (*SetMyPictureResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetMyPictureResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PictureRef
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetSecondFactorResponse parses an HTTP response from a GetSecondFactorWithResponse call
 func ParseGetSecondFactorResponse(rsp *http.Response) (*GetSecondFactorResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -39122,6 +39713,41 @@ func ParseOverviewResponse(rsp *http.Response) (*OverviewResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Overview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPicturesResponse parses an HTTP response from a ListPicturesWithResponse call
+func ParseListPicturesResponse(rsp *http.Response) (*ListPicturesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPicturesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Pictures []PictureRef `json:"pictures"`
+		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -40365,6 +40991,72 @@ func ParseMergeTransactionResponse(rsp *http.Response) (*MergeTransactionRespons
 		}
 		response.ApplicationproblemJSONDefault = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseGetUserPictureResponse parses an HTTP response from a GetUserPictureWithResponse call
+func ParseGetUserPictureResponse(rsp *http.Response) (*GetUserPictureResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUserPictureResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetUserPictureResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers GetUserPictureResponse304Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers304 = &headers
 	}
 
 	return response, nil

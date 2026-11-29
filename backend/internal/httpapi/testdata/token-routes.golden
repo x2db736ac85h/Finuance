@@ -4,6 +4,7 @@ never	DELETE /api/v1/admin/themes/{id}
 never	DELETE /api/v1/admin/users/{id}
 never	DELETE /api/v1/admin/users/{id}/second-factor
 never	DELETE /api/v1/me
+never	DELETE /api/v1/me/picture
 never	DELETE /api/v1/me/sessions/{id}
 never	DELETE /api/v1/me/tokens/{id}
 never	GET /api/v1/admin/advice
@@ -51,6 +52,7 @@ never	PUT /api/v1/admin/assistant/tuning
 never	PUT /api/v1/admin/settings
 never	PUT /api/v1/admin/themes/{id}
 never	PUT /api/v1/admin/themes/{id}/status
+never	PUT /api/v1/me/picture
 read	GET /api/v1/accounts
 read	GET /api/v1/advice/{slug}
 read	GET /api/v1/ai-changes
@@ -84,6 +86,7 @@ read	GET /api/v1/me/activity
 read	GET /api/v1/me/export
 read	GET /api/v1/meta
 read	GET /api/v1/notifications
+read	GET /api/v1/pictures
 read	GET /api/v1/preferences
 read	GET /api/v1/rules
 read	GET /api/v1/rules/suggestions
@@ -93,6 +96,7 @@ read	GET /api/v1/shared-groups/{id}/export
 read	GET /api/v1/shared-groups/{id}/report
 read	GET /api/v1/transactions/merge-suggestions
 read	GET /api/v1/transactions/{id}
+read	GET /api/v1/users/{id}/picture
 read	POST /api/v1/insights/cashflow
 read	POST /api/v1/insights/categories
 read	POST /api/v1/insights/daily

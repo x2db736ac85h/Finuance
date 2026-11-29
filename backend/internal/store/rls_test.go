@@ -133,6 +133,9 @@ func seed(t *testing.T, s *store.Store, u uuid.UUID) tenantData {
 			Pinned: true, Now: now}); err != nil {
 			return fmt.Errorf("assistant memory: %w", err)
 		}
+		if _, err := q.SetUserPicture(ctx, db.SetUserPictureParams{UserID: u, Data: []byte{0xff, 0xd8, 0xff}, Now: now}); err != nil {
+			return fmt.Errorf("picture: %w", err)
+		}
 		chat, err := q.CreateAssistantChat(ctx, db.CreateAssistantChatParams{ID: platform.NewID(), UserID: u, Title: "Q", Kind: "digest", Now: now})
 		if err != nil {
 			return fmt.Errorf("assistant chat: %w", err)

@@ -23,6 +23,8 @@ var notTenantTables = []string{"access_tokens", "friend_codes", "login_challenge
 // rows can be deleted (migration 00010, TestAuditLogIsAppendOnly).
 var ownPolicies = map[string][]string{
 	"audit_log": {"audit_log_expire", "audit_log_read", "audit_log_write"},
+	// a picture is read by friends and fellow members, written by its owner only (migration 00040)
+	"user_pictures": {"user_pictures_add", "user_pictures_change", "user_pictures_read", "user_pictures_remove"},
 	"shared_group_members": {"shared_group_members_change", "shared_group_members_invite", "shared_group_members_read",
 		"shared_group_members_withdraw"},
 }
@@ -85,7 +87,7 @@ func TestEveryUserTableHasForcedRLS(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"accounts", "ai_change_items", "ai_changes", "assistant_attachments", "assistant_chats", "assistant_memories", "assistant_messages", "assistant_settings", "assistant_usage", "audit_log", "budgets", "categories", "category_aliases", "category_archive_items", "dedupe_overrides", "goals", "groups", "import_files", "import_profiles",
-		"import_rows", "imports", "investment_positions", "investment_profile", "legacy_import_files", "legacy_imports", "merge_dismissals", "notifications", "rules", "shared_expense_links", "shared_group_members", "transactions", "tx_annotations", "user_preferences"}
+		"import_rows", "imports", "investment_positions", "investment_profile", "legacy_import_files", "legacy_imports", "merge_dismissals", "notifications", "rules", "shared_expense_links", "shared_group_members", "transactions", "tx_annotations", "user_pictures", "user_preferences"}
 	if !slices.Equal(tenant, want) {
 		t.Errorf("tenant tables = %v, want %v", tenant, want)
 	}

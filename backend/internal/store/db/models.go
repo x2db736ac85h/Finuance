@@ -664,6 +664,13 @@ type User struct {
 	Kind               string
 }
 
+type UserPicture struct {
+	UserID    uuid.UUID
+	Data      []byte
+	Version   int64
+	UpdatedAt time.Time
+}
+
 type UserPreference struct {
 	UserID    uuid.UUID
 	Prefs     []byte
