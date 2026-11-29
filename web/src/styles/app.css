@@ -1377,6 +1377,14 @@ body.dragging .overlay {
 .modal[hidden] {
   display: none;
 }
+/* over one element only (the assistant's panel), at its size */
+.modal.within {
+  position: absolute;
+  padding: 0.5rem;
+}
+.modal.within .modal-card {
+  height: 100%;
+}
 .modal-card {
   width: min(93.75rem, 100%);
   height: min(60rem, 100%);
@@ -2951,6 +2959,44 @@ body.has-qbar .toast {
   max-height: 10rem;
   padding: 0.25rem 0;
 }
+/* Phase 28 (28.29): the field grows to four lines, then scrolls; a prompt's blanks are marked by a
+   layer behind it that draws the same text in the same box */
+.chat-in .q-field {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+}
+.chat-in .q-field textarea,
+.q-mirror {
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  padding: 0.25rem 0;
+  scrollbar-gutter: stable;
+  overflow-wrap: break-word;
+}
+.chat-in .q-field textarea {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: calc(1.45em + 0.5rem);
+  max-height: calc(4 * 1.45em + 0.5rem);
+  overflow-y: auto;
+}
+.q-mirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  white-space: pre-wrap;
+  color: transparent;
+  pointer-events: none;
+}
+.q-mirror mark {
+  color: transparent;
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  border-radius: 0.1875rem;
+}
 .chat-in .ib {
   background: var(--accent-solid);
   color: var(--on-accent);
@@ -3001,6 +3047,7 @@ body.has-qbar .toast {
   margin-top: 0.375rem;
   font-size: 0.6875rem;
   color: var(--text-2);
+  text-align: center;
 }
 /* the mode: a chip no higher than the line's own text (Phase 28, second batch) */
 .chat-mode-b {
@@ -3011,7 +3058,7 @@ body.has-qbar .toast {
   color: var(--text);
   font: inherit;
   line-height: 1.25;
-  font-weight: 600;
+  font-weight: 400;
   cursor: pointer;
 }
 .chat-mode-b.auto {
@@ -3365,10 +3412,35 @@ body.has-qbar .toast {
 }
 /* the result of the panel's Test, and the connection the administrator set (Phase 20 follow-ups) */
 .conn-test {
-  min-height: 1.25rem;
-  margin: -0.25rem 0 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  margin: 0 0 0.5rem;
   font-size: 0.75rem;
   line-height: 1.45;
+}
+/* the result of Test on the same line: cut with "…" (its whole text is the tooltip) */
+.conn-test-r {
+  min-width: 0;
+  display: flex;
+}
+.conn-test-r .conn-ok {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.err-bubble .err-text {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  font: 0.72rem/1.5 var(--mono);
+  color: var(--text);
 }
 .conn-ok {
   color: var(--pos);
@@ -3645,8 +3717,25 @@ body.has-qbar .toast {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border-style: dashed;
   color: var(--accent);
+}
+/* Phase 28 (28.28): the examples and the gallery's button sit in the middle with room on both
+   sides; the examples have a dotted accent outline, the gallery's button a solid one */
+.sugg {
+  align-items: center;
+  padding-inline: 1.5rem;
+}
+.sugg button {
+  width: 100%;
+  max-width: 26rem;
+  text-align: center;
+  border: 1px dotted var(--accent);
+}
+.sugg .sugg-more {
+  width: auto;
+  margin-top: 0.375rem;
+  padding-inline: 1.25rem;
+  border: 1px solid var(--accent);
 }
 .sugg .sugg-more .ico {
   width: 0.875rem;

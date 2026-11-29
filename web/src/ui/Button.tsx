@@ -1,9 +1,9 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ComponentPropsWithRef, ReactNode } from 'react';
 
 import { Icon } from './Icon';
 import type { IconName } from './icons';
 
-type Props = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> & {
+type Props = Omit<ComponentPropsWithRef<'button'>, 'className'> & {
   variant?: 'primary' | 'ghost' | 'danger' | 'outline';
   size?: 'sm';
   icon?: IconName;

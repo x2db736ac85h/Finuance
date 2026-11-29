@@ -45,8 +45,8 @@ export function SectionNav({ label, items }: { label: string; items: readonly Na
   const cls = ['set-nav', icons && 'icons', over && 'over'].filter(Boolean).join(' ');
   return (
     <nav ref={nav} className={cls} aria-label={label}>
+      {/* the button first, so that it stays where it is when the list folds (Phase 28, 28.27) */}
       <div className="sec-h">
-        <span className="nav-t">{label}</span>
         <IconButton
           icon="sidebar"
           size="sm"
@@ -57,6 +57,7 @@ export function SectionNav({ label, items }: { label: string; items: readonly Na
             else toggleFolded();
           }}
         />
+        <span className="nav-t">{label}</span>
       </div>
       {items.map((i) => (
         <NavLink

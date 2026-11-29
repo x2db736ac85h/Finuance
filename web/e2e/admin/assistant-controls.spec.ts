@@ -60,7 +60,7 @@ test('administrators load and unload models, pick the model and switch a connect
   const user = await ctx.newPage();
   await signUp(user);
   let panel = await openSettings(user);
-  await expect(panel.getByText('The connection and model are set by your administrator.')).toBeVisible();
+  await expect(panel.getByText('Set by your administrator.')).toBeVisible();
   await expect(panel.getByLabel('Model', { exact: true })).toBeHidden();
   await panel.getByRole('button', { name: 'Test', exact: true }).click();
   await expect(panel.getByText(/Connected to ai-mock · 4 models/)).toBeVisible();

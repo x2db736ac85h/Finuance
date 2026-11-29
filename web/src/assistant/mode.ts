@@ -66,13 +66,7 @@ export function useApplyMode(enabled: boolean): {
     save.mutate(
       { ...own, applyMode: next },
       {
-        onSuccess: () => {
-          toast(
-            next === 'auto'
-              ? 'Auto mode: the assistant applies its changes itself. You can undo each one.'
-              : 'Manual mode: each change waits for your Apply.',
-          );
-        },
+        // no toast when it worked (28.30): the mode line under the question field is the answer
         onError: (e) => {
           toast(errorMessage(e), { kind: 'error' });
         },

@@ -27,6 +27,7 @@ import { Select, type Option } from '../ui/inputs';
 import { fixFor } from './errors';
 import { AUTO_APPLY_MAX_ROWS, useApplyMode } from './mode';
 import { cloudWhere } from './cloud';
+import { ErrorBubble } from './ErrorBubble';
 
 /**
  * The connection and model the panel uses: the saved choice when offered, else the defaults. When
@@ -145,10 +146,7 @@ function DigestSettings({
   return (
     <fieldset className="auto-apply digest" disabled={disabled}>
       <legend>Digest</legend>
-      <p className="hint">
-        A short summary written in the background: budgets and goals that need attention, payments due and changes worth
-        making. Its proposals wait in its chat until you apply them.
-      </p>
+      <p className="hint">A short summary written in the background. Its proposals wait in its chat.</p>
       <label>
         How often
         <Select
@@ -263,8 +261,7 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
             <b>{conn?.label ?? 'No connection'}</b>
             {model ? ` · ${model}` : ''}
           </span>
-          <span className="hint">The connection and model are set by your administrator.</span>
-          <div>{testButton}</div>
+          <span className="hint">Set by your administrator.</span>
         </div>
       ) : (
         <>
@@ -299,35 +296,38 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
                   {conn?.reachable ? 'This server offers no chat model. Load one first.' : 'Not connected.'}
                 </span>
               )}
-              {testButton}
             </div>
           </label>
         </>
       )}
-      {/* the result of the last Test stays until the next one (role status: read out) */}
-      <div className="conn-test" role="status">
-        {tested &&
-          (refresh.isPending ? (
-            <span className="hint">Checking…</span>
-          ) : refresh.isError ? (
-            <span className="conn-bad">Couldn't check: {errorMessage(refresh.error)}</span>
-          ) : conn ? (
-            <span className={line?.ok ? 'conn-ok' : 'conn-bad'}>
-              {line?.ok ? '✓ ' : '✕ '}
-              {line?.text}
-            </span>
-          ) : null)}
+      {/* Test and what it found on one line (28.31): a success in words, a failure as an Error button
+          whose bubble holds the whole message; the result stays until the next Test */}
+      <div className="conn-test">
+        {testButton}
+        <span role="status" className="conn-test-r">
+          {tested ? (
+            refresh.isPending ? (
+              <span className="hint">Checking…</span>
+            ) : refresh.isError ? (
+              <ErrorBubble title="Couldn't check" text={errorMessage(refresh.error)} />
+            ) : conn && line ? (
+              line.ok ? (
+                <span className="conn-ok" title={line.text}>
+                  ✓ {line.text}
+                </span>
+              ) : (
+                <ErrorBubble title={`Can't reach ${conn.label}`} text={line.text} />
+              )
+            ) : null
+          ) : conn?.error ? (
+            <ErrorBubble
+              title={`Can't reach ${conn.label}`}
+              text={`${conn.error.message} ${fixFor(conn.error.kind)}`.trim()}
+            />
+          ) : null}
+        </span>
       </div>
-      {conn?.error && !tested && (
-        <div className="conn-err">
-          {conn.error.message} {fixFor(conn.error.kind)}
-        </div>
-      )}
-      {info?.loaded === false && (
-        <p className="hint">
-          The model isn't loaded right now: the first answer takes a little longer while the server loads it.
-        </p>
-      )}
+      {info?.loaded === false && <p className="hint">Not loaded yet: the first answer takes longer.</p>}
       <label>
         How the model gets data
         <Select
@@ -349,9 +349,9 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
           }}
         />
       </label>
-      {thinkingLocked && <p className="hint">The administrator set the thinking level for everyone.</p>}
+      {thinkingLocked && <p className="hint">Set by the administrator.</p>}
       {info?.reasoning === 'none' && ai.thinking !== 'auto' && (
-        <p className="hint">This model has no thinking control; if it reasons anyway, its reasoning is shown.</p>
+        <p className="hint">No thinking control for this model.</p>
       )}
       <label>
         Data the assistant may query
@@ -403,13 +403,10 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
           ))}
         </span>
         <p className="hint">
-          Manual: every change the assistant proposes waits for your Apply. Auto: categories, groups, rules, budgets,
-          goals, added transactions and receipt notes are applied as soon as the answer is complete, at most{' '}
-          {AUTO_APPLY_MAX_ROWS} transactions at a time; each can be undone on its card or in Settings → Activity. In
-          both modes a change waits for your click when it shares with a shared group or changes a split, or takes a
-          group or a category away. Alt+A switches the mode.
+          Auto applies changes of up to {AUTO_APPLY_MAX_ROWS} transactions when the answer is done; sharing, splits and
+          removals always wait. Undo in Settings → Activity. Alt+A switches.
         </p>
-        {applyMode.locked && <p className="hint">The administrator set the mode for everyone.</p>}
+        {applyMode.locked && <p className="hint">Set by the administrator.</p>}
       </fieldset>
       {/* the memory: the files are in Settings → Profile; here only whether the assistant may add to them */}
       <fieldset className="auto-apply" disabled={!settings.data || save.isPending}>
@@ -427,10 +424,9 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
           Automatic memories
         </label>
         <p className="hint">
-          When you tell it something lasting about yourself, the assistant proposes a line to remember. On: the line is
-          added by itself. Off: you add it with a click. Read, change or remove the files in{' '}
+          On: lines to remember are added by themselves; off: with a click. The files are in{' '}
           <Link to="/settings/profile#memory">Settings → Profile</Link>
-          {settings.data?.memory && !settings.data.memory.enabled ? ' (the memory is switched off there now).' : '.'}
+          {settings.data?.memory && !settings.data.memory.enabled ? ' (switched off there).' : '.'}
         </p>
       </fieldset>
       {meta.data?.features.assistantDigests && settings.data && (
@@ -446,19 +442,17 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
       )}
       {retention === 'forever' ? (
         <div className="conn-err" role="note">
-          Chats are kept until you delete them. They hold your questions and the transactions the assistant looked up.
+          Chats are kept until you delete them, with what the assistant looked up.
         </div>
       ) : (
-        <p className="hint">
-          Chats are deleted {retention === '1' ? 'a day' : `${retention} days`} after their last message.
-        </p>
+        <p className="hint">Chats are deleted after {retention === '1' ? 'a day' : `${retention} days`}.</p>
       )}
       {conn?.cloud && (
         <p className="hint">
           <Icon name="lock" />
           {consented ? (
             <>
-              You agreed to send your questions and the transactions the model looks up to <b>{conn.label}</b>
+              Your questions and what the model looks up go to <b>{conn.label}</b>
               {cloudWhere(conn) ? ` (${cloudWhere(conn)})` : ''}.{' '}
               <button
                 type="button"
@@ -476,16 +470,15 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
             </>
           ) : (
             <>
-              <b>{conn.label}</b> is a cloud service{cloudWhere(conn) ? ` (${cloudWhere(conn)})` : ''}; it needs your
-              agreement before it gets any data.
+              <b>{conn.label}</b> is a cloud service{cloudWhere(conn) ? ` (${cloudWhere(conn)})` : ''}: it needs your
+              agreement first.
             </>
           )}
         </p>
       )}
       {!conn?.cloud && (
         <p className="hint">
-          <Icon name="lock" /> The model runs on a server your admin set up. It only receives what it looks up, never a
-          full dump of your data.
+          <Icon name="lock" /> Runs on your administrator's server and gets only what it looks up.
         </p>
       )}
       <div className="row2">

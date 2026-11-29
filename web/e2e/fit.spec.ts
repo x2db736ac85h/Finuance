@@ -42,4 +42,18 @@ test('Settings: every control stays inside its card at any width, with the assis
   await nav.getByRole('link', { name: 'Security' }).click();
   await expect(page.getByRole('heading', { name: 'Security', level: 1 })).toBeVisible();
   await expect(nav).toHaveClass(/icons/);
+
+  // folded and open by hand on a wide page: the button doesn't move (28.27)
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.keyboard.press('ControlOrMeta+j'); // the assistant closed: room for the names
+  await expect(nav).not.toHaveClass(/icons/);
+  const button = nav.locator('.sec-h button');
+  const open = await button.boundingBox();
+  await button.click();
+  await expect(nav).toHaveClass(/icons/);
+  const folded = await button.boundingBox();
+  expect(Math.abs((open?.x ?? 0) - (folded?.x ?? 99)), 'the fold button moved sideways').toBeLessThanOrEqual(1);
+  expect(Math.abs((open?.y ?? 0) - (folded?.y ?? 99)), 'the fold button moved up or down').toBeLessThanOrEqual(1);
+  await button.click(); // the choice is kept: leave it open for the specs after this one
+  await expect(nav).not.toHaveClass(/icons/);
 });
