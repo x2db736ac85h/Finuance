@@ -56,6 +56,8 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.sim
+      args:
+        VERSION: ${FINUANCE_BUILD_VERSION:-dev}
     # the front door is the web server; the lab's public origin is what its browser pages send
     command: ["run", "-target=http://web:8080", "-origin=http://localhost:${FINUANCE_LAB_PORT:-8020}", "-tz=Europe/Warsaw",
       "-grafana=http://localhost:3000", "-prometheus=http://observability:9090"]

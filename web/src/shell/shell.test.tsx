@@ -89,6 +89,34 @@ describe('shell', () => {
     });
   });
 
+  it('opens Settings with C and returns to the page it came from (Phase 28)', async () => {
+    db.accounts = [account({ txCount: 3 })];
+    const { router } = renderApp('/overview/all');
+    const at = () => router.state.location.pathname;
+    const user = userEvent.setup();
+    await screen.findByRole('button', { name: 'Personal finance overview (O)' });
+    await user.keyboard('c');
+    await waitFor(() => {
+      expect(at()).toBe('/settings/general');
+    });
+    // moving inside Settings doesn't change where C leads back to
+    await router.navigate('/settings/security');
+    await user.keyboard('c');
+    await waitFor(() => {
+      expect(at()).toBe('/overview/all');
+    });
+    // from the Shared page and back to it
+    await router.navigate('/shared');
+    await user.keyboard('c');
+    await waitFor(() => {
+      expect(at()).toBe('/settings/general');
+    });
+    await user.keyboard('c');
+    await waitFor(() => {
+      expect(at()).toBe('/shared');
+    });
+  });
+
   it('takes dropped files on the transactions list only, and sends pictures and PDFs to the assistant (Phase 27)', async () => {
     db.accounts = [account({ txCount: 3 })];
     useImportQueue.setState({ items: [] });

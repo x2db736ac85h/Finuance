@@ -300,6 +300,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/sessions/revoke-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out every session except this one
+         * @description Ends all of the user's other sessions; the one that asks stays signed in. Access tokens are not sessions and are left alone. Closed to access tokens, like the other session routes.
+         */
+        post: operations["revokeOtherSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/sessions/{id}": {
         parameters: {
             query?: never;
@@ -2780,7 +2800,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            action: "auth.login" | "auth.login_failed" | "auth.logout" | "auth.password_changed" | "auth.session_revoked" | "auth.token_created" | "auth.token_revoked" | "auth.second_factor_enabled" | "auth.second_factor_disabled" | "auth.second_step_failed" | "auth.recovery_code_used" | "auth.recovery_codes_replaced" | "import.committed" | "import.deleted" | "account.deleted" | "export.csv" | "export.data" | "rules.applied" | "legacy.import_started" | "duplicates.decided" | "duplicates.reset" | "assistant.action_applied" | "assistant.change_reverted" | "admin.user_created" | "admin.role_changed" | "admin.user_disabled" | "admin.user_enabled" | "admin.password_reset" | "admin.sessions_revoked" | "admin.limits_changed" | "admin.user_deleted" | "admin.settings_changed" | "admin.theme_approved" | "admin.theme_retired" | "admin.advice_changed" | "admin.advice_deleted" | "admin.assistant_changed" | "admin.second_factor_removed" | "transaction.added" | "transaction.edited" | "transaction.deleted" | "transaction.merged" | "friend.added" | "friend.removed" | "friend.code_failed" | "shared.created" | "shared.deleted" | "shared.archived" | "shared.invited" | "shared.joined" | "shared.declined" | "shared.left" | "shared.member_removed" | "shared.settled";
+            action: "auth.login" | "auth.login_failed" | "auth.logout" | "auth.password_changed" | "auth.session_revoked" | "auth.sessions_revoked" | "auth.token_created" | "auth.token_revoked" | "auth.second_factor_enabled" | "auth.second_factor_disabled" | "auth.second_step_failed" | "auth.recovery_code_used" | "auth.recovery_codes_replaced" | "import.committed" | "import.deleted" | "account.deleted" | "export.csv" | "export.data" | "rules.applied" | "legacy.import_started" | "duplicates.decided" | "duplicates.reset" | "assistant.action_applied" | "assistant.change_reverted" | "admin.user_created" | "admin.role_changed" | "admin.user_disabled" | "admin.user_enabled" | "admin.password_reset" | "admin.sessions_revoked" | "admin.limits_changed" | "admin.user_deleted" | "admin.settings_changed" | "admin.theme_approved" | "admin.theme_retired" | "admin.advice_changed" | "admin.advice_deleted" | "admin.assistant_changed" | "admin.second_factor_removed" | "transaction.added" | "transaction.edited" | "transaction.deleted" | "transaction.merged" | "friend.added" | "friend.removed" | "friend.code_failed" | "shared.created" | "shared.deleted" | "shared.archived" | "shared.invited" | "shared.joined" | "shared.declined" | "shared.left" | "shared.member_removed" | "shared.settled";
             /** @description The affected record (import, account, session, chat …), if any. */
             entityId?: string;
             /** @description The client address; absent for actions of a background job. */
@@ -5006,10 +5026,20 @@ export interface components {
                 sharedGroups?: boolean;
             };
             limits: components["schemas"]["LimitOverrides"];
+            serverLimits?: components["schemas"]["ServerLimits"];
             assistant?: components["schemas"]["InstanceAssistant"];
             security?: components["schemas"]["InstanceSecurity"];
             /** Format: date-time */
             updatedAt?: string;
+        };
+        /** @description The server's own values, from its environment, for an administrator to see beside the limits (in answers only; ignored when sent). The upload size and the assistant's questions an hour are ceilings: a higher limit is cut back to them. The assistant's tokens a day are the default that applies while neither the instance nor the account has a number; an administrator's number wins. */
+        ServerLimits: {
+            /** Format: int64 */
+            maxUploadBytes: number;
+            /** Format: int64 */
+            assistantPerHour: number;
+            /** Format: int64 */
+            assistantTokensPerDay: number;
         };
         AdminConnection: {
             name: string;
@@ -5285,6 +5315,11 @@ export interface components {
         UserUsage: {
             /**
              * Format: int64
+             * @description The assistant's tokens today (UTC), which the daily token limit is held against.
+             */
+            assistantTokensToday: number;
+            /**
+             * Format: int64
              * @description Assistant questions and digests in the last 30 days (UTC).
              */
             assistantRuns: number;
@@ -5324,6 +5359,8 @@ export interface components {
             /** Format: date-time */
             lastLoginAt?: string;
             limits: components["schemas"]["LimitOverrides"];
+            /** @description What applies to the account: its own limits over the instance's defaults over the server's values. The number a refusal names. */
+            effectiveLimits: components["schemas"]["EffectiveLimits"];
             usage: components["schemas"]["UserUsage"];
         };
         UserTotals: {
@@ -6061,6 +6098,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Session"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    revokeOtherSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many sessions were ended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revoked: number;
+                    };
                 };
             };
             default: components["responses"]["Problem"];

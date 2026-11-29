@@ -149,6 +149,7 @@ const (
 	ActivityEventActionAuthSecondFactorEnabled   ActivityEventAction = "auth.second_factor_enabled"
 	ActivityEventActionAuthSecondStepFailed      ActivityEventAction = "auth.second_step_failed"
 	ActivityEventActionAuthSessionRevoked        ActivityEventAction = "auth.session_revoked"
+	ActivityEventActionAuthSessionsRevoked       ActivityEventAction = "auth.sessions_revoked"
 	ActivityEventActionAuthTokenCreated          ActivityEventAction = "auth.token_created"
 	ActivityEventActionAuthTokenRevoked          ActivityEventAction = "auth.token_revoked"
 	ActivityEventActionDuplicatesDecided         ActivityEventAction = "duplicates.decided"
@@ -235,6 +236,8 @@ func (e ActivityEventAction) Valid() bool {
 	case ActivityEventActionAuthSecondStepFailed:
 		return true
 	case ActivityEventActionAuthSessionRevoked:
+		return true
+	case ActivityEventActionAuthSessionsRevoked:
 		return true
 	case ActivityEventActionAuthTokenCreated:
 		return true
@@ -2878,13 +2881,16 @@ type AdminUpdateUserRequest struct {
 
 // AdminUser defines model for AdminUser.
 type AdminUser struct {
-	CreatedAt   time.Time          `json:"createdAt"`
-	Disabled    bool               `json:"disabled"`
-	DisplayName string             `json:"displayName"`
-	Email       string             `json:"email"`
-	Id          openapi_types.UUID `json:"id"`
-	IsAdmin     bool               `json:"isAdmin"`
-	IsDemo      bool               `json:"isDemo"`
+	CreatedAt   time.Time `json:"createdAt"`
+	Disabled    bool      `json:"disabled"`
+	DisplayName string    `json:"displayName"`
+
+	// EffectiveLimits What applies to the account: its own limits over the instance's defaults over the server's values. The number a refusal names.
+	EffectiveLimits EffectiveLimits    `json:"effectiveLimits"`
+	Email           string             `json:"email"`
+	Id              openapi_types.UUID `json:"id"`
+	IsAdmin         bool               `json:"isAdmin"`
+	IsDemo          bool               `json:"isDemo"`
 
 	// IsSynthetic A user of the traffic simulator (only on an instance started with `FINUANCE_SIMULATION`); its traffic is labelled as synthetic
 	IsSynthetic bool       `json:"isSynthetic"`
@@ -4285,9 +4291,12 @@ type InstanceSettingsDoc struct {
 	Limits LimitOverrides `json:"limits"`
 
 	// Security The instance's sign-in rules; left out of a PUT, the stored ones stay.
-	Security  *InstanceSecurity `json:"security,omitempty"`
-	UpdatedAt *time.Time        `json:"updatedAt,omitempty"`
-	Version   int32             `json:"version"`
+	Security *InstanceSecurity `json:"security,omitempty"`
+
+	// ServerLimits The server's own values, from its environment, for an administrator to see beside the limits (in answers only; ignored when sent). The upload size and the assistant's questions an hour are ceilings: a higher limit is cut back to them. The assistant's tokens a day are the default that applies while neither the instance nor the account has a number; an administrator's number wins.
+	ServerLimits *ServerLimits `json:"serverLimits,omitempty"`
+	UpdatedAt    *time.Time    `json:"updatedAt,omitempty"`
+	Version      int32         `json:"version"`
 }
 
 // InstanceUsage defines model for InstanceUsage.
@@ -5058,6 +5067,13 @@ type SecondStepRequest struct {
 	Code string `json:"code"`
 }
 
+// ServerLimits The server's own values, from its environment, for an administrator to see beside the limits (in answers only; ignored when sent). The upload size and the assistant's questions an hour are ceilings: a higher limit is cut back to them. The assistant's tokens a day are the default that applies while neither the instance nor the account has a number; an administrator's number wins.
+type ServerLimits struct {
+	AssistantPerHour      int64 `json:"assistantPerHour"`
+	AssistantTokensPerDay int64 `json:"assistantTokensPerDay"`
+	MaxUploadBytes        int64 `json:"maxUploadBytes"`
+}
+
 // Session defines model for Session.
 type Session struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -5707,12 +5723,15 @@ type UserUsage struct {
 	AssistantRuns int64 `json:"assistantRuns"`
 
 	// AssistantTokens Their tokens in the last 30 days (UTC).
-	AssistantTokens int64      `json:"assistantTokens"`
-	Chats           int64      `json:"chats"`
-	Imports         int64      `json:"imports"`
-	LastActivity    *time.Time `json:"lastActivity,omitempty"`
-	StoredBytes     int64      `json:"storedBytes"`
-	Transactions    int64      `json:"transactions"`
+	AssistantTokens int64 `json:"assistantTokens"`
+
+	// AssistantTokensToday The assistant's tokens today (UTC), which the daily token limit is held against.
+	AssistantTokensToday int64      `json:"assistantTokensToday"`
+	Chats                int64      `json:"chats"`
+	Imports              int64      `json:"imports"`
+	LastActivity         *time.Time `json:"lastActivity,omitempty"`
+	StoredBytes          int64      `json:"storedBytes"`
+	Transactions         int64      `json:"transactions"`
 }
 
 // ViewDefaults The preferences a view starts from; the web app applies them under the user's own saved
@@ -7695,6 +7714,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /me/sessions (the `ListSessions` operationId).
 	ListSessions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevokeOtherSessions Sign out every session except this one
+	//
+	// Ends all of the user's other sessions; the one that asks stays signed in. Access tokens are not sessions and are left alone. Closed to access tokens, like the other session routes.
+	//
+	// Corresponds with POST /me/sessions/revoke-others (the `RevokeOtherSessions` operationId).
+	RevokeOtherSessions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RevokeSession Sign out one session
 	//
@@ -11281,6 +11307,23 @@ func (c *Client) NewRecoveryCodes(ctx context.Context, body NewRecoveryCodesJSON
 // Corresponds with GET /me/sessions (the `ListSessions` operationId).
 func (c *Client) ListSessions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListSessionsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevokeOtherSessions Sign out every session except this one
+//
+// Ends all of the user's other sessions; the one that asks stays signed in. Access tokens are not sessions and are left alone. Closed to access tokens, like the other session routes.
+//
+// Corresponds with POST /me/sessions/revoke-others (the `RevokeOtherSessions` operationId).
+func (c *Client) RevokeOtherSessions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevokeOtherSessionsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -17414,6 +17457,33 @@ func NewListSessionsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewRevokeOtherSessionsRequest constructs an http.Request for the RevokeOtherSessions method
+func NewRevokeOtherSessionsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/me/sessions/revoke-others")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewRevokeSessionRequest constructs an http.Request for the RevokeSession method
 func NewRevokeSessionRequest(server string, id string) (*http.Request, error) {
 	var err error
@@ -20888,6 +20958,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /me/sessions (the `ListSessions` operationId).
 	ListSessionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSessionsResponse, error)
+
+	// RevokeOtherSessionsWithResponse Sign out every session except this one
+	//
+	// Ends all of the user's other sessions; the one that asks stays signed in. Access tokens are not sessions and are left alone. Closed to access tokens, like the other session routes.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/sessions/revoke-others (the `RevokeOtherSessions` operationId).
+	RevokeOtherSessionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RevokeOtherSessionsResponse, error)
 
 	// RevokeSessionWithResponse Sign out one session
 	//
@@ -27342,6 +27421,58 @@ func (r ListSessionsResponse) ContentType() string {
 	return ""
 }
 
+type RevokeOtherSessionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Revoked int `json:"revoked"`
+	}
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RevokeOtherSessionsResponse) GetJSON200() *struct {
+	Revoked int `json:"revoked"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r RevokeOtherSessionsResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RevokeOtherSessionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevokeOtherSessionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevokeOtherSessionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevokeOtherSessionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RevokeSessionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31977,6 +32108,21 @@ func (c *ClientWithResponses) ListSessionsWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseListSessionsResponse(rsp)
+}
+
+// RevokeOtherSessionsWithResponse Sign out every session except this one
+//
+// Ends all of the user's other sessions; the one that asks stays signed in. Access tokens are not sessions and are left alone. Closed to access tokens, like the other session routes.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/sessions/revoke-others (the `RevokeOtherSessions` operationId).
+func (c *ClientWithResponses) RevokeOtherSessionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RevokeOtherSessionsResponse, error) {
+	rsp, err := c.RevokeOtherSessions(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevokeOtherSessionsResponse(rsp)
 }
 
 // RevokeSessionWithResponse Sign out one session
@@ -37195,6 +37341,41 @@ func ParseListSessionsResponse(rsp *http.Response) (*ListSessionsResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []Session
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRevokeOtherSessionsResponse parses an HTTP response from a RevokeOtherSessionsWithResponse call
+func ParseRevokeOtherSessionsResponse(rsp *http.Response) (*RevokeOtherSessionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevokeOtherSessionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Revoked int `json:"revoked"`
+		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

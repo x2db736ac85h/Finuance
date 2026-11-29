@@ -20,8 +20,8 @@ import (
 )
 
 // DefaultRetentionDays is how long a chat is kept after its last message unless the user
-// chooses otherwise (the maintainer's decision, Phase 13).
-const DefaultRetentionDays = 2
+// chooses otherwise: seven days since Phase 28 (it was two since Phase 13; migration 00035).
+const DefaultRetentionDays = 7
 
 // MaxRetentionDays is the longest choosable retention short of keeping chats forever.
 const MaxRetentionDays = 7

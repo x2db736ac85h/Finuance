@@ -13,7 +13,7 @@ import { BUILTIN_THEMES } from '../styles/themes';
 import { Button } from '../ui/Button';
 import { Checkbox, Select, type Option } from '../ui/inputs';
 import { toast } from '../ui/toastStore';
-import { LimitFields, parseLimits } from './Users';
+import { LimitFields, limitShown, parseLimits } from './Users';
 
 const CARD_LABEL: Record<(typeof CARD_KEYS)[number], string> = {
   sum: 'Summary',
@@ -187,10 +187,25 @@ function SettingsForm({ doc }: { doc: Doc }) {
       <div className="set-card">
         <div className="lbl">Default limits</div>
         <p className="hint">
-          For every account without its own limits. Empty means no limit, or the server's own limit for file size and
-          the assistant, which an administrator can only lower.
+          For every account without its own limits. Empty means no limit; for file size and the assistant it means the
+          server's own value, shown in the field. File size and questions an hour can only be lowered from there (“the
+          most”); assistant tokens a day can be set higher or lower than the server's default, and the number here is
+          what applies.
         </p>
-        <LimitFields text={limits} onChange={setLimits} placeholder="no limit" />
+        <LimitFields
+          text={limits}
+          onChange={setLimits}
+          placeholder="no limit"
+          {...(doc.serverLimits
+            ? {
+                placeholders: {
+                  maxUploadBytes: `${limitShown('maxUploadBytes', doc.serverLimits.maxUploadBytes)} (the most)`,
+                  assistantPerHour: `${limitShown('assistantPerHour', doc.serverLimits.assistantPerHour)} (the most)`,
+                  assistantTokensPerDay: `${limitShown('assistantTokensPerDay', doc.serverLimits.assistantTokensPerDay)} (the default)`,
+                },
+              }
+            : {})}
+        />
       </div>
       <div className="set-actions">
         <Button variant="primary" disabled={put.isPending} onClick={save}>

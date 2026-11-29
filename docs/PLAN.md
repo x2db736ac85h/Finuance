@@ -1938,6 +1938,7 @@ type ViewState = {
 | ⌘/Ctrl O | Import file dialog (preventDefault) |
 | ⌘/Ctrl J | Toggle the assistant panel |
 | `?` | Keyboard shortcuts window (outside inputs) |
+| `T`, `O`, `S`, `C` | Transactions, the overview, the Shared page, Settings (outside inputs; `S` and `C` lead back when pressed again) |
 | Esc | Close import window / modal → close popover → clear/blur search → clear multi-selection → deselect row |
 | ↑/↓, j/k, PgUp/PgDn | Move row selection (outside inputs) |
 | ←/→ | Previous/next chart in the modal |

@@ -246,9 +246,10 @@ export function QuickAppearance() {
 /** Settings → General: every theme, System/Dark/Light and the labelled slider. */
 /**
  * A theme as a file (Phase 27): save the one in use, read one from somebody else. An imported theme
- * is this person's alone (it is kept with their preferences) and sets colours only.
+ * is this person's alone (it is kept with their preferences) and sets colours only. The two buttons
+ * sit on the card's heading line (Phase 28); what an import says and the imported themes go below.
  */
-function ThemeFiles() {
+function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
   const themeId = useUi((s) => s.themeId);
   const myThemes = useUi((s) => s.myThemes);
   const meta = useMeta().data;
@@ -283,46 +284,50 @@ function ThemeFiles() {
         : `Imported the theme ${r.name}`,
     );
   };
-  return (
+  const actions = (
+    <div className="set-actions">
+      <Button
+        size="sm"
+        icon="download"
+        title="Save the theme in use as a file"
+        onClick={() => {
+          if (!current) return;
+          saveBlob(
+            new Blob([themeFileText(current.name, current.tokens)], { type: 'application/json' }),
+            themeFileName(current.name),
+          );
+        }}
+      >
+        Export theme
+      </Button>
+      <Button
+        size="sm"
+        icon="upload"
+        title="A theme file holds colours only, for the dark and the light variant. An imported theme is yours alone."
+        onClick={() => {
+          input.current?.click();
+        }}
+      >
+        Import theme
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        accept=".json,application/json"
+        className="sr-only"
+        aria-label="Theme file"
+        tabIndex={-1}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) void read(f);
+        }}
+      />
+    </div>
+  );
+  if (problems.length === 0 && myThemes.length === 0) return { actions, below: null };
+  const below = (
     <div className="st-col theme-files">
-      <div className="set-actions">
-        <Button
-          icon="download"
-          onClick={() => {
-            if (!current) return;
-            saveBlob(
-              new Blob([themeFileText(current.name, current.tokens)], { type: 'application/json' }),
-              themeFileName(current.name),
-            );
-          }}
-        >
-          Export theme
-        </Button>
-        <Button
-          icon="upload"
-          onClick={() => {
-            input.current?.click();
-          }}
-        >
-          Import theme
-        </Button>
-        <input
-          ref={input}
-          type="file"
-          accept=".json,application/json"
-          className="sr-only"
-          aria-label="Theme file"
-          tabIndex={-1}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            e.target.value = '';
-            if (f) void read(f);
-          }}
-        />
-      </div>
-      <p className="hint">
-        A theme file holds colours only, for the dark and the light variant. An imported theme is yours alone.
-      </p>
       {problems.length > 0 && (
         <div className="set-err" role="alert">
           This file can’t be used as a theme:
@@ -358,16 +363,23 @@ function ThemeFiles() {
       )}
     </div>
   );
+  return { actions, below };
 }
 
+/** The Appearance card's content, with its heading line (the heading and the theme file buttons). */
 export function AppearanceControls() {
   const theme = useUi((s) => s.themePref);
   const { setTheme } = useUi.getState();
   const modeId = useId();
+  const files = useThemeFiles();
   return (
     <>
+      <div className="set-head">
+        <div className="lbl">Appearance</div>
+        {files.actions}
+      </div>
       <ThemePicker />
-      <ThemeFiles />
+      {files.below}
       <div className="st-line">
         <span id={modeId}>Mode</span>
         <span className="seg seg-l" role="group" aria-labelledby={modeId}>

@@ -39,30 +39,31 @@ function NameForm() {
       }}
     >
       <div className="lbl">Profile</div>
-      <label className="st-col">
-        Email
-        <TextInput value={me.data?.email ?? ''} readOnly disabled />
-      </label>
-      <label className="st-col">
-        Name
-        <TextInput
-          value={name}
-          maxLength={80}
-          autoComplete="name"
-          placeholder="How Finuance greets you"
-          onChange={(e) => {
-            setName(e.target.value);
-          }}
-        />
-      </label>
-      <div className="set-actions">
-        <span className="set-err" role="alert">
-          {error}
-        </span>
+      {/* the fields and their button on one line (Phase 28); they wrap in a narrow window */}
+      <div className="set-fields">
+        <label className="st-col">
+          Email
+          <TextInput value={me.data?.email ?? ''} readOnly disabled />
+        </label>
+        <label className="st-col">
+          Name
+          <TextInput
+            value={name}
+            maxLength={80}
+            autoComplete="name"
+            placeholder="How Finuance greets you"
+            onChange={(e) => {
+              setName(e.target.value);
+            }}
+          />
+        </label>
         <Button type="submit" variant="primary" disabled={unchanged || update.isPending}>
           Save name
         </Button>
       </div>
+      <span className="set-err" role="alert">
+        {error}
+      </span>
     </form>
   );
 }
@@ -109,49 +110,49 @@ function PasswordForm() {
       <div className="lbl">Password</div>
       {/* lets password managers pair the new password with the account */}
       <input type="text" autoComplete="username" hidden readOnly />
-      <label className="st-col">
-        Current password
-        <TextInput
-          type="password"
-          autoComplete="current-password"
-          value={current}
-          onChange={(e) => {
-            setCurrent(e.target.value);
-          }}
-        />
-      </label>
-      <label className="st-col">
-        New password
-        <TextInput
-          type="password"
-          autoComplete="new-password"
-          placeholder={`${MIN_PASSWORD}+ characters`}
-          value={next}
-          onChange={(e) => {
-            setNext(e.target.value);
-          }}
-        />
-      </label>
-      <label className="st-col">
-        Repeat the new password
-        <TextInput
-          type="password"
-          autoComplete="new-password"
-          value={repeat}
-          onChange={(e) => {
-            setRepeat(e.target.value);
-          }}
-        />
-      </label>
-      <p className="hint">Changing the password signs out every other browser and device.</p>
-      <div className="set-actions">
-        <span className="set-err" role="alert">
-          {error}
-        </span>
+      <div className="set-fields">
+        <label className="st-col">
+          Current password
+          <TextInput
+            type="password"
+            autoComplete="current-password"
+            value={current}
+            onChange={(e) => {
+              setCurrent(e.target.value);
+            }}
+          />
+        </label>
+        <label className="st-col">
+          New password
+          <TextInput
+            type="password"
+            autoComplete="new-password"
+            placeholder={`${MIN_PASSWORD}+ characters`}
+            value={next}
+            onChange={(e) => {
+              setNext(e.target.value);
+            }}
+          />
+        </label>
+        <label className="st-col">
+          Repeat the new password
+          <TextInput
+            type="password"
+            autoComplete="new-password"
+            value={repeat}
+            onChange={(e) => {
+              setRepeat(e.target.value);
+            }}
+          />
+        </label>
         <Button type="submit" variant="primary" disabled={!current || !next || change.isPending}>
           Change password
         </Button>
       </div>
+      <span className="set-err" role="alert">
+        {error}
+      </span>
+      <p className="hint">Changing the password signs out every other browser and device.</p>
     </form>
   );
 }

@@ -26,9 +26,11 @@ export function useStartSecondFactor() {
 
 export function useConfirmSecondFactor() {
   const refresh = useRefresh();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async (code: string) => data(await api.POST('/me/second-factor/confirm', { body: { code } })),
-    onSuccess: refresh,
+    // the server ends the account's other sessions with it, so the list of browsers changed too
+    onSuccess: () => Promise.all([refresh(), qc.invalidateQueries({ queryKey: keys.sessions })]),
   });
 }
 

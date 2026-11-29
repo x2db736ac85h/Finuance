@@ -32,6 +32,16 @@ const usage = {
   chats: 0,
   assistantRuns: 12,
   assistantTokens: 34_500,
+  assistantTokensToday: 0,
+};
+const effectiveLimits: Schemas['EffectiveLimits'] = {
+  maxUploadBytes: 20 << 20,
+  importsPerDay: 0,
+  maxAccounts: 0,
+  maxGroups: 0,
+  maxSharedGroups: 0,
+  assistantPerHour: 30,
+  assistantTokensPerDay: 200_000,
 };
 const adminUser = (over: Partial<Schemas['AdminUser']> = {}): Schemas['AdminUser'] => ({
   id: '00000000-0000-4000-8000-0000000000a1',
@@ -45,6 +55,7 @@ const adminUser = (over: Partial<Schemas['AdminUser']> = {}): Schemas['AdminUser
   secondFactor: false,
   createdAt: '2026-11-01T10:00:00Z',
   limits: {},
+  effectiveLimits,
   usage,
   ...over,
 });
@@ -221,7 +232,8 @@ describe('administration', () => {
   it('acts on an account: limits, disable, delete with the e-mail', async () => {
     const patches: Schemas['AdminUpdateUserRequest'][] = [];
     let deleted: string | undefined;
-    let sam = adminUser();
+    // at the daily token limit, as in the report behind 28.6
+    let sam = adminUser({ usage: { ...usage, assistantTokensToday: 206_838 } });
     server.use(
       http.get(`${API}/admin/users`, () => HttpResponse.json({ users: [sam], totals })),
       http.get(`${API}/admin/users/:id`, () => HttpResponse.json(sam)),
@@ -231,7 +243,16 @@ describe('administration', () => {
         sam = {
           ...sam,
           ...(body.disabled !== undefined ? { disabled: body.disabled } : {}),
-          ...(body.limits ? { limits: body.limits } : {}),
+          ...(body.limits
+            ? {
+                limits: body.limits,
+                // the server resolves the account's own number over the defaults
+                effectiveLimits: {
+                  ...effectiveLimits,
+                  assistantTokensPerDay: body.limits.assistantTokensPerDay ?? effectiveLimits.assistantTokensPerDay,
+                },
+              }
+            : {}),
         };
         return HttpResponse.json(sam);
       }),
@@ -243,11 +264,21 @@ describe('administration', () => {
     renderApp('/admin/users');
     await userEvent.click(await screen.findByRole('button', { name: 'sam@example.com' }));
     const card = await screen.findByLabelText('Account sam@example.com');
+    // the limit a refusal would name and today's use, before and after a change (Phase 28)
+    const inEffect = within(card).getByLabelText('Limits in effect');
+    expect(inEffect.textContent).toContain('200,000 assistant tokens a day, 206,838 used today (UTC)');
+    expect(inEffect.textContent).toContain('30 questions an hour');
     await userEvent.type(within(card).getByLabelText(/Accounts/), '2');
     await userEvent.type(within(card).getByLabelText(/Largest file/), '5');
+    await userEvent.type(within(card).getByLabelText(/Assistant tokens/), '1000000');
     await userEvent.click(within(card).getByRole('button', { name: 'Save limits' }));
     await waitFor(() => {
-      expect(patches).toContainEqual({ limits: { maxAccounts: 2, maxUploadBytes: 5 << 20 } });
+      expect(patches).toContainEqual({
+        limits: { maxAccounts: 2, maxUploadBytes: 5 << 20, assistantTokensPerDay: 1_000_000 },
+      });
+    });
+    await waitFor(() => {
+      expect(within(card).getByLabelText('Limits in effect').textContent).toContain('1,000,000 assistant tokens a day');
     });
     await userEvent.click(within(card).getByRole('button', { name: 'Disable account' }));
     await waitFor(() => {
@@ -326,17 +357,23 @@ describe('administration', () => {
 
   it('saves the instance defaults and switches', async () => {
     let put: Schemas['InstanceSettingsDoc'] | undefined;
-    let stored: Schemas['InstanceSettingsDoc'] = { version: 3, defaults: {}, features: {}, limits: {} };
+    const serverLimits = { maxUploadBytes: 20 << 20, assistantPerHour: 30, assistantTokensPerDay: 200_000 };
+    let stored: Schemas['InstanceSettingsDoc'] = { version: 3, defaults: {}, features: {}, limits: {}, serverLimits };
     server.use(
       http.get(`${API}/admin/settings`, () => HttpResponse.json(stored)),
       http.put(`${API}/admin/settings`, async ({ request }) => {
         put = (await request.json()) as Schemas['InstanceSettingsDoc'];
-        stored = { ...put, version: 4 };
+        stored = { ...put, version: 4, serverLimits };
         return HttpResponse.json(stored);
       }),
     );
     renderApp('/admin/instance');
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Daily spending' }));
+    // an empty field says what applies: the server's own value, and whether it is a ceiling (Phase 28)
+    expect(screen.getByLabelText(/Assistant tokens/).getAttribute('placeholder')).toBe('200,000 (the default)');
+    expect(screen.getByLabelText(/Assistant questions/).getAttribute('placeholder')).toBe('30 (the most)');
+    expect(screen.getByLabelText(/Largest file/).getAttribute('placeholder')).toBe('20 (the most)');
+    expect((screen.getAllByLabelText(/Accounts/)[0] as HTMLInputElement).placeholder).toBe('no limit');
     await userEvent.click(screen.getByRole('checkbox', { name: /Overview/ }));
     await userEvent.click(screen.getByRole('checkbox', { name: /Assistant digests/ }));
     await userEvent.type(screen.getAllByLabelText(/Accounts/)[0] ?? document.body, '3');

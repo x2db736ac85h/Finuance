@@ -78,10 +78,18 @@ func TestSourceLinks(t *testing.T) {
 		{"https://git.example.com/finuance", "git.example.com", "0.3.0", "9ae8f60"}, // not GitHub: the repository only
 		{"https://github.com/example/finuance", "github.com", "dev", "unknown"},     // a local build
 		{"https://github.com/example/finuance", "github.com", "1.0.0/../x", "9ae8f60/x"},
+		// local builds as git describes them: between two tags, from a changed tree, without any tag
+		{"https://github.com/example/finuance", "github.com", "0.8.0-3-g949ad08", "9ae8f60"},
+		{"https://github.com/example/finuance", "github.com", "0.8.0-dirty", "9ae8f60"},
+		{"https://github.com/example/finuance", "github.com", "0.8.0-3-g949ad08-dirty", "9ae8f60"},
+		{"https://github.com/example/finuance", "github.com", "949ad08", "9ae8f60"},
 	} {
 		s := sourceLinks(tc.repo, tc.host, tc.version, tc.commit)
 		if s.ReleaseUrl != nil || (s.CommitUrl != nil && tc.host != "github.com") || (tc.commit != "9ae8f60" && s.CommitUrl != nil) {
 			t.Errorf("%+v → %+v", tc, s)
+		}
+		if tc.host == "github.com" && tc.commit == "9ae8f60" && s.CommitUrl == nil {
+			t.Errorf("%+v: a build that names its commit links it", tc)
 		}
 	}
 }

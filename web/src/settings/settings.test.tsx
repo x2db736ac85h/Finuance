@@ -71,6 +71,62 @@ describe('settings', () => {
     expect(revoked).toBe('bbbbbbbbbbbbbbbb');
   });
 
+  it('shows five browsers at a time and signs out all the others at once (Phase 28)', async () => {
+    const at = (h: number) => `2026-10-${String(10 + h).padStart(2, '0')}T08:00:00Z`;
+    db.sessions = Array.from({ length: 12 }, (_, i) => ({
+      id: i.toString(16).padStart(16, '0'),
+      createdAt: at(i),
+      lastSeenAt: at(i),
+      expiresAt: '2026-11-20T08:00:00Z',
+      userAgent: i === 7 ? FF : CHROME,
+      ip: `192.0.2.${String(i)}`,
+      // the server lists by last use: this browser is somewhere in the middle
+      current: i === 7,
+    }));
+    let calls = 0;
+    server.use(
+      http.post(`${API}/me/sessions/revoke-others`, () => {
+        calls++;
+        const others = db.sessions.filter((s) => !s.current).length;
+        db.sessions = db.sessions.filter((s) => s.current);
+        return HttpResponse.json({ revoked: others });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/security');
+    const region = await screen.findByRole('region', { name: 'Sessions' });
+    const list = await within(region).findByRole('list');
+    await within(list).findByText('this browser');
+    // five rows, this browser first whatever its place in the server's order
+    let rows = within(list).getAllByRole('listitem');
+    expect(rows).toHaveLength(5);
+    expect(within(rows[0] as HTMLElement).getByText('this browser')).toBeTruthy();
+    await user.click(within(region).getByRole('button', { name: 'Show more (7)' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(10);
+    await user.click(within(region).getByRole('button', { name: 'Show more (2)' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(12);
+    expect(within(region).queryByRole('button', { name: /Show more/ })).toBeNull();
+
+    // asks first, and Cancel sends nothing
+    await user.click(within(region).getByRole('button', { name: 'Sign out all other browsers' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Sign out all other browsers' });
+    expect(dialog.textContent).toContain('11 other browsers');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(calls).toBe(0);
+    await user.click(within(region).getByRole('button', { name: 'Sign out all other browsers' }));
+    dialog = await screen.findByRole('dialog', { name: 'Sign out all other browsers' });
+    await user.click(within(dialog).getByRole('button', { name: 'Sign out the others' }));
+    await waitFor(() => {
+      expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    });
+    expect(calls).toBe(1);
+    rows = within(list).getAllByRole('listitem');
+    expect(within(rows[0] as HTMLElement).getByText('this browser')).toBeTruthy();
+    // alone again: nothing left to sign out
+    expect(within(region).queryByRole('button', { name: 'Sign out all other browsers' })).toBeNull();
+    expect(await screen.findByText('Signed out 11 other browsers')).toBeTruthy();
+  });
+
   it('checks that the new passwords match before sending', async () => {
     const user = userEvent.setup();
     renderApp('/settings/profile');

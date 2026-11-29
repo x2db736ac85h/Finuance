@@ -56,7 +56,10 @@ type User struct {
 	CreatedAt          time.Time
 	LastLoginAt        *time.Time
 	Limits             instance.Limits
-	Usage              Usage
+	// Effective is what applies to the account: its own limits over the instance's defaults over the
+	// environment's (instance.Resolve), so an administrator sees the number a refusal would name.
+	Effective instance.Effective
+	Usage     Usage
 }
 
 func userOf(u db.User) User {
@@ -127,6 +130,9 @@ func (s *Service) ListUsers(ctx context.Context, search, cursor string, limit in
 		if page.Users[i].Usage, err = s.usage(ctx, page.Users[i].ID); err != nil {
 			return UsersPage{}, err
 		}
+		if page.Users[i].Effective, err = s.effective(ctx, page.Users[i].Limits); err != nil {
+			return UsersPage{}, err
+		}
 	}
 	return page, nil
 }
@@ -162,8 +168,17 @@ func (s *Service) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 	if err != nil {
 		return User{}, err
 	}
-	u.Usage, err = s.usage(ctx, id)
+	if u.Usage, err = s.usage(ctx, id); err != nil {
+		return User{}, err
+	}
+	u.Effective, err = s.effective(ctx, u.Limits)
 	return u, err
+}
+
+// effective resolves an account's own limits against the instance's defaults and the environment.
+func (s *Service) effective(ctx context.Context, own instance.Limits) (instance.Effective, error) {
+	set, _, _, err := s.snapshot(ctx)
+	return instance.Resolve(own, set.Limits, s.bounds), err
 }
 
 // CreateInput creates an account. An empty Password means "generate a one-time password",

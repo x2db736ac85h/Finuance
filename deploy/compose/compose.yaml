@@ -36,6 +36,12 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/Dockerfile.backend
+      # What the binary says it is (finuance version, /meta, Administration → Developer). The make
+      # targets set these from git; without them a local build is "dev" from an unknown commit.
+      args:
+        VERSION: ${FINUANCE_BUILD_VERSION:-dev}
+        COMMIT: ${FINUANCE_BUILD_COMMIT:-unknown}
+        DATE: ${FINUANCE_BUILD_DATE:-unknown}
     command: ["migrate", "up"]
     environment:
       FINUANCE_MIGRATE_DATABASE_URL: postgres://finuance_owner:${FINUANCE_OWNER_PASSWORD}@db:5432/finuance?sslmode=disable

@@ -55,7 +55,11 @@ describe('errorMessage', () => {
       );
     expect(limit('maxAccounts', 3)).toBe('Your account allows 3 accounts. Ask an administrator if you need more.');
     expect(limit('connectionTokensPerDay', 2000000)).toBe(
-      "This connection's budget for today (2,000,000 tokens, for everyone) is used up. It starts again tomorrow (UTC); another connection may still answer.",
+      "This connection's budget for today (2,000,000 tokens, for everyone) is used up. It starts again tomorrow (UTC); another connection may still answer. An administrator sets it under Administration → Assistant, in the connection's models.",
+    );
+    // the person's own daily tokens: a different limit, changed in a different place (Phase 28)
+    expect(limit('assistantTokensPerDay', 200000)).toBe(
+      'You have used your assistant tokens for today (your limit is 200,000 a day, on every connection together). It starts again tomorrow (UTC). An administrator can raise it under Administration → Users, on your account, or for everyone under Defaults and features.',
     );
   });
 });

@@ -23,6 +23,7 @@ export function SettingsPopover({ open, anchor, onClose }: Props) {
         <Button
           size="sm"
           variant="outline"
+          title="All settings (C)"
           onClick={() => {
             onClose();
             void navigate('/settings/general');

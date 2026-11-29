@@ -62,7 +62,9 @@ var (
 )
 
 // sourceLinks adds the build's commit and release pages for a GitHub repository; the version and
-// commit come from the build's ldflags, so they are checked before going into a URL.
+// commit come from the build's ldflags, so they are checked before going into a URL. A release page
+// exists for a tag only: a build between two tags ("0.8.0-3-g949ad08") or from a changed tree
+// ("0.8.0-dirty"), as git describes a local build, gets its commit's link and no release link.
 func sourceLinks(repo, host, version, commit string) *gen.DeveloperSource {
 	s := &gen.DeveloperSource{Url: repo}
 	if host != "github.com" {
@@ -73,7 +75,7 @@ func sourceLinks(repo, host, version, commit string) *gen.DeveloperSource {
 		u := base + "/commit/" + commit
 		s.CommitUrl = &u
 	}
-	if releaseTag.MatchString(version) {
+	if releaseTag.MatchString(version) && !strings.HasSuffix(version, "-dirty") {
 		u := base + "/releases/tag/v" + version
 		s.ReleaseUrl = &u
 	}

@@ -58,7 +58,7 @@ func TestAccessTokensHTTP(t *testing.T) {
 		t.Errorf("write POST without a CSRF header = %d %s", r.code, r.raw)
 	}
 	for _, c := range []struct{ method, path string }{
-		{"GET", "/me/tokens"}, {"POST", "/me/tokens"}, {"GET", "/me/sessions"}, {"POST", "/me/password"},
+		{"GET", "/me/tokens"}, {"POST", "/me/tokens"}, {"GET", "/me/sessions"}, {"POST", "/me/sessions/revoke-others"}, {"POST", "/me/password"},
 		{"DELETE", "/me"}, {"POST", "/auth/logout"},
 	} {
 		if r := wr.do(c.method, c.path, map[string]any{}); r.code != 403 {

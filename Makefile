@@ -32,6 +32,12 @@ GOLANGCI := $(BIN)/golangci-lint
 VERSION  ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT   ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 DATE     ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+# What a Compose build puts into the binary (deploy/compose/compose.yaml, build.args), so that a
+# local stack and the lab say what they run (Administration → Developer). The version is without its
+# "v", as the release workflow writes it; the date is the commit's, not the build's, so that an
+# unchanged tree keeps its build cache.
+BUILD_ENV = FINUANCE_BUILD_VERSION=$(patsubst v%,%,$(VERSION)) FINUANCE_BUILD_COMMIT=$(COMMIT) \
+  FINUANCE_BUILD_DATE=$(shell TZ=UTC git log -1 --format=%cd --date=format-local:%Y-%m-%dT%H:%M:%SZ 2>/dev/null || echo unknown)
 UP_FLAGS ?= --build
 # Loads .env into the environment of host processes (dev-api, migrate-*).
 RUN_ENV  := set -a; . ./$(ENV_FILE); set +a;
@@ -148,7 +154,7 @@ E2E_ADMIN_EMAIL ?= admin@example.test
 E2E_ADMIN_PASSWORD ?= e2e admin password long enough
 
 test-e2e: $(ENV_FILE) web-dist ## Playwright against a fresh compose.ci.yaml stack on :8000 (KEEP=1 leaves it running)
-	VERSION=$(VERSION) $(COMPOSE_CI) up -d --build --wait
+	$(BUILD_ENV) $(COMPOSE_CI) up -d --build --wait
 	printf '%s\n' '$(E2E_ADMIN_PASSWORD)' | $(COMPOSE_CI) exec -T api /finuance admin create-user -admin \
 	  -email=$(E2E_ADMIN_EMAIL) -display-name=Admin -password-stdin || true # already there with KEEP=1
 	status=0; (cd web && E2E_BASE_URL=http://localhost:8000 npx playwright test) || status=$$?; \
@@ -271,11 +277,11 @@ migrate-new: ## Create a migration: make migrate-new name=add_accounts
 
 .PHONY: up
 up: $(ENV_FILE) web-dist ## Full Compose stack: db, migrate, api, worker, web (app on http://localhost:8000)
-	VERSION=$(VERSION) $(COMPOSE) up -d $(UP_FLAGS) --wait
+	$(BUILD_ENV) $(COMPOSE) up -d $(UP_FLAGS) --wait
 
 .PHONY: up-observability
 up-observability: $(ENV_FILE) web-dist ## The Compose stack plus local Grafana, Prometheus and Tempo (grafana/otel-lgtm; http://localhost:3000)
-	VERSION=$(VERSION) $(COMPOSE) -f deploy/compose/compose.observability.yaml up -d $(UP_FLAGS) --wait
+	$(BUILD_ENV) $(COMPOSE) -f deploy/compose/compose.observability.yaml up -d $(UP_FLAGS) --wait
 
 # The lab for the traffic simulator (PLAN 25.8): a Compose project of its own next to `make up`.
 LAB_COMPOSE := docker compose -p finuance-lab --env-file $(ENV_FILE) --env-file .env.lab -f deploy/compose/compose.yaml \
@@ -301,7 +307,7 @@ sim-up: $(ENV_FILE) .env.lab web-dist ## The lab: a simulation instance, the moc
 	@# and make what was sealed with it unreadable.
 	@grep -qs '^FINUANCE_INSTANCE_KEY=..*' $(ENV_FILE) .env.lab || { umask 077; echo "FINUANCE_INSTANCE_KEY=$$(openssl rand -base64 32)" >> .env.lab; }
 	cd web && npm run --silent build:sim
-	VERSION=$(VERSION) $(LAB_COMPOSE) up -d --build --wait
+	$(BUILD_ENV) $(LAB_COMPOSE) up -d --build --wait
 	@set -a; . ./.env.lab; set +a; printf '%s\n' "$$FINUANCE_LAB_ADMIN_PASSWORD" | $(LAB_COMPOSE) exec -T api /finuance admin create-user \
 	  -admin -email=$(LAB_ADMIN_EMAIL) -display-name="Lab administrator" -password-stdin >/dev/null 2>&1 || true # there already
 	@set -a; . ./.env.lab; set +a; echo "Lab: http://localhost:8020 · simulator: http://localhost:8090/#token=$$FINUANCE_SIM_CONTROL_TOKEN · Grafana: http://localhost:3000"

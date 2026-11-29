@@ -13,6 +13,7 @@ const actions = () =>
     escape: vi.fn(() => true),
     addTransaction: vi.fn(() => true),
     toggleShared: vi.fn(() => true),
+    toggleSettings: vi.fn(() => true),
     goTo: vi.fn<KeyActions['goTo']>(() => true),
   }) satisfies KeyActions;
 
@@ -55,9 +56,20 @@ describe('handleKey', () => {
     expect(a.goTo).toHaveBeenLastCalledWith('ov');
     expect(a.goTo).toHaveBeenCalledTimes(2);
     expect(a.openFiles).toHaveBeenCalledTimes(1);
-    // not with ⌘/Ctrl (the browser's save) and not while typing
+    // C: Settings (Phase 28)
+    const c = key('c');
+    handleKey(c, a, none);
+    expect(a.toggleSettings).toHaveBeenCalledTimes(1);
+    expect(c.defaultPrevented).toBe(true);
+    // not with ⌘/Ctrl (the browser's save and copy) and not while typing
     handleKey(key('s', { ctrlKey: true }), a, none);
     expect(a.toggleShared).toHaveBeenCalledTimes(1);
+    const copy = key('c', { ctrlKey: true });
+    handleKey(copy, a, none);
+    handleKey(key('c', { metaKey: true }), a, none);
+    handleKey(key('C', { shiftKey: true }), a, none);
+    expect(a.toggleSettings).toHaveBeenCalledTimes(1);
+    expect(copy.defaultPrevented).toBe(false);
   });
 
   it('leaves ⌘F to the browser when there is nothing to search', () => {

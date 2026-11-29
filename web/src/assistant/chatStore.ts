@@ -4,6 +4,7 @@
 import { create } from 'zustand';
 
 import { ApiError } from '../api/client';
+import { errorMessage } from '../lib/errors';
 import {
   createChat,
   fetchChat,
@@ -226,7 +227,11 @@ export const useChat = create<ChatStore>()((set, get) => ({
       const aborted = ctrl.signal.aborted;
       let error: TurnError | undefined;
       if (err instanceof ApiError) {
-        error = { code: err.code, message: err.problem.detail ?? err.problem.title };
+        // a limit gets the sentence that says which limit it is and where it is changed (Phase 28)
+        error = {
+          code: err.code,
+          message: err.problem.limit ? errorMessage(err) : (err.problem.detail ?? err.problem.title),
+        };
         if (err.code === 'consent_required') hooks.onConsent?.();
       } else if (!aborted) {
         error = { code: 'unreachable', message: 'The server could not be reached.' };

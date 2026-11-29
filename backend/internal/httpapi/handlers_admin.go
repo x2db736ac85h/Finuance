@@ -46,9 +46,17 @@ func limitsIn(l gen.LimitOverrides) instance.Limits {
 func adminUserDTO(u admin.User) gen.AdminUser {
 	return gen.AdminUser{Id: u.ID, Email: u.Email, DisplayName: u.DisplayName, IsDemo: u.IsDemo, IsSynthetic: u.Synthetic, IsAdmin: u.IsAdmin,
 		Disabled: u.Disabled, MustChangePassword: u.MustChangePassword, SecondFactor: u.SecondFactor, CreatedAt: u.CreatedAt, LastLoginAt: u.LastLoginAt,
-		Limits: limitsDTO(u.Limits), Usage: gen.UserUsage{Accounts: u.Usage.Accounts, Transactions: u.Usage.Transactions,
+		Limits: limitsDTO(u.Limits), EffectiveLimits: effectiveDTO(u.Effective),
+		Usage: gen.UserUsage{Accounts: u.Usage.Accounts, Transactions: u.Usage.Transactions,
 			Imports: u.Usage.Imports, StoredBytes: u.Usage.StoredBytes, Chats: u.Usage.Chats, LastActivity: u.Usage.LastActivity,
-			AssistantRuns: u.Usage.AssistantRuns, AssistantTokens: u.Usage.AssistantTokens}}
+			AssistantRuns: u.Usage.AssistantRuns, AssistantTokens: u.Usage.AssistantTokens,
+			AssistantTokensToday: u.Usage.AssistantTokensToday}}
+}
+
+func effectiveDTO(l instance.Effective) gen.EffectiveLimits {
+	return gen.EffectiveLimits{MaxUploadBytes: l.MaxUploadBytes, ImportsPerDay: l.ImportsPerDay, MaxAccounts: l.MaxAccounts,
+		MaxGroups: l.MaxGroups, MaxSharedGroups: l.MaxSharedGroups, AssistantPerHour: l.AssistantPerHour,
+		AssistantTokensPerDay: l.AssistantTokensPerDay}
 }
 
 func totalsDTO(t admin.Totals) gen.UserTotals {
@@ -182,13 +190,16 @@ func (a *api) AdminRevokeSessions(ctx context.Context, req gen.AdminRevokeSessio
 	return gen.AdminRevokeSessions200JSONResponse{Revoked: n}, nil
 }
 
-func instanceSettingsDTO(s instance.Settings, version int32) (gen.InstanceSettingsDoc, error) {
+func (a *api) instanceSettingsDTO(s instance.Settings, version int32) (gen.InstanceSettingsDoc, error) {
 	var out gen.InstanceSettingsDoc
 	raw, _ := json.Marshal(s) // the field names are the API's
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return out, fmt.Errorf("settings document: %w", err)
 	}
 	out.Version = version
+	// the server's own values, so the page can say what an empty field means (Phase 28)
+	out.ServerLimits = &gen.ServerLimits{MaxUploadBytes: a.cfg.MaxUploadBytes, AssistantPerHour: int64(a.cfg.AIRatePerHour),
+		AssistantTokensPerDay: a.cfg.AITokensPerDay}
 	return out, nil
 }
 
@@ -198,7 +209,7 @@ func (a *api) AdminGetSettings(ctx context.Context, _ gen.AdminGetSettingsReques
 	if err != nil {
 		return nil, err
 	}
-	out, err := instanceSettingsDTO(s, v)
+	out, err := a.instanceSettingsDTO(s, v)
 	return gen.AdminGetSettings200JSONResponse(out), err
 }
 
@@ -219,7 +230,7 @@ func (a *api) AdminPutSettings(ctx context.Context, req gen.AdminPutSettingsRequ
 		return nil, err
 	}
 	a.adminAudit(ctx, ledger.AuditAdminSettingsChanged, nil, map[string]any{"version": v})
-	out, err := instanceSettingsDTO(s, v)
+	out, err := a.instanceSettingsDTO(s, v)
 	return gen.AdminPutSettings200JSONResponse(out), err
 }
 

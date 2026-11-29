@@ -71,7 +71,7 @@ describe('activity', () => {
     });
     expect(db.aiChanges[0]?.revertedAt).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: 'Show what the assistant changed' }));
+    await user.click(screen.getByRole('button', { name: 'Show AI in Transactions' }));
     expect(router.state.location.pathname).toBe('/transactions/all');
     expect(viewOf(useViews.getState().views, 'all').aiOnly).toBe(true);
     expect(await screen.findByRole('button', { name: 'Remove ✦ AI assisted' })).toBeTruthy();
@@ -110,7 +110,7 @@ describe('activity', () => {
     const user = userEvent.setup();
     renderApp('/settings/activity');
     await screen.findByRole('list', { name: 'Assistant changes' });
-    await user.click(screen.getByRole('button', { name: 'Undo several…' }));
+    await user.click(screen.getByRole('button', { name: 'Mass undo' }));
     const dlg = await screen.findByRole('dialog', { name: 'Undo the assistant’s changes' });
     // everything still in effect: three (the one undone already doesn't count)
     expect(await within(dlg).findByText('3 changes in effect in all.')).toBeTruthy();
@@ -186,6 +186,7 @@ describe('describeActivity', () => {
     const cases: [ActivityEvent, string][] = [
       [ev(1, 'auth.logout'), 'Signed out'],
       [ev(1, 'auth.session_revoked'), 'Signed out another browser'],
+      [ev(1, 'auth.sessions_revoked', { meta: { sessions: 3 } }), 'Signed out all other browsers (3)'],
       [
         ev(1, 'import.deleted', { meta: { file: 'a.csv', transactionsRemoved: 1 } }),
         'Deleted the import a.csv (1 transaction removed)',

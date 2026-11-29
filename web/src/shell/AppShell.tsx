@@ -104,6 +104,11 @@ export function AppShell({ user }: { user: User }) {
   const toggleShared = () => {
     void navigate(inShared ? lastView.current : sharedPath());
   };
+  // `C` opens Settings and, pressed there (or in Administration), returns to the page it was pressed on
+  const beforeSettings = useRef(txPath());
+  useEffect(() => {
+    if (!inSettings) beforeSettings.current = location.pathname + location.search;
+  }, [inSettings, location.pathname, location.search]);
   // The table's inspector and status bar, for a view that exists (Views redirects the others).
   const tableShown =
     mode === 'table' && hasData && !inSettings && !inShared && (viewId === 'all' || list.some((a) => a.id === viewId));
@@ -140,6 +145,10 @@ export function AppShell({ user }: { user: User }) {
     toggleShared: () => {
       if (!sharedOn) return false;
       toggleShared();
+      return true;
+    },
+    toggleSettings: () => {
+      void navigate(inSettings ? beforeSettings.current : '/settings/general');
       return true;
     },
     addTransaction: () => {

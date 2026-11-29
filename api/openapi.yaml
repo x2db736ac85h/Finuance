@@ -387,6 +387,29 @@ paths:
                   $ref: "#/components/schemas/Session"
         default:
           $ref: "#/components/responses/Problem"
+  /me/sessions/revoke-others:
+    post:
+      operationId: revokeOtherSessions
+      summary: Sign out every session except this one
+      description: >
+        Ends all of the user's other sessions; the one that asks stays signed in. Access tokens are
+        not sessions and are left alone. Closed to access tokens, like the other session routes.
+      tags: [me]
+      responses:
+        "200":
+          description: How many sessions were ended.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revoked]
+                additionalProperties: false
+                properties:
+                  revoked:
+                    type: integer
+                    minimum: 0
+        default:
+          $ref: "#/components/responses/Problem"
   /me/sessions/{id}:
     delete:
       operationId: revokeSession
@@ -3924,6 +3947,7 @@ components:
             - auth.logout
             - auth.password_changed
             - auth.session_revoked
+            - auth.sessions_revoked
             - auth.token_created
             - auth.token_revoked
             - auth.second_factor_enabled
@@ -7956,6 +7980,8 @@ components:
               type: boolean
         limits:
           $ref: "#/components/schemas/LimitOverrides"
+        serverLimits:
+          $ref: "#/components/schemas/ServerLimits"
         assistant:
           $ref: "#/components/schemas/InstanceAssistant"
         security:
@@ -7963,6 +7989,26 @@ components:
         updatedAt:
           type: string
           format: date-time
+    ServerLimits:
+      type: object
+      additionalProperties: false
+      description: >
+        The server's own values, from its environment, for an administrator to see beside the limits
+        (in answers only; ignored when sent). The upload size and the assistant's questions an hour
+        are ceilings: a higher limit is cut back to them. The assistant's tokens a day are the default
+        that applies while neither the instance nor the account has a number; an administrator's
+        number wins.
+      required: [maxUploadBytes, assistantPerHour, assistantTokensPerDay]
+      properties:
+        maxUploadBytes:
+          type: integer
+          format: int64
+        assistantPerHour:
+          type: integer
+          format: int64
+        assistantTokensPerDay:
+          type: integer
+          format: int64
     AdminConnection:
       type: object
       additionalProperties: false
@@ -8511,8 +8557,12 @@ components:
       type: object
       additionalProperties: false
       description: Counts of an account's data (never the data).
-      required: [accounts, transactions, imports, storedBytes, chats, assistantRuns, assistantTokens]
+      required: [accounts, transactions, imports, storedBytes, chats, assistantRuns, assistantTokens, assistantTokensToday]
       properties:
+        assistantTokensToday:
+          type: integer
+          format: int64
+          description: The assistant's tokens today (UTC), which the daily token limit is held against.
         assistantRuns:
           type: integer
           format: int64
@@ -8542,7 +8592,7 @@ components:
     AdminUser:
       type: object
       additionalProperties: false
-      required: [id, email, displayName, isDemo, isSynthetic, isAdmin, disabled, mustChangePassword, secondFactor, createdAt, limits, usage]
+      required: [id, email, displayName, isDemo, isSynthetic, isAdmin, disabled, mustChangePassword, secondFactor, createdAt, limits, effectiveLimits, usage]
       properties:
         id:
           type: string
@@ -8573,6 +8623,12 @@ components:
           format: date-time
         limits:
           $ref: "#/components/schemas/LimitOverrides"
+        effectiveLimits:
+          description: >
+            What applies to the account: its own limits over the instance's defaults over the server's
+            values. The number a refusal names.
+          allOf:
+            - $ref: "#/components/schemas/EffectiveLimits"
         usage:
           $ref: "#/components/schemas/UserUsage"
     UserTotals:

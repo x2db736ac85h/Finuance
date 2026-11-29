@@ -19,8 +19,8 @@ var testDB *testutil.DB
 func TestMain(m *testing.M) { testutil.Main(m, &testDB) }
 
 func TestExpectedVersion(t *testing.T) {
-	if v := store.ExpectedVersion(); v != 34 {
-		t.Errorf("ExpectedVersion = %d, want 34 (00034_assistant_memory.sql)", v)
+	if v := store.ExpectedVersion(); v != 35 {
+		t.Errorf("ExpectedVersion = %d, want 35 (00035_chat_retention_default.sql)", v)
 	}
 }
 
@@ -54,6 +54,133 @@ func TestMigrationsUpDownUp(t *testing.T) {
 	st, err := mig.Status(ctx)
 	if err != nil || len(st) == 0 {
 		t.Fatalf("status: %v", err)
+	}
+}
+
+// TestChatRetentionDefaultMigration: migration 00035 moves people whose assistant settings say two
+// days (the old default) to seven and leaves every other choice alone, and a new settings row gets
+// seven. The table is under forced row-level security, which binds the migration's own role: a
+// plain UPDATE there changes nothing, which is what this test is for.
+func TestChatRetentionDefaultMigration(t *testing.T) {
+	tdb := testutil.Require(t, testDB)
+	ctx := context.Background()
+	mig, err := store.NewMigrator(tdb.Owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		v, err := mig.Version(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v < 35 {
+			break
+		}
+		if _, err := mig.Down(ctx); err != nil {
+			t.Fatalf("down from %d: %v", v, err)
+		}
+	}
+	t.Cleanup(func() { // whatever happens below, the next test finds the whole schema
+		if _, err := mig.Up(ctx); err != nil {
+			t.Errorf("up again: %v", err)
+		}
+		_ = mig.Close()
+	})
+	// settings as they were before the migration: the old default, an explicit two, another
+	// choice, and "until I delete them"
+	type person struct {
+		id   string
+		days any // what the row is written with; nil leaves the column to its default
+		null bool
+		want *int16
+	}
+	seven, three := int16(7), int16(3)
+	people := []person{
+		{id: platform.NewID().String(), want: &seven},
+		{id: platform.NewID().String(), days: 2, want: &seven},
+		{id: platform.NewID().String(), days: 3, want: &three},
+		{id: platform.NewID().String(), null: true},
+	}
+	as := func(id string, fn func(tx pgx.Tx) error) {
+		t.Helper()
+		tx, err := tdb.Owner.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if _, err := tx.Exec(ctx, `SELECT set_config('app.user_id', $1, true)`, id); err != nil {
+			t.Fatal(err)
+		}
+		if err := fn(tx); err != nil {
+			t.Fatal(err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, p := range people {
+		if _, err := tdb.Owner.Exec(ctx, `INSERT INTO users (id, email, password_hash, display_name) VALUES ($1, $2, 'x', '')`,
+			p.id, "retention-"+p.id+"@example.test"); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if _, err := tdb.Owner.Exec(ctx, `DELETE FROM users WHERE id = $1`, p.id); err != nil {
+				t.Error(err)
+			}
+		})
+		as(p.id, func(tx pgx.Tx) error {
+			switch {
+			case p.null:
+				_, err := tx.Exec(ctx, `INSERT INTO assistant_settings (user_id, retention_days) VALUES ($1, NULL)`, p.id)
+				return err
+			case p.days != nil:
+				_, err := tx.Exec(ctx, `INSERT INTO assistant_settings (user_id, retention_days) VALUES ($1, $2)`, p.id, p.days)
+				return err
+			}
+			_, err := tx.Exec(ctx, `INSERT INTO assistant_settings (user_id) VALUES ($1)`, p.id)
+			return err
+		})
+	}
+
+	if _, err := mig.Up(ctx); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	for i, p := range people {
+		var got *int16
+		as(p.id, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT retention_days FROM assistant_settings WHERE user_id = $1`, p.id).Scan(&got)
+		})
+		switch {
+		case p.want == nil && got != nil:
+			t.Errorf("person %d: %d days, want kept until deleted (NULL)", i, *got)
+		case p.want != nil && got == nil:
+			t.Errorf("person %d: kept until deleted (NULL), want %d days", i, *p.want)
+		case p.want != nil && *got != *p.want:
+			t.Errorf("person %d: %d days, want %d", i, *got, *p.want)
+		}
+	}
+	// the force is back: the owner without a user sees no rows again
+	var n int
+	if err := tdb.Owner.QueryRow(ctx, `SELECT count(*) FROM assistant_settings`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("the owner role sees %d settings rows without a user (%v); row-level security must be forced again", n, err)
+	}
+	// and a new row gets seven days
+	fresh := platform.NewID().String()
+	if _, err := tdb.Owner.Exec(ctx, `INSERT INTO users (id, email, password_hash, display_name) VALUES ($1, $2, 'x', '')`,
+		fresh, "retention-"+fresh+"@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := tdb.Owner.Exec(ctx, `DELETE FROM users WHERE id = $1`, fresh); err != nil {
+			t.Error(err)
+		}
+	})
+	var days int16
+	as(fresh, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `INSERT INTO assistant_settings (user_id) VALUES ($1) RETURNING retention_days`, fresh).Scan(&days)
+	})
+	if days != 7 {
+		t.Errorf("a new settings row keeps chats %d days, want 7", days)
 	}
 }
 
