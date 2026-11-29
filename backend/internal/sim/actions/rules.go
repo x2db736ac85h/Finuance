@@ -21,6 +21,7 @@ func rules() []sim.Action {
 		{Name: "rules.category", Area: "rules", Run: categoryCreate},
 		{Name: "rules.merge", Area: "rules", Recomputes: true, Run: categoryMerge},
 		{Name: "rules.archive", Area: "rules", Recomputes: true, Run: categoryArchive},
+		{Name: "rules.unmerge", Area: "rules", Recomputes: true, Run: categoryUnmerge},
 	}
 }
 
@@ -159,4 +160,34 @@ func categoryArchive(ctx context.Context, a *sim.Actor) error {
 		return err
 	}
 	return sim.Expect("unarchive "+c.Name, un.HTTPResponse, http.StatusOK)
+}
+
+// categoryUnmerge takes the persona's newest merge back, as someone who merged the wrong two
+// would (Phase 28). When a category in use has the merged one's name meanwhile (personas make
+// their categories again), the merge can't be taken back and the merged category is deleted for
+// good, which is what the page offers next to Unmerge; so the merged list stays short.
+func categoryUnmerge(ctx context.Context, a *sim.Actor) error {
+	list, err := a.API.MergedCategoriesWithResponse(ctx)
+	if err != nil {
+		return err
+	}
+	if err := sim.Expect("merged categories", list.HTTPResponse, http.StatusOK); err != nil {
+		return err
+	}
+	if len(*list.JSON200) == 0 {
+		return sim.ErrNothingToDo
+	}
+	m := (*list.JSON200)[0]
+	un, err := a.API.UnmergeCategoryWithResponse(ctx, m.Id)
+	if err != nil {
+		return err
+	}
+	if un.StatusCode() != http.StatusConflict {
+		return sim.Expect(fmt.Sprintf("unmerge %s from %s", m.Name, m.Into.Name), un.HTTPResponse, http.StatusOK)
+	}
+	del, err := a.API.DeleteCategoryWithResponse(ctx, m.Id)
+	if err != nil {
+		return err
+	}
+	return sim.Expect("delete the merged "+m.Name, del.HTTPResponse, http.StatusNoContent)
 }

@@ -428,3 +428,68 @@ func TestRuleSuggestionsHTTP(t *testing.T) {
 		t.Errorf("after the suggested rule: %v", s)
 	}
 }
+
+// TestCategoryUnmergeHTTP: a merge through the API keeps the merged category in the merged list;
+// unmerging puts its rows back; another user reaches neither (Phase 28).
+func TestCategoryUnmergeHTTP(t *testing.T) {
+	e := newTestEnv(t, nil, true)
+	b := signedIn(t, e, testEmail(t))
+	demoAccount(t, b)
+	stat := func(name string) (id string, n int) {
+		for _, s := range list(t, b.do("GET", "/categories/stats", nil)) {
+			if s["name"] == name {
+				return s["id"].(string), num(s["txCount"])
+			}
+		}
+		return "", 0
+	}
+	from, fromRows := stat("Rachunki")
+	into, intoRows := stat("Transport")
+	if from == "" || into == "" || fromRows == 0 || intoRows == 0 {
+		t.Fatalf("the demo data lacks Rachunki (%d) or Transport (%d)", fromRows, intoRows)
+	}
+	other := signedIn(t, e, testEmail(t)+".other")
+
+	if m := list(t, b.do("GET", "/categories/merged", nil)); len(m) != 0 {
+		t.Fatalf("merged before any merge = %v", m)
+	}
+	expect(t, b.do("POST", "/categories/"+from+"/unmerge", nil), 404, "not_found") // in use, not merged
+	expect(t, b.do("POST", "/categories/"+from+"/merge", map[string]any{"intoId": into}), 200, "")
+	if _, n := stat("Transport"); n != fromRows+intoRows {
+		t.Errorf("after the merge Transport has %d rows, want %d", n, fromRows+intoRows)
+	}
+	if id, _ := stat("Rachunki"); id != "" {
+		t.Error("the merged category still has statistics")
+	}
+	m := list(t, b.do("GET", "/categories/merged", nil))
+	if len(m) != 1 || m[0]["id"] != from || m[0]["name"] != "Rachunki" || m[0]["mergedAt"] == nil ||
+		m[0]["into"].(map[string]any)["id"] != into || m[0]["into"].(map[string]any)["name"] != "Transport" {
+		t.Fatalf("merged = %v", m)
+	}
+	if a := list(t, b.do("GET", "/categories/archived", nil)); len(a) != 0 {
+		t.Errorf("a merged category among the archived: %v", a)
+	}
+	// nobody else's
+	if om := list(t, other.do("GET", "/categories/merged", nil)); len(om) != 0 {
+		t.Errorf("another user sees %v", om)
+	}
+	expect(t, other.do("POST", "/categories/"+from+"/unmerge", nil), 404, "not_found")
+	expect(t, e.browser().do("POST", "/categories/"+from+"/unmerge", nil), 401, "unauthenticated")
+	expect(t, b.do("POST", "/categories/"+from+"/unarchive", nil), 404, "not_found") // merged, not archived
+
+	un := b.do("POST", "/categories/"+from+"/unmerge", nil)
+	expect(t, un, 200, "")
+	if un.body["id"] != from || un.body["name"] != "Rachunki" {
+		t.Errorf("unmerged = %s", un.raw)
+	}
+	if _, n := stat("Rachunki"); n != fromRows {
+		t.Errorf("after unmerging Rachunki has %d rows, want %d", n, fromRows)
+	}
+	if _, n := stat("Transport"); n != intoRows {
+		t.Errorf("after unmerging Transport has %d rows, want %d", n, intoRows)
+	}
+	if m := list(t, b.do("GET", "/categories/merged", nil)); len(m) != 0 {
+		t.Errorf("merged after unmerging = %v", m)
+	}
+	expect(t, b.do("POST", "/categories/"+from+"/unmerge", nil), 404, "not_found")
+}

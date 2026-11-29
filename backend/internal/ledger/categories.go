@@ -149,26 +149,57 @@ func (l *Ledger) RenameCategory(ctx context.Context, userID, id uuid.UUID, name 
 	return out, dbErr("rename category", err)
 }
 
-// MergeCategory moves everything of category from into category into and deletes from: its
-// transactions (keeping how each was categorised), manual categories, rules, its budget when into
-// has none, its goals, and its bank names (from's own name and its aliases now mean into).
+// MergeCategory moves everything of category from into category into: its transactions (keeping
+// how each was categorised), manual categories, rules, its budget when into has none, its goals,
+// and its bank names (from's own name and its aliases now mean into). Since Phase 28 from is not
+// deleted: its row stays as an archived category that remembers its target, and what it had is
+// written down first (as archiving does), so that UnmergeCategory can give it back.
 func (l *Ledger) MergeCategory(ctx context.Context, userID, from, into uuid.UUID) (int64, error) {
 	if from == into {
 		return 0, fmt.Errorf("a category can't be merged into itself: %w", ErrInvalid)
 	}
 	var moved int64
 	err := l.st.WithUser(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
-		src, err := q.GetCategory(ctx, db.GetCategoryParams{UserID: userID, ID: from})
+		src, err := q.GetCategoryForArchive(ctx, db.GetCategoryForArchiveParams{UserID: userID, ID: from})
 		if err != nil {
 			return err
+		}
+		if src.ArchivedAt != nil { // archived or merged already: not a category in use
+			return pgx.ErrNoRows
 		}
 		if _, err := q.GetCategory(ctx, db.GetCategoryParams{UserID: userID, ID: into}); err != nil {
 			return err
 		}
-		if moved, err = q.MergeCategoryTransactions(ctx, db.MergeCategoryTransactionsParams{UserID: userID, FromID: from, IntoID: into}); err != nil {
+		targetHasBudget, err := q.CategoryHasBudget(ctx, db.CategoryHasBudgetParams{UserID: userID, ID: into})
+		if err != nil {
 			return err
 		}
+		now := l.clock.Now()
 		steps := []func() error{
+			// what it has, written down before anything moves
+			func() error {
+				return q.RecordMergeAnnotations(ctx, db.RecordMergeAnnotationsParams{UserID: userID, ID: from})
+			},
+			func() error { return q.RecordMergeRules(ctx, db.RecordMergeRulesParams{UserID: userID, ID: from}) },
+			func() error { return q.RecordMergeGoals(ctx, db.RecordMergeGoalsParams{UserID: userID, ID: from}) },
+			func() error {
+				return q.RecordMergeAliases(ctx, db.RecordMergeAliasesParams{UserID: userID, ID: from})
+			},
+			func() error {
+				return q.RecordMergeOwnName(ctx, db.RecordMergeOwnNameParams{UserID: userID, ID: from, NameN: &src.NameN})
+			},
+			func() error {
+				if targetHasBudget { // the target keeps its own: this one is taken off and written down
+					return q.ArchiveCategoryBudget(ctx, db.ArchiveCategoryBudgetParams{UserID: userID, ID: from})
+				}
+				return q.RecordMergeMovedBudget(ctx, db.RecordMergeMovedBudgetParams{UserID: userID, ID: from, IntoID: into})
+			},
+			// then everything moves to the target
+			func() error {
+				var err error
+				moved, err = q.MergeCategoryTransactions(ctx, db.MergeCategoryTransactionsParams{UserID: userID, FromID: from, IntoID: into})
+				return err
+			},
 			func() error {
 				return q.MergeCategoryAnnotations(ctx, db.MergeCategoryAnnotationsParams{UserID: userID, FromID: from, IntoID: into})
 			},
@@ -187,9 +218,9 @@ func (l *Ledger) MergeCategory(ctx context.Context, userID, from, into uuid.UUID
 			func() error {
 				return q.SetCategoryAlias(ctx, db.SetCategoryAliasParams{UserID: userID, NameN: src.NameN, CategoryID: &into})
 			},
+			// and the row stays, as removed as an archived one, with where it went
 			func() error {
-				_, err := q.DeleteCategory(ctx, db.DeleteCategoryParams{UserID: userID, ID: from})
-				return err
+				return q.SetCategoryMerged(ctx, db.SetCategoryMergedParams{UserID: userID, ID: from, At: &now, IntoID: &into})
 			},
 		}
 		for _, step := range steps {
@@ -200,6 +231,108 @@ func (l *Ledger) MergeCategory(ctx context.Context, userID, from, into uuid.UUID
 		return nil
 	})
 	return moved, dbErr("merge category", err)
+}
+
+// UnmergeCategory takes a merge back: the merged category is in use again and gets back each
+// thing the merge wrote down that still points at the target: a label that still says the
+// target (one changed since stays), a rule's action, a goal, a bank name, its own name, and its
+// budget (moved back while the target's is still that amount, or set again when the target kept
+// its own). The transactions follow their labels, rules and bank names. ErrConflict while a
+// category in use has its name; ErrNotFound for a category that is not merged (one whose target
+// was deleted for good is an ordinary archived category: UnarchiveCategory).
+func (l *Ledger) UnmergeCategory(ctx context.Context, userID, id uuid.UUID) (Category, error) {
+	var out Category
+	err := l.st.WithUser(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
+		c, err := q.GetCategoryForArchive(ctx, db.GetCategoryForArchiveParams{UserID: userID, ID: id})
+		if err != nil {
+			return err
+		}
+		if c.MergedInto == nil {
+			return pgx.ErrNoRows
+		}
+		into := *c.MergedInto
+		if taken, err := q.CategoryNameTaken(ctx, db.CategoryNameTakenParams{UserID: userID, NameN: c.NameN, ID: id}); err != nil {
+			return err
+		} else if taken {
+			return fmt.Errorf("a category called %q is in use; rename or merge it first: %w", c.Name, ErrConflict)
+		}
+		now := l.clock.Now()
+		// in use again first: nothing may point at an archived category (migration 00030)
+		if err := q.SetCategoryMerged(ctx, db.SetCategoryMergedParams{UserID: userID, ID: id}); err != nil {
+			return err
+		}
+		rows := func(_ int64, err error) error { return err }
+		steps := []func() error{
+			func() error {
+				return q.UnmergeCategoryOwnName(ctx, db.UnmergeCategoryOwnNameParams{UserID: userID, ID: id, IntoID: into})
+			},
+			func() error {
+				return rows(q.UnmergeCategoryAliases(ctx, db.UnmergeCategoryAliasesParams{UserID: userID, ID: id, IntoID: into}))
+			},
+			func() error {
+				return rows(q.UnmergeCategoryAnnotations(ctx, db.UnmergeCategoryAnnotationsParams{UserID: userID, ID: id, IntoID: into, Now: now}))
+			},
+			func() error {
+				return rows(q.UnmergeCategoryManualTransactions(ctx, db.UnmergeCategoryManualTransactionsParams{UserID: userID, ID: id, IntoID: into, Now: now}))
+			},
+			func() error {
+				return rows(q.UnmergeCategoryRules(ctx, db.UnmergeCategoryRulesParams{UserID: userID, ID: id, IntoID: into}))
+			},
+			func() error {
+				return rows(q.UnmergeCategoryRuleTransactions(ctx, db.UnmergeCategoryRuleTransactionsParams{UserID: userID, ID: id, IntoID: into, Now: now}))
+			},
+			func() error {
+				return rows(q.UnmergeCategoryBankTransactions(ctx, db.UnmergeCategoryBankTransactionsParams{UserID: userID, ID: id, IntoID: into, Now: now}))
+			},
+			func() error {
+				return rows(q.UnmergeCategoryGoals(ctx, db.UnmergeCategoryGoalsParams{UserID: userID, ID: id, IntoID: into}))
+			},
+			func() error {
+				return rows(q.UnmergeCategoryMovedBudget(ctx, db.UnmergeCategoryMovedBudgetParams{UserID: userID, ID: id, IntoID: into, Now: now}))
+			},
+			func() error {
+				return rows(q.UnmergeCategoryOwnBudget(ctx, db.UnmergeCategoryOwnBudgetParams{UserID: userID, ID: id, Now: now}))
+			},
+			func() error {
+				return q.ClearCategoryArchive(ctx, db.ClearCategoryArchiveParams{UserID: userID, ID: id})
+			},
+		}
+		for _, step := range steps {
+			if err := step(); err != nil {
+				return err
+			}
+		}
+		out = Category{ID: c.ID, Name: c.Name}
+		return nil
+	})
+	return out, dbErr("unmerge category", err)
+}
+
+// MergedCategory is a category that was merged into another, with what unmerging would look at.
+type MergedCategory struct {
+	Category
+	MergedAt                                 time.Time
+	Into                                     Category
+	Labels, Rules, BankNames, Budgets, Goals int64
+}
+
+// MergedCategories lists the merged categories, the newest merge first.
+func (l *Ledger) MergedCategories(ctx context.Context, userID uuid.UUID) ([]MergedCategory, error) {
+	out := []MergedCategory{}
+	err := l.st.WithUserReadOnly(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
+		rows, err := q.MergedCategories(ctx, userID)
+		for i := range rows {
+			r := &rows[i]
+			m := MergedCategory{Category: Category{ID: r.ID, Name: r.Name}, Into: Category{ID: r.IntoID, Name: r.IntoName},
+				Labels: r.Labels, Rules: r.Rules, BankNames: r.BankNames, Budgets: r.Budgets, Goals: r.Goals}
+			if r.MergedAt != nil {
+				m.MergedAt = *r.MergedAt
+			}
+			out = append(out, m)
+		}
+		return err
+	})
+	return out, err
 }
 
 // DeleteCategory deletes a category for good, archived or in use: its transactions become
@@ -301,7 +434,7 @@ func (l *Ledger) UnarchiveCategory(ctx context.Context, userID, id uuid.UUID) (C
 		if err != nil {
 			return err
 		}
-		if c.ArchivedAt == nil {
+		if c.ArchivedAt == nil || c.MergedInto != nil { // a merged category comes back by UnmergeCategory
 			return pgx.ErrNoRows
 		}
 		if taken, err := q.CategoryNameTaken(ctx, db.CategoryNameTakenParams{UserID: userID, NameN: c.NameN, ID: id}); err != nil {

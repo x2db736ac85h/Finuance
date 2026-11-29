@@ -67,6 +67,11 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
   last 7, 30 or 90 days and a dot on each day it happened. A dot shows when, from where and with
   what browser, and opens that day's events; the whole list is behind *Show all events*.
   `GET /me/activity/days`; `GET /me/activity` takes `action`, `day` and `timeZone`.
+- **A category merge can be taken back** (ADR 0050): Settings → Categories lists merged categories
+  with what they went into; *Unmerge* brings one back with everything that was its own and still
+  belongs to the target (what you changed since stays). Migration 00041;
+  `POST /categories/{id}/unmerge`, `GET /categories/merged`. A merge made before this version
+  can't be taken back.
 - **Chats are kept seven days by default** (it was two). People whose setting says two days are
   moved to seven; the choice of one to seven days, or until deleted, is where it was.
 - Settings: *Export theme* and *Import theme* sit on Appearance's heading line; the Profile forms
