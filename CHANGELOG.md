@@ -53,6 +53,11 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
   approved)* or *manual (changes require approval)*, without a toast, and the line under it went.
   In the assistant's settings *Test* and its result share one line, a failure is an *Error* button
   whose bubble holds the whole message to read and copy, and every description is a sentence.
+- **The assistant's settings, rebuilt:** four parts (Model, Answers, Changes, Memory and chats),
+  switches for on and off, sliders for rows per lookup and how long chats are kept, and short
+  side-by-side choices for how it looks things up, thinking and data. Its button has an icon of its
+  own. The mode line sits above the question field in one line, and the gallery's prompts are
+  boxes with their blanks in the accent.
 - **Settings and Administration:** the section list's button stays where it is when the list folds.
 - **Administration → Usage:** the bars of the last 30 days grow from the left, shaded by size.
 - **People's own colour themes**, when an administrator allows it (Defaults and features →
