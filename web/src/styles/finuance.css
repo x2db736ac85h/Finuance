@@ -381,6 +381,22 @@ span.avatar.face {
   padding: 1rem 1.25rem 1.25rem;
   font-size: 0.7812rem;
 }
+/* a dialog's body scrolls when it is taller than the dialog (28.35: the prompt gallery and the
+   theme maker were cut off, their last parts out of reach) */
+.modal-card > .modal-form {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+/* the theme maker's buttons stay in view at the foot of its body */
+.theme-maker > .set-actions {
+  position: sticky;
+  bottom: -1.25rem;
+  margin: 0 -1.25rem -1.25rem;
+  padding: 0.625rem 1.25rem;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
 .modal-form p {
   margin: 0;
   color: var(--text-2);
@@ -2693,11 +2709,26 @@ textarea.inp.memory-text {
 .set-nav {
   padding-inline: 0.375rem;
 }
-/* the fold button first and in one place, folded or not; the heading's words after it */
+/* the fold button first and in one place, folded or not; the heading's words after it. It is the
+   size of a section's row, and its icon lines up with the sections' icons below it (28.35) */
 .set-nav .sec-h {
   justify-content: flex-start;
   gap: 0.25rem;
+  height: 1.75rem;
   padding: 0;
+}
+.set-nav .sec-h .ib {
+  width: 2rem;
+  height: 1.75rem;
+}
+.set-nav .sec-h .ib .ico,
+.set-nav .mi .ico {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+/* open: each icon where the button's is, half the free width of a 2 rem cell from the edge */
+.set-nav .mi {
+  padding-left: 0.5625rem;
 }
 .set-nav .mi {
   text-decoration: none;

@@ -166,8 +166,8 @@ function SettingsForm({ doc }: { doc: Doc }) {
           <span className="seg seg-l" role="group" aria-labelledby="themes-who">
             {(
               [
-                [false, 'Centrally managed'],
-                [true, 'People make their own'],
+                [false, 'Centrally managed themes'],
+                [true, 'Allow to create/edit themes'],
               ] as const
             ).map(([on, label]) => (
               <button

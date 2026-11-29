@@ -294,14 +294,14 @@ describe('colour themes', () => {
   it('lets people make, change and export their own themes only when the administrator allows it (28.33)', async () => {
     const { unmount } = renderApp('/settings/general');
     await screen.findByRole('radiogroup', { name: 'Colour theme' });
-    // managed centrally (the default): no Create theme
-    expect(screen.queryByRole('button', { name: 'Create theme' })).toBeNull();
+    // managed centrally (the default): no Create new
+    expect(screen.queryByRole('button', { name: 'Create new' })).toBeNull();
     unmount();
 
     db.features = { ...db.features, personalThemes: true };
     renderApp('/settings/general');
     const group = await screen.findByRole('radiogroup', { name: 'Colour theme' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Create theme' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Create new' }));
     const maker = await screen.findByRole('dialog', { name: 'Create a theme' });
     // it starts from the theme in use, under a name of its own
     const name = within(maker).getByRole('textbox', { name: 'Name' });
@@ -343,7 +343,7 @@ describe('colour themes', () => {
     });
     expect(useUi.getState().myThemes.map((t) => t.id)).toEqual(['my-night']);
     // Cancel drops a new one
-    await userEvent.click(screen.getByRole('button', { name: 'Create theme' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create new' }));
     await userEvent.click(
       within(await screen.findByRole('dialog', { name: 'Create a theme' })).getByRole('button', { name: 'Cancel' }),
     );

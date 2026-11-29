@@ -91,7 +91,7 @@ reload (`409`).
   `404`. Switching **Assistant digests** off (or the Assistant) stops every digest and hides the
   setting (ADR 0033). Switching **Friends** off hides Friends on the Shared page and its routes (ADR 0027); switching
   **Shared groups** off hides the Shared tab, *Share…* and their routes ([sharing.md](sharing.md)).
-  **Colour themes**: *Centrally managed* (the default) or *People make their own*; see Colour themes below.
+  **Colour themes**: *Centrally managed themes* (the default) or *Allow to create/edit themes*; see Colour themes below.
 - **Signing in**: *Administrators must use two-step sign-in* (ADR 0040). An administrator who
   hasn't set it up can still sign in and use their own data, but Administration stays closed and the
   app sends them to Settings → Security. You can switch this on once you use two-step sign-in
@@ -143,12 +143,12 @@ variant, plus any theme an administrator approved. To make one:
 Themes are colours only (`#rrggbb` or `#rrggbbaa`), never CSS (ADR 0026). The chart colours stay
 the same in every theme.
 
-**People's own themes** (Phase 28): with *Colour themes: People make their own* under Defaults and
-features, everyone gets *Create theme* in Settings → General: the same editor, started from a theme
+**People's own themes** (Phase 28): with *Colour themes: Allow to create/edit themes* under Defaults and
+features, everyone gets *Create new* in Settings → General: the same editor, started from a theme
 they pick, with *Add*, *Export* and *Cancel*, and *Change* on the themes they made. Such a theme is
 kept with that person's preferences (at most eight, imported ones included) and seen by nobody else;
 it is never offered to others. Hard-to-read pairs are reported, not refused. Switched back to
-*Centrally managed*, the button goes and the themes people made stay with them. Importing a theme
+*Centrally managed themes*, the button goes and the themes people made stay with them. Importing a theme
 file works in both settings.
 
 ### Assistant

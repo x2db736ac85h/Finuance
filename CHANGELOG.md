@@ -48,14 +48,15 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
 - **The assistant's panel, tidied.** The prompt gallery opens over the panel, not the window.
   The example questions and *Prompt gallery* sit in the middle with accent outlines; the line of
   transaction counts and dates went. The question field grows to four lines and back, and a
-  prompt's `[blanks]` are marked until you change them. The mode line reads *auto (changes auto
+  prompt's `[blanks]` are marked until you change them; clicking one, or deleting into it, removes it
+  so the new words go in its place. The gallery scrolls, with wider margins. The mode line reads *auto (changes auto
   approved)* or *manual (changes require approval)*, without a toast, and the line under it went.
   In the assistant's settings *Test* and its result share one line, a failure is an *Error* button
   whose bubble holds the whole message to read and copy, and every description is a sentence.
 - **Settings and Administration:** the section list's button stays where it is when the list folds.
 - **Administration → Usage:** the bars of the last 30 days grow from the left, shaded by size.
 - **People's own colour themes**, when an administrator allows it (Defaults and features →
-  *Colour themes*): *Create theme* in Settings → General, with the administrators' editor, and
+  *Colour themes*): *Create new* in Settings → General, with the administrators' editor, and
   *Change* on one's own themes; seen by nobody else. Managed centrally by default, as before.
   **For API clients:** `/meta`'s `features` has `personalThemes`; the instance settings take
   `features.personalThemes: true`.

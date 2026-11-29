@@ -485,8 +485,10 @@ describe('administration', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /Assistant digests/ }));
     // colour themes: managed centrally until the administrator lets people make their own (28.33)
     const themes = screen.getByRole('group', { name: 'Colour themes' });
-    expect(within(themes).getByRole('button', { name: 'Centrally managed' }).getAttribute('aria-pressed')).toBe('true');
-    await userEvent.click(within(themes).getByRole('button', { name: 'People make their own' }));
+    expect(within(themes).getByRole('button', { name: 'Centrally managed themes' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    await userEvent.click(within(themes).getByRole('button', { name: 'Allow to create/edit themes' }));
     expect(screen.getByText(/each sees only their own/)).toBeTruthy();
     await userEvent.type(screen.getAllByLabelText(/Accounts/)[0] ?? document.body, '3');
     await userEvent.type(screen.getByLabelText(/Assistant tokens/), '50000');

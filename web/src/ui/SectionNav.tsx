@@ -49,7 +49,6 @@ export function SectionNav({ label, items }: { label: string; items: readonly Na
       <div className="sec-h">
         <IconButton
           icon="sidebar"
-          size="sm"
           title={icons ? 'Show the section names' : 'Show icons only'}
           aria-expanded={!icons}
           onClick={() => {

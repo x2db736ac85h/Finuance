@@ -653,12 +653,15 @@ export function ChatPanel({ viewId }: { viewId: string }) {
         open={gallery}
         within={panelEl}
         title="Prompt gallery"
-        sub="Choose one, change the words in [brackets], then send it."
         onClose={() => {
           setGallery(false);
         }}
       >
         <div className="modal-form prompt-gallery">
+          <p className="hint">
+            Choose one. The words in [brackets] are for you to change: click one to type over it, or send them as they
+            are.
+          </p>
           {PROMPT_GALLERY.map((g) => (
             <section key={g.id} aria-label={g.title}>
               <h3>{g.title}</h3>
