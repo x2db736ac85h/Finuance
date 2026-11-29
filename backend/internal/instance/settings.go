@@ -107,21 +107,24 @@ type Features struct {
 	AssistantDigests *bool `json:"assistantDigests,omitempty"`
 	Friends          *bool `json:"friends,omitempty"`
 	SharedGroups     *bool `json:"sharedGroups,omitempty"`
+	// PersonalThemes (Phase 28, 28.33): people may make their own colour themes in Settings →
+	// General. Unlike the others it is off unless set: themes are managed centrally by default.
+	PersonalThemes *bool `json:"personalThemes,omitempty"`
 }
 
-// Effective features: nil means on.
+// Effective features: nil means on, except PersonalThemes, where nil means off.
 func (f Features) Effective() EffectiveFeatures {
 	on := func(p *bool) bool { return p == nil || *p }
 	return EffectiveFeatures{Overview: on(f.Overview), Assistant: on(f.Assistant), AssistantDigests: on(f.Assistant) && on(f.AssistantDigests),
-		Friends: on(f.Friends), SharedGroups: on(f.SharedGroups)}
+		Friends: on(f.Friends), SharedGroups: on(f.SharedGroups), PersonalThemes: f.PersonalThemes != nil && *f.PersonalThemes}
 }
 
-// AllOn are the switches of a fresh instance.
+// AllOn are the switches of a fresh instance (every part of the app on; themes managed centrally).
 var AllOn = EffectiveFeatures{Overview: true, Assistant: true, AssistantDigests: true, Friends: true, SharedGroups: true}
 
 // EffectiveFeatures are the switches as the API reports them.
 type EffectiveFeatures struct {
-	Overview, Assistant, AssistantDigests, Friends, SharedGroups bool
+	Overview, Assistant, AssistantDigests, Friends, SharedGroups, PersonalThemes bool
 }
 
 // Chart and overview cards a default may name (web/src/stores/prefs.ts CARD_KEYS).

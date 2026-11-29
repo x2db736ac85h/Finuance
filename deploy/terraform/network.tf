@@ -11,10 +11,17 @@ resource "google_compute_subnetwork" "lab" {
   network       = google_compute_network.lab.id
   ip_cidr_range = "10.80.0.0/20"
 
-  # No VPC flow logs: they are billed by volume, and a lab that lives for hours has the cluster's
-  # own logs and its NetworkPolicies' effect to look at. Switch them on here for an investigation.
   # Google's APIs (Vertex AI among them) are reached from the nodes' private addresses.
   private_ip_google_access = true
+
+  # VPC flow logs (Phase 28, the maintainer: Trivy's GCP-0076 and GCP-0029), at their cheapest:
+  # one record per connection every ten minutes, one connection in ten, without metadata. They are
+  # billed by volume; for an investigation raise the sampling here.
+  log_config {
+    aggregation_interval = "INTERVAL_10_MIN"
+    flow_sampling        = 0.1
+    metadata             = "EXCLUDE_ALL_METADATA"
+  }
 
   secondary_ip_range {
     range_name    = "pods"

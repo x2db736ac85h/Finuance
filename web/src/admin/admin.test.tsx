@@ -483,6 +483,11 @@ describe('administration', () => {
     expect((screen.getAllByLabelText(/Accounts/)[0] as HTMLInputElement).placeholder).toBe('no limit');
     await userEvent.click(screen.getByRole('checkbox', { name: /Overview/ }));
     await userEvent.click(screen.getByRole('checkbox', { name: /Assistant digests/ }));
+    // colour themes: managed centrally until the administrator lets people make their own (28.33)
+    const themes = screen.getByRole('group', { name: 'Colour themes' });
+    expect(within(themes).getByRole('button', { name: 'Centrally managed' }).getAttribute('aria-pressed')).toBe('true');
+    await userEvent.click(within(themes).getByRole('button', { name: 'People make their own' }));
+    expect(screen.getByText(/each sees only their own/)).toBeTruthy();
     await userEvent.type(screen.getAllByLabelText(/Accounts/)[0] ?? document.body, '3');
     await userEvent.type(screen.getByLabelText(/Assistant tokens/), '50000');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -490,7 +495,7 @@ describe('administration', () => {
       expect(put).toEqual({
         version: 3,
         defaults: { cards: ['sum', 'cat', 'flow', 'pace', 'payee'] },
-        features: { overview: false, assistantDigests: false },
+        features: { overview: false, assistantDigests: false, personalThemes: true },
         limits: { maxAccounts: 3, assistantTokensPerDay: 50000 },
         security: { adminsNeedSecondFactor: false },
       });
@@ -1239,7 +1244,14 @@ describe('one-time passwords and switched-off features', () => {
 
   it('hides the overview and the assistant when they are off', async () => {
     db.user.isAdmin = false;
-    db.features = { overview: false, assistant: false, assistantDigests: false, friends: true, sharedGroups: true };
+    db.features = {
+      overview: false,
+      assistant: false,
+      assistantDigests: false,
+      friends: true,
+      sharedGroups: true,
+      personalThemes: false,
+    };
     const { router } = renderApp('/overview/all');
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/transactions/all');

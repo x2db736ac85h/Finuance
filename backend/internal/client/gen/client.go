@@ -3874,7 +3874,11 @@ type Features struct {
 	AssistantDigests bool `json:"assistantDigests"`
 	Friends          bool `json:"friends"`
 	Overview         bool `json:"overview"`
-	SharedGroups     bool `json:"sharedGroups"`
+
+	// PersonalThemes People may make their own colour themes (Settings → General); seen by their maker only.
+	// Off: themes are managed centrally by administrators (the default).
+	PersonalThemes bool `json:"personalThemes"`
+	SharedGroups   bool `json:"sharedGroups"`
 }
 
 // FieldError defines model for FieldError.
@@ -4385,12 +4389,14 @@ type InstanceSettingsDoc struct {
 	// preferences, so only keys the user never saved take them (names as in `Preferences.prefs`).
 	Defaults ViewDefaults `json:"defaults"`
 
-	// Features Switches that are off; a missing one is on.
+	// Features Switches that are off; a missing one is on. Except `personalThemes`, which is on only when
+	// true (themes are managed centrally unless an administrator lets people make their own).
 	Features struct {
 		Assistant        *bool `json:"assistant,omitempty"`
 		AssistantDigests *bool `json:"assistantDigests,omitempty"`
 		Friends          *bool `json:"friends,omitempty"`
 		Overview         *bool `json:"overview,omitempty"`
+		PersonalThemes   *bool `json:"personalThemes,omitempty"`
 		SharedGroups     *bool `json:"sharedGroups,omitempty"`
 	} `json:"features"`
 

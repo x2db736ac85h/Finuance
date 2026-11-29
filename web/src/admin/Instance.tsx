@@ -160,6 +160,35 @@ function SettingsForm({ doc }: { doc: Doc }) {
             }}
           />
         ))}
+        {/* who makes colour themes (28.33): only administrators (the default), or everyone for themselves */}
+        <div className="st-line">
+          <span id="themes-who">Colour themes</span>
+          <span className="seg seg-l" role="group" aria-labelledby="themes-who">
+            {(
+              [
+                [false, 'Centrally managed'],
+                [true, 'People make their own'],
+              ] as const
+            ).map(([on, label]) => (
+              <button
+                key={label}
+                type="button"
+                className={(f.personalThemes === true) === on ? 'on' : undefined}
+                aria-pressed={(f.personalThemes === true) === on}
+                onClick={() => {
+                  setF(on ? { ...f, personalThemes: true } : without(f, 'personalThemes'));
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </span>
+        </div>
+        <p className="hint">
+          {f.personalThemes === true
+            ? 'Everyone can create themes in Settings → General; each sees only their own. Yours, approved, are for everyone.'
+            : 'Only administrators create themes, and approve them for everyone.'}
+        </p>
       </div>
       <div className="set-card">
         <div className="lbl">Signing in</div>

@@ -15,7 +15,7 @@ The instance with real data stays where it is; the public demo is a small VPS, n
 
 | What | Where it is written | Billed while up |
 |---|---|---|
-| A network with one subnet, a router and Cloud NAT on one reserved address (the nodes' way out for image pulls, and the simulator's to the lab's front door) | `deploy/terraform/network.tf` | NAT by the hour and by traffic; the address |
+| A network with one subnet (with VPC flow logs at 10 % sampling and a ten-minute interval, billed by volume), a router and Cloud NAT on one reserved address (the nodes' way out for image pulls, and the simulator's to the lab's front door) | `deploy/terraform/network.tf` | NAT by the hour and by traffic; the address |
 | A private DNS zone that makes `*.googleapis.com` answer with Private Google Access's four addresses | `network.tf` | a small monthly fee per zone |
 | One GKE Autopilot cluster: private nodes, the control plane through its DNS endpoint with IAM | `cluster.tf` | pods by what they request; the cluster fee |
 | Two identities without keys: the nodes' (minimum role) and the lab's (Vertex AI user), the second bound to the instance's Kubernetes service account | `identity.tf` | nothing |

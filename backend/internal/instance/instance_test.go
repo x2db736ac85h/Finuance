@@ -202,8 +202,25 @@ func TestParseSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e := s.Features.Effective(); e.Overview || !e.Assistant || !e.Friends || !e.SharedGroups {
+	if e := s.Features.Effective(); e.Overview || !e.Assistant || !e.Friends || !e.SharedGroups || e.PersonalThemes {
 		t.Errorf("features = %+v", e)
+	}
+	// personal themes (28.33): off unless an administrator sets them on, unlike every other switch
+	for doc, want := range map[string]bool{
+		`{"features":{}}`:                       false,
+		`{"features":{"personalThemes":false}}`: false,
+		`{"features":{"personalThemes":true}}`:  true,
+	} {
+		s, err := ParseSettings([]byte(doc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := s.Features.Effective().PersonalThemes; got != want {
+			t.Errorf("%s: personal themes %v, want %v", doc, got, want)
+		}
+	}
+	if AllOn.PersonalThemes {
+		t.Error("a fresh instance lets people make themes")
 	}
 	_, err = ParseSettings([]byte(`{"defaults":{"themeId":"Bad Id","theme":"sepia","ui":"2","cards":["sum","sum"]},"limits":{"maxGroups":0}}`))
 	var ve *platform.ValidationError

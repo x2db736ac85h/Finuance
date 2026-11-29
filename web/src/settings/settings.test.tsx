@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Schemas } from '../api/client';
 import { renderApp, warmUpApp } from '../test/render';
@@ -277,7 +277,7 @@ describe('colour themes', () => {
       expect(db.puts.at(-1)?.prefs['themeId']).toBe('my-campfire');
     });
     expect(db.puts.at(-1)?.prefs['myThemes']).toEqual([{ id: 'my-campfire', name: 'Campfire', tokens: ember.tokens }]);
-    const list = screen.getByRole('list', { name: 'Imported themes' });
+    const list = screen.getByRole('list', { name: 'Your themes' });
     await userEvent.click(within(list).getByRole('button', { name: 'Remove the theme Campfire' }));
     await waitFor(() => {
       expect(within(group).queryByRole('radio', { name: /Campfire/ })).toBeNull();
@@ -289,6 +289,65 @@ describe('colour themes', () => {
         .getByRole('radio', { name: /Indigo/ })
         .getAttribute('aria-checked'),
     ).toBe('true');
+  });
+
+  it('lets people make, change and export their own themes only when the administrator allows it (28.33)', async () => {
+    const { unmount } = renderApp('/settings/general');
+    await screen.findByRole('radiogroup', { name: 'Colour theme' });
+    // managed centrally (the default): no Create theme
+    expect(screen.queryByRole('button', { name: 'Create theme' })).toBeNull();
+    unmount();
+
+    db.features = { ...db.features, personalThemes: true };
+    renderApp('/settings/general');
+    const group = await screen.findByRole('radiogroup', { name: 'Colour theme' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Create theme' }));
+    const maker = await screen.findByRole('dialog', { name: 'Create a theme' });
+    // it starts from the theme in use, under a name of its own
+    const name = within(maker).getByRole('textbox', { name: 'Name' });
+    expect((name as HTMLInputElement).value).toBe('My Indigo');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Night');
+    const bg = within(maker).getByRole('textbox', { name: 'Page background, dark' });
+    fireEvent.change(bg, { target: { value: '#101010' } });
+    // Export saves a file and keeps nothing
+    const made: Blob[] = [];
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => {
+      made.push(b as Blob);
+      return 'blob:theme';
+    });
+    await userEvent.click(within(maker).getByRole('button', { name: 'Export' }));
+    const file = made[0];
+    if (!file) throw new Error('nothing was exported');
+    expect(JSON.parse(await file.text())).toMatchObject({ name: 'Night' });
+    createUrl.mockRestore();
+    expect(useUi.getState().myThemes).toEqual([]);
+    // Add keeps it, chooses it and saves it with the preferences
+    await userEvent.click(within(maker).getByRole('button', { name: 'Add' }));
+    const night = await within(group).findByRole('radio', { name: /Night/ });
+    expect(night.getAttribute('aria-checked')).toBe('true');
+    expect(document.documentElement.style.getPropertyValue('--bg')).toBe('#101010');
+    await waitFor(() => {
+      expect(db.puts.at(-1)?.prefs['myThemes']).toMatchObject([{ id: 'my-night', name: 'Night' }]);
+    });
+    // Change keeps its id
+    const list = screen.getByRole('list', { name: 'Your themes' });
+    await userEvent.click(within(list).getByRole('button', { name: 'Change the theme Night' }));
+    const change = await screen.findByRole('dialog', { name: 'Change Night' });
+    fireEvent.change(within(change).getByRole('textbox', { name: 'Page background, dark' }), {
+      target: { value: '#202020' },
+    });
+    await userEvent.click(within(change).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(document.documentElement.style.getPropertyValue('--bg')).toBe('#202020');
+    });
+    expect(useUi.getState().myThemes.map((t) => t.id)).toEqual(['my-night']);
+    // Cancel drops a new one
+    await userEvent.click(screen.getByRole('button', { name: 'Create theme' }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Create a theme' })).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(useUi.getState().myThemes).toHaveLength(1);
   });
 
   it('keeps the assistant’s memory as files in Profile: add, change, switch off, remove (Phase 28)', async () => {

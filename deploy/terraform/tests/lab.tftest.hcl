@@ -52,6 +52,10 @@ run "the_lab_as_planned" {
     error_message = "Google's APIs are reached privately."
   }
   assert {
+    condition     = length(google_compute_subnetwork.lab.log_config) == 1 && google_compute_subnetwork.lab.log_config[0].flow_sampling <= 0.1
+    error_message = "The subnet keeps flow logs, at the cheapest sampling."
+  }
+  assert {
     condition     = google_compute_network.lab.auto_create_subnetworks == false
     error_message = "The lab's network has only the subnet made here."
   }

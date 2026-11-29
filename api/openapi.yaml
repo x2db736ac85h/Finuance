@@ -8419,7 +8419,7 @@ components:
       type: object
       additionalProperties: false
       description: Parts of the app the instance offers (an administrator can switch them off).
-      required: [overview, assistant, assistantDigests, friends, sharedGroups]
+      required: [overview, assistant, assistantDigests, friends, sharedGroups, personalThemes]
       properties:
         overview:
           type: boolean
@@ -8432,6 +8432,11 @@ components:
           type: boolean
         sharedGroups:
           type: boolean
+        personalThemes:
+          type: boolean
+          description: |
+            People may make their own colour themes (Settings → General); seen by their maker only.
+            Off: themes are managed centrally by administrators (the default).
     ViewDefaults:
       type: object
       additionalProperties: false
@@ -8543,7 +8548,9 @@ components:
         features:
           type: object
           additionalProperties: false
-          description: Switches that are off; a missing one is on.
+          description: |
+            Switches that are off; a missing one is on. Except `personalThemes`, which is on only when
+            true (themes are managed centrally unless an administrator lets people make their own).
           properties:
             overview:
               type: boolean
@@ -8554,6 +8561,8 @@ components:
             friends:
               type: boolean
             sharedGroups:
+              type: boolean
+            personalThemes:
               type: boolean
         limits:
           $ref: "#/components/schemas/LimitOverrides"

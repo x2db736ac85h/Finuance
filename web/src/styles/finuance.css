@@ -1884,15 +1884,18 @@ button.adm-tile.on {
 .adm-days td.num {
   position: relative;
 }
+/* the number above its bar, not under it */
+.adm-days .adm-n {
+  position: relative;
+}
 .adm-bar {
   position: absolute;
-  inset: 0.25rem 0 0.25rem auto;
+  /* from the left, the number on the right (28.32) */
+  inset: 0.25rem auto 0.25rem 0;
   max-width: 100%;
   border-radius: 0.1875rem;
-  background: var(--accent-soft);
-}
-.adm-bar.alt {
-  background: var(--sel);
+  /* the deeper the larger the day: --heat is set per bar, 14–40 % of the accent */
+  background: color-mix(in srgb, var(--accent) var(--heat, 20%), transparent);
 }
 .adm-editor {
   display: grid;
