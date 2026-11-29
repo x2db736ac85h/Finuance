@@ -11,12 +11,14 @@ import { importViaApi, signUp } from './helpers';
 const PAGES = ['general', 'profile', 'security', 'activity', 'categories', 'rules', 'data'];
 
 test('Settings: every control stays inside its card at any width, with the assistant open too', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await signUp(page);
   await importViaApi(page, 'Demo', 'demo/demo-legacy.csv');
   for (const width of [1280, 1101, 720]) {
     for (const chat of [false, true]) {
+      // under 1100 px the assistant lies over the page and takes no room from it
+      if (chat && width < 1101) continue;
       await page.setViewportSize({ width, height: 900 });
       for (const section of PAGES) {
         await page.goto(`/settings/${section}`);

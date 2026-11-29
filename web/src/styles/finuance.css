@@ -2752,7 +2752,8 @@ textarea.inp.memory-text {
 .set-card .hint code {
   white-space: normal;
 }
-.btn {
+/* in a card or a dialog; the title bar and the toolbars lay their buttons out themselves */
+:is(.set-body, .modal-card) .btn {
   min-width: 0;
   max-width: 100%;
 }

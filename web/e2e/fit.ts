@@ -57,6 +57,8 @@ export async function fitProblems(page: Page): Promise<string[]> {
 
 /** Opens the assistant's panel if it is closed and drags it as wide as it goes (half the room). */
 export async function widenAssistant(page: Page): Promise<void> {
+  // the saved choice (panel open or not) arrives with the preferences, after the page itself
+  await page.waitForLoadState('networkidle');
   if ((await page.locator('.app.has-chat').count()) === 0)
     await page.getByRole('button', { name: /^Assistant/ }).click();
   const handle = page.locator('.chat-rz');

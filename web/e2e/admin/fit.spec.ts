@@ -12,7 +12,7 @@ const PAGES = ['users', 'instance', 'themes', 'assistant', 'usage', 'developer']
 test('Administration: every control stays inside its card at any width, with the assistant open too', async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/login');
   await page.getByRole('textbox', { name: 'Email' }).fill(ADMIN_EMAIL);
@@ -21,6 +21,8 @@ test('Administration: every control stays inside its card at any width, with the
   await expect(page.locator('.titlebar')).toBeVisible();
   for (const width of [1280, 1101, 720]) {
     for (const chat of [false, true]) {
+      // under 1100 px the assistant lies over the page and takes no room from it
+      if (chat && width < 1101) continue;
       await page.setViewportSize({ width, height: 900 });
       for (const section of PAGES) {
         await page.goto(`/admin/${section}`);
