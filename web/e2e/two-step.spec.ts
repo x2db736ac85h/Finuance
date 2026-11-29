@@ -94,8 +94,12 @@ test('set up two-step sign-in, sign in with a code and with a recovery code, swi
   await expect(page.getByText('9 recovery codes left')).toBeVisible();
   await check(page, 'two-step: on');
   await page.goto('/settings/activity');
-  await expect(page.getByText('Signed in with a recovery code (9 left)')).toBeVisible();
-  await expect(page.getByText('Switched two-step sign-in on')).toBeVisible();
+  // each kind has its row; an event's own sentence is in the list behind the button (Phase 28)
+  await expect(page.getByRole('list', { name: 'Activity by kind' })).toContainText('Used a recovery code');
+  await page.getByRole('button', { name: 'Show all events' }).click();
+  const events = page.getByRole('list', { name: 'Activity', exact: true });
+  await expect(events.getByText('Signed in with a recovery code (9 left)')).toBeVisible();
+  await expect(events.getByText('Switched two-step sign-in on')).toBeVisible();
 
   // switching it off needs the password and a code (here a recovery code: the app's codes for
   // this minute and the next are spent, as a code never works twice); signing in is one step again

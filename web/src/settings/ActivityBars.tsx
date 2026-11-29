@@ -274,29 +274,31 @@ export function ActivityBars({ describe }: { describe: (e: ActivityEvent) => str
             ))}
           </ul>
           {/* the bars as figures, for a screen reader */}
-          <table className="sr-only">
-            <caption>Account activity of the last {span} days, by kind of event and day</caption>
-            <thead>
-              <tr>
-                <th scope="col">Kind</th>
-                <th scope="col">Day</th>
-                <th scope="col">Events</th>
-                <th scope="col">Latest</th>
-              </tr>
-            </thead>
-            <tbody>
-              {kinds.flatMap((k) =>
-                k.days.map((d) => (
-                  <tr key={`${k.action} ${d.date}`}>
-                    <th scope="row">{kindLabel(k.action)}</th>
-                    <td>{fmtDay(d.date)}</td>
-                    <td>{fmtInt(d.count)}</td>
-                    <td>{dayText(d)}</td>
-                  </tr>
-                )),
-              )}
-            </tbody>
-          </table>
+          <div className="sr-only">
+            <table>
+              <caption>Account activity of the last {span} days, by kind of event and day</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Kind</th>
+                  <th scope="col">Day</th>
+                  <th scope="col">Events</th>
+                  <th scope="col">Latest</th>
+                </tr>
+              </thead>
+              <tbody>
+                {kinds.flatMap((k) =>
+                  k.days.map((d) => (
+                    <tr key={`${k.action} ${d.date}`}>
+                      <th scope="row">{kindLabel(k.action)}</th>
+                      <td>{fmtDay(d.date)}</td>
+                      <td>{fmtInt(d.count)}</td>
+                      <td>{dayText(d)}</td>
+                    </tr>
+                  )),
+                )}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
       {picked && (
