@@ -14,7 +14,8 @@
     "labels": ["dependencies", "security"]
   },
   "argocd": {
-    "managerFilePatterns": ["/^deploy/k8s/argocd/apps/.+\\.yaml$/"]
+    "description": "Both environments' applications (the homelab's apps/ and the Google Cloud lab's gke-lab/apps/), so a chart's update changes both and check-helm's same-version rule holds",
+    "managerFilePatterns": ["/^deploy/k8s/argocd/.+\\.yaml$/"]
   },
   "kubernetes": {
     "description": "The raw manifests with images; deploy/k8s/db and deploy/k8s/observability are Helm charts",
@@ -108,6 +109,12 @@
       "description": "Images this repository builds itself (Compose and the rehearsal name them without a registry: finuance-backend:dev). They are on no registry; looked up on Docker Hub they answer 401, which is the dashboard's \"Error obtaining docker token\"",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["/^finuance-(backend|web|sim|llmmock)$/"],
+      "enabled": false
+    },
+    {
+      "description": "Terraform's required_version is the oldest release with the features the configuration uses (a range on purpose); the version that runs is pinned in tools/bin-tools.sh, which the regex manager above updates",
+      "matchManagers": ["terraform"],
+      "matchDepTypes": ["required_version"],
       "enabled": false
     },
     {

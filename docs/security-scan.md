@@ -350,7 +350,8 @@ updates at once; `renovate-config-validator` checks the configuration in CI. A l
 | Compose images | `deploy/compose/*.yaml`, `tools/openvas/compose.override.yaml` | tag and digest (the repository's own images by tag) | `docker-compose` |
 | Manifest images | `deploy/k8s/rehearsal`, `rustfs`, `tempo` | tag and digest | `kubernetes` |
 | PostgreSQL in the cluster | `deploy/k8s/db/values.yaml` (`imageName`) | CloudNativePG tag (`18.7-standard-trixie`) | regex |
-| Cluster charts | `deploy/k8s/argocd/apps/*.yaml` (CloudNativePG, Barman Cloud plugin, Sealed Secrets, kube-prometheus-stack) | chart version | `argocd` |
+| Cluster charts | `deploy/k8s/argocd/apps/*.yaml` (CloudNativePG, Barman Cloud plugin, Sealed Secrets, kube-prometheus-stack) and the Google Cloud lab's `deploy/k8s/argocd/gke-lab/apps/*.yaml` (one pull request changes both; `check-helm.sh` requires the same version) | chart version | `argocd` |
+| Terraform | `tools/bin-tools.sh` (the version that runs); `deploy/terraform/versions.tf`'s `required_version` is a minimum on purpose and left alone | version and checksums; a range | regex; the `terraform` manager's `required_version` switched off |
 | GitHub actions | `.github/workflows/*.yml` (`uses:`) | commit SHA, the version in a comment | `github-actions` |
 | Node in CI | `.github/workflows/*.yml` (`node-version`) | major version | `github-actions` |
 | Tools installed in workflows | `env:` blocks: Helm, kind, kubeseal, kubeconform, yq, cosign, syft (`go install`), gitleaks (with its checksum), the Renovate validator | version, marked by a `# renovate:` comment | regex |
