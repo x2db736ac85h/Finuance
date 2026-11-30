@@ -76,7 +76,9 @@ test('administrators load and unload models, pick the model and switch a connect
     .getByRole('button', { name: 'Models' })
     .click();
   const again = page.getByRole('form', { name: 'Models and use of ai-mock' });
-  await again.getByRole('checkbox', { name: /^On/ }).uncheck();
+  const off = again.getByRole('switch', { name: /^On/ });
+  await off.click();
+  await expect(off).toHaveAttribute('aria-checked', 'false');
   await again.getByRole('button', { name: 'Save' }).click();
   await expect(
     page.locator('.set-list li').filter({ hasText: 'ai-mock' }).getByText('off', { exact: true }),
@@ -96,7 +98,9 @@ test('administrators load and unload models, pick the model and switch a connect
     .getByRole('button', { name: 'Models' })
     .click();
   const back = page.getByRole('form', { name: 'Models and use of ai-mock' });
-  await back.getByRole('checkbox', { name: /^On/ }).check();
+  const on = back.getByRole('switch', { name: /^On/ });
+  await on.click();
+  await expect(on).toHaveAttribute('aria-checked', 'true');
   await back.getByLabel('Model for photos').selectOption('');
   await back.getByRole('button', { name: 'Save' }).click();
   await expect(

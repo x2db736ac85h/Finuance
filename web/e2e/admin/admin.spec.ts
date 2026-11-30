@@ -90,7 +90,9 @@ test('an administrator runs the instance; a new user follows it', async ({ page,
 
   // new users start without the daily spending chart
   await page.getByRole('link', { name: 'Defaults and features' }).click();
-  await page.getByRole('checkbox', { name: 'Daily spending' }).uncheck();
+  const daily = page.getByRole('switch', { name: 'Daily spending' });
+  await daily.click();
+  await expect(daily).toHaveAttribute('aria-checked', 'false');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved the instance settings')).toBeVisible();
 

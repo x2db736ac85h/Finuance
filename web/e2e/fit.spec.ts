@@ -78,10 +78,10 @@ async function settingsPart(page: Page): Promise<number> {
   // folded, an item opens to its whole name while the pointer is on it (28.37)
   const security = nav.getByRole('link', { name: 'Security' });
   await security.hover();
-  await expect(security.locator('.nav-l')).toHaveCSS('opacity', '1');
-  expect((await security.boundingBox())?.width ?? 0).toBeGreaterThan(60);
+  await expect(security.locator('.nav-l')).toBeVisible();
+  await expect.poll(async () => (await security.boundingBox())?.width ?? 0).toBeGreaterThan(60);
   await page.mouse.move(900, 600);
-  await expect(security.locator('.nav-l')).toHaveCSS('opacity', '0');
+  await expect(security.locator('.nav-l')).toBeHidden();
   await button.click(); // the choice is kept: leave it open for the specs after this one
   await expect(nav).not.toHaveClass(/icons/);
   expect((await lined()).x, 'open: the icons line up').toBeLessThanOrEqual(1);

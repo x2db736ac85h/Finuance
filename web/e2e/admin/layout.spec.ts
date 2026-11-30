@@ -139,7 +139,11 @@ test('settings and administration share one layout, and their forms line up', as
   expect(seen['admin/assistant: new connection']?.fields).toBeGreaterThanOrEqual(8);
   expect(seen['admin/assistant: new connection']?.rows).toBeGreaterThanOrEqual(2);
   expect(seen['admin/assistant: tuning']?.rows).toBeGreaterThanOrEqual(3);
-  expect(seen['admin/assistant: models and use']?.rows).toBeGreaterThanOrEqual(2); // "Who picks" and the controls
+  // the connection's controls; "Who picks" was a row of two selects until 28.37 made it a segmented
+  // choice (one control, nothing to line up), which is checked to be there instead
+  expect(seen['admin/assistant: models and use']?.rows).toBe(1);
+  await page.goto('/admin/assistant');
+  await expect(page.getByRole('group', { name: 'Who picks the model' })).toBeVisible();
   const problems = Object.entries(seen).flatMap(([where, l]) => l.problems.map((p) => `${where}: ${p}`));
   expect(problems).toEqual([]);
   // one content column for both sections
