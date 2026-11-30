@@ -6,9 +6,9 @@ notes of their version.
 
 ## [Unreleased]
 
-## [0.9.0] - 2026-11-29
+## [0.9.0] - 2026-11-30
 
-Phase 28, the corrections after 0.8.0 (the first batch; `v0.9.0-rc.1`). Seven migrations (00035: chats are kept seven days by
+Phase 28, the corrections after 0.8.0, tried as `v0.9.0-rc.1` to `rc.5`. Seven migrations (00035: chats are kept seven days by
 default; 00036: `instance_usage_days`; 00037: `assistant_settings.apply_mode` in place of
 `auto_apply`; 00038: a change's answer, summary and reapply time; 00039: `assistant_memories`, the old
 note becomes the file "General"; 00040: `user_pictures`; 00041: `categories.merged_into`). **Changed for API clients:** the
@@ -144,6 +144,9 @@ its `cursor` and `next` are gone, and a page holds ten accounts unless `limit` s
 - The list of signed-in browsers follows when two-step sign-in is switched on (which signs the
   other browsers out).
 - The accounts list's own totals count the simulator's users (they were left out there).
+- **Renovate** looks for chart updates in both environments' Argo CD applications, so one pull
+  request moves the homelab and the Google Cloud lab together, and leaves Terraform's minimum
+  version (`required_version`) a range; the version that runs stays pinned in `tools/bin-tools.sh`.
 - A proposal's card finds its change by its chat, so Undo is there on older cards too.
 - **The simulator's users never reach a real model.** On a lab where an administrator connected a
   local model server or a cloud provider and made it the default, the animals' questions went

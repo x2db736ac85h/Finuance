@@ -1,6 +1,6 @@
 # Component map
 
-Every part of Finuance as it is built at `v0.8.0` (written 2026-11-16, brought up to date 2026-11-26 at the end of Phase 27), where its code lives and what it talks to. Parts that are planned and not built yet are marked **planned** with their phase (`docs/PLAN.md` §9). [ARCHITECTURE.md](ARCHITECTURE.md) explains the request path, the deployment, the data model, tenant isolation and the query engine in depth; this page is the map.
+Every part of Finuance as it is built at `v0.9.0` (written 2026-11-16, brought up to date 2026-11-30 at the end of Phase 28), where its code lives and what it talks to. Parts that are planned and not built yet are marked **planned** with their phase (`docs/PLAN.md` §9). [ARCHITECTURE.md](ARCHITECTURE.md) explains the request path, the deployment, the data model, tenant isolation and the query engine in depth; this page is the map.
 
 ## 1. What runs
 
@@ -60,9 +60,9 @@ flowchart TB
 | **React app** | The whole interface; typed API client; no HTML built from strings | `web/src/` | Static files in the browser | `/api/v1/*` on the same origin, session cookie |
 | **`fin`** | Command line for people and agents (JSON, CSV, table output) | `backend/cmd/fin`, `internal/fincli`, `internal/client/gen` | A local binary | The API with an access token (ADR 0036) |
 | **web** | Serves the app with a strict CSP; proxies `/api/` under Compose | `deploy/docker/Dockerfile.web`, `nginx.conf` | Deployment ×2, unprivileged nginx | The api |
-| **api** | Every HTTP endpoint (123 paths, 166 operations), sessions, access tokens, two-step sign-in, CSRF, rate limits, the assistant's run loop, the browser's error reports | `backend/cmd/finuance`, `internal/app`, `internal/httpapi` | Deployment ×2–4 (HPA), `finuance serve` | PostgreSQL, the model server, the OTLP endpoint |
-| **worker** | Background jobs: committing imports, reclassifying, legacy imports, digests, cleanups | `internal/jobs` | Deployment ×1, `finuance worker` | PostgreSQL, the model server |
-| **migrate** | Schema migrations (goose, 34 files) | `internal/store/migrations` | Job before each rollout, owner role | PostgreSQL |
+| **api** | Every HTTP endpoint (136 paths, 182 operations), sessions, access tokens, two-step sign-in, CSRF, rate limits, the assistant's run loop with its memory files, profile pictures, the browser's error reports | `backend/cmd/finuance`, `internal/app`, `internal/httpapi` | Deployment ×2–4 (HPA), `finuance serve` | PostgreSQL, the model server, the OTLP endpoint |
+| **worker** | Background jobs: committing imports, reclassifying, legacy imports, digests, the instance's usage record, cleanups | `internal/jobs` | Deployment ×1, `finuance worker` | PostgreSQL, the model server |
+| **migrate** | Schema migrations (goose, 41 files) | `internal/store/migrations` | Job before each rollout, owner role | PostgreSQL |
 | **admin CLI** | `create-user`, `set-password`, `grant-admin`, `revoke-admin`, `remove-second-factor`, `llm-probe`, `synthetic-users` (a lab only, ADR 0043); `seed-demo` | `internal/app/admin.go` | Run by hand in a pod or locally | PostgreSQL |
 | **PostgreSQL** | All data and the job queue; forced row-level security; roles `finuance_owner` and `finuance_app` | `deploy/db/bootstrap.sql`, `deploy/k8s/db` | CloudNativePG cluster ×2, or one Compose container | The backup bucket |
 | **Model server** | Answers the assistant; optional | `internal/llm` (client side), `deploy/assistant/` | Outside the cluster (ADR 0020) | — |
@@ -159,30 +159,30 @@ A job is inserted in the same transaction as the change that needs it, and carri
 |---|---|
 | `api/` | The typed client (`openapi-fetch`), TanStack Query hooks, problem handling |
 | `stores/` | Zustand stores and the preferences sync |
-| `shell/`, `ui/`, `styles/` | Title bar with the accounts menu on the logo, keyboard manager; primitives (popover, modal, toast); the theme tokens |
-| `auth/`, `settings/`, `admin/` | Sign-in, the user's settings, the administration panel (`/admin/:section`) |
+| `shell/`, `ui/`, `styles/` | Title bar with the accounts menu on the logo, keyboard manager; primitives (popover, modal, toast, the section list that folds to icons, `Controls.tsx`'s switch, stepped slider and segmented choice, the avatar, the pager, the theme editor); the theme tokens |
+| `auth/`, `settings/`, `admin/` | Sign-in, the user's settings (import and the imported files under Data, account activity as bars, the assistant's blocks of changes), the administration panel (`/admin/:section`: sortable users, usage with history) |
 | `import/`, `table/`, `groups/`, `duplicates/`, `rules/`, `cash/` | The import window and queue, the transaction table, labels, duplicate review, rules, hand-typed transactions |
 | `insights/`, `charts/`, `overview/` | The insight pane and window, chart components, the monthly overview |
-| `assistant/` | The chat panel, proposals, consent |
+| `assistant/` | The chat panel, the question field with a prompt's blanks marked, the prompt gallery, proposals with *Approve all*, the auto/manual line, the settings, consent |
 | `shared/` | Shared groups and the Shared tab |
 | `legacy/` | Migrating a backup of the single-file app (decrypted in the browser) |
 
 `web/sim/` is a second Vite entry (`npm run build:sim`): the simulator's tuning page, built with the app's tokens, styles and inputs and embedded in the `finuance-sim` image.
 
-Tests: Vitest beside the code; Playwright in `web/e2e/` (25 spec files, with axe checks, screenshots and the parity run against the legacy app; `web/e2e/sim/` runs against the Compose lab).
+Tests: Vitest beside the code; Playwright in `web/e2e/` (26 spec files with `admin/`, with axe checks, the fit and half-window checks and the README's screenshots; `web/e2e/sim/` runs against the Compose lab).
 
 ## 4. Data
 
-One PostgreSQL database. Tables by area (migrations `00001`–`00029`):
+One PostgreSQL database. Tables by area (migrations `00001`–`00041`):
 
 | Area | Tables (examples) | Isolation |
 |---|---|---|
 | Identity | `users` (with `kind`: a person or a synthetic user, ADR 0041), `sessions`, access tokens, friend codes, `user_second_factors`, `recovery_codes`, `login_challenges` | No RLS (resolved before the user is known); every query by `user_id`; written only by the sign-in, administration and cleanup code |
-| Ledger | `accounts`, `imports`, `import_files`, `import_rows`, `transactions`, `tx_annotations`, `dedupe_overrides`, `categories`, `groups`, `budgets`, `import_profiles`, rules, goals, investments | Forced RLS, one tenant policy |
-| Sharing | `shared_groups`, members, expenses, splits, settlements, links; `friendships`; `notifications` | Forced RLS by membership (`shared_member_role()`), or by either side |
-| Assistant | chats, attachments, `ai_changes`, usage, digests | Forced RLS |
+| Ledger | `accounts`, `imports`, `import_files`, `import_rows`, `transactions`, `tx_annotations`, `dedupe_overrides`, `categories` (archived and merged ones with what they had, ADR 0050), `groups`, `budgets`, `import_profiles`, rules, goals, investments | Forced RLS, one tenant policy |
+| Sharing | `shared_groups`, members, expenses, splits, settlements, links; `friendships`; `notifications`; `user_pictures` (ADR 0049) | Forced RLS by membership (`shared_member_role()`), or by either side; a picture by its owner, friends and fellow members |
+| Assistant | chats, attachments, `ai_changes` (one block per question), usage, digests, `assistant_memories` (ADR 0048) | Forced RLS |
 | Activity | `audit_log` | Forced RLS, append-only for the app role, 365 days |
-| Instance | settings, themes, the advice library, assistant connections and tuning | No user data |
+| Instance | settings, themes, the advice library, assistant connections and tuning, `instance_usage_days` (counts only) | No user data |
 | Queue | River's tables | Job arguments carry ids, never content |
 
 ## 5. How a change reaches a cluster
@@ -240,7 +240,7 @@ Namespaces on the reference cluster: `finuance` (web, api, worker, database), `f
 | `tools/check-toolchain.sh`, `check-no-float.sh`, `check-compose-prod.sh`, `check-db-bootstrap.sh`, `check-sealed.sh`, `check-port-forwards.sh`, `check-helm.sh`, `check-observability.sh` | One Go version; no floats for money; the copies of the bootstrap SQL agree; sealed secrets hold no plain values; ports, charts, dashboards and rules are consistent |
 | `tools/fixtures/` | Writes the synthetic CSV fixtures byte for byte (`make fixtures`) |
 | `tools/rehearsal.sh`, `homelab-drill.sh` | The deployment rehearsal on kind; backup and restore drills |
-| `make sim-up`, `tools/check-lab.sh` | The lab on one machine; a check of its actions, Prometheus and Loki from outside |
+| `make sim-up`, `tools/check-lab.sh`, `tools/lab-follow.sh` | The lab on one machine; a check of its actions, Prometheus and Loki from outside; a git hook that rebuilds a running lab after a pull moves `main` (`make sim-follow`, `sim-unfollow`) |
 | `tools/observe.sh` | The administration tools' port-forwards in one command |
 | `tools/zap-scan.sh`, `openvas-scan.sh` | Dynamic scans |
 | `tools/seal-secrets.sh`, `bump-homelab-tag.sh`, `publish-public.sh` | Secrets, the deploy bump, the alternative way to publish |

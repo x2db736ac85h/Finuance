@@ -18,13 +18,14 @@ What has shipped, what is being worked on and what comes later. The task list of
 | **0.6.1** | Interface corrections: readable addresses (`/transactions`, `/overview`, `/shared`), Settings regrouped, quick settings with a dark-mode switch, categories archived and unarchived instead of deleted, friends on the Shared page, the assistant's answers in the bell, a half-window layout check; connections added by choosing a provider |
 | **0.7.0** | Cloud models for the assistant: Anthropic, OpenAI and Google Cloud's Vertex AI (Gemini and Claude with short-lived credentials, no stored key) as connections chosen from a list with their models to tick; a daily token budget per connection; consent that names the provider and the place; current Claude models with adaptive thinking; evals on Claude Haiku, Sonnet and Opus 5.5. The Vertex AI path is tested against a mock only so far |
 | **0.7.1** | Interface corrections: a darker default theme, themes exported and imported as files, the Shared page with two friend cards and a cost curve, *Add* on every account, pictures and PDFs dropped on the assistant, *Export* as CSV, TXT or JSON, `T` and `O` |
+| **0.9.0** | Corrections and control: the assistant in auto or manual mode, its changes as one block per question that can be undone and reapplied, notes it can read, memory files of which a question gets the ones that fit, a prompt gallery whose blanks are typed over; a profile picture, account activity as bars, signing out every other browser; a sortable users list, usage with history, a daily token limit that does what it says, personal colour themes when an administrator allows them; categories unmerged again; accounts on the logo, import in Settings → Data, and Settings and Administration redesigned with switches, sliders, segmented choices and their own icons. The old single-file app and its parity checks retired |
 | **0.8.0** | The assistant: ask again, edit a question, a prompt gallery, a thinking-level button an administrator can lock, proposals that take things away, undo several, transactions in any account, and a memory note per person; the second question to a current Claude model fixed. The Google Cloud lab prepared (Terraform, GKE Autopilot, a Gateway, Argo CD per environment), checked without a Google account and not yet run |
 
 The repository became public in November 2026 with synthetic test data only and a README for people who are new to the project.
 
 ## Now
 
-**Corrections and control (0.9.0).** The assistant in AUTO or MANUAL mode, its changes as one block per question that can be undone and reapplied, notes it can read, several memory files of which a question gets only the ones that fit; a profile picture, account activity as bars, signing out every other browser; in Administration a sortable users list, usage with history and a token limit that does what it says; categories unmerged again.
+**Phase 29 is next:** the new interface and phone (below).
 
 ## Next
 
