@@ -55,7 +55,7 @@ test('sign-ins, an import and an export show up on the Activity page', async ({ 
   await check(page, 'activity: a day');
   await day.getByRole('button', { name: 'Close' }).click();
   // seven days: seven places
-  await page.getByRole('combobox', { name: 'Days shown' }).selectOption('7');
+  await page.getByRole('group', { name: 'Days shown' }).getByRole('button', { name: '7 days' }).click();
   await expect(kinds.nth(2).locator('.ab-bar > *')).toHaveCount(7);
 
   // the whole list, newest first, is behind a button

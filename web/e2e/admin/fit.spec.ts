@@ -34,6 +34,21 @@ test('Administration: every control stays inside its card at any width, with the
       }
     }
   }
+  // the side list: as wide as Settings', and "Defaults and features" fits it whole (28.37)
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await resetAssistant(page);
+  await page.goto('/admin/instance');
+  const nav = page.getByRole('navigation', { name: 'Administration' });
+  if ((await nav.getAttribute('class'))?.includes('icons')) await nav.locator('.sec-h button').click();
+  await expect(nav).not.toHaveClass(/icons/);
+  // the longest name fits whole, and the list is exactly as wide as the sizer item says
+  const longest = nav.getByRole('link', { name: 'Defaults and features' }).locator('.nav-l');
+  expect(await longest.evaluate((l) => l.scrollWidth <= l.clientWidth)).toBe(true);
+  const sizer = await nav.locator('.nav-sizer').evaluate((s) => s.getBoundingClientRect().width);
+  const link = await nav
+    .getByRole('link', { name: 'Defaults and features' })
+    .evaluate((l) => l.getBoundingClientRect().width);
+  expect(Math.abs(sizer - link)).toBeLessThanOrEqual(1);
   // the administrator is every instance spec's: leave the panel as it was found
   await resetAssistant(page);
 });

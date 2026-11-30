@@ -346,7 +346,7 @@ describe('activity', () => {
     await user.click(within(region).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('region', { name: 'That day’s events' })).toBeNull();
     // seven days: asked again, seven places
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Days shown' }), '7');
+    await user.click(within(screen.getByRole('group', { name: 'Days shown' })).getByRole('button', { name: '7 days' }));
     await waitFor(() => {
       expect(asked.at(-1)?.days).toBe('7');
     });

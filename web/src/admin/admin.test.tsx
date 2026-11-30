@@ -475,14 +475,14 @@ describe('administration', () => {
       }),
     );
     renderApp('/admin/instance');
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Daily spending' }));
+    await userEvent.click(await screen.findByRole('switch', { name: 'Daily spending' }));
     // an empty field says what applies: the server's own value, and whether it is a ceiling (Phase 28)
     expect(screen.getByLabelText(/Assistant tokens/).getAttribute('placeholder')).toBe('200,000 (the default)');
     expect(screen.getByLabelText(/Assistant questions/).getAttribute('placeholder')).toBe('30 (the most)');
     expect(screen.getByLabelText(/Largest file/).getAttribute('placeholder')).toBe('20 (the most)');
     expect((screen.getAllByLabelText(/Accounts/)[0] as HTMLInputElement).placeholder).toBe('no limit');
-    await userEvent.click(screen.getByRole('checkbox', { name: /Overview/ }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /Assistant digests/ }));
+    await userEvent.click(screen.getByRole('switch', { name: /Overview/ }));
+    await userEvent.click(screen.getByRole('switch', { name: /Assistant digests/ }));
     // colour themes: managed centrally until the administrator lets people make their own (28.33)
     const themes = screen.getByRole('group', { name: 'Colour themes' });
     expect(within(themes).getByRole('button', { name: 'Centrally managed themes' }).getAttribute('aria-pressed')).toBe(
@@ -757,9 +757,10 @@ describe('administration', () => {
     renderApp('/admin/assistant');
 
     // who picks: the administrator unless saved otherwise; saving keeps the instructions
-    const who = await screen.findByLabelText('Who picks');
-    expect((who as HTMLSelectElement).value).toBe('admin');
-    fireEvent.change(who, { target: { value: 'people' } });
+    // the choices side by side (28.37): the pressed one is what applies
+    const who = await screen.findByRole('group', { name: 'Who picks the model' });
+    expect(within(who).getByRole('button', { name: 'Administrator' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(who).getByRole('button', { name: 'Each person' }));
     fireEvent.change(screen.getByLabelText('Default connection'), { target: { value: 'homelab' } });
     const choiceCard = who.closest('.set-card') as HTMLElement;
     await userEvent.click(within(choiceCard).getByRole('button', { name: 'Save' }));
@@ -771,30 +772,28 @@ describe('administration', () => {
       });
     });
     // people choose the thinking level unless the administrator keeps it (Phase 27)
-    const free = within(choiceCard).getByRole<HTMLInputElement>('checkbox', {
-      name: /People may change the thinking level/,
-    });
-    expect(free.checked).toBe(true);
+    const free = within(choiceCard).getByRole('switch', { name: /People may change the thinking level/ });
+    expect(free.getAttribute('aria-checked')).toBe('true');
     await userEvent.click(free);
     await userEvent.click(within(choiceCard).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(settingsPuts.at(-1)?.assistant).toMatchObject({ modelChoice: 'people', lockThinking: true });
     });
     // AUTO or MANUAL for everyone, or each person's choice (Phase 28): written only when it is set
-    const mode = within(choiceCard).getByLabelText<HTMLSelectElement>('How the assistant’s changes are applied');
-    expect(mode.value).toBe('');
+    const mode = within(choiceCard).getByRole('group', { name: 'Applying changes' });
+    expect(within(mode).getByRole('button', { name: 'Each person' }).getAttribute('aria-pressed')).toBe('true');
     expect(settingsPuts.at(-1)?.assistant).not.toHaveProperty('applyMode');
-    fireEvent.change(mode, { target: { value: 'manual' } });
+    fireEvent.click(within(mode).getByRole('button', { name: 'Manual' }));
     await userEvent.click(within(choiceCard).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(settingsPuts.at(-1)?.assistant).toMatchObject({ lockThinking: true, applyMode: 'manual' });
     });
     await waitFor(() => {
       expect(
-        within(who.closest('.set-card') as HTMLElement).getByLabelText<HTMLSelectElement>(
-          'How the assistant’s changes are applied',
-        ).value,
-      ).toBe('manual');
+        within(within(document.body).getByRole('group', { name: 'Applying changes' }))
+          .getByRole('button', { name: 'Manual' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
     });
 
     // a connection's models and use
@@ -815,7 +814,7 @@ describe('administration', () => {
     fireEvent.change(budget, { target: { value: '500' } });
     expect(within(form).getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(true);
     fireEvent.change(budget, { target: { value: '2,000,000' } });
-    await userEvent.click(within(form).getByRole('checkbox', { name: /^On/ }));
+    await userEvent.click(within(form).getByRole('switch', { name: /^On/ }));
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(controlPuts[0]).toEqual({

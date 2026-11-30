@@ -114,7 +114,9 @@ describe('Administration → Usage', () => {
     expect(await screen.findByText('Assistant tokens a day')).toBeTruthy();
 
     // a longer period asks the server again
-    await user.selectOptions(screen.getByLabelText('Period of the chart'), 'A year');
+    await user.click(
+      within(screen.getByRole('group', { name: 'Period of the chart' })).getByRole('button', { name: 'A year' }),
+    );
     await waitFor(() => {
       expect(asked).toEqual(['90', '365']);
     });

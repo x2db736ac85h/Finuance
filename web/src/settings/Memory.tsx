@@ -17,7 +17,8 @@ import {
 import { errorMessage } from '../lib/errors';
 import { fmtInt } from '../lib/format';
 import { Button } from '../ui/Button';
-import { Checkbox, TextInput } from '../ui/inputs';
+import { Switch } from '../ui/Controls';
+import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
 
@@ -64,7 +65,7 @@ export function MemoryCard() {
       <p className="hint">
         Notes the assistant reads with your questions. They go to the model you use, a cloud one included.
       </p>
-      <Checkbox
+      <Switch
         label="Use my memory in my questions"
         checked={memory.enabled}
         disabled={saveSettings.isPending}
@@ -237,7 +238,7 @@ function MemoryDialog({ file, onClose }: { file: MemoryFile | null; onClose: () 
           Words a question about this would use, in the languages you ask in. The file is added when a question has one
           of them or of the title.
         </p>
-        <Checkbox label="Always include (with every question)" checked={pinned} onChange={setPinned} />
+        <Switch label="Always include" hint="With every question" checked={pinned} onChange={setPinned} />
         <label className="st-col">
           <span>
             The notes{' '}

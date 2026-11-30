@@ -4,6 +4,7 @@ import { Navigate, useOutletContext, useParams } from 'react-router';
 
 import { useScrollToHash } from '../lib/useScrollToHash';
 import type { ShellContext } from '../shell/AppShell';
+import { Icon } from '../ui/Icon';
 import { SectionNav } from '../ui/SectionNav';
 import { RulesSettings } from '../rules/RulesSettings';
 import { ActivitySettings } from './Activity';
@@ -24,11 +25,17 @@ const BODY: Record<SectionId, () => React.JSX.Element> = {
     <>
       <SecuritySettings />
       <section id="sessions" className="set-part" aria-label="Sessions">
-        <h2>Sessions</h2>
+        <h2>
+          <Icon name="devices" />
+          Sessions
+        </h2>
         <SessionsSettings />
       </section>
       <section id="tokens" className="set-part" aria-label="Access tokens">
-        <h2>Access tokens</h2>
+        <h2>
+          <Icon name="key" />
+          Access tokens
+        </h2>
         <TokensSettings />
       </section>
     </>
@@ -63,11 +70,14 @@ export function SettingsPage() {
         items={[
           ...sections.map((s) => ({ to: `/settings/${s.id}`, icon: s.icon, label: s.label })),
           // Administrators also reach the panel from here, not only from the account menu
-          ...(user.isAdmin ? [{ to: '/admin/users', icon: 'cog' as const, label: 'Administration' }] : []),
+          ...(user.isAdmin ? [{ to: '/admin/users', icon: 'admin' as const, label: 'Administration' }] : []),
         ]}
       />
       <div className="set-body">
-        <h1>{current.label}</h1>
+        <h1>
+          <Icon name={current.icon} />
+          {current.label}
+        </h1>
         <Body />
       </div>
     </div>

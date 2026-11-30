@@ -8,19 +8,20 @@ import { useAccessTokens, useCreateAccessToken, useRevokeAccessToken, type Acces
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
-import { Select, TextInput, type Option } from '../ui/inputs';
+import { Segmented, StepSlider, type Step } from '../ui/Controls';
+import { TextInput } from '../ui/inputs';
 import { toast } from '../ui/toastStore';
 
-const LIFETIMES: Option<string>[] = [
+const LIFETIMES: Step<string>[] = [
   { value: '7', label: '7 days' },
   { value: '30', label: '30 days' },
   { value: '90', label: '90 days' },
   { value: '365', label: 'A year' },
 ];
-const SCOPES: Option<'read' | 'write'>[] = [
-  { value: 'read', label: 'Read only' },
-  { value: 'write', label: 'Read and change data' },
-];
+const SCOPES = [
+  { value: 'read', label: 'Read only', title: 'Looks things up; changes nothing' },
+  { value: 'write', label: 'Read and change', title: 'Looks things up and changes data' },
+] as const;
 
 function state(t: AccessToken, now: number): string {
   if (t.revokedAt) return `revoked ${fmtDateTime(t.revokedAt)}`;
@@ -69,6 +70,8 @@ export function TokensSettings() {
           <code>Authorization: Bearer fin_…</code>. A read-only token can look things up; neither kind can sign in,
           change the password, or reach Administration. A new password ends every token.
         </p>
+        <Segmented label="Allows" value={scope} options={SCOPES} onChange={setScope} />
+        <StepSlider label="Valid for" steps={LIFETIMES} value={days} onChange={setDays} />
         <div className="form-row">
           <label className="st-col">
             Name
@@ -80,14 +83,6 @@ export function TokensSettings() {
                 setName(e.target.value);
               }}
             />
-          </label>
-          <label className="st-col">
-            Allows
-            <Select value={scope} options={SCOPES} onChange={setScope} />
-          </label>
-          <label className="st-col">
-            Valid for
-            <Select value={days} options={LIFETIMES} onChange={setDays} />
           </label>
           {!confirm && (
             <Button type="submit" variant="primary" disabled={!name.trim() || create.isPending}>

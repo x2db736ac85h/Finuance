@@ -7,6 +7,7 @@ import { Navigate, useOutletContext, useParams } from 'react-router';
 import { useDeveloperInfo } from '../api/hooks/admin';
 import type { ShellContext } from '../shell/AppShell';
 import type { IconName } from '../ui/icons';
+import { Icon } from '../ui/Icon';
 import { SectionNav } from '../ui/SectionNav';
 import { AssistantAdmin } from './Assistant';
 import { DeveloperAdmin } from './Developer';
@@ -16,13 +17,13 @@ import { UsageAdmin } from './Usage';
 import { UsersAdmin } from './Users';
 
 const SECTIONS = [
-  { id: 'users', label: 'Users', icon: 'pen', Body: UsersAdmin },
-  { id: 'instance', label: 'Defaults and features', icon: 'sliders', Body: InstanceSettings },
-  { id: 'themes', label: 'Colour themes', icon: 'sun', Body: ThemesAdmin },
-  { id: 'assistant', label: 'Assistant', icon: 'ai', Body: AssistantAdmin },
-  { id: 'usage', label: 'Usage', icon: 'chart', Body: UsageAdmin },
+  { id: 'users', label: 'Users', icon: 'idcard', Body: UsersAdmin },
+  { id: 'instance', label: 'Defaults and features', icon: 'toggles', Body: InstanceSettings },
+  { id: 'themes', label: 'Colour themes', icon: 'palette', Body: ThemesAdmin },
+  { id: 'assistant', label: 'Assistant', icon: 'robot', Body: AssistantAdmin },
+  { id: 'usage', label: 'Usage', icon: 'meter', Body: UsageAdmin },
   // only while FINUANCE_DEVELOPER_MODE is on: GET /admin/developer answers 404 otherwise
-  { id: 'developer', label: 'Developer', icon: 'code', Body: DeveloperAdmin },
+  { id: 'developer', label: 'Developer', icon: 'terminal', Body: DeveloperAdmin },
 ] as const satisfies readonly { id: string; label: string; icon: IconName; Body: () => React.JSX.Element }[];
 
 export function AdminPage() {
@@ -49,7 +50,10 @@ export function AdminPage() {
         ]}
       />
       <div className="set-body">
-        <h1>{current.label}</h1>
+        <h1>
+          <Icon name={current.icon} />
+          {current.label}
+        </h1>
         <Body />
       </div>
     </div>

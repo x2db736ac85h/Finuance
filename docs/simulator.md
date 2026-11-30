@@ -177,3 +177,7 @@ its default model, whatever the instance's default is and whatever a request ask
 connection is closed to them even with an agreement saved. If that connection is switched off,
 their questions are refused (`403`), not passed on to another one. The server decides this from
 the user's own mark, which only the server sets.
+
+**Paused on purpose (2026-11-30):** the lab's hook is off so that the lab keeps `v0.9.0-rc.4`'s
+Settings while the homelab runs the redesign of `v0.9.0-rc.5`, for a comparison side by side. `make
+sim-follow` switches it on again once the maintainer has decided (`docs/PROGRESS.md`, 28.37).

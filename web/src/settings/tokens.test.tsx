@@ -90,8 +90,13 @@ describe('access tokens (ADR 0036)', () => {
     const form = await screen.findByRole('form', { name: 'New access token' });
     expect(await screen.findByText('None yet.')).toBeTruthy();
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'laptop CLI' } });
-    fireEvent.change(within(form).getByLabelText('Allows'), { target: { value: 'write' } });
-    fireEvent.change(within(form).getByLabelText('Valid for'), { target: { value: '30' } });
+    // a side-by-side choice and a slider of lifetimes (28.37)
+    fireEvent.click(
+      within(within(form).getByRole('group', { name: 'Allows' })).getByRole('button', { name: 'Read and change' }),
+    );
+    const valid = within(form).getByRole('slider', { name: 'Valid for' });
+    fireEvent.change(valid, { target: { value: '1' } });
+    expect(valid.getAttribute('aria-valuetext')).toBe('30 days');
     fireEvent.click(within(form).getByRole('button', { name: 'Make a token' }));
     expect((await screen.findByLabelText('The new token')).textContent).toBe('fin_AbCd1234restofthesecret');
     expect(made).toEqual([{ name: 'laptop CLI', scope: 'write', expiresInDays: 30 }]);
