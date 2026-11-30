@@ -13,6 +13,12 @@ import type { IconName } from './icons';
 
 export type NavItem = { to: string; icon: IconName; label: string };
 
+/**
+ * The longest section name of Settings and Administration (28.37): both side lists are as wide as
+ * this name needs in the font in use, so they have one width wherever they are drawn.
+ */
+export const NAV_WIDEST = 'Defaults and features';
+
 /** Below this width (in rem) of the page's own area the list folds by itself. */
 export const NAV_NARROW_REM = 46;
 
@@ -58,6 +64,11 @@ export function SectionNav({ label, items }: { label: string; items: readonly Na
         />
         <span className="nav-t">{label}</span>
       </div>
+      {/* sets the list's width: an item with the longest name, never seen or read out */}
+      <span className="mi nav-sizer" aria-hidden="true">
+        <Icon name="cog" />
+        <span className="nav-l">{NAV_WIDEST}</span>
+      </span>
       {items.map((i) => (
         <NavLink
           key={i.to}

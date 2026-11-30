@@ -12,9 +12,14 @@ const PAGES = ['general', 'profile', 'security', 'activity', 'categories', 'rule
 
 test('Settings: every control stays inside its card at any width, with the assistant open too', async ({ page }) => {
   const width = await settingsPart(page);
-  // one width for both side lists (28.37): 11rem, the longest name's room; admin/fit.spec.ts checks it too
-  const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
-  expect(Math.abs(width - 11 * rem)).toBeLessThanOrEqual(1);
+  // one width for both side lists (28.37): the longest name's room; admin/fit.spec.ts sees the same
+  expect(width).toBeGreaterThan(100);
+  await page.goto('/settings/general');
+  const nav = page.getByRole('navigation', { name: 'Settings' });
+  const sizer = await nav.locator('.nav-sizer').evaluate((s) => s.getBoundingClientRect().width);
+  const own = await nav.evaluate((n) => n.getBoundingClientRect().width);
+  expect(Math.abs(own - width), 'the list keeps its width').toBeLessThanOrEqual(1);
+  expect(sizer, 'the longest name sets the width').toBeGreaterThan(own - 20);
 });
 
 async function settingsPart(page: Page): Promise<number> {

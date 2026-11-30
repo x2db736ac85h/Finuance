@@ -2947,11 +2947,20 @@ textarea.inp.memory-text {
 /* ---------------------------------------------------------------------------------------------
    Phase 28 (28.37): Settings and Administration redesigned like the assistant's settings.
    --------------------------------------------------------------------------------------------- */
-/* one width for both side lists: the longest name ("Defaults and features", 7.7rem of text) with its
-   icon, gap and padding; e2e/fit.spec.ts checks that it fits and that both lists are this wide */
+/* one width for both side lists: as wide as an item with the longest name (ui/SectionNav's sizer,
+   "Defaults and features") in the font in use; e2e/fit.spec.ts checks that every name fits */
 .set-nav {
-  width: var(--nav-w, 11rem);
+  width: max-content;
   overflow: visible;
+}
+.set-nav .nav-sizer {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.set-nav.icons .nav-sizer {
+  display: none;
 }
 .set-nav .mi {
   white-space: nowrap;
