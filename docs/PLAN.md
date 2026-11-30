@@ -5162,6 +5162,25 @@ old app's backup stays in 0.9 and is removed in Phase 29.
 
 **Release:** `v0.9.0-rc.2` after pull request 9, on the homelab by digest.
 
+#### The third batch and after (the maintainer's notes of 2026-11-29 and 2026-11-30)
+
+Found with `v0.9.0-rc.2` to `rc.4` in use; each item, its decision and its tests are recorded in
+PROGRESS. No new dependency, no migration.
+
+- Pull requests 10 and 11 (`v0.9.0-rc.3`): 28.27 the section list's button stays put; 28.28 the
+  prompt gallery over the panel and the example questions; 28.29 a question field that grows, with
+  a prompt's blanks marked; 28.30 the mode line; 28.31 the assistant settings' *Test* and *Error*;
+  28.32 usage bars; 28.33 personal colour themes when an administrator allows them; 28.34 code
+  scanning (nginx, the lab subnet's flow logs).
+- Pull requests 12 and 13 (`v0.9.0-rc.4`): 28.35 dialogs that scroll, a blank clicked into goes
+  as a whole; 28.36 the mode line above the question field, the gallery's prompts as boxes, the
+  assistant's settings rebuilt with switches, sliders and segmented choices.
+- Pull request 14 (`v0.9.0-rc.5`): 28.37 Settings and Administration redesigned the same way, an
+  icon of its own for every section, one width for both side lists. Compared on the homelab
+  against the lab left on `rc.4`, and kept (the maintainer, 2026-11-30).
+
+**Release:** `v0.9.0` at the close, on the homelab by digest.
+
 ---
 
 ### Phase 29 — New interface and phone · Size XL (was Phase 28, before that 22)
