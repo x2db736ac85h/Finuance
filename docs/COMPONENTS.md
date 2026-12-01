@@ -14,6 +14,7 @@ flowchart TB
 
     subgraph edge["Edge"]
         ingress["Traefik (Kubernetes)<br/>TLS, HSTS"]
+        caddy["Caddy (Compose)<br/>TLS, its own or Let's Encrypt certificates"]
         web["web<br/>nginx: static files, CSP,<br/>/api proxy (Compose)"]
     end
 
@@ -37,6 +38,8 @@ flowchart TB
     end
 
     spa --> ingress
+    spa -. "Compose" .-> caddy
+    caddy --> web
     cli --> ingress
     sim -. "a lab's front door" .-> ingress
     ingress -- "/" --> web
@@ -59,6 +62,7 @@ flowchart TB
 |---|---|---|---|---|
 | **React app** | The whole interface; typed API client; no HTML built from strings | `web/src/` | Static files in the browser | `/api/v1/*` on the same origin, session cookie |
 | **`fin`** | Command line for people and agents (JSON, CSV, table output) | `backend/cmd/fin`, `internal/fincli`, `internal/client/gen` | A local binary | The API with an access token (ADR 0036) |
+| **Caddy** | HTTPS for the Compose install: a Let's Encrypt certificate for a public domain, its own for an address on the network; forwards to web (profile `caddy`, ADR 0052) | `deploy/compose/compose.prod.yaml` | The official `caddy` image, by digest | web |
 | **web** | Serves the app with a strict CSP; proxies `/api/` under Compose | `deploy/docker/Dockerfile.web`, `nginx.conf` | Deployment ×2, unprivileged nginx | The api |
 | **api** | Every HTTP endpoint (136 paths, 182 operations), sessions, access tokens, two-step sign-in, CSRF, rate limits, the assistant's run loop with its memory files, profile pictures, the browser's error reports | `backend/cmd/finuance`, `internal/app`, `internal/httpapi` | Deployment ×2–4 (HPA), `finuance serve` | PostgreSQL, the model server, the OTLP endpoint |
 | **worker** | Background jobs: committing imports, reclassifying, legacy imports, digests, the instance's usage record, cleanups | `internal/jobs` | Deployment ×1, `finuance worker` | PostgreSQL, the model server |

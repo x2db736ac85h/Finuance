@@ -200,7 +200,7 @@ jobs:
   image:
     name: images (backend + web)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     permissions:
       contents: read
       security-events: write # the Trivy results in code scanning
@@ -253,6 +253,11 @@ jobs:
           grep -qi "^content-security-policy: default-src 'self'" headers.txt
           grep -q '<div id="root">' index.html
           docker rm -f web-smoke
+      # The install of docs/install-docker.md with these images: compose.prod.yaml and its .env
+      # template, the secrets line, Caddy with its own certificate, the first administrator, a
+      # sign-in over HTTPS (tools/compose-install-test.sh).
+      - name: Docker install with Caddy (make test-compose-install)
+        run: make test-compose-install
       - name: Trivy web image (HIGH/CRITICAL fail the build)
         run: |
           set -euo pipefail

@@ -10,4 +10,4 @@ What helps right now:
 - **Bank layouts:** if your bank's CSV export doesn't import well, open an issue describing its layout (encoding, delimiter, header names, date and amount format). Please **never attach a real export**. If you want to share a sample, make up the values or run it through the [anonymiser](backend/cmd/anonymize) first.
 - **Security issues:** report them privately, as described in [SECURITY.md](SECURITY.md).
 
-If you want to run the project or its tests locally, the [README](README.md#quick-start) has everything you need.
+If you want to run the project or its tests locally, the [README](README.md#run-from-source) has everything you need.

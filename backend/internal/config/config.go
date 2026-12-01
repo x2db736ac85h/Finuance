@@ -339,8 +339,27 @@ func (p *parser) origin(name string) *url.URL {
 	}
 	if u != nil {
 		u.Path = ""
+		u.Host = originHost(u)
 	}
 	return u
+}
+
+// originHost writes the host the way a browser's Origin header does: lowercase and without the
+// scheme's default port. The CSRF check compares strings, so https://Finance.example:443 (which
+// the Compose file builds from FINUANCE_HOST and FINUANCE_HTTPS_PORT) must become
+// https://finance.example, or every request from the browser would be refused.
+func originHost(u *url.URL) string {
+	host, port := strings.ToLower(u.Hostname()), u.Port()
+	if u.Scheme == "https" && port == "443" || u.Scheme == "http" && port == "80" {
+		port = ""
+	}
+	if port != "" {
+		return net.JoinHostPort(host, port)
+	}
+	if strings.Contains(host, ":") { // an IPv6 address keeps its brackets
+		return "[" + host + "]"
+	}
+	return host
 }
 
 func (p *parser) dsn(name string) string {
