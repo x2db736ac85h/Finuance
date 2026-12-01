@@ -6,7 +6,7 @@
 > **Name:** **Finuance** (formerly CSV Inspector; purple book-with-$ logo). Code identifiers, env vars and DB roles use `finuance` / `FINUANCE_`.
 > **Phase 28's second batch (2026-11-29)** is at the end of Phase 28 in §9. **Legacy parity is retired** since that day (ADR 0051): §1–§8 and the phases up to 18 speak of the legacy app, its oracle and `docs/PARITY.md` as they were; none of that is a requirement any more.
 >
-> **Revision 6 (2026-11-28):** a new Phase 28 (corrections and control) before the new interface, which becomes Phase 29; Release 1.0 becomes Phase 30. Revision 5 (2026-11-16) is the plan after the repository became public: Phases 22–30, security first. §1–§8 describe Phases 0–18 as specified; what was built later is in the ADRs and in `docs/COMPONENTS.md`. See [Revision history](#revision-history).
+> **Revision 7 (2026-12-01):** a new Phase 29 after Phase 28; the new interface becomes Phase 30 (`v0.11.0`) and Release 1.0 Phase 31. Revision 6 (2026-11-28) put Phase 28 (corrections and control) in front of the new interface. Revision 5 (2026-11-16) is the plan after the repository became public: Phases 22–30, security first. §1–§8 describe Phases 0–18 as specified; what was built later is in the ADRs and in `docs/COMPONENTS.md`. See [Revision history](#revision-history).
 
 ---
 
@@ -27,12 +27,27 @@
    - [Rev 5: the plan after going public](#rev-5--the-plan-after-going-public-2026-11-16)
    - [22 Security I](#phase-22--security-i-patches-pins-and-scanners--size-m) · [23 Security II](#phase-23--security-ii-runtime-cluster-and-privacy-hardening--size-l) · [24 Observability](#phase-24--observability-correlated-logs-complete-traces-the-synthetic-marker--size-m) · [25 Simulator](#phase-25--the-traffic-simulator-ten-animals-on-a-lab-instance--size-l)
    - [26 Cloud AI](#phase-26--cloud-ai-a-vertex-ai-connection-for-the-assistant--size-m) · [27 Google Cloud lab](#phase-27--google-cloud-lab-terraform-and-gke-autopilot-on-demand--size-l)
-   - [28 Corrections and control](#phase-28--corrections-and-control-the-assistant-settings-administration--size-l) · [29 New interface and phone](#phase-29--new-interface-and-phone--size-xl-was-phase-28-before-that-22) · [30 Release 1.0](#phase-30--release-10--size-m-was-phase-29-before-that-23)
+   - [28 Corrections and control](#phase-28--corrections-and-control-the-assistant-settings-administration--size-l) · [29 To be planned](#phase-29--to-be-planned-rev-7) · [30 New interface and phone](#phase-30--new-interface-and-phone--size-xl-was-phase-29-before-that-28-and-22) · [31 Release 1.0](#phase-31--release-10--size-m-was-phase-30-before-that-29-and-23)
 10. [Appendices](#10-appendices)
 
 ---
 
 ## Revision history
+
+### Rev 7 — 2026-12-01 · a new Phase 29
+
+After `v0.9.0` (Phase 28 closed on 2026-11-30) the maintainer put a new phase in front of the
+design-led interface phase, and the two phases behind it move by one again:
+
+| Phase | Content |
+|---|---|
+| **29** (new) | To be planned from the maintainer's list; `v0.10.0` |
+| **30** (was 29, before that 28) | New interface and phone; `v0.11.0` (was `v0.10.0`) |
+| **31** (was 30, before that 29) | Release 1.0; `v1.0.0` |
+
+Where an older part of this document or a closed phase's record says "Phase 29" for the new
+interface or "Phase 30" for the release, it means today's Phases 30 and 31. The tables of Rev 6
+and Rev 5 below are left as they were written.
 
 ### Rev 6 — 2026-11-28 · corrections before the new interface
 
@@ -2132,7 +2147,7 @@ Write `docs/THREAT-MODEL.md` in Phase 5 and update it in Phase 16. Baseline cont
 | **M7 Going public** | 21 Synthetic test data, neutral wording, fail-closed defaults, README | The repository is public |
 | **M8 Secure and observable** (Rev 5) | 22 Security I: patches, pins, scanners · 23 Security II: runtime, cluster, privacy, two-step sign-in · 24 Observability and the synthetic marker | Every known finding closed; signed images enforced; one request can be followed through logs, traces and jobs (`v0.5.0`) |
 | **M9 Lab and cloud** (Rev 5) | 25 Traffic simulator · 26 Cloud AI (Vertex AI) · 27 Google Cloud lab (Terraform, GKE) | A lab instance with ten synthetic users, also on GKE on demand, with a cloud model on synthetic data (`v0.7.0`) |
-| **M10 Interface and release** (Rev 5, renumbered by Rev 6) | 28 Corrections and control · 29 New interface and phone · 30 Release 1.0 | The corrections after `v0.8.0` (`v0.9.0`), a redesigned interface that works on a phone (`v0.10.0`), then `v1.0.0` with a public demo |
+| **M10 Interface and release** (Rev 5, renumbered by Revs 6 and 7) | 28 Corrections and control · 29 To be planned · 30 New interface and phone · 31 Release 1.0 | The corrections after `v0.8.0` (`v0.9.0`), Phase 29 (`v0.10.0`), a redesigned interface that works on a phone (`v0.11.0`), then `v1.0.0` with a public demo |
 
 Each phase below lists: **Goal · Size · Read first · Tasks · Acceptance criteria · Gate**. Tasks are ordered. Each numbered task should be its own commit, or a few commits.
 
@@ -3657,8 +3672,8 @@ the Backlog.
 > is **Phase 29**; tasks 21.5–21.7 below (security in CI, the security documents, signed images
 > only) are done in **Phases 22 and 23**. The sections after this one are the current plan.
 >
-> **Renumbered again by Rev 6 (2026-11-28).** A new Phase 28 came in front: the new interface and
-> phone are **Phase 29** and Release 1.0 is **Phase 30**.
+> **Renumbered again by Rev 6 (2026-11-28) and Rev 7 (2026-12-01).** New Phases 28 and 29 came in
+> front: the new interface and phone are **Phase 30** and Release 1.0 is **Phase 31**.
 
 **Goal:** a public repository and something a recruiter can click on, plus documents that make the
 engineering visible.
@@ -3748,10 +3763,10 @@ private vulnerability reporting, packages made public).
 
 ### Rev 5 — the plan after going public (2026-11-16)
 
-Phases 22–30 below replace the remaining tasks of Phase 21 above. Phases 22–27 and today's 29
-and 30 were planned in one session from an audit of the tree at `4815f59` (the merge of Phase 21)
-and from the maintainer's answers; Phase 28 was added on 2026-11-28 (Rev 6), which moved the two
-phases after it by one. Each phase starts the usual way (`/phase-start NN`): read its section,
+Phases 22–31 below replace the remaining tasks of Phase 21 above. Phases 22–27 and today's 30
+and 31 were planned in one session from an audit of the tree at `4815f59` (the merge of Phase 21)
+and from the maintainer's answers; Phase 28 was added on 2026-11-28 (Rev 6) and Phase 29 on
+2026-12-01 (Rev 7), each moving the two phases after it by one. Each phase starts the usual way (`/phase-start NN`): read its section,
 check the facts marked *re-check* against the current state, propose the task breakdown, wait for
 approval.
 
@@ -3760,9 +3775,10 @@ approval.
 1. **Security first.** The repository is public, so everything security-related comes before any
    other work: Phase 22, then Phase 23. Nothing else starts before both gates.
 2. **Order after that:** observability (24), the traffic simulator (25), cloud AI (26), the Google
-   Cloud lab (27), the new interface and phone (29, was 28), Release 1.0 (30, was 29). Since
-   2026-11-28 the corrections of Phase 28 come between the lab and the new interface.
-3. **The new interface is its own large phase** (29). It begins with brainstorming, several design
+   Cloud lab (27), the new interface and phone (30, was 28), Release 1.0 (31, was 29). Since
+   2026-11-28 the corrections of Phase 28, and since 2026-12-01 Phase 29, come between the lab
+   and the new interface.
+3. **The new interface is its own large phase** (30). It begins with brainstorming, several design
    directions and prototypes; the build follows what is chosen. The phone work of the old Phase 22
    is part of it.
 4. **The simulator runs against a separate lab instance**, never the instance with real data.
@@ -4116,7 +4132,7 @@ providers is replaced in Phase 26.
 23.6 **Limits at the ingress.** The application's limiters are per replica and in memory
 (ADR 0012, an accepted risk). Add optional Traefik middlewares to the chart: a rate limit per
 client address for `/api/v1/auth/` (strict) and for the rest (generous), and a cap on requests in
-flight per address. Off by default, on in `deploy/environments/demo` (Phase 30) and documented for
+flight per address. Off by default, on in `deploy/environments/demo` (Phase 31) and documented for
 any instance reachable from the internet. The rehearsal proves that a burst gets `429` at the
 ingress and that normal use, the k6 smoke profile and streamed answers are not affected.
 
@@ -4709,8 +4725,8 @@ identities, the lab instance, the simulator, monitoring, the Vertex AI connectio
 
 1. **27.F, the corrections first.** A list of twenty fixes and features (below), shipped as
    `v0.7.1` (the interface) and `v0.8.0` (the assistant, with this phase's lab work). Phase 28's
-   release becomes `v0.9.0`. (Since Rev 6 that phase is Phase 29 and its release `v0.10.0`;
-   `v0.9.0` is the new Phase 28's.)
+   release becomes `v0.9.0`. (Since Rev 7 that phase is Phase 30 and its release `v0.11.0`;
+   `v0.9.0` is the new Phase 28's, `v0.10.0` the new Phase 29's.)
 2. **The lab is prepared, its rollout is optional.** Everything of 27.1–27.11 that can be built and
    proven without a Google account is done; running it against a real project (`make gcp-up`, the
    rehearsal on GKE, the Vertex AI evals of 26.7, the cost) is the maintainer's, on demand, and the
@@ -5183,7 +5199,15 @@ PROGRESS. No new dependency, no migration.
 
 ---
 
-### Phase 29 — New interface and phone · Size XL (was Phase 28, before that 22)
+### Phase 29 — To be planned (Rev 7)
+
+Added by the maintainer on 2026-12-01, after `v0.9.0`, in front of the new interface. Its goal,
+size, tasks, acceptance criteria and gate come from the maintainer's list and are written here
+before `/phase-start 29`. Its release is **`v0.10.0`**.
+
+---
+
+### Phase 30 — New interface and phone · Size XL (was Phase 29, before that 28 and 22)
 
 **Goal:** an interface designed on purpose, for a phone as much as for a desk, chosen from
 several directions the maintainer has seen and tried. The interface today is the legacy
@@ -5220,7 +5244,7 @@ screen without offline data) inside the new design.
 
 **E — Prove.** The E2E suite at phone and desk sizes, touch included; axe on every screen, theme
 and mode; the performance budgets of §7.12 on a mid-range phone profile; screenshots; release
-**`v0.10.0`**.
+**`v0.11.0`**.
 
 **Backlog items that belong here:** a thinking toggle next to the question field; the duplicates
 window's first render of many groups; a cheaper first render for the Vitest files that time out.
@@ -5230,7 +5254,7 @@ their own phone.
 
 ---
 
-### Phase 30 — Release 1.0 · Size M (was Phase 29, before that 23)
+### Phase 31 — Release 1.0 · Size M (was Phase 30, before that 29 and 23)
 
 **Goal:** `v1.0.0`, a public demo and documents that make the engineering visible.
 
@@ -5528,6 +5552,6 @@ Template `docs/adr/0000-template.md`:
 * Import from email attachments, e.g. an n8n workflow posting statements to `POST /imports`, with an API token. *(API tokens: Phase 20.)*
 * Anomaly alerts (unusual spend, new subscription detected), email/ntfy notifications. *(In-app notifications: Phase 19; assistant digests: Phase 20.)*
 * Re-import of `GET /me/export` archives (full restore).
-* PWA / offline read-only cache; mobile layout. *(The phone layout and installing without offline data: Phase 29.)*
+* PWA / offline read-only cache; mobile layout. *(The phone layout and installing without offline data: Phase 30.)*
 * Desktop app (Wails v3) reusing the SPA. Explicitly out of scope for this plan.
-* UI i18n (Polish). *(Decided in Phase 29, stage A: a redesign is the cheap moment for it.)*
+* UI i18n (Polish). *(Decided in Phase 30, stage A: a redesign is the cheap moment for it.)*
