@@ -77,17 +77,13 @@ Then your settings file, saved as `.env`:
 curl -fL -o .env https://github.com/x2db736ac85h/Finuance/releases/latest/download/finuance.env.example
 ```
 
-**Step 4. Make your secret passwords.** Copy these five lines together, paste them into the terminal and press Enter. Each of the first four fills one empty password in `.env` with a random one made on your computer; the last one removes a backup copy and makes `.env` readable by you only. You never need to type these passwords. Running the lines again changes nothing.
+**Step 4. Make your secret passwords.** The settings file carries five lines, each starting with `#>`, that fill its four empty passwords with random ones made on your computer. This command runs them:
 
 ```bash
-sed -i.bak "s|^POSTGRES_PASSWORD=\$|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
-sed -i.bak "s|^FINUANCE_OWNER_PASSWORD=\$|FINUANCE_OWNER_PASSWORD=$(openssl rand -hex 24)|" .env
-sed -i.bak "s|^FINUANCE_APP_PASSWORD=\$|FINUANCE_APP_PASSWORD=$(openssl rand -hex 24)|" .env
-sed -i.bak "s|^FINUANCE_INSTANCE_KEY=\$|FINUANCE_INSTANCE_KEY=$(openssl rand -base64 32)|" .env
-rm -f .env.bak && chmod 600 .env
+sed -n 's/^#> //p' .env | sh
 ```
 
-To check, this counts the settings that are still empty; it should print `0`:
+You never need to type these passwords, and running the command again changes nothing. (To read the lines before running them: `grep '^#>' .env`.) To check that it worked, this counts the settings that are still empty; it should print `0`:
 
 ```bash
 grep -c '^[A-Z_]*=$' .env

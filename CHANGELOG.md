@@ -17,9 +17,13 @@ notes of their version.
 - **A step-by-step install guide** for people who don't know Docker
   ([deploy/docker/README.md](deploy/docker/README.md)), with a section for a computer that already
   runs a reverse proxy (Traefik, nginx, a tunnel: Caddy off, examples for each) and the usual
-  failures (ports in use, the wrong address, certificate warnings), one command per step; and the
-  same steps in short in the README. `docs/deploying.md` has certificates, trusting Caddy's root, your own proxy, ports and
+  failures (ports in use, the wrong address, certificate warnings), one command per step. The
+  README's **Quick start** has the short versions: six commands for Docker, the Helm commands for
+  Kubernetes, and `make up` for development. `docs/deploying.md` has certificates, trusting Caddy's root, your own proxy, ports and
   the firewall, upgrading, backups and a troubleshooting table.
+- **Open in GitHub Codespaces**: a button at the top of the README starts the latest release in a
+  codespace of your own (a small dev container with Docker in it, the released images through
+  Compose, the codespace's own HTTPS), ready to sign up and load the demo data.
 - **The install is tested as written**: `tools/compose-install-test.sh` (`make
   test-compose-install`) follows the guide on CI's images and on every release's, signs in over
   HTTPS through Caddy, then switches to a proxy of your own and signs in again.

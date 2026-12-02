@@ -41,12 +41,12 @@ trap cleanup EXIT
 cp "$root/deploy/compose/compose.prod.yaml" "$dir/compose.prod.yaml"
 cp "$root/deploy/compose/.env.prod.example" "$dir/.env"
 
-# The guide's secrets step: the template's "#> " lines, as written. A second run changes nothing.
-secrets=$(sed -n 's/^#> //p' "$dir/.env")
-[ -n "$secrets" ] || fail "no secrets lines in the template"
-(cd "$dir" && bash -c "$secrets")
+# The guides' secrets step: the template's "#> " lines run with sh (dash on CI's runners), the
+# command the README and the guide give. A second run changes nothing.
+grep -q '^#> ' "$dir/.env" || fail "no secrets lines in the template"
+(cd "$dir" && sed -n 's/^#> //p' .env | sh)
 first=$(sha256sum <"$dir/.env")
-(cd "$dir" && bash -c "$secrets")
+(cd "$dir" && sed -n 's/^#> //p' .env | sh)
 [ "$first" = "$(sha256sum <"$dir/.env")" ] || fail "running the secrets lines again changed .env"
 for k in POSTGRES_PASSWORD FINUANCE_OWNER_PASSWORD FINUANCE_APP_PASSWORD FINUANCE_INSTANCE_KEY; do
   grep -q "^$k=." "$dir/.env" || fail "the secrets lines left $k empty"
@@ -64,12 +64,12 @@ printf '%s\n' "FINUANCE_HTTPS_PORT=$https_port" "FINUANCE_HTTP_PORT=$http_port" 
 # Start (the template's COMPOSE_FILE and COMPOSE_PROFILES make it the plain command).
 dc up -d --wait
 
-# The first administrator, with the guide's commands: the password read into PW, then piped in.
+# The first administrator, as the README's quick start makes it: a password made by openssl, shown
+# once (here kept in a file for the sign-ins below) and piped in.
 email=admin@example.com
-PW=$(openssl rand -hex 16)
-password=$PW
-(cd "$dir" && printf '%s\n' "$PW" | docker compose -p "$project" exec -T api /finuance admin create-user -email="$email" -admin -password-stdin)
-unset PW
+(cd "$dir" && openssl rand -base64 18 | tee "$dir/password" | docker compose -p "$project" exec -T api /finuance admin create-user -email="$email" -admin -password-stdin)
+password=$(cat "$dir/password")
+[ "${#password}" -ge 12 ] || fail "the generated password is shorter than 12 characters"
 
 # Caddy's root, exported with the guide's command ("Stop the certificate warning"). Caddy makes it
 # when it starts; give it a moment.

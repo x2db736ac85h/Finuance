@@ -11,7 +11,7 @@ A release carries two files: [`compose.prod.yaml`](../deploy/compose/compose.pro
 [deploy/docker/README.md](../deploy/docker/README.md) is the step-by-step guide. In short, in an empty folder:
 
 1. download `compose.prod.yaml` and `finuance.env.example` (as `.env`) from the [latest release](https://github.com/x2db736ac85h/Finuance/releases/latest);
-2. run the template's five `#> ` lines under "Secrets" once: they fill the three database passwords and the instance key with random values and leave any value already set alone;
+2. run the template's five `#> ` lines under "Secrets" once (`sed -n 's/^#> //p' .env | sh`): they fill the three database passwords and the instance key with random values and leave any value already set alone;
 3. leave `FINUANCE_HOST=localhost` (this computer only) or set it to the computer's address on your network or to your domain;
 4. `docker compose up -d --wait`;
 5. create the first account with the admin CLI (sign-up is off):
@@ -143,6 +143,16 @@ The build provenance (from `v0.4.2`), which says which commit and workflow built
 gh attestation verify oci://ghcr.io/x2db736ac85h/finuance-api:<version> \
   --repo x2db736ac85h/Finuance --signer-workflow x2db736ac85h/Finuance/.github/workflows/release.yml
 ```
+
+## GitHub Codespaces
+
+The README's **Open in GitHub Codespaces** button starts the latest release in a codespace of your own, for trying Finuance out. [`.devcontainer/devcontainer.json`](../.devcontainer/devcontainer.json) is a small Ubuntu container with Docker in it (both pinned), and [`.devcontainer/start.sh`](../.devcontainer/start.sh) runs at every start of the codespace:
+
+- it downloads the latest release's `compose.prod.yaml` into `~/finuance`, writes a `.env` with random passwords (mode 600, never printed) and starts the stack with Docker Compose, from the released images (nothing is built);
+- Caddy stays off: the codespace forwards port 8000 over its own HTTPS at `https://<codespace>-8000.app.github.dev`. Its proxy rewrites an `Origin` header that names that address to `https://localhost:8000` and passes any other unchanged, so localhost is `FINUANCE_PUBLIC_ORIGIN` there (with the forwarded address every sign-in would be refused), and a request from another site is still refused; the session cookie belongs to the forwarded address;
+- sign-up is on, because a forwarded port is private to the codespace's owner. **Keep the port private**: made public, anyone with the link could sign up.
+
+Then sign up in the tab that opens and press **Load demo data**. To see Administration too, make your account an administrator in the codespace's terminal: `docker compose -f ~/finuance/compose.prod.yaml --env-file ~/finuance/.env exec api /finuance admin grant-admin -email=you@example.com`. The assistant has no model there until you add a connection in Administration (a cloud provider's, with your key). A stopped codespace keeps its data; deleting it removes everything. It runs on your account's Codespaces hours.
 
 ## Kubernetes with Helm, CloudNativePG and Argo CD
 
