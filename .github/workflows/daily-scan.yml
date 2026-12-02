@@ -90,12 +90,18 @@ jobs:
               | awk '{print $2}' | sort -u)
           fi
           echo "release $tag: ${images[*]}"
+          # every image is scanned, also after one with findings, so that the run reports them all
+          found=()
           for img in "${images[@]}"; do
             for platform in linux/amd64 linux/arm64; do
               backend/bin/trivy image --ignorefile .trivyignore --platform "$platform" --scanners vuln \
-                --severity HIGH,CRITICAL --exit-code 1 --no-progress "$img"
+                --severity HIGH,CRITICAL --exit-code 1 --no-progress "$img" || found+=("$img ($platform)")
             done
           done
+          if [ "${#found[@]}" -gt 0 ]; then
+            printf '::error::findings in %s\n' "${found[@]}"
+            exit 1
+          fi
       - name: Accepted findings expiring within a week
         id: expiry
         continue-on-error: true

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The Docker Compose install as deploy/docker/README.md describes it, end to end: the released
-# compose.prod.yaml and .env template in a folder of their own, the secrets line read from the
+# compose.prod.yaml and .env template in a folder of their own, the secrets lines read from the
 # template and run as a person would, Caddy in front, the first administrator made with the
-# documented command, a sign-in over HTTPS with Caddy's own certificate for an IP address, then the
-# same install switched to a proxy of your own (Caddy off, FINUANCE_PUBLIC_ORIGIN) and signed in again.
+# documented commands, a sign-in over HTTPS with Caddy's own certificate for an IP address, the same
+# install on the template's default address (localhost), then switched to a proxy of your own
+# (Caddy off, FINUANCE_PUBLIC_ORIGIN) and signed in again.
 #
 #   FINUANCE_VERSION=<version without the v> tools/compose-install-test.sh
 #
@@ -40,33 +41,37 @@ trap cleanup EXIT
 cp "$root/deploy/compose/compose.prod.yaml" "$dir/compose.prod.yaml"
 cp "$root/deploy/compose/.env.prod.example" "$dir/.env"
 
-# Step 3 of the guide: the secrets line, as written in the template. A second run changes nothing.
-line=$(grep -m1 '^#   for k in ' "$dir/.env" | sed 's/^#   //')
-[ -n "$line" ] || fail "no secrets line in the template"
-(cd "$dir" && bash -c "$line")
+# The guide's secrets step: the template's "#> " lines, as written. A second run changes nothing.
+secrets=$(sed -n 's/^#> //p' "$dir/.env")
+[ -n "$secrets" ] || fail "no secrets lines in the template"
+(cd "$dir" && bash -c "$secrets")
 first=$(sha256sum <"$dir/.env")
-(cd "$dir" && bash -c "$line")
-[ "$first" = "$(sha256sum <"$dir/.env")" ] || fail "running the secrets line again changed .env"
+(cd "$dir" && bash -c "$secrets")
+[ "$first" = "$(sha256sum <"$dir/.env")" ] || fail "running the secrets lines again changed .env"
 for k in POSTGRES_PASSWORD FINUANCE_OWNER_PASSWORD FINUANCE_APP_PASSWORD FINUANCE_INSTANCE_KEY; do
-  grep -q "^$k=." "$dir/.env" || fail "the secrets line left $k empty"
+  grep -q "^$k=." "$dir/.env" || fail "the secrets lines left $k empty"
 done
-[ "$(stat -c %a "$dir/.env")" = 600 ] || fail "the secrets line left .env readable by others"
+[ "$(stat -c %a "$dir/.env")" = 600 ] || fail "the secrets lines left .env readable by others"
+[ ! -e "$dir/.env.bak" ] || fail "the secrets lines left .env.bak behind"
 
-# Step 4: the address. The ports and the subnet are the test's own.
+# The address (the template's localhost works on this computer only; the test uses the IP address
+# the guide asks for, to get Caddy's certificate for an IP). The ports and the subnet are the test's own.
 sed -i.bak -e "s/^FINUANCE_VERSION=.*/FINUANCE_VERSION=$FINUANCE_VERSION/" -e "s/^FINUANCE_HOST=.*/FINUANCE_HOST=$host/" "$dir/.env"
 rm -f "$dir/.env.bak"
 printf '%s\n' "FINUANCE_HTTPS_PORT=$https_port" "FINUANCE_HTTP_PORT=$http_port" "FINUANCE_WEB_PORT=$web_port" \
   "FINUANCE_SUBNET=$subnet" >>"$dir/.env"
 
-# Step 5: start (the template's COMPOSE_FILE and COMPOSE_PROFILES make it the plain command).
+# Start (the template's COMPOSE_FILE and COMPOSE_PROFILES make it the plain command).
 dc up -d --wait
 
-# Step 6: the first administrator, with the guide's command (the password on stdin).
+# The first administrator, with the guide's commands: the password read into PW, then piped in.
 email=admin@example.com
-password=$(openssl rand -hex 16)
-printf '%s\n' "$password" | dc exec -T api /finuance admin create-user -email="$email" -admin -password-stdin
+PW=$(openssl rand -hex 16)
+password=$PW
+(cd "$dir" && printf '%s\n' "$PW" | docker compose -p "$project" exec -T api /finuance admin create-user -email="$email" -admin -password-stdin)
+unset PW
 
-# Caddy's root, exported with the command of docs/deploying.md ("Certificates"). Caddy makes it
+# Caddy's root, exported with the guide's command ("Stop the certificate warning"). Caddy makes it
 # when it starts; give it a moment.
 for _ in $(seq 30); do
   dc exec -T caddy cat /data/caddy/pki/authorities/local/root.crt >"$dir/root.crt" 2>/dev/null && break
@@ -108,6 +113,24 @@ body=$(https -X POST "$origin/api/v1/auth/login" -H 'Content-Type: application/j
   -H "Origin: https://localhost:$https_port" -d "{\"email\":\"$email\",\"password\":\"$password\"}")
 grep -qF "open https://$host:$https_port (FINUANCE_PUBLIC_ORIGIN)" <<<"$body" || fail "a wrong origin's refusal doesn't name the public origin: $body"
 
+# The template's default address: the same install moved to localhost signs in on https://localhost
+# (curl is told that localhost is 127.0.0.1: Docker publishes the port on IPv4).
+sed -i.bak -e "s/^FINUANCE_HOST=.*/FINUANCE_HOST=localhost/" "$dir/.env" && rm -f "$dir/.env.bak"
+dc up -d --wait
+here=https://localhost:$https_port
+code=000
+for _ in $(seq 30); do
+  code=$(https --resolve "localhost:$https_port:127.0.0.1" -o /dev/null -w '%{http_code}' "$here/api/v1/meta" || true)
+  [ "$code" = 200 ] && break
+  sleep 2
+done
+[ "$code" = 200 ] || fail "$here/api/v1/meta answered $code through Caddy"
+code=$(https --resolve "localhost:$https_port:127.0.0.1" -D "$dir/headers" -o /dev/null -w '%{http_code}' -X POST "$here/api/v1/auth/login" \
+  -H 'Content-Type: application/json' -H 'X-Finuance-Client: web' -H "Origin: $here" \
+  -d "{\"email\":\"$email\",\"password\":\"$password\"}")
+[ "$code" = 200 ] || fail "sign-in on $here answered $code"
+grep -qi '^set-cookie: __Host-finuance_session=' "$dir/headers" || fail "no __Host-finuance_session cookie on $here"
+
 # "Already running a reverse proxy" in the guide: Caddy off, FINUANCE_PUBLIC_ORIGIN set to the
 # proxy's address, the proxy sending to 127.0.0.1:<web port>. The test is the proxy: it sends what
 # one forwards (Host, X-Forwarded-For) to the web port, with the browser's Origin.
@@ -124,4 +147,4 @@ code=$(curl -sS -D "$dir/headers" -o /dev/null -w '%{http_code}' -X POST "http:/
 [ "$code" = 200 ] || fail "sign-in behind your own proxy answered $code"
 grep -qi '^set-cookie: __Host-finuance_session=' "$dir/headers" || fail "no __Host-finuance_session cookie behind your own proxy"
 
-echo "compose-install-test: ok (Finuance $FINUANCE_VERSION served on $origin through Caddy, then on $proxied behind a proxy of your own)"
+echo "compose-install-test: ok (Finuance $FINUANCE_VERSION served on $origin and $here through Caddy, then on $proxied behind a proxy of your own)"

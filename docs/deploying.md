@@ -10,13 +10,15 @@ A release carries two files: [`compose.prod.yaml`](../deploy/compose/compose.pro
 
 [deploy/docker/README.md](../deploy/docker/README.md) is the step-by-step guide. In short, in an empty folder:
 
-1. download `compose.prod.yaml` and `finuance.env.example` (as `.env`) from the [release](https://github.com/x2db736ac85h/Finuance/releases);
-2. run the line under "Secrets" in `.env` once: it fills the three database passwords and the instance key with random values and leaves any value already set alone;
-3. set `FINUANCE_HOST` to the computer's address on your network or to your domain;
+1. download `compose.prod.yaml` and `finuance.env.example` (as `.env`) from the [latest release](https://github.com/x2db736ac85h/Finuance/releases/latest);
+2. run the template's five `#> ` lines under "Secrets" once: they fill the three database passwords and the instance key with random values and leave any value already set alone;
+3. leave `FINUANCE_HOST=localhost` (this computer only) or set it to the computer's address on your network or to your domain;
 4. `docker compose up -d --wait`;
 5. create the first account with the admin CLI (sign-up is off):
    `docker compose exec -T api /finuance admin create-user -email=you@example.com -admin -password-stdin` (it reads the password from standard input);
 6. open `https://<FINUANCE_HOST>`.
+
+`FINUANCE_VERSION=latest` runs the newest release; a number stays on that release ([Upgrading](#upgrading)).
 
 `.env` sets `COMPOSE_FILE=compose.prod.yaml`, so every `docker compose` command run in that folder finds the file. Keep a copy of `.env`: the database is locked with its passwords, and two-step sign-in with its instance key.
 
@@ -37,26 +39,18 @@ The stack's network (`FINUANCE_SUBNET`, `172.30.42.0/24` by default) exists only
 Production mode sends secure cookies only, so Finuance must be opened over HTTPS (or as `http://localhost`, through an ssh tunnel). Caddy takes care of it:
 
 - **A public domain** (`finance.example.com` pointing at your router): Caddy gets a Let's Encrypt certificate by itself. Ports 80 and 443 must reach the computer from the internet (forward them on the router). Browsers show no warning.
-- **An address on your network**: an IP address, `localhost`, or a name ending in `.local`, `.internal` or `.home.arpa`. Caddy makes its own certificate. Browsers warn once per device (or never, once you [trust it](#trusting-the-certificate)).
+- **An address on your network**: an IP address, `localhost`, or a name ending in `.local`, `.internal` or `.home.arpa`. Caddy makes its own certificate from an authority of its own (a root valid for ten years, leaf certificates for 12 hours, renewed by themselves). A browser warns until the device [trusts the root](#trusting-the-certificate); a click through the warning holds only for the certificate it was shown, so it comes back after each renewal, several times a day.
 - **Any other name on your network** (`nas.lan`, `server.fritz.box`): set `FINUANCE_LOCAL_CERTS=true`, or Caddy keeps asking Let's Encrypt, which can't reach it.
 
 The address you open must be exactly `FINUANCE_HOST` (and `:FINUANCE_HTTPS_PORT` when it isn't 443): the api refuses requests from any other origin, so opening the computer's name when `FINUANCE_HOST` is its IP address signs nobody in.
 
 ### Trusting the certificate
 
-Caddy's own certificate comes from a small certificate authority it made for this computer. Copy its root certificate out:
+Caddy's own certificate comes from a small certificate authority it made for this computer. Each device that trusts its root certificate stops warning. The steps for macOS, Windows, iPhone and iPad, Android and Linux are in the guide: [Stop the certificate warning](../deploy/docker/README.md#stop-the-certificate-warning). The root comes out of Caddy with:
 
 ```bash
 docker compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > finuance-root.crt
 ```
-
-and import `finuance-root.crt` on each device as a trusted root:
-
-- **macOS:** open it, add it to the *System* keychain, then in Keychain Access open it and set *When using this certificate* to *Always Trust*.
-- **Windows:** open it → *Install Certificate* → *Local Machine* → *Trusted Root Certification Authorities*.
-- **iPhone, iPad:** send it to the device (AirDrop, mail), install the profile in Settings, then turn it on in Settings → General → About → Certificate Trust Settings.
-- **Android:** Settings → Security → Encryption & credentials → Install a certificate → CA certificate.
-- **Linux:** `sudo cp finuance-root.crt /usr/local/share/ca-certificates/ && sudo update-ca-certificates`. Firefox keeps its own list: Settings → Privacy & Security → Certificates → View Certificates → Authorities → Import.
 
 **Know what you trust.** That root can sign a certificate for any name, and its private key lives in the `caddy-data` volume. Whoever gets that key could pretend to be any website to the devices that trust the root. Treat the volume, and any backup of it, like a password; if you would rather not take that on, click through the warning instead (the connection is encrypted either way).
 
@@ -85,7 +79,17 @@ Sign-up is off by default. Create accounts with the admin CLI: `docker compose e
 
 ### Upgrading
 
-Back up first ([Backups](#backups)). Then, in the Finuance folder, with the new version in place of `0.9.2`:
+Back up first ([Backups](#backups)), and read the release's notes: they say when a release needs more. The Compose file and the images go together, so an upgrade takes both.
+
+**With `FINUANCE_VERSION=latest`** (the template's default), in the Finuance folder:
+
+```bash
+curl -fLO https://github.com/x2db736ac85h/Finuance/releases/latest/download/compose.prod.yaml
+docker compose pull
+docker compose up -d --wait
+```
+
+**With a release's number** in `.env`, the same with that release's file and number (here `0.9.2`):
 
 ```bash
 curl -fLO https://github.com/x2db736ac85h/Finuance/releases/download/v0.9.2/compose.prod.yaml
@@ -94,7 +98,7 @@ docker compose pull
 docker compose up -d --wait
 ```
 
-`migrate` brings the database up to date before the new api starts. Read the release's notes first: they say when a release needs more.
+`migrate` brings the database up to date before the new api starts. A plain `docker compose pull` with `latest` and an old `compose.prod.yaml` runs the new images with the old file, which works until a release changes the file: take both.
 
 **An install from before 0.9.1** has no Caddy and no `COMPOSE_FILE` in its `.env`, and keeps working as it is (with `--env-file .env -f compose.prod.yaml` on every command). To add Caddy: add `COMPOSE_FILE=compose.prod.yaml`, `COMPOSE_PROFILES=caddy` and `FINUANCE_HOST=…` to `.env`, remove `FINUANCE_PUBLIC_ORIGIN`, stop the proxy that held 443 and 80, and run `docker compose up -d --wait`.
 

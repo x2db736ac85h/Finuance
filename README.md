@@ -6,37 +6,47 @@
 [![Release](https://img.shields.io/github/v/release/x2db736ac85h/Finuance?sort=semver)](https://github.com/x2db736ac85h/Finuance/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/assistant-dark.png">
-  <img alt="The assistant panel next to the table: a lookup, what was sent to the model, and the answer" src="docs/screenshots/assistant-light.png">
-</picture>
-
-Finuance is a Go API and worker, PostgreSQL and a React app. I built it to replace a single-file prototype I had been using for my own statements, and to learn what it takes to run a small product properly: several users, real deployments, backups that have been restored, alerts, security scans.
+Finuance is a Go API and worker, PostgreSQL and a React app. I built it to replace a single-file prototype I had been using for my own statements, and to learn what it takes to run a small product properly.
 
 ## Why it might interest you
 
-- **Tenant isolation is enforced by the database.** Every user-owned table has forced row-level security, and each request runs in a transaction bound to the signed-in user. A test fails the build if code outside the store layer talks to the database.
-- **It is operated, not only written.** Helm charts, CloudNativePG and Argo CD; SLOs with burn-rate alerts; a restore drill (71 s to restore, measured); pod kills under load with no failed request; weekly ZAP scans and a Kubernetes rehearsal in CI.
-- **An assistant that runs on your own model, or on a provider's if you choose.** It answers questions through read-only tools, proposes changes you apply with a click, and every applied change can be undone. Local servers, Anthropic, OpenAI and Google Cloud's Vertex AI go through one client; a cloud connection needs each user's agreement first.
+- **The database enforces tenant isolation:** forced row-level security on every user-owned table, one signed-in user per transaction.
+- **It is operated, not only written:** Argo CD, SLOs with burn-rate alerts, a measured restore drill and pod kills under load on a real cluster.
+- **An assistant on your own model or a provider's:** read-only tools, every change it makes can be undone, and prompts and answers are never logged.
+- **Security in the open:** signed images with provenance, a threat model tied to tests, scanners on every push and ZAP every week.
+- **A lab that uses itself:** synthetic users exercise every feature all day without touching the real numbers.
 
 ## Features
 
-- **Import any bank's CSV.** Encoding, delimiter, header row, date order and amount columns are detected and shown in a preview you can correct. A layout you mapped once is remembered. Tested with Pekao, PKO BP and mBank layouts.
-- **One history across overlapping exports.** The same transaction in two files is kept once; your categories and notes survive deleting and re-importing a file.
-- **A fast table.** Accent-insensitive search, per-column conditions (`>100`, `2025-03`, `!uber`), groups, CSV export, keyboard shortcuts; built for 100,000 rows.
-- **Charts and a monthly overview.** Categories, cash flow, pace against last month, budgets, recurring payments, goals.
-- **Rules and transfers.** Categorise by rule; transfers between your own accounts are found and left out of spending.
-- **Share expenses.** Friends by one-time codes, shared groups with splits, balances and settling up. Members see copies of shared expenses, never each other's accounts.
-- **Assistant.** Works with LM Studio, Ollama, or any OpenAI- or Anthropic-compatible server, and with Anthropic, OpenAI and Google Cloud (Gemini and Claude on Vertex AI, without a stored key). Reads receipts from photos, writes digests, and shows exactly what it looked up. An administrator picks the provider from a list and can set a daily token budget per connection.
-- **Administration without access to money.** Administrators manage accounts, limits and model servers, and see counts, never financial data.
+- **Import any bank's CSV.** Encoding, delimiter, header row, dates and amounts are detected and shown in a preview you can correct; a layout you mapped once is remembered.
+- **One history across overlapping exports.** The same transaction in two files is kept once, and your categories and notes survive re-importing.
+- **A fast table and a monthly overview.** Search, per-column conditions (`>100`, `2025-03`, `!uber`), groups and rules; charts, budgets, recurring payments and goals.
+- **Share expenses** with friends: shared groups with splits, balances and settling up, without seeing each other's accounts.
+- **Assistant.** Works with LM Studio, Ollama, or any OpenAI- or Anthropic-compatible server, and with Anthropic, OpenAI and Google Cloud (Gemini and Claude on Vertex AI, without a stored key). Reads receipts from photos, writes digests, and shows exactly what it looked up. Changes it proposes are applied with a click, or by themselves in auto mode, and can be undone. An administrator picks the provider from a list and can set a daily token budget per connection.
 - **Scriptable.** Personal access tokens and `fin`, a command-line client.
 
 The full list, with the filter language and how duplicates are recognised: [docs/features.md](docs/features.md).
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/assistant-dark.png">
+  <img alt="The assistant panel next to the table: a lookup, what was sent to the model, and the answer" src="docs/screenshots/assistant-light.png">
+</picture>
+
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
   <img alt="The monthly overview: KPIs, highlights, cash flow, budgets and recurring payments" src="docs/screenshots/overview-light.png">
 </picture>
+
+<details>
+<summary><b>More screenshots</b> (made-up demo data; they follow your GitHub theme)</summary>
+
+| | |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/import-dark.png"><img alt="The import window: raw file with the detected header row, column meanings and a preview" src="docs/screenshots/import-light.png"></picture> **Import window**: the header was found on line 26 of an mBank-style export. | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/filters-dark.png"><img alt="Search and a column condition as chips, with the column menu open" src="docs/screenshots/filters-light.png"></picture> **Search and filters**: chips for each condition, the column menu with its value checklist. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/groups-dark.png"><img alt="Six selected rows with the quick bar and a Group column" src="docs/screenshots/groups-light.png"></picture> **Groups**: a drag selection, the quick bar with its total, and the Group column. | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/duplicates-dark.png"><img alt="The duplicates window with two versions of each transaction" src="docs/screenshots/duplicates-light.png"></picture> **Duplicates**: two exports of the same account, with the bank's re-labelled categories highlighted. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/welcome-dark.png"><img alt="The empty start screen with a drop zone and Load demo data" src="docs/screenshots/welcome-light.png"></picture> **First start**: drop files or load a demo year. | |
+
+</details>
 
 ## Tech stack
 
@@ -96,36 +106,46 @@ One Go binary runs as the API server, the background worker, the migration step 
 
 ## Install with Docker
 
-**Prerequisites**
+You need a computer that stays switched on (64-bit Linux or a Mac) with [Docker](https://docs.docker.com/get-docker/) and Compose 2.23.1 or newer. Run each command in a terminal on that computer. [deploy/docker/README.md](deploy/docker/README.md) walks through the same steps, saying what each one does and what to do when something goes wrong.
 
-- A 64-bit Linux computer or a Mac that stays switched on.
-- [Docker](https://docs.docker.com/get-docker/) with Compose 2.23.1 or newer (`docker compose version`).
-- The computer's address on your network (e.g. `192.168.1.50`), or a domain that points to it.
+1. Make a folder and go into it:
+   ```bash
+   mkdir finuance
+   ```
+   ```bash
+   cd finuance
+   ```
+2. Download the app's description and the settings file:
+   ```bash
+   curl -fLO https://github.com/x2db736ac85h/Finuance/releases/latest/download/compose.prod.yaml
+   ```
+   ```bash
+   curl -fL -o .env https://github.com/x2db736ac85h/Finuance/releases/latest/download/finuance.env.example
+   ```
+3. Fill in random passwords. Paste these lines together; each fills one empty setting in `.env`:
+   ```bash
+   sed -i.bak "s|^POSTGRES_PASSWORD=\$|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+   sed -i.bak "s|^FINUANCE_OWNER_PASSWORD=\$|FINUANCE_OWNER_PASSWORD=$(openssl rand -hex 24)|" .env
+   sed -i.bak "s|^FINUANCE_APP_PASSWORD=\$|FINUANCE_APP_PASSWORD=$(openssl rand -hex 24)|" .env
+   sed -i.bak "s|^FINUANCE_INSTANCE_KEY=\$|FINUANCE_INSTANCE_KEY=$(openssl rand -base64 32)|" .env
+   rm -f .env.bak && chmod 600 .env
+   ```
+4. Set the address. Finuance opens at `https://localhost`, on this computer only. To use it from other devices, change `FINUANCE_HOST=localhost` in `.env` to the computer's address on your network (`192.168.1.50`) or to your domain.
+5. Start it:
+   ```bash
+   docker compose up -d --wait
+   ```
+6. Create your account. Type a password of at least 12 characters and press Enter (nothing shows):
+   ```bash
+   read -rs PW
+   ```
+   Then create the account with your e-mail address:
+   ```bash
+   printf '%s\n' "$PW" | docker compose exec -T api /finuance admin create-user -email=you@example.com -admin -password-stdin
+   ```
+7. Open `https://localhost` or `https://<FINUANCE_HOST>` and sign in. For an address on your network, the browser warns about the certificate, which your computer made itself. The warning keeps coming back until each device [trusts that certificate](deploy/docker/README.md#stop-the-certificate-warning). With a domain there is no warning.
 
-**Quick start**
-
-```bash
-mkdir finuance && cd finuance
-curl -fLO https://github.com/x2db736ac85h/Finuance/releases/download/v0.9.1/compose.prod.yaml
-curl -fL -o .env https://github.com/x2db736ac85h/Finuance/releases/download/v0.9.1/finuance.env.example
-```
-
-Make the passwords (this fills the empty secrets in `.env`):
-
-```bash
-for k in POSTGRES_PASSWORD FINUANCE_OWNER_PASSWORD FINUANCE_APP_PASSWORD; do sed -i.bak "s|^$k=\$|$k=$(openssl rand -hex 24)|" .env; done; sed -i.bak "s|^FINUANCE_INSTANCE_KEY=\$|FINUANCE_INSTANCE_KEY=$(openssl rand -base64 32)|" .env; rm -f .env.bak; chmod 600 .env
-```
-
-Set `FINUANCE_HOST` in `.env` to the computer's address, then start Finuance and create your account (type a password of at least 12 characters and press Enter):
-
-```bash
-docker compose up -d --wait
-read -rs PW && printf '%s\n' "$PW" | docker compose exec -T api /finuance admin create-user -email=you@example.com -admin -password-stdin; unset PW
-```
-
-Open `https://<FINUANCE_HOST>` from any device on your network and sign in. The browser warns once about the certificate, which this server made itself; that's expected for an address on your network.
-
-Every step explained: [deploy/docker/README.md](deploy/docker/README.md). Your own proxy, ports, upgrades, backups and troubleshooting: [docs/deploying.md](docs/deploying.md). Kubernetes: [docs/deploying.md](docs/deploying.md#kubernetes-with-helm-cloudnativepg-and-argo-cd).
+Upgrading, backups, your own reverse proxy: [deploy/docker/README.md](deploy/docker/README.md). Every setting: [docs/deploying.md](docs/deploying.md). Kubernetes: [docs/deploying.md](docs/deploying.md#kubernetes-with-helm-cloudnativepg-and-argo-cd).
 
 ## Run from source
 
@@ -139,16 +159,15 @@ make up
 
 Open http://localhost:8000, sign up, and press **Load demo data**. `make up` creates `.env` from [`.env.example`](.env.example); those passwords are for local development only, and every port is bound to `127.0.0.1`. `make down` stops the stack and keeps the database.
 
-## Design decisions
+## How it was built
 
-Each of the main choices has a short record of the context, the decision and what it costs ([47 so far](docs/adr/)). A few that shaped the code:
+I wrote the specification and the phase plan, made the decisions, reviewed each phase hands-on and run the deployment; most of the code was written by an AI coding agent ([Claude Code](https://claude.com/claude-code)) from that plan, with tests and documents in each change and CI green before review. The agent's instructions are in [`CLAUDE.md`](CLAUDE.md), the plan in [docs/PLAN.md](docs/PLAN.md), and each choice has a short record in [52 ADRs](docs/adr/). Those that shaped the code most:
 
-- **Row-level security, forced, as the second line of defence** behind the application's own filters ([ADR 0007](docs/adr/0007-multi-tenancy-rls.md)).
-- **Money is `int64` minor units, never floating point**, and a CI check keeps floats out of the money path ([ADR 0004](docs/adr/0004-money-minor-units.md)).
-- **Jobs are enqueued in the same transaction as the change that needs them**, so an import can't be saved without its processing job ([ADR 0006](docs/adr/0006-river-background-jobs.md)).
-- **Server-side sessions with a custom-header CSRF check** instead of tokens in the browser ([ADR 0011](docs/adr/0011-sessions-and-csrf.md)).
-- **The assistant never writes.** Its tools run in read-only transactions; a change is a proposal the user applies through the normal API, recorded so it can be undone ([ADR 0030](docs/adr/0030-ai-changes-and-undo.md)).
-- **The importer, de-duplication, filters and charts are held to recorded results.** Finuance began as a rebuild of a single-file app; that app's results on the test files were recorded before it was retired, and the Go code must still match them, except for a short list of [deliberate differences](testdata/oracle/ALLOWED_DIFFS.md).
+- **Row-level security, forced,** behind the application's own filters ([ADR 0007](docs/adr/0007-multi-tenancy-rls.md)).
+- **Money as `int64` minor units,** never floating point, with a CI check ([ADR 0004](docs/adr/0004-money-minor-units.md)).
+- **Jobs enqueued in the same transaction** as the change that needs them ([ADR 0006](docs/adr/0006-river-background-jobs.md)).
+- **Server-side sessions with a custom-header CSRF check** ([ADR 0011](docs/adr/0011-sessions-and-csrf.md)).
+- **The assistant never writes:** its changes are proposals applied through the normal API and recorded for undo ([ADR 0030](docs/adr/0030-ai-changes-and-undo.md)).
 
 ## Operations
 
@@ -185,25 +204,7 @@ All test data is synthetic.
 
 ## Roadmap
 
-Released: **0.9.0** (the assistant in auto or manual mode with its changes undone and reapplied by question, memory files, a profile picture, account activity as bars, usage with history, and Settings and Administration redesigned; before it, the Google Cloud lab prepared, cloud models for the assistant with no stored key, signed images enforced, two-step sign-in, collected logs and complete traces, the traffic simulator). Next: a redesigned interface that works on a phone (0.11.0), a public demo and 1.0. Details in [docs/ROADMAP.md](docs/ROADMAP.md) and the [changelog](CHANGELOG.md).
-
-## How it was built
-
-I wrote the specification and the phase plan, made the decisions, reviewed each phase hands-on before merging it, and run the deployment. Most of the code was written by an AI coding agent ([Claude Code](https://claude.com/claude-code)) working from that plan, one phase per branch, with tests and documentation in the same change and CI green before review.
-
-Nothing about that is hidden: the agent's instructions are in [`CLAUDE.md`](CLAUDE.md), the specification is [docs/PLAN.md](docs/PLAN.md), and the decisions are in the [ADRs](docs/adr/).
-
-<details>
-<summary><b>More screenshots</b> (made-up demo data; they follow your GitHub theme)</summary>
-
-| | |
-|---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/import-dark.png"><img alt="The import window: raw file with the detected header row, column meanings and a preview" src="docs/screenshots/import-light.png"></picture> **Import window**: the header was found on line 26 of an mBank-style export. | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/filters-dark.png"><img alt="Search and a column condition as chips, with the column menu open" src="docs/screenshots/filters-light.png"></picture> **Search and filters**: chips for each condition, the column menu with its value checklist. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/groups-dark.png"><img alt="Six selected rows with the quick bar and a Group column" src="docs/screenshots/groups-light.png"></picture> **Groups**: a drag selection, the quick bar with its total, and the Group column. | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/duplicates-dark.png"><img alt="The duplicates window with two versions of each transaction" src="docs/screenshots/duplicates-light.png"></picture> **Duplicates**: two exports of the same account, with the bank's re-labelled categories highlighted. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img alt="The monthly overview with KPIs, highlights, cash flow, budgets and recurring payments" src="docs/screenshots/overview-light.png"></picture> **Monthly overview**: a month in progress with its projection, highlights, budgets and recurring payments. | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/assistant-dark.png"><img alt="The assistant panel next to the table: a lookup, what was sent to the model, and the answer as a table" src="docs/screenshots/assistant-light.png"></picture> **Assistant**: one lookup, exactly what the model received, and the answer (here from the built-in test model). |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/welcome-dark.png"><img alt="The empty start screen with a drop zone and Load demo data" src="docs/screenshots/welcome-light.png"></picture> **First start**: drop files or load a demo year. | |
-
-</details>
+Released: **0.9.0** (the assistant in auto or manual mode with its changes undone and reapplied by question, memory files, a profile picture, account activity as bars, usage with history, and Settings and Administration redesigned; before it, the Google Cloud lab prepared, cloud models for the assistant with no stored key, signed images enforced, two-step sign-in, collected logs and complete traces, the traffic simulator). Next: 0.9.1 (security fixes, HTTPS in the Docker install, this README), then a redesigned interface that works on a phone (0.11.0), a public demo and 1.0. Details in [docs/ROADMAP.md](docs/ROADMAP.md) and the [changelog](CHANGELOG.md).
 
 ## Repository layout
 
