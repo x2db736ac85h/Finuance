@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 28 — Corrections and control: the assistant, Settings, Administration · **Branch:** `main` · **Status:** closed on 2026-11-30 (confirmed with `/phase-start 28` on 2026-11-29; four batches, 28.0–28.37, in pull requests 124–147, tried as `v0.9.0-rc.1` to `rc.5` on the homelab; the close merged by the maintainer as pull request 154; `v0.9.0` released and on the homelab in pull request 155). Next: `/phase-start 29`, new on 2026-12-01 (PLAN Rev 7): security fixes, HTTPS for Docker installs and a shorter README, `v0.9.1`. The new interface and phone are Phase 30, Release 1.0 is Phase 31. Phase 27 is closed: `v0.7.1` and `v0.8.0` released on 2026-11-26. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and Phase 27's gate are the maintainer's, on demand.
+**Current phase:** 29 — Security fixes, HTTPS for Docker installs, a shorter README · **Branch:** `phase/29-docker-https` · **Status:** in progress (confirmed with `/phase-start 29` on 2026-12-02; PLAN Rev 7, pull request 158; release `v0.9.1`). Phase 28 is closed: `v0.9.0` released and on the homelab on 2026-11-30 (pull requests 124–155). The new interface and phone are Phase 30, Release 1.0 is Phase 31. Phase 27 is closed: `v0.7.1` and `v0.8.0` released on 2026-11-26. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and Phase 27's gate are the maintainer's, on demand.
 
 **Released:** `v0.9.0` (2026-11-30). Phases 0–28 are complete; what each delivered is in [ROADMAP.md](ROADMAP.md) and the [CHANGELOG](../CHANGELOG.md). The detailed record of Phases 0–20 (every task, decision, deviation and session) is kept outside this repository; this file starts again with Phase 21.
 
@@ -48,6 +48,23 @@ Deployment
 - `make check` before every commit; `make test-integration` and the E2E suite before a pull request.
 
 ## Current phase tasks
+
+Phase 29 — Security fixes, HTTPS for Docker installs, a shorter README (PLAN §9, 29.0–29.3). Added on 2026-12-01 (Rev 7) from the maintainer's list of 2026-12-02; confirmed with `/phase-start 29` on 2026-12-02. Release `v0.9.1`.
+
+Merges (the maintainer, 2026-12-02): the pull requests open that day were approved for merging (160 with 157's fix, and 158, the plan). Every other merge in this phase waits for the maintainer's OK; approving the `release` environment stays the maintainer's. Caddy is optional and on by default; the guide lives in `deploy/docker/README.md`. No new dependency.
+
+Pull requests:
+- **160** `phase/29-security` (merged 2026-12-02): 29.1's first part. **158** `docs/plan-rev7` (merged 2026-12-02): the plan. **157** (Renovate's react-router) closed as superseded by 160.
+- **1** `phase/29-docker-https`: 29.2, on pull request 156's work.
+- **2** `phase/29-readme`: 29.3.
+- **Release** `v0.9.1`.
+
+- [x] 29.0 `.trivyignore` read (the standing first task) — 2026-12-02: empty, nothing to revisit
+- [ ] 29.1 Renovate and Dependabot — so far (2026-12-02, pull request 160): `react-router` 8.5.1 (Dependabot alerts 3–6). **Found on the way:** `cross-spawn` 7.0.6 (eslint's) with CVE-2026-137199, CRITICAL in Trivy, which had failed CI's `security` job on every branch since 2026-12-01 (now 7.1.2); BusyBox 1.37.0-r31 in the web image's base with CVE-2026-140044, HIGH (busybox, busybox-binsh and ssl_client join the image's `apk upgrade`). `npm audit` 0, `make check`, the E2E suite (83 of 83), CI green. Left: the alerts closing on GitHub's side; 150 and 148 after their seven-day check; 151 on its own with the database checked after the sync
+- [ ] 29.2 HTTPS in the Docker install (Caddy, optional and on by default) and the guide in `deploy/docker/README.md`, with the risks next to another proxy covered (PLAN §9)
+- [ ] 29.3 The README reordered and shortened
+- [ ] `v0.9.1`
+- [ ] Gate (the maintainer): a Docker install from the guide, the README read on GitHub
 
 Phase 28 — Corrections and control: the assistant, Settings, Administration (PLAN §9, 28.0–28.17). Planned on 2026-11-28 from the maintainer's list of that day; confirmed with `/phase-start 28` on 2026-11-29.
 
@@ -671,6 +688,7 @@ Still ideas
 
 ## Session log
 
+- 2026-12-02 — `/phase-start 29`. Pull request 160 (react-router, cross-spawn, BusyBox) and the plan (158) merged on the maintainer's OK; 157 closed. Next: 29.2 on pull request 156's work.
 - 2026-12-01 and 02 — Planning, no code changed. The maintainer put a new Phase 29 in front of the new interface (PLAN Rev 7): the interface is Phase 30 (`v0.11.0`), Release 1.0 Phase 31; every forward reference renumbered. Phase 29 written from the maintainer's list of 2026-12-02 (Renovate and Dependabot, Caddy and a Docker guide, the README; `v0.9.1`). `v0.9.0`'s rollout recorded. Next: `/phase-start 29`.
 - 2026-11-29 to 2026-11-30 — Phase 28's second, third and fourth batches in one session under the phase's merge approval: pull requests 134–136 (`v0.9.0-rc.2`), 138, 140 (the lab follows `main`, and its file-mode fix), 141–142 (`rc.3`), 144–145 (`rc.4`), 147 (`rc.5`, the Settings and Administration redesign, compared on the homelab against the lab left on `rc.4` and kept). Each candidate approved by the maintainer and rolled out on the homelab (137, 143, 146, 152). Renovate's first Monday: one merged, its configuration fixed (153). The close: `make check`, `make test-integration`, the acceptance criteria; merged by the maintainer (154). `v0.9.0` released and on the homelab (155). Next: `/phase-start 29`.
 
