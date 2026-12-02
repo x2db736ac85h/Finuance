@@ -11,14 +11,14 @@ notes of their version.
 - **HTTPS in the Docker install.** `compose.prod.yaml` runs Caddy in front of the app (profile
   `caddy`, on in the `.env` template): set `FINUANCE_HOST` to the computer's address or your domain
   and open `https://<FINUANCE_HOST>` from any device. A public domain gets a Let's Encrypt
-  certificate; an address on your network gets Caddy's own (browsers warn once, or never once you
-  import its root). With a proxy of your own, delete the profile line and set
+  certificate; an address on your network gets Caddy's own (browsers warn until a device trusts its
+  root; the guide says how). With a proxy of your own, delete the profile line and set
   `FINUANCE_PUBLIC_ORIGIN` as before (ADR 0052).
 - **A step-by-step install guide** for people who don't know Docker
   ([deploy/docker/README.md](deploy/docker/README.md)), with a section for a computer that already
   runs a reverse proxy (Traefik, nginx, a tunnel: Caddy off, examples for each) and the usual
-  failures (ports in use, the wrong address, certificate warnings); and prerequisites and a quick start in the
-  README. `docs/deploying.md` has certificates, trusting Caddy's root, your own proxy, ports and
+  failures (ports in use, the wrong address, certificate warnings), one command per step; and the
+  same steps in short in the README. `docs/deploying.md` has certificates, trusting Caddy's root, your own proxy, ports and
   the firewall, upgrading, backups and a troubleshooting table.
 - **The install is tested as written**: `tools/compose-install-test.sh` (`make
   test-compose-install`) follows the guide on CI's images and on every release's, signs in over
@@ -29,9 +29,10 @@ notes of their version.
 ### Changed
 
 - **The `.env` template** sets `COMPOSE_FILE=compose.prod.yaml` (so every command is a plain
-  `docker compose …`), carries one line that fills the three database passwords and the instance
-  key with random values (it leaves values already set alone), and a release's copy names that
-  release's version (it said 0.1.0).
+  `docker compose …`), carries the lines that fill the three database passwords and the instance
+  key with random values (they leave values already set alone), runs the latest release
+  (`FINUANCE_VERSION=latest`; it said 0.1.0) and opens on `https://localhost` until
+  `FINUANCE_HOST` is set. The guides download the latest release's files.
 - **A wrong address says which one works**: a sign-in from another name, address or port of the
   computer is refused with the public address in the message, and the api logs it once. With no
   address at all the api stops at start with `set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in

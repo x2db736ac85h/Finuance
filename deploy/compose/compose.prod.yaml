@@ -148,8 +148,8 @@ services:
   # HTTPS in front of web (profile "caddy", on in the template). Caddy gets a Let's Encrypt
   # certificate for a public domain (ports 80 and 443 must reach this machine from the internet)
   # and makes its own for an IP address, localhost, *.local, *.internal and *.home.arpa, or for any
-  # name with FINUANCE_LOCAL_CERTS=true; browsers warn once about its own (docs/deploying.md,
-  # "Certificates"). It sets X-Forwarded-For to the client's address, which the api trusts from
+  # name with FINUANCE_LOCAL_CERTS=true; browsers warn about its own until a device trusts its
+  # root (12-hour certificates, so a click-through doesn't last; docs/deploying.md, "Certificates"). It sets X-Forwarded-For to the client's address, which the api trusts from
   # this stack's subnet. Its certificates and its own authority's key live in caddy-data.
   caddy:
     <<: *hardening

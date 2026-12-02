@@ -106,36 +106,46 @@ One Go binary runs as the API server, the background worker, the migration step 
 
 ## Install with Docker
 
-**Prerequisites**
+You need a computer that stays switched on (64-bit Linux or a Mac) with [Docker](https://docs.docker.com/get-docker/) and Compose 2.23.1 or newer. Run each command in a terminal on that computer. [deploy/docker/README.md](deploy/docker/README.md) walks through the same steps, saying what each one does and what to do when something goes wrong.
 
-- A 64-bit Linux computer or a Mac that stays switched on.
-- [Docker](https://docs.docker.com/get-docker/) with Compose 2.23.1 or newer (`docker compose version`).
-- The computer's address on your network (e.g. `192.168.1.50`), or a domain that points to it.
+1. Make a folder and go into it:
+   ```bash
+   mkdir finuance
+   ```
+   ```bash
+   cd finuance
+   ```
+2. Download the app's description and the settings file:
+   ```bash
+   curl -fLO https://github.com/x2db736ac85h/Finuance/releases/latest/download/compose.prod.yaml
+   ```
+   ```bash
+   curl -fL -o .env https://github.com/x2db736ac85h/Finuance/releases/latest/download/finuance.env.example
+   ```
+3. Fill in random passwords. Paste these lines together; each fills one empty setting in `.env`:
+   ```bash
+   sed -i.bak "s|^POSTGRES_PASSWORD=\$|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
+   sed -i.bak "s|^FINUANCE_OWNER_PASSWORD=\$|FINUANCE_OWNER_PASSWORD=$(openssl rand -hex 24)|" .env
+   sed -i.bak "s|^FINUANCE_APP_PASSWORD=\$|FINUANCE_APP_PASSWORD=$(openssl rand -hex 24)|" .env
+   sed -i.bak "s|^FINUANCE_INSTANCE_KEY=\$|FINUANCE_INSTANCE_KEY=$(openssl rand -base64 32)|" .env
+   rm -f .env.bak && chmod 600 .env
+   ```
+4. Set the address. Finuance opens at `https://localhost`, on this computer only. To use it from other devices, change `FINUANCE_HOST=localhost` in `.env` to the computer's address on your network (`192.168.1.50`) or to your domain.
+5. Start it:
+   ```bash
+   docker compose up -d --wait
+   ```
+6. Create your account. Type a password of at least 12 characters and press Enter (nothing shows):
+   ```bash
+   read -rs PW
+   ```
+   Then create the account with your e-mail address:
+   ```bash
+   printf '%s\n' "$PW" | docker compose exec -T api /finuance admin create-user -email=you@example.com -admin -password-stdin
+   ```
+7. Open `https://localhost` or `https://<FINUANCE_HOST>` and sign in. For an address on your network, the browser warns about the certificate, which your computer made itself. The warning keeps coming back until each device [trusts that certificate](deploy/docker/README.md#stop-the-certificate-warning). With a domain there is no warning.
 
-**Quick start**
-
-```bash
-mkdir finuance && cd finuance
-curl -fLO https://github.com/x2db736ac85h/Finuance/releases/download/v0.9.1/compose.prod.yaml
-curl -fL -o .env https://github.com/x2db736ac85h/Finuance/releases/download/v0.9.1/finuance.env.example
-```
-
-Make the passwords (this fills the empty secrets in `.env`):
-
-```bash
-for k in POSTGRES_PASSWORD FINUANCE_OWNER_PASSWORD FINUANCE_APP_PASSWORD; do sed -i.bak "s|^$k=\$|$k=$(openssl rand -hex 24)|" .env; done; sed -i.bak "s|^FINUANCE_INSTANCE_KEY=\$|FINUANCE_INSTANCE_KEY=$(openssl rand -base64 32)|" .env; rm -f .env.bak; chmod 600 .env
-```
-
-Start Finuance and create your account (type a password of at least 12 characters and press Enter). The template runs the latest release on `https://localhost`; to open it from other devices, first set `FINUANCE_HOST` in `.env` to the computer's address:
-
-```bash
-docker compose up -d --wait
-read -rs PW && printf '%s\n' "$PW" | docker compose exec -T api /finuance admin create-user -email=you@example.com -admin -password-stdin; unset PW
-```
-
-Open `https://localhost` (or `https://<FINUANCE_HOST>` from any device on your network) and sign in. The browser warns once about the certificate, which this server made itself; that's expected for an address on your network.
-
-Every step explained: [deploy/docker/README.md](deploy/docker/README.md). Your own proxy, ports, upgrades, backups and troubleshooting: [docs/deploying.md](docs/deploying.md). Kubernetes: [docs/deploying.md](docs/deploying.md#kubernetes-with-helm-cloudnativepg-and-argo-cd).
+Upgrading, backups, your own reverse proxy: [deploy/docker/README.md](deploy/docker/README.md). Every setting: [docs/deploying.md](docs/deploying.md). Kubernetes: [docs/deploying.md](docs/deploying.md#kubernetes-with-helm-cloudnativepg-and-argo-cd).
 
 ## Run from source
 

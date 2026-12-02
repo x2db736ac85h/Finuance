@@ -2,8 +2,8 @@
 # compose.prod.yaml carries copies of the database bootstrap (it must work with only itself and a
 # .env). This fails when a copy differs from deploy/db/bootstrap.sql or deploy/db/initdb/00-bootstrap.sh.
 # Also: the file renders with Caddy (the template's default) and with a proxy of your own, and
-# refuses to render without an address; and the secrets line of the .env template is the same, word
-# for word, in the guides that tell people to run it.
+# refuses to render without an address; and the secrets lines of the .env template are the same,
+# word for word, in the guides that tell people to run them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 f=deploy/compose/compose.prod.yaml
@@ -19,11 +19,15 @@ status=0
 diff -u deploy/db/bootstrap.sql <(block bootstrap-sql) || { echo "check-compose-prod: bootstrap-sql differs from deploy/db/bootstrap.sql"; status=1; }
 diff -u deploy/db/initdb/00-bootstrap.sh <(block bootstrap-sh | sed 's/\$\$/$/g') || { echo "check-compose-prod: bootstrap-sh differs from deploy/db/initdb/00-bootstrap.sh"; status=1; }
 
-# The secrets line people copy from the guides is the one the template carries (and the install test runs).
-line=$(grep -m1 '^#   for k in ' deploy/compose/.env.prod.example | sed 's/^#   //')
-if [ -z "$line" ]; then echo "check-compose-prod: no secrets line in deploy/compose/.env.prod.example"; status=1; fi
+# The secrets lines people copy from the guides are the ones the template carries (its "#> " lines;
+# the install test runs them), in the same order and next to each other.
+secrets=$(sed -n 's/^#> //p' deploy/compose/.env.prod.example)
+if [ "$(grep -c . <<<"$secrets")" -lt 5 ]; then echo "check-compose-prod: no secrets lines (#> ) in deploy/compose/.env.prod.example"; status=1; fi
 for doc in README.md deploy/docker/README.md; do
-  grep -qxF "$line" "$doc" || { echo "check-compose-prod: $doc does not carry the template's secrets line"; status=1; }
+  # the block as the document has it: the template's first line and the lines that follow it
+  first=$(head -n1 <<<"$secrets")
+  got=$(sed 's/^[[:space:]]*//' "$doc" | grep -xF -A "$(($(grep -c . <<<"$secrets") - 1))" -m1 -- "$first" || true)
+  [ "$got" = "$secrets" ] || { echo "check-compose-prod: $doc does not carry the template's secrets lines as one block"; status=1; }
 done
 
 # The template makes a plain `docker compose …` in the install folder the right command: it names the
