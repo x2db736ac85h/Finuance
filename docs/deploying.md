@@ -11,7 +11,7 @@ A release carries two files: [`compose.prod.yaml`](../deploy/compose/compose.pro
 [deploy/docker/README.md](../deploy/docker/README.md) is the step-by-step guide. In short, in an empty folder:
 
 1. download `compose.prod.yaml` and `finuance.env.example` (as `.env`) from the [latest release](https://github.com/x2db736ac85h/Finuance/releases/latest);
-2. run the template's five `#> ` lines under "Secrets" once: they fill the three database passwords and the instance key with random values and leave any value already set alone;
+2. run the template's five `#> ` lines under "Secrets" once (`sed -n 's/^#> //p' .env | sh`): they fill the three database passwords and the instance key with random values and leave any value already set alone;
 3. leave `FINUANCE_HOST=localhost` (this computer only) or set it to the computer's address on your network or to your domain;
 4. `docker compose up -d --wait`;
 5. create the first account with the admin CLI (sign-up is off):
