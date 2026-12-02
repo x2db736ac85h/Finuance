@@ -6,6 +6,11 @@ notes of their version.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-02
+
+Security fixes, HTTPS in the Docker install with a step-by-step guide, Open in GitHub Codespaces,
+and a shorter README.
+
 ### Added
 
 - **HTTPS in the Docker install.** `compose.prod.yaml` runs Caddy in front of the app (profile
@@ -19,8 +24,9 @@ notes of their version.
   runs a reverse proxy (Traefik, nginx, a tunnel: Caddy off, examples for each) and the usual
   failures (ports in use, the wrong address, certificate warnings), one command per step. The
   README's **Quick start** has the short versions: six commands for Docker, the Helm commands for
-  Kubernetes, and `make up` for development. `docs/deploying.md` has certificates, trusting Caddy's root, your own proxy, ports and
-  the firewall, upgrading, backups and a troubleshooting table.
+  Kubernetes, and `make up` for development. `docs/deploying.md` has certificates, trusting
+  Caddy's root, your own proxy, ports and the firewall, upgrading, backups and a troubleshooting
+  table.
 - **Open in GitHub Codespaces**: a button at the top of the README starts the latest release in a
   codespace of your own (a small dev container with Docker in it, the released images through
   Compose, the codespace's own HTTPS), ready to sign up and load the demo data.
@@ -43,6 +49,9 @@ notes of their version.
   computer is refused with the public address in the message, and the api logs it once. With no
   address at all the api stops at start with `set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in
   .env` (the Compose file renders on every Compose version now).
+- **The README** gets to the point: the assistant's picture first, one Highlights section (the
+  assistant and its models, security, operations, then the finance features), and a Quick start
+  for Codespaces, Docker, Kubernetes and development.
 - **The public address is kept as a browser sends it**: lowercase and without the scheme's default
   port, so `https://finance.example:443` no longer refuses every sign-in.
 
@@ -53,14 +62,17 @@ notes of their version.
   renders in the browser only, so neither was reachable).
 - **cross-spawn 7.1.2** (CVE-2026-137199, CRITICAL, a development tool's: command injection on
   Windows).
-- **BusyBox 1.37.0-r32 in the web image** (CVE-2026-140044, HIGH): the base image still ships r31,
-  so it is upgraded in the build with zlib, musl and OpenSSL.
+- **BusyBox 1.37.0-r32 and OpenSSL 3.5.10 in the web image** (CVE-2026-140044, CVE-2026-107494,
+  CVE-2026-124709, all HIGH; the daily scan's findings in 0.9.0's web image): the base image still
+  ships the older ones, so they are upgraded in the build with zlib and musl.
 
 ### Upgrade notes
 
-- An existing Compose install needs nothing: its `.env` has no `COMPOSE_PROFILES` line, so Caddy
-  doesn't start, and its `FINUANCE_PUBLIC_ORIGIN` is used as before. To switch to Caddy, see
-  "Upgrading" in docs/deploying.md.
+- An existing Compose install needs nothing new: its `.env` has no `COMPOSE_PROFILES` line, so
+  Caddy doesn't start, and its `FINUANCE_PUBLIC_ORIGIN` is used as before. Its `.env` names its
+  version: set `FINUANCE_VERSION=0.9.1` (or `latest`), take this release's `compose.prod.yaml`, then
+  `docker compose pull` and `up -d --wait`. To switch to Caddy, see "Upgrading" in
+  docs/deploying.md.
 
 ## [0.9.0] - 2026-11-30
 
