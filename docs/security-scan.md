@@ -358,6 +358,7 @@ updates at once; `renovate-config-validator` checks the configuration in CI. A l
 | Go modules | `backend/go.mod`, `backend/go.sum` | version and checksum | `gomod` |
 | npm packages | `web/package.json` and its lockfile | exact version and lockfile | `npm` |
 | Base images | `deploy/docker/Dockerfile.backend`, `Dockerfile.web` | tag and digest | `dockerfile` |
+| The Codespaces container | `.devcontainer/devcontainer.json`: the `devcontainers/base` image and the `docker-in-docker` feature | the image by tag and digest, the feature by its exact version | `devcontainer` |
 | Compose images | `deploy/compose/*.yaml`, `tools/openvas/compose.override.yaml` | tag and digest (the repository's own images by tag) | `docker-compose` |
 | Manifest images | `deploy/k8s/rehearsal`, `rustfs`, `tempo` | tag and digest | `kubernetes` |
 | PostgreSQL in the cluster | `deploy/k8s/db/values.yaml` (`imageName`) | CloudNativePG tag (`18.7-standard-trixie`) | regex |

@@ -2,6 +2,8 @@
 
 **Self-hosted personal finance for bank CSV exports.** Drop in the statements your bank lets you download and get one clean, searchable history across all your accounts, on your own server.
 
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/x2db736ac85h/Finuance?quickstart=1)
+
 [![CI](https://github.com/x2db736ac85h/Finuance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/x2db736ac85h/Finuance/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/x2db736ac85h/Finuance?sort=semver)](https://github.com/x2db736ac85h/Finuance/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -62,6 +64,10 @@ Finuance is a Go API and worker, PostgreSQL and a React app. I built it to repla
 Everything else, with the filter language and how duplicates are recognised: [docs/features.md](docs/features.md).
 
 ## Quick start
+
+### In your browser, with GitHub Codespaces
+
+Press **Open in GitHub Codespaces** at the top. A codespace of your own starts the latest release, about two minutes later Finuance opens in a new tab, and you sign up and press **Load demo data**. It runs on your account's Codespaces hours: stop or delete the codespace when you're done. More in [docs/deploying.md](docs/deploying.md#github-codespaces).
 
 ### Docker, on a home server or your own computer
 

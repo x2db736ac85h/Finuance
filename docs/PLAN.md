@@ -5251,6 +5251,11 @@ description; Features shortened (the assistant's introduction and `fin` stay) wi
 in it; "Design decisions" and "How it was built" as one short section; the install pointing at the
 guide.
 
+29.4 **Open in GitHub Codespaces** (added by the maintainer on 2026-12-02): a button at the top of
+the README that starts the latest release in the visitor's own codespace, the quickest way to try
+it: a small dev container with Docker in it, the released images through Compose (no build), the
+codespace's forwarded HTTPS as the public address, sign-up on behind the private port.
+
 **Acceptance criteria:** no open Dependabot alert; no open Renovate pull request but those waiting
 for their release age; `make test-compose-install` signs in over HTTPS through Caddy and, without it, behind another proxy; the guide
 followed by hand on a LAN address; every link in the README resolves; `make check`,
