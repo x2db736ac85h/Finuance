@@ -6,7 +6,8 @@
 |---|---|
 | [Main README](../README.md) | What Finuance is, the stack, quick start, design decisions, operations, testing |
 | [features.md](features.md) | Everything it does, the filter language, how duplicates are recognised |
-| [deploying.md](deploying.md) | Running a release with Docker Compose, demo mode, verifying images, the Kubernetes charts |
+| [deploy/docker/README.md](../deploy/docker/README.md) | Installing a release with Docker, step by step, for anyone |
+| [deploying.md](deploying.md) | Running a release with Docker Compose (certificates, your own proxy, ports, upgrades, backups, troubleshooting), demo mode, verifying images, the Kubernetes charts |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Components, backend packages, data model (ERD), row-level security, request flow, the web app |
 | [COMPONENTS.md](COMPONENTS.md) | A map of every part as built: what runs, the packages inside the Go binary, jobs, data, the delivery pipeline, the signals, and what is planned |
 | [RUNBOOK.md](RUNBOOK.md) | Running it on Kubernetes: bootstrap (also on single-node k3s, step by step: TLS, GitOps, monitoring, scans, image admission), deploy, rollback, failed migrations, secrets, scaling, backups and restores, drills, playbooks |
@@ -32,7 +33,7 @@
 |---|---|
 | [../CHANGELOG.md](../CHANGELOG.md), [../CONTRIBUTING.md](../CONTRIBUTING.md), [../SECURITY.md](../SECURITY.md) | Release notes, how to contribute, how to report a vulnerability |
 | [adr/README.md](adr/README.md) | The index of the decision records |
-| [../deploy/k8s/README.md](../deploy/k8s/README.md), [../deploy/helm/finuance/README.md](../deploy/helm/finuance/README.md), [../deploy/environments/homelab/README.md](../deploy/environments/homelab/README.md), [../deploy/environments/lab/README.md](../deploy/environments/lab/README.md) | The Kubernetes manifests, the application chart and its values, the reference environment's files, a lab on a cluster |
+| [../deploy/compose/README.md](../deploy/compose/README.md), [../deploy/k8s/README.md](../deploy/k8s/README.md), [../deploy/helm/finuance/README.md](../deploy/helm/finuance/README.md), [../deploy/environments/homelab/README.md](../deploy/environments/homelab/README.md), [../deploy/environments/lab/README.md](../deploy/environments/lab/README.md) | Which Compose file is which, the Kubernetes manifests, the application chart and its values, the reference environment's files, a lab on a cluster |
 | [../tools/loadtest/README.md](../tools/loadtest/README.md), [../evals/assistant/README.md](../evals/assistant/README.md) | Running the load test (and which tool is for what: k6 or the simulator) and the assistant evals |
 | [../backend/cmd/anonymize/README.md](../backend/cmd/anonymize/README.md) | The anonymiser for bank exports |
 

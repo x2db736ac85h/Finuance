@@ -176,6 +176,41 @@ func TestParsing(t *testing.T) {
 	}
 }
 
+// TestOriginLikeABrowser: the origin is kept as a browser sends it in its Origin header, which the
+// CSRF check compares as a string. The Compose file writes the port even when it is the default.
+func TestOriginLikeABrowser(t *testing.T) {
+	for _, tc := range []struct{ in, want string }{
+		{"https://finance.example:443", "https://finance.example"},
+		{"https://Finance.Example", "https://finance.example"},
+		{"http://localhost:80", "http://localhost"},
+		{"http://localhost:8000", "http://localhost:8000"},
+		{"https://192.168.1.50:443", "https://192.168.1.50"},
+		{"https://192.168.1.50:8443", "https://192.168.1.50:8443"},
+		{"http://finance.example:443", "http://finance.example:443"}, // not http's default port
+		{"https://[FD00::5]:443", "https://[fd00::5]"},
+		{"https://[fd00::5]:8443/", "https://[fd00::5]:8443"},
+	} {
+		c, err := Load(env(map[string]string{"FINUANCE_PUBLIC_ORIGIN": tc.in}), ForHealthcheck)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.in, err)
+		}
+		if got := c.PublicOrigin.String(); got != tc.want {
+			t.Errorf("%s: origin = %s, want %s", tc.in, got, tc.want)
+		}
+	}
+}
+
+// TestOriginWithoutAHost: the Compose file builds https://${FINUANCE_HOST}:443 when no origin is
+// set, so an empty FINUANCE_HOST arrives as https://:443; the start stops and names the variable.
+func TestOriginWithoutAHost(t *testing.T) {
+	for _, in := range []string{"https://:443", "https://:8443", "http://:80"} {
+		_, err := Load(env(map[string]string{"FINUANCE_PUBLIC_ORIGIN": in}), ForHealthcheck)
+		if err == nil || !strings.Contains(err.Error(), "set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in .env") {
+			t.Errorf("%s: err = %v, want the missing host named", in, err)
+		}
+	}
+}
+
 // TestDemoMode: a demo instance takes no sign-ups, uploads of at most 2 MiB and no assistant
 // unless FINUANCE_DEMO_ASSISTANT turns it on; asking for sign-ups as well is a mistake.
 func TestDemoMode(t *testing.T) {

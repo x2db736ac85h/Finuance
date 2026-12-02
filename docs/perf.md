@@ -717,7 +717,7 @@ Proposed with these numbers and taken by the maintainer at the gate (2026-11-24)
   at the soak's rate and stayed within the objective up to 137 requests a second; at rest it takes
   13–70 ms for an animal of 20,000 transactions.
 - **The duplicates window:** 26,403 duplicates take 1.1–1.3 s to list and about 2 s to draw their
-  first 60 groups. Both halves need work, in Phase 29: the list paged on the server, and a cheaper
+  first 60 groups. Both halves need work, in Phase 30: the list paged on the server, and a cheaper
   first render.
 - **Commits into large accounts:** a statement into an account of 20,000 rows takes 4 s at the
   median and up to 25 s under load, and an edit of a row the commit updates waits for it (past 5 s:

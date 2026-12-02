@@ -199,22 +199,11 @@ jobs:
             gh attestation verify "oci://$img" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
           done
 
-      - name: Smoke test the released images with compose.prod.yaml
-        run: |
-          set -euo pipefail
-          cd deploy/compose
-          sed -e "s/^FINUANCE_VERSION=.*/FINUANCE_VERSION=$VERSION/" \
-              -e "s|^FINUANCE_PUBLIC_ORIGIN=.*|FINUANCE_PUBLIC_ORIGIN=http://localhost:8000|" \
-              -e "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" \
-              -e "s/^FINUANCE_OWNER_PASSWORD=.*/FINUANCE_OWNER_PASSWORD=$(openssl rand -hex 24)/" \
-              -e "s/^FINUANCE_APP_PASSWORD=.*/FINUANCE_APP_PASSWORD=$(openssl rand -hex 24)/" .env.prod.example > .env
-          docker compose --env-file .env -f compose.prod.yaml up -d --wait
-          curl -fsS http://localhost:8000/healthz
-          # the api answers through nginx: an unknown login is a 401 problem
-          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/api/v1/auth/login -H 'Content-Type: application/json' \
-            -H 'X-Finuance-Client: web' -d '{"email":"nobody@example.com","password":"wrong password here"}' || true)
-          if [ "$code" != 401 ]; then docker compose --env-file .env -f compose.prod.yaml logs; echo "::error::login answered $code"; exit 1; fi
-          docker compose --env-file .env -f compose.prod.yaml down -v
+      # The install of deploy/docker/README.md with the pushed images: compose.prod.yaml and its .env
+      # template, the secrets line, Caddy with its own certificate, the first administrator, a
+      # sign-in over HTTPS.
+      - name: Smoke test the released images with compose.prod.yaml (the Docker install)
+        run: FINUANCE_VERSION="$VERSION" tools/compose-install-test.sh
 
       - name: fin binaries (Linux, macOS, Windows; amd64, arm64) with checksums
         working-directory: backend
@@ -259,6 +248,11 @@ jobs:
             echo "- \`$SIM\`"
             echo "- \`$MOCK\`"
             echo
+            echo "The Docker install (compose.prod.yaml) also runs these third-party images, pinned by digest and scanned daily:"
+            echo
+            grep -oE '^[[:space:]]+image:[[:space:]]+[^$[:space:]]+@sha256:[0-9a-f]{64}' deploy/compose/compose.prod.yaml \
+              | awk '{print "- `" $2 "`"}' | sort -u
+            echo
             echo "Signed with cosign (keyless) by this repository's release workflow, with an SBOM and SLSA build provenance attached. Verify with:"
             echo
             echo '```sh'
@@ -272,7 +266,9 @@ jobs:
           } > release.md
           # GitHub drops a leading dot from asset names (".env.prod.example" became "default.env.prod.example")
           cp deploy/compose/compose.prod.yaml .
+          # the template runs the latest release (FINUANCE_VERSION=latest); people pin a number themselves
           cp deploy/compose/.env.prod.example finuance.env.example
+          grep -q "^FINUANCE_VERSION=latest\$" finuance.env.example
           # the provenance bundles travel with the release too, next to the SBOMs
           cp "$PROVENANCE_API" finuance-api.intoto.jsonl
           cp "$PROVENANCE_WEB" finuance-web.intoto.jsonl

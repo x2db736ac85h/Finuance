@@ -183,6 +183,17 @@ every severity.
 | api | GO-2026-6866 / GO-2026-6860 `golang.org/x/net` 0.61.0 (Trivy: CVE-2026-78661, CVE-2026-97045), found 2026-10-30 | UNKNOWN | **Fixed:** `golang.org/x/net` 0.62.0 (govulncheck: not called by Finuance's code before either). |
 | web | CVE-2026-107891 `musl`, `musl-utils` 1.2.6-r2 (fixed in 1.2.6-r3) | UNKNOWN | **Fixed 2026-10-30:** upgraded in the Dockerfile with zlib (1.2.6-r3). Before that: **Open, no details published** (no description, no score). The same base bump fixes it; it becomes a blocker if it is rated HIGH before then. |
 
+## Third-party images of the Docker install
+
+`compose.prod.yaml` runs two images this project doesn't build: `caddy` (the HTTPS in front, profile `caddy`) and `postgres`. Both are pinned by digest, and Renovate's `docker-compose` manager proposes a new digest when upstream rebuilds (Mondays, after its seven-day wait). The daily scan reads the latest release's copy of the file and scans both on amd64 and arm64. It **reports** the HIGH and CRITICAL findings that have a fixed version, in its summary and as warnings, and **doesn't fail** on them (the maintainer, 2026-12-02): this project can't change those images, and their fix is a newer upstream image. That is a different rule from Finuance's own images, whose findings fail the scan and are fixed in the Dockerfile. The release notes list both digests.
+
+**First scan, 2026-12-02** (Trivy 0.76.2, both platforms alike):
+
+| Image | Findings (HIGH, CRITICAL) | With a fix | Decision |
+|---|---|---|---|
+| `caddy:2.11.9-alpine@sha256:003a9780…` (the newest Caddy image) | 9 | 8: BusyBox CVE-2026-140044 and OpenSSL CVE-2026-107494, CVE-2026-124709 in its Alpine packages (fixed in Alpine after the image was built); `golang.org/x/net` CVE-2026-78661 in the `caddy` binary. Without a fix: `go-jose/v3` CVE-2026-116587 | **Official image kept** (the maintainer, 2026-12-02): Caddy serves your network, not the internet, unless you forward its ports; the fixes come with Caddy's next image. Its admin API is off, the container is read-only with only `NET_BIND_SERVICE`. |
+| `postgres:18.7-bookworm@sha256:1757c628…` | 145 (4 CRITICAL): 119 in Debian 12 packages, 26 in `gosu` | 33: PAM, zlib, zstd (7, Debian 12 updates); Go's standard library in `gosu` (26) | **Reported, taken with the next digest.** The database is reachable only inside the stack's own network. `gosu` runs once at start to drop root; none of its network or parsing code runs. The 112 without a fix are Debian 12 packages Debian hasn't fixed (or won't). The `trixie` variant has fewer (74 in Debian 13 packages, 2 of them with a fix), but moving an existing database to another C library is a change of its own (collation versions). |
+
 ## Trivy: repository
 
 `trivy fs --scanners vuln,secret,misconfig --include-dev-deps` (the CI `security` job). It skips
@@ -312,7 +323,7 @@ Log entries worth a decision:
 |---|---|---|
 | 443, 80 | *SSL/TLS: Report Medium Cipher Suites*: TLS 1.2 accepted `ECDHE-*-AES-*-CBC-SHA` (Traefik's defaults) | **Fixed:** Traefik's default `TLSOption` allows TLS 1.2 with ECDHE + AES-GCM / ChaCha20 only, and TLS 1.3 (`host/traefik-config.yaml`, Mozilla "intermediate"); checked with `openssl s_client`: CBC-SHA and TLS 1.1 refused. The rescan's "medium" list now holds only AES-GCM suites (TLS 1.2 ECDHE-ECDSA AES-128/256-GCM, TLS 1.3 AES-128-GCM): Greenbone's strength label for them, not a weakness; they are the recommended suites |
 | 80 | *SSL/TLS: Version Detection* on port 80: a TLS handshake on the plain-HTTP port served the app, because the Ingress routers attached to every entry point | **Fixed:** chart value `ingress.entryPoints` (homelab: `[websecure]`): over TLS on port 80 every request now gets `404` (plain HTTP gets the `301` to HTTPS). Traefik still completes the TLS handshake there (it detects TLS on every entry point and picks the certificate by name; that can't be switched off per entry point), but serves nothing |
-| 443 | *`includeSubDomains` / `preload` Missing in HSTS Header* | **Deliberate for now:** the host is a single `*.ts.net` name; `preload` needs the registrable domain, which isn't ours. Decided again with the public demo's own domain (Phase 30) |
+| 443 | *`includeSubDomains` / `preload` Missing in HSTS Header* | **Deliberate for now:** the host is a single `*.ts.net` name; `preload` needs the registrable domain, which isn't ours. Decided again with the public demo's own domain (Phase 31) |
 | 80, 443 | *HTTP Server Banner*: `Server: nginx`, no version | Accepted: no version is disclosed (`server_tokens off`) |
 | 80 | *HSTS Missing* | Expected: port 80 only answers `301` to HTTPS; HSTS is sent over HTTPS |
 | 11434 | *HTTP Security Headers*, *Allowed HTTP Methods*: Ollama's API answers every tailnet device without authentication | **Deliberate** (ADR 0020/0022): only the tailnet reaches it (the LAN scan below finds it closed); a Tailscale ACL that limits port 11434 to this machine would narrow it to the cluster (the maintainer's tailnet settings) |
@@ -347,6 +358,7 @@ updates at once; `renovate-config-validator` checks the configuration in CI. A l
 | Go modules | `backend/go.mod`, `backend/go.sum` | version and checksum | `gomod` |
 | npm packages | `web/package.json` and its lockfile | exact version and lockfile | `npm` |
 | Base images | `deploy/docker/Dockerfile.backend`, `Dockerfile.web` | tag and digest | `dockerfile` |
+| The Codespaces container | `.devcontainer/devcontainer.json`: the `devcontainers/base` image and the `docker-in-docker` feature | the image by tag and digest, the feature by its exact version | `devcontainer` |
 | Compose images | `deploy/compose/*.yaml`, `tools/openvas/compose.override.yaml` | tag and digest (the repository's own images by tag) | `docker-compose` |
 | Manifest images | `deploy/k8s/rehearsal`, `rustfs`, `tempo` | tag and digest | `kubernetes` |
 | PostgreSQL in the cluster | `deploy/k8s/db/values.yaml` (`imageName`) | CloudNativePG tag (`18.7-standard-trixie`) | regex |

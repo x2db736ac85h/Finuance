@@ -1,7 +1,8 @@
 # The daily scan (PLAN task 22.7): what is released and what the tree depends on, checked against
 # that day's advisories, so that a new one is noticed within a day without anyone pushing a commit.
 # govulncheck, npm audit of both lockfiles (with the accepted findings of .trivyignore), osv-scanner,
-# and Trivy against the image digests of the latest release (what runs, not what is in the tree).
+# and Trivy against the image digests of the latest release (what runs, not what is in the tree);
+# the third-party images of the Docker install are scanned and reported without failing the run.
 # It also fails a week before an accepted finding expires (task 22.15). On a finding the run fails
 # and the report job opens or updates the one open issue labelled `security-scan`; a clean run
 # closes it. A manual run can scan another image instead, to prove the alert path once.
@@ -83,13 +84,61 @@ jobs:
           if ! printf '%s\n' "${images[@]}" | grep -q '/finuance-api@' || ! printf '%s\n' "${images[@]}" | grep -q '/finuance-web@'; then
             echo "::error::release $tag does not list the api's and the web's image digests"; exit 1
           fi
-          echo "release $tag"
+          echo "release $tag: ${images[*]}"
+          # every image is scanned, also after one with findings, so that the run reports them all
+          found=()
           for img in "${images[@]}"; do
             for platform in linux/amd64 linux/arm64; do
               backend/bin/trivy image --ignorefile .trivyignore --platform "$platform" --scanners vuln \
-                --severity HIGH,CRITICAL --exit-code 1 --no-progress "$img"
+                --severity HIGH,CRITICAL --exit-code 1 --no-progress "$img" || found+=("$img ($platform)")
             done
           done
+          if [ "${#found[@]}" -gt 0 ]; then
+            printf '::error::findings in %s\n' "${found[@]}"
+            exit 1
+          fi
+      # The Docker install also runs the third-party images its compose.prod.yaml pins by digest
+      # (Caddy, PostgreSQL; Phase 29), read from the latest release's own copy. Their findings are
+      # reported here and don't fail the scan (the maintainer, 2026-12-02): this project can't fix
+      # them, a fix arrives as a newer upstream image, and Renovate proposes the new digest. Only
+      # findings with a fixed version are counted, since the rest have nothing to take yet.
+      - name: Trivy on the Docker install's third-party images (reported, not failing)
+        if: inputs.image == ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          if ! compose="$(gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern compose.prod.yaml --output - 2>/dev/null)"; then
+            echo "release $tag has no compose.prod.yaml"; exit 0
+          fi
+          mapfile -t images < <(grep -oE '^[[:space:]]+image:[[:space:]]+[^$[:space:]]+@sha256:[0-9a-f]{64}' <<<"$compose" | awk '{print $2}' | sort -u)
+          {
+            echo "### Third-party images of the Docker install ($tag)"
+            echo
+            echo "HIGH and CRITICAL findings that have a fixed version upstream; reported, not failing. A fix arrives as a newer image digest through Renovate."
+            echo
+            echo "| Image | Platform | Findings with a fix |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for img in "${images[@]}"; do
+            for platform in linux/amd64 linux/arm64; do
+              report="$RUNNER_TEMP/third-party.json"
+              if ! backend/bin/trivy image --platform "$platform" --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+                --format json --output "$report" --no-progress "$img"; then
+                echo "::warning title=Third-party image::$img ($platform) could not be scanned"
+                echo "| \`$img\` | $platform | not scanned |" >> "$GITHUB_STEP_SUMMARY"
+                continue
+              fi
+              n="$(jq '[.Results[]?.Vulnerabilities[]?] | length' "$report")"
+              echo "| \`$img\` | $platform | $n |" >> "$GITHUB_STEP_SUMMARY"
+              if [ "$n" -gt 0 ]; then
+                echo "::warning title=Third-party image::$img ($platform): $n HIGH or CRITICAL findings with a fix upstream"
+                jq -r '.Results[]?.Vulnerabilities[]? | "  \(.PkgName) \(.InstalledVersion) -> \(.FixedVersion): \(.VulnerabilityID) \(.Severity)"' "$report"
+              fi
+            done
+          done
+
       - name: Accepted findings expiring within a week
         id: expiry
         continue-on-error: true

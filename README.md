@@ -2,6 +2,8 @@
 
 **Self-hosted personal finance for bank CSV exports.** Drop in the statements your bank lets you download and get one clean, searchable history across all your accounts, on your own server.
 
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/x2db736ac85h/Finuance?quickstart=1)
+
 [![CI](https://github.com/x2db736ac85h/Finuance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/x2db736ac85h/Finuance/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/x2db736ac85h/Finuance?sort=semver)](https://github.com/x2db736ac85h/Finuance/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -11,32 +13,104 @@
   <img alt="The assistant panel next to the table: a lookup, what was sent to the model, and the answer" src="docs/screenshots/assistant-light.png">
 </picture>
 
-Finuance is a Go API and worker, PostgreSQL and a React app. I built it to replace a single-file prototype I had been using for my own statements, and to learn what it takes to run a small product properly: several users, real deployments, backups that have been restored, alerts, security scans.
+Finuance is a Go API and worker, PostgreSQL and a React app. I built it to replace a single-file prototype I had been using for my own statements, and to learn what it takes to run a small product properly.
 
-## Why it might interest you
+## Highlights
 
-- **Tenant isolation is enforced by the database.** Every user-owned table has forced row-level security, and each request runs in a transaction bound to the signed-in user. A test fails the build if code outside the store layer talks to the database.
-- **It is operated, not only written.** Helm charts, CloudNativePG and Argo CD; SLOs with burn-rate alerts; a restore drill (71 s to restore, measured); pod kills under load with no failed request; weekly ZAP scans and a Kubernetes rehearsal in CI.
-- **An assistant that runs on your own model, or on a provider's if you choose.** It answers questions through read-only tools, proposes changes you apply with a click, and every applied change can be undone. Local servers, Anthropic, OpenAI and Google Cloud's Vertex AI go through one client; a cloud connection needs each user's agreement first.
+**An AI assistant you stay in charge of**
 
-## Features
+- **Your model or a provider's.** Run it on Ollama, LM Studio or vLLM on your own hardware, or use Anthropic, OpenAI or Google Cloud (Gemini and Claude on Vertex AI, with no stored key). Administrators choose which models people may use and set each model's default thinking level. People can change the level per question, and token budgets apply per person and per connection.
+- **Answers come from your data, not from guesses.** The assistant looks things up with read-only SQL tools in a read-only transaction, so every number in an answer comes from a query. The panel shows what it looked up and exactly what was sent to the model.
+- **Nothing changes behind your back.** Every change is a proposal. In *manual* mode you click Apply. In *auto* mode most changes apply themselves; shared expenses, removals and large batches still wait for a click. Either way, all the changes from one question can be undone together, or reapplied.
+- **Memory and ready-made prompts.** Up to ten memory notes, the right ones picked for each question. A gallery of prompts with blanks to fill in. Receipts read from photos and PDFs.
+- **Measured.** 78 eval questions on a frozen demo year: Claude Haiku 5.5 gets 76 of them right, Sonnet 5.5 and Opus 5.5 got all of the earlier 72, and the best 4B local model 83 % ([results](docs/evals.md)). Prompts and answers are never logged, and a canary test checks every log line and trace to make sure.
 
-- **Import any bank's CSV.** Encoding, delimiter, header row, date order and amount columns are detected and shown in a preview you can correct. A layout you mapped once is remembered. Tested with Pekao, PKO BP and mBank layouts.
-- **One history across overlapping exports.** The same transaction in two files is kept once; your categories and notes survive deleting and re-importing a file.
-- **A fast table.** Accent-insensitive search, per-column conditions (`>100`, `2025-03`, `!uber`), groups, CSV export, keyboard shortcuts; built for 100,000 rows.
-- **Charts and a monthly overview.** Categories, cash flow, pace against last month, budgets, recurring payments, goals.
-- **Rules and transfers.** Categorise by rule; transfers between your own accounts are found and left out of spending.
-- **Share expenses.** Friends by one-time codes, shared groups with splits, balances and settling up. Members see copies of shared expenses, never each other's accounts.
-- **Assistant.** Works with LM Studio, Ollama, or any OpenAI- or Anthropic-compatible server, and with Anthropic, OpenAI and Google Cloud (Gemini and Claude on Vertex AI, without a stored key). Reads receipts from photos, writes digests, and shows exactly what it looked up. An administrator picks the provider from a list and can set a daily token budget per connection.
-- **Administration without access to money.** Administrators manage accounts, limits and model servers, and see counts, never financial data.
-- **Scriptable.** Personal access tokens and `fin`, a command-line client.
+**Security first**
 
-The full list, with the filter language and how duplicates are recognised: [docs/features.md](docs/features.md).
+- **Isolation in the database itself:** forced row-level security on every user-owned table, and each request runs as one user in its own transaction. Administrators see counts, never anyone's money.
+- **A verifiable supply chain:** images signed with cosign, shipped with SBOMs and SLSA build provenance; the cluster admits only images built by the release workflow. Every CI action is pinned by commit and every image by digest, and Renovate keeps them current.
+- **Scanned all the time:** CodeQL, Trivy, gitleaks, govulncheck, osv-scanner and `npm audit` on every push, the released images rescanned every day, OWASP ZAP every week. The [threat model](docs/THREAT-MODEL.md) ties each risk to a test.
+- **Two-step sign-in** with one-time codes and recovery codes.
+
+**Run like production**
+
+- **GitOps:** Argo CD deploys from this repository; a release is a pull request, and a rollback is a revert.
+- **Observable:** metrics, traces and logs joined by trace and request id in Grafana, and SLOs with multi-window burn-rate alerts.
+- **Rehearsed:** every week a kind cluster installs the charts, kills pods under load and restores a backup. On the real cluster, a restore takes 71 seconds.
+- **A lab that uses itself:** simulated users exercise every feature all day, or load the system on demand: 96 actions a second within the latency target.
+
+**And the finance part**
+
+- **Any bank's CSV, one history:** columns, dates and amounts are detected and a layout is remembered. A transaction that appears in two overlapping exports is kept once, with your categories and notes.
+- **A fast table** with a small filter language (`>100`, `2025-03`, `!uber`), rules and groups; **a monthly overview** with budgets, recurring payments and goals.
+- **Shared expenses** with friends (splits, balances, settling up), and `fin`, a command-line client, with access tokens.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
   <img alt="The monthly overview: KPIs, highlights, cash flow, budgets and recurring payments" src="docs/screenshots/overview-light.png">
 </picture>
+
+<details>
+<summary><b>More screenshots</b> (made-up demo data; they follow your GitHub theme)</summary>
+
+| | |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/import-dark.png"><img alt="The import window: raw file with the detected header row, column meanings and a preview" src="docs/screenshots/import-light.png"></picture> **Import window**: the header was found on line 26 of an mBank-style export. | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/filters-dark.png"><img alt="Search and a column condition as chips, with the column menu open" src="docs/screenshots/filters-light.png"></picture> **Search and filters**: chips for each condition, the column menu with its value checklist. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/groups-dark.png"><img alt="Six selected rows with the quick bar and a Group column" src="docs/screenshots/groups-light.png"></picture> **Groups**: a drag selection, the quick bar with its total, and the Group column. | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/duplicates-dark.png"><img alt="The duplicates window with two versions of each transaction" src="docs/screenshots/duplicates-light.png"></picture> **Duplicates**: two exports of the same account, with the bank's re-labelled categories highlighted. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/welcome-dark.png"><img alt="The empty start screen with a drop zone and Load demo data" src="docs/screenshots/welcome-light.png"></picture> **First start**: drop files or load a demo year. | |
+
+</details>
+
+Everything else, with the filter language and how duplicates are recognised: [docs/features.md](docs/features.md).
+
+## Quick start
+
+### In your browser, with GitHub Codespaces
+
+Press **Open in GitHub Codespaces** at the top. A codespace of your own starts the latest release, about two minutes later Finuance opens in a new tab, and you sign up and press **Load demo data**. It runs on your account's Codespaces hours: stop or delete the codespace when you're done. More in [docs/deploying.md](docs/deploying.md#github-codespaces).
+
+### Docker, on a home server or your own computer
+
+You need Docker with Compose 2.23.1 or newer, on 64-bit Linux or a Mac.
+
+```bash
+mkdir finuance && cd finuance
+curl -fLO https://github.com/x2db736ac85h/Finuance/releases/latest/download/compose.prod.yaml
+curl -fL -o .env https://github.com/x2db736ac85h/Finuance/releases/latest/download/finuance.env.example
+sed -n 's/^#> //p' .env | sh     # fills the passwords in .env with random ones
+docker compose up -d --wait
+openssl rand -base64 18 | tee /dev/stderr | docker compose exec -T api /finuance admin create-user -email=you@example.com -admin -password-stdin
+```
+
+Open https://localhost and sign in with the password the last command printed; you can change it in Settings → Profile. To open Finuance from other devices, set `FINUANCE_HOST` in `.env` to the computer's address (`192.168.1.50`) or your domain, then run `docker compose up -d --wait` again. Every step explained, including the certificate warning, your own reverse proxy, upgrades and backups: [deploy/docker/README.md](deploy/docker/README.md).
+
+### Kubernetes, with Helm
+
+For a cluster with Traefik (k3s has it) and cert-manager with a ClusterIssuer (here `letsencrypt`), and a host name that points at it:
+
+```bash
+git clone https://github.com/x2db736ac85h/Finuance.git && cd Finuance
+helm install cnpg cloudnative-pg --repo https://cloudnative-pg.github.io/charts -n cnpg-system --create-namespace --wait
+kubectl create namespace finuance
+for r in owner app; do kubectl -n finuance create secret generic finuance-db-$r --type=kubernetes.io/basic-auth --from-literal=username=finuance_$r --from-literal=password="$(openssl rand -hex 24)"; done
+helm install finuance-db deploy/k8s/db -n finuance --set backup.enabled=false
+kubectl -n finuance wait cluster/finuance-db --for=condition=Ready --timeout=10m
+helm install finuance deploy/helm/finuance -n finuance --set image.tag=latest --set publicOrigin=https://finance.example.com --set ingress.host=finance.example.com --set ingress.tls.clusterIssuer=letsencrypt --wait
+openssl rand -base64 18 | tee /dev/stderr | kubectl -n finuance exec -i deploy/finuance-api -- /finuance admin create-user -email=you@example.com -admin -password-stdin
+```
+
+Backups to S3-compatible storage, network policies, signatures at admission and Argo CD: [docs/deploying.md](docs/deploying.md#kubernetes-with-helm-cloudnativepg-and-argo-cd).
+
+### From source, for development
+
+You need Docker with Compose, Node 26 and GNU Make.
+
+```bash
+git clone https://github.com/x2db736ac85h/Finuance.git && cd Finuance
+make up
+```
+
+Open http://localhost:8000, sign up and press **Load demo data**. `make up` makes `.env` from [`.env.example`](.env.example) (passwords for local development only, every port on `127.0.0.1`); `make down` stops it and keeps the database.
 
 ## Tech stack
 
@@ -59,11 +133,11 @@ The full list, with the filter language and how duplicates are recognised: [docs
 |---|---|
 | Model vendors | **Anthropic** (Claude, the Messages API), **OpenAI** (Chat Completions), **Google** (Gemini and Claude through Vertex AI), and **local servers**: Ollama, LM Studio, vLLM, or anything that speaks the OpenAI or Anthropic format |
 | Client | One hand-written Go client for both wire formats, with streaming; no vendor SDK and no agent framework. The only AI-related dependency is `golang.org/x/oauth2`, for Google credentials |
-| Agent loop | Native tool calling, with a fallback "plan mode" for models that can't call tools (the model writes its lookups as JSON, the server runs them). Tools are read-only SQL lookups in a read-only transaction; a change is a proposal the user applies through the normal API and can undo ([ADR 0030](docs/adr/0030-ai-changes-and-undo.md)) |
+| Agent loop | Native tool calling, with a fallback "plan mode" for models that can't call tools (the model writes its lookups as JSON, the server runs them). Tools are read-only SQL lookups in a read-only transaction; a change is a proposal the user applies through the normal API and can undo |
 | Reasoning | Per model family: adaptive thinking with an effort level for current Claude models, a token budget for older ones, `reasoning_effort` for OpenAI-style models, the `/no_think` switch for Qwen3 |
 | Vision | Receipts from photos, on models that read images |
 | Retrieval | None on purpose: no embeddings and no vector store. The model gets a short description of the data and asks for exact figures through tools, so every number in an answer comes from a query |
-| Evals | `make eval-assistant` and `make eval-receipts`: 76 questions on a frozen demo year, scored for the tool chosen, its arguments and the answer, with latency and tokens. Claude Sonnet 5.5 and Opus 5.5 answered all 72 of the earlier set, Haiku 5.5 answers 73 of 76; the best 4 GB local model 83 % ([results](docs/evals.md)) |
+| Evals | `make eval-assistant` and `make eval-receipts`: 78 questions on a frozen demo year, scored for the tool chosen, its arguments and the answer, with latency and tokens. Claude Sonnet 5.5 and Opus 5.5 answered all 72 of the earlier set, Haiku 5.5 answers 76 of 78; the best 4B local model 83 % ([results](docs/evals.md)) |
 | Guard rails | Per-user consent that names the provider and location, masking of long digit runs and e-mail addresses for cloud runs, a daily token budget per connection, cloud requests only over https to public addresses, prompts and answers never logged (a canary test checks logs and traces) |
 | Observability | Model request duration, time to first token and reported tokens as metrics; a span per model request following the OpenTelemetry GenAI conventions |
 | Tests without a model | `llmmock`, a mock model server that speaks both formats, has a Vertex AI mode with expiring tokens, and refuses what the real APIs refuse |
@@ -72,8 +146,8 @@ The full list, with the filter language and how duplicates are recognised: [docs
 
 | | |
 |---|---|
-| Vertex AI (0.7.0, not yet run against Google: tested against a mock) | Gemini through the OpenAI-compatible endpoint and Claude through `streamRawPredict`, with short-lived tokens from Application Default Credentials (the metadata server, workload identity, a developer's login). No Google key is stored; a token is sent only to Vertex AI's own hosts. On synthetic data only for now ([ADR 0045](docs/adr/0045-cloud-model-providers.md)) |
-| Google Cloud lab (0.8.0, prepared, not yet run: checked without a Google account) | An on-demand lab created and destroyed with Terraform (`make gcp-up`, `gcp-install`, `gcp-down`, `gcp-verify-empty`): GKE Autopilot with private nodes, a Gateway with Certificate Manager and Cloud Armor, Cloud NAT on one address, Secret Manager, workload identity and no service-account key, Private Google Access, CloudNativePG (backups to Cloud Storage prepared), Argo CD with the lab's own applications. Synthetic data only ([docs/gcp.md](docs/gcp.md), [ADR 0047](docs/adr/0047-google-cloud-lab.md)) |
+| Vertex AI (0.7.0, not yet run against Google: tested against a mock) | Gemini through the OpenAI-compatible endpoint and Claude through `streamRawPredict`, with short-lived tokens from Application Default Credentials (the metadata server, workload identity, a developer's login). No Google key is stored; a token is sent only to Vertex AI's own hosts. On synthetic data only for now |
+| Google Cloud lab (0.8.0, prepared, not yet run: checked without a Google account) | An on-demand lab created and destroyed with Terraform (`make gcp-up`, `gcp-install`, `gcp-down`, `gcp-verify-empty`): GKE Autopilot with private nodes, a Gateway with Certificate Manager and Cloud Armor, Cloud NAT on one address, Secret Manager, workload identity and no service-account key, Private Google Access, CloudNativePG (backups to Cloud Storage prepared), Argo CD with the lab's own applications. Synthetic data only ([docs/gcp.md](docs/gcp.md)) |
 | Today | A single-node k3s cluster at home; the public demo is planned on a small VPS |
 
 More in [docs/assistant.md](docs/assistant.md).
@@ -94,30 +168,9 @@ flowchart LR
 
 One Go binary runs as the API server, the background worker, the migration step and the admin CLI. PostgreSQL holds everything, the job queue included, so there is one thing to back up. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Quick start
+## How it was built
 
-You need Docker with Compose, Node 26 and GNU Make.
-
-```sh
-git clone https://github.com/x2db736ac85h/Finuance.git
-cd Finuance
-make up
-```
-
-Open http://localhost:8000, sign up, and press **Load demo data**. `make up` creates `.env` from [`.env.example`](.env.example); those passwords are for local development only, and every port is bound to `127.0.0.1`. `make down` stops the stack and keeps the database.
-
-To run a released version instead of building, or to deploy on Kubernetes, see [docs/deploying.md](docs/deploying.md).
-
-## Design decisions
-
-Each of the main choices has a short record of the context, the decision and what it costs ([47 so far](docs/adr/)). A few that shaped the code:
-
-- **Row-level security, forced, as the second line of defence** behind the application's own filters ([ADR 0007](docs/adr/0007-multi-tenancy-rls.md)).
-- **Money is `int64` minor units, never floating point**, and a CI check keeps floats out of the money path ([ADR 0004](docs/adr/0004-money-minor-units.md)).
-- **Jobs are enqueued in the same transaction as the change that needs them**, so an import can't be saved without its processing job ([ADR 0006](docs/adr/0006-river-background-jobs.md)).
-- **Server-side sessions with a custom-header CSRF check** instead of tokens in the browser ([ADR 0011](docs/adr/0011-sessions-and-csrf.md)).
-- **The assistant never writes.** Its tools run in read-only transactions; a change is a proposal the user applies through the normal API, recorded so it can be undone ([ADR 0030](docs/adr/0030-ai-changes-and-undo.md)).
-- **The importer, de-duplication, filters and charts are held to recorded results.** Finuance began as a rebuild of a single-file app; that app's results on the test files were recorded before it was retired, and the Go code must still match them, except for a short list of [deliberate differences](testdata/oracle/ALLOWED_DIFFS.md).
+I wrote the specification and the phase plan, made the decisions, reviewed each phase hands-on and run the deployment; most of the code was written by an AI coding agent ([Claude Code](https://claude.com/claude-code)) from that plan, with tests and documents in each change and CI green before review. The agent's instructions are in [`CLAUDE.md`](CLAUDE.md) and the plan in [docs/PLAN.md](docs/PLAN.md); every architectural decision is written down as a short decision record next to the documents. Money is stored as `int64` minor units, never floating point, and background jobs are queued in the same transaction as the change that needs them.
 
 ## Operations
 
@@ -154,25 +207,7 @@ All test data is synthetic.
 
 ## Roadmap
 
-Released: **0.8.0** (the assistant asks again, edits a question, keeps a memory note and offers a prompt gallery and a thinking level; the Google Cloud lab prepared, not yet run; before it, cloud models for the assistant with no stored key, signed images enforced, two-step sign-in, collected logs and complete traces, the traffic simulator). Next: corrections to the assistant, Settings and Administration (0.9.0), then a redesigned interface that works on a phone, a public demo and 1.0. Details in [docs/ROADMAP.md](docs/ROADMAP.md) and the [changelog](CHANGELOG.md).
-
-## How it was built
-
-I wrote the specification and the phase plan, made the decisions, reviewed each phase hands-on before merging it, and run the deployment. Most of the code was written by an AI coding agent ([Claude Code](https://claude.com/claude-code)) working from that plan, one phase per branch, with tests and documentation in the same change and CI green before review.
-
-Nothing about that is hidden: the agent's instructions are in [`CLAUDE.md`](CLAUDE.md), the specification is [docs/PLAN.md](docs/PLAN.md), and the decisions are in the [ADRs](docs/adr/).
-
-<details>
-<summary><b>More screenshots</b> (made-up demo data; they follow your GitHub theme)</summary>
-
-| | |
-|---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/import-dark.png"><img alt="The import window: raw file with the detected header row, column meanings and a preview" src="docs/screenshots/import-light.png"></picture> **Import window**: the header was found on line 26 of an mBank-style export. | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/filters-dark.png"><img alt="Search and a column condition as chips, with the column menu open" src="docs/screenshots/filters-light.png"></picture> **Search and filters**: chips for each condition, the column menu with its value checklist. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/groups-dark.png"><img alt="Six selected rows with the quick bar and a Group column" src="docs/screenshots/groups-light.png"></picture> **Groups**: a drag selection, the quick bar with its total, and the Group column. | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/duplicates-dark.png"><img alt="The duplicates window with two versions of each transaction" src="docs/screenshots/duplicates-light.png"></picture> **Duplicates**: two exports of the same account, with the bank's re-labelled categories highlighted. |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img alt="The monthly overview with KPIs, highlights, cash flow, budgets and recurring payments" src="docs/screenshots/overview-light.png"></picture> **Monthly overview**: a month in progress with its projection, highlights, budgets and recurring payments. | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/assistant-dark.png"><img alt="The assistant panel next to the table: a lookup, what was sent to the model, and the answer as a table" src="docs/screenshots/assistant-light.png"></picture> **Assistant**: one lookup, exactly what the model received, and the answer (here from the built-in test model). |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/welcome-dark.png"><img alt="The empty start screen with a drop zone and Load demo data" src="docs/screenshots/welcome-light.png"></picture> **First start**: drop files or load a demo year. | |
-
-</details>
+Released: **0.9.1** (security fixes, HTTPS in the Docker install with a step-by-step guide, Open in GitHub Codespaces, this README; before it 0.9.0: the assistant in auto or manual mode with its changes undone and reapplied by question, memory files, a profile picture, account activity as bars, usage with history, and Settings and Administration redesigned; before it, the Google Cloud lab prepared, cloud models for the assistant with no stored key, signed images enforced, two-step sign-in, collected logs and complete traces, the traffic simulator). Next: a redesigned interface that works on a phone (0.11.0), a public demo and 1.0. Details in [docs/ROADMAP.md](docs/ROADMAP.md) and the [changelog](CHANGELOG.md).
 
 ## Repository layout
 

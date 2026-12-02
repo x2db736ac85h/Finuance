@@ -333,14 +333,39 @@ func (p *parser) httpURL(name string) *url.URL {
 
 func (p *parser) origin(name string) *url.URL {
 	u := p.httpURL(name)
+	if u != nil && u.Hostname() == "" {
+		// The Compose file builds https://${FINUANCE_HOST}:443 when FINUANCE_PUBLIC_ORIGIN is unset; an
+		// empty FINUANCE_HOST leaves no host name, which must stop the start with a clear message.
+		p.fail(name, "has no host name: set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in .env")
+		return nil
+	}
 	if u != nil && (u.Path != "" && u.Path != "/" || u.RawQuery != "" || u.Fragment != "") {
 		p.fail(name, "must be an origin (scheme://host[:port]) without a path, query or fragment")
 		return nil
 	}
 	if u != nil {
 		u.Path = ""
+		u.Host = originHost(u)
 	}
 	return u
+}
+
+// originHost writes the host the way a browser's Origin header does: lowercase and without the
+// scheme's default port. The CSRF check compares strings, so https://Finance.example:443 (which
+// the Compose file builds from FINUANCE_HOST and FINUANCE_HTTPS_PORT) must become
+// https://finance.example, or every request from the browser would be refused.
+func originHost(u *url.URL) string {
+	host, port := strings.ToLower(u.Hostname()), u.Port()
+	if u.Scheme == "https" && port == "443" || u.Scheme == "http" && port == "80" {
+		port = ""
+	}
+	if port != "" {
+		return net.JoinHostPort(host, port)
+	}
+	if strings.Contains(host, ":") { // an IPv6 address keeps its brackets
+		return "[" + host + "]"
+	}
+	return host
 }
 
 func (p *parser) dsn(name string) string {
