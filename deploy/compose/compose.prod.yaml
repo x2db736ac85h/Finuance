@@ -1,12 +1,18 @@
-# Production stack with the released images (PLAN task 14.7). It needs only this file and a .env
-# next to it (see finuance.env.example in the release):
+# Production stack with the released images. It needs only this file and a .env next to it
+# (finuance.env.example in the release); deploy/docker/README.md is the step-by-step guide.
 #
-#   docker compose --env-file .env -f compose.prod.yaml up -d
+#   docker compose up -d --wait
 #
-# Only web is published (on 127.0.0.1:8000 by default; FINUANCE_WEB_BIND=0.0.0.0 to listen on every
-# interface). Put a TLS reverse proxy in front: production mode sends secure cookies only. The stack
-# has its own subnet (FINUANCE_SUBNET), and the api trusts X-Forwarded-For from that subnet only. The
-# database bootstrap below is a copy of deploy/db/ (`make check` keeps them in sync).
+# (The template's COMPOSE_FILE=compose.prod.yaml lets Compose find this file; without it, add
+# `--env-file .env -f compose.prod.yaml`.)
+#
+# HTTPS: with COMPOSE_PROFILES=caddy (the template's default) Caddy serves FINUANCE_HOST on 443 and
+# 80, with a Let's Encrypt certificate for a public domain or its own for an address on your
+# network. Without that profile, put your own TLS proxy in front of web, which listens on
+# 127.0.0.1:8000 (FINUANCE_WEB_BIND=0.0.0.0 to listen on every interface), and set
+# FINUANCE_PUBLIC_ORIGIN: production mode sends secure cookies only. The stack has its own subnet
+# (FINUANCE_SUBNET), and the api trusts X-Forwarded-For from that subnet only. The database
+# bootstrap below is a copy of deploy/db/ (`make check` keeps them in sync).
 name: finuance
 
 x-hardening: &hardening
@@ -16,6 +22,13 @@ x-hardening: &hardening
 
 x-backend: &backend
   image: ghcr.io/x2db736ac85h/finuance-api:${FINUANCE_VERSION:?set FINUANCE_VERSION in .env, e.g. 0.1.0}
+
+# The address people open. With Caddy it is built from FINUANCE_HOST (and FINUANCE_HTTPS_PORT; the
+# api drops a default :443); with your own proxy it is FINUANCE_PUBLIC_ORIGIN, and FINUANCE_HOST is
+# not needed. No `:?` inside the default: some Compose versions evaluate it even when
+# FINUANCE_PUBLIC_ORIGIN is set. With neither set the origin is https://:443, which the api refuses at
+# start with "set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in .env" (config.TestOriginWithoutAHost).
+x-public-origin: &public-origin "${FINUANCE_PUBLIC_ORIGIN:-https://${FINUANCE_HOST:-}:${FINUANCE_HTTPS_PORT:-443}}"
 
 services:
   db:
@@ -60,7 +73,7 @@ services:
     environment:
       FINUANCE_ENV: prod
       FINUANCE_LOG_LEVEL: ${FINUANCE_LOG_LEVEL:-info}
-      FINUANCE_PUBLIC_ORIGIN: ${FINUANCE_PUBLIC_ORIGIN:?set FINUANCE_PUBLIC_ORIGIN in .env, e.g. https://finance.example.com}
+      FINUANCE_PUBLIC_ORIGIN: *public-origin
       FINUANCE_DATABASE_URL: postgres://finuance_app:${FINUANCE_APP_PASSWORD}@db:5432/finuance?sslmode=disable
       FINUANCE_COOKIE_SECURE: "true"
       FINUANCE_ALLOW_SIGNUP: ${FINUANCE_ALLOW_SIGNUP:-false}
@@ -132,6 +145,58 @@ services:
     restart: unless-stopped
     tmpfs: ["/etc/nginx/conf.d:uid=101,gid=101", "/tmp:uid=101,gid=101"]
 
+  # HTTPS in front of web (profile "caddy", on in the template). Caddy gets a Let's Encrypt
+  # certificate for a public domain (ports 80 and 443 must reach this machine from the internet)
+  # and makes its own for an IP address, localhost, *.local, *.internal and *.home.arpa, or for any
+  # name with FINUANCE_LOCAL_CERTS=true; browsers warn once about its own (docs/deploying.md,
+  # "Certificates"). It sets X-Forwarded-For to the client's address, which the api trusts from
+  # this stack's subnet. Its certificates and its own authority's key live in caddy-data.
+  caddy:
+    <<: *hardening
+    profiles: [caddy]
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    cap_add: [NET_BIND_SERVICE] # 443 and 80 inside the container
+    # Compose can't mount an inline config file into a read-only container, so the Caddyfile comes
+    # in an environment variable and is written to the tmpfs. default_sni: browsers send no server
+    # name for an IP address. The log filter keeps queries (searches) and headers out of Caddy's
+    # error lines. No HSTS: it would make the warning for Caddy's own certificate impossible to
+    # click through.
+    environment:
+      FINUANCE_HOST: ${FINUANCE_HOST:-}
+      CADDYFILE: |
+        {
+        	admin off
+        	skip_install_trust
+        	default_sni ${FINUANCE_HOST:-}
+        	${FINUANCE_LOCAL_CERTS:+local_certs}
+        	log {
+        		format filter {
+        			request>uri delete
+        			request>headers delete
+        		}
+        	}
+        }
+        ${FINUANCE_HOST:-}:${FINUANCE_HTTPS_PORT:-443} {
+        	reverse_proxy web:8080
+        }
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if [ -z "$$FINUANCE_HOST" ]; then echo "set FINUANCE_HOST in .env (this computer's address or your domain)" >&2; exit 1; fi
+        printf '%s\n' "$$CADDYFILE" > /tmp/Caddyfile
+        exec caddy run --config /tmp/Caddyfile --adapter caddyfile
+    ports:
+      - "${FINUANCE_HTTPS_BIND:-0.0.0.0}:${FINUANCE_HTTPS_PORT:-443}:${FINUANCE_HTTPS_PORT:-443}"
+      - "${FINUANCE_HTTPS_BIND:-0.0.0.0}:${FINUANCE_HTTP_PORT:-80}:80"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    tmpfs: ["/tmp"]
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+
 networks:
   default:
     ipam:
@@ -140,6 +205,8 @@ networks:
 
 volumes:
   db-data:
+  caddy-data:
+  caddy-config:
 
 configs:
   # deploy/db/bootstrap.sql

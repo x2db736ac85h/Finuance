@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 28 — Corrections and control: the assistant, Settings, Administration · **Branch:** `main` · **Status:** closed on 2026-11-30 (confirmed with `/phase-start 28` on 2026-11-29; four batches, 28.0–28.37, in pull requests 124–147, tried as `v0.9.0-rc.1` to `rc.5` on the homelab; the close merged by the maintainer as pull request 154; `v0.9.0` released and on the homelab in pull request 155). Next: `/phase-start 29`, new on 2026-12-01 (PLAN Rev 7): security fixes, HTTPS for Docker installs and a shorter README, `v0.9.1`. The new interface and phone are Phase 30, Release 1.0 is Phase 31. Phase 27 is closed: `v0.7.1` and `v0.8.0` released on 2026-11-26. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and Phase 27's gate are the maintainer's, on demand.
+**Current phase:** 29 — Security fixes, HTTPS for Docker installs, a shorter README · **Branch:** `phase/29-docker-https` · **Status:** in progress (confirmed with `/phase-start 29` on 2026-12-02; PLAN Rev 7, pull request 158; release `v0.9.1`). Phase 28 is closed: `v0.9.0` released and on the homelab on 2026-11-30 (pull requests 124–155). The new interface and phone are Phase 30, Release 1.0 is Phase 31. Phase 27 is closed: `v0.7.1` and `v0.8.0` released on 2026-11-26. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and Phase 27's gate are the maintainer's, on demand.
 
 **Released:** `v0.9.0` (2026-11-30). Phases 0–28 are complete; what each delivered is in [ROADMAP.md](ROADMAP.md) and the [CHANGELOG](../CHANGELOG.md). The detailed record of Phases 0–20 (every task, decision, deviation and session) is kept outside this repository; this file starts again with Phase 21.
 
@@ -12,7 +12,7 @@ Project
 - Name **Finuance**, MIT license, Go module path `github.com/x2db736ac85h/finuance/backend`.
 - Changes reach `main` only through pull requests with every CI job green, merged with a merge commit. A pull request's head commit never carries `[skip ci]`.
 - Conventional Commits. New architectural decisions get an ADR (`docs/adr/`, 0001–0051 so far).
-- No new dependencies without the maintainer's approval. Every accepted vulnerability needs a reason and an expiry. **Findings are fixed, not ignored** (the maintainer, 2026-11-18): an entry in `.trivyignore` is only for a finding that cannot be fixed yet, it is revisited in every phase, and an expiry is never extended without trying the fix first. The file is empty since 2026-11-19 (its one entry, `picomatch`, was withdrawn by the advisory).
+- No new dependencies without the maintainer's approval. The official `caddy` image in `compose.prod.yaml` was approved on 2026-12-01 (ADR 0052). Every accepted vulnerability needs a reason and an expiry. **Findings are fixed, not ignored** (the maintainer, 2026-11-18): an entry in `.trivyignore` is only for a finding that cannot be fixed yet, it is revisited in every phase, and an expiry is never extended without trying the fix first. The file is empty since 2026-11-19 (its one entry, `picomatch`, was withdrawn by the advisory).
 
 Order of work (the maintainer, 2026-11-16)
 - **Security first:** Phases 22 and 23 before anything else, because the repository is public.
@@ -48,6 +48,37 @@ Deployment
 - `make check` before every commit; `make test-integration` and the E2E suite before a pull request.
 
 ## Current phase tasks
+
+Phase 29 — Security fixes, HTTPS for Docker installs, a shorter README (PLAN §9, 29.0–29.3). Added on 2026-12-01 (Rev 7) from the maintainer's list of 2026-12-02; confirmed with `/phase-start 29` on 2026-12-02. Release `v0.9.1`.
+
+Merges (the maintainer, 2026-12-02): the pull requests open that day were approved for merging (160 with 157's fix, and 158, the plan). Every other merge in this phase waits for the maintainer's OK; approving the `release` environment stays the maintainer's. Caddy is optional and on by default; the guide lives in `deploy/docker/README.md`. No new dependency.
+
+Pull requests:
+- **160** `phase/29-security` (merged 2026-12-02): 29.1's first part. **158** `docs/plan-rev7` (merged 2026-12-02): the plan. **157** (Renovate's react-router) closed as superseded by 160.
+- **1** `phase/29-docker-https`: 29.2, on pull request 156's work.
+- **2** `phase/29-readme`: 29.3.
+- **Release** `v0.9.1`.
+
+- [x] 29.0 `.trivyignore` read (the standing first task) — 2026-12-02: empty, nothing to revisit
+- [ ] 29.1 Renovate and Dependabot — so far (2026-12-02, pull request 160): `react-router` 8.5.1 (Dependabot alerts 3–6). **Found on the way:** `cross-spawn` 7.0.6 (eslint's) with CVE-2026-137199, CRITICAL in Trivy, which had failed CI's `security` job on every branch since 2026-12-01 (now 7.1.2); BusyBox 1.37.0-r31 in the web image's base with CVE-2026-140044, HIGH (busybox, busybox-binsh and ssl_client join the image's `apk upgrade`). `npm audit` 0, `make check`, the E2E suite (83 of 83), CI green. Left: the alerts closing on GitHub's side; 150 and 148 after their seven-day check; 151 on its own with the database checked after the sync
+- [ ] 29.2 HTTPS in the Docker install (Caddy, optional and on by default) and the guide in `deploy/docker/README.md`, with the risks next to another proxy covered (PLAN §9) — so far, from pull request 156 (a session branch, `claude/cool-johnson-o4e7jc`, written on 2026-12-01 after the maintainer installed `v0.9.0` with Compose on a new machine; ADR 0052), merged into this branch:
+  - **Caddy in `compose.prod.yaml`** (profile `caddy`, on in the template): HTTPS for `FINUANCE_HOST`, Let's Encrypt for a public domain, its own certificate for an address on the network (`default_sni` for an IP host, `FINUANCE_LOCAL_CERTS` for other LAN names), read-only with only `NET_BIND_SERVICE`, the admin API off, the query string and headers filtered out of its logs. The public address is built from `FINUANCE_HOST` unless `FINUANCE_PUBLIC_ORIGIN` is set (your own proxy).
+  - **The api keeps its origin as a browser sends it** (lowercase, no default port): `TestOriginLikeABrowser`.
+  - **The `.env` template:** `COMPOSE_FILE=compose.prod.yaml`, one line that fills the four secrets and leaves set ones alone (`sed -i.bak`, GNU and BSD), `COMPOSE_PROFILES=caddy`; the release writes its version into its copy (it said 0.1.0).
+  - **Tested as written:** `tools/compose-install-test.sh` (`make test-compose-install`) in CI's images job and the release's smoke step: the template's secrets line run twice, Caddy with an IP host, the administrator with the README's command, Caddy's root exported with the documented command, a sign-in over HTTPS with the `__Host-` cookie, the redirect from http. `check-compose-prod.sh` renders the file with Caddy, without it and without an address, and requires the template's secrets line word for word in the README and the guide.
+  - **Documents:** the README's "Install with Docker" (prerequisites, quick start; "Quick start" is now "Run from source"), `deploy/docker/README.md` (the step-by-step guide), `docs/deploying.md`'s Compose half rewritten (certificates, trusting the root, your own proxy, ports and the firewall, upgrading, backups, troubleshooting), `deploy/compose/README.md`, THREAT-MODEL I27 and I28 and §5, ADR 0052, COMPONENTS, ARCHITECTURE, the changelog.
+  - **Not checked here:** this session has no Docker daemon, so the install itself runs first in CI. The README's links name `v0.9.1`, which exists only once it is released.
+  - **Added in this phase (2026-12-02), the risks next to another proxy** (pull request 1, `phase/29-docker-https`):
+    - **156's CI failure:** `check-compose-prod` could not render the file with a proxy of your own on CI's Compose, which evaluates the `:?` inside the origin's default even when `FINUANCE_PUBLIC_ORIGIN` is set (the development machine's Compose 5.6.1 doesn't). The default has no `:?` now; an empty address gives `https://:443`, which the api refuses at start with "set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in .env" (`config.TestOriginWithoutAHost`). Before this, `https://:443` passed the origin check (its host was `:443`).
+    - **The guide** moved to `deploy/docker/README.md` (links follow): a check that 443 and 80 are free, the plain `docker compose` from the folder, "Already running a reverse proxy" (Caddy off, `FINUANCE_PUBLIC_ORIGIN`, the web port, examples for Caddy, nginx, Traefik, a tunnel), "When something goes wrong" for the usual failures.
+    - **A wrong address:** the CSRF refusal names the public origin, and the api warns once with both addresses (`TestCSRFNamesThePublicOrigin`).
+    - **The install test** signs in through Caddy, checks a wrong origin's refusal, then switches the same install to a proxy of your own (the profile line removed, `FINUANCE_PUBLIC_ORIGIN` set, Caddy removed) and signs in through the web port as a proxy would; its ports move to 28443, 28080 and 28000 (18443 is the RUNBOOK's Argo CD port-forward, which made the first local run fail). Run on the development machine: both modes pass.
+    - **`check-compose-prod`** fails when the template loses `COMPOSE_FILE` or `COMPOSE_PROFILES` (proven on a template without the second).
+    - **Caddy kept current:** the daily scan reads the latest release's `compose.prod.yaml` and scans the images it pins (Caddy and PostgreSQL); the release notes list them; Renovate's built-in `docker-compose` manager already reads the file.
+    - THREAT-MODEL §5 "Two modes of the Compose install"; `docs/deploying.md`'s troubleshooting; the changelog (with a Security part for pull request 160).
+- [ ] 29.3 The README reordered and shortened
+- [ ] `v0.9.1`
+- [ ] Gate (the maintainer): a Docker install from the guide, the README read on GitHub
 
 Phase 28 — Corrections and control: the assistant, Settings, Administration (PLAN §9, 28.0–28.17). Planned on 2026-11-28 from the maintainer's list of that day; confirmed with `/phase-start 28` on 2026-11-29.
 
@@ -610,6 +641,7 @@ In `docs/PLAN.md` §9, each with its findings, decisions, tasks, acceptance crit
 
 ## Follow-ups (must be done in a later phase)
 
+- **The Docker install's next steps** (ADR 0052, the maintainer's discussion of 2026-11-30): a `setup` command (`docker compose run --rm setup`) that creates the first administrator from `.env` (create-only), checks that the address answers through Caddy and prints "Finuance … is deployed successfully and served on …"; the four secrets made by the stack itself; the `caddy` image in the daily image scan.
 - **Migration 00025's `UPDATE` changed nothing** (found 2026-11-29 with 28.7): it was to take `add_to_shared_group` and `split_expense` out of stored auto-apply choices, but under forced row-level security the migration's role sees no rows. Nothing broke: its new check would have refused the migration had any row held those kinds (constraint checks ignore row security), so no instance that ran it had one. The list goes away with 28.10 (`apply_mode`), whose own data step lifts the force. Every data migration of this phase needs the same (28.10, 28.14, 28.17).
 - **From Phase 26:** the Vertex AI connection has never been used against Google (26.7 is in the Backlog). Until that run, the documents call it untested against the real service; the first person to try it should expect the usual first-contact problems (an API not enabled, a model id, a quota). On the homelab nothing changes with 0.7: it has no cloud connection.
 - **`stream_options.include_usage` and strict servers** (26.4): Ollama, LM Studio, vLLM and the providers accept it. A server that refuses an unknown field would answer `400`, which the runner reads as "tools rejected" and retries in plan mode. If one turns up, send the option per connection instead of always.
@@ -671,7 +703,10 @@ Still ideas
 
 ## Session log
 
+- 2026-12-02 — `/phase-start 29`. Pull request 160 (react-router, cross-spawn, BusyBox) and the plan (158) merged on the maintainer's OK; 157 closed. Next: 29.2 on pull request 156's work.
 - 2026-12-01 and 02 — Planning, no code changed. The maintainer put a new Phase 29 in front of the new interface (PLAN Rev 7): the interface is Phase 30 (`v0.11.0`), Release 1.0 Phase 31; every forward reference renumbered. Phase 29 written from the maintainer's list of 2026-12-02 (Renovate and Dependabot, Caddy and a Docker guide, the README; `v0.9.1`). `v0.9.0`'s rollout recorded. Next: `/phase-start 29`.
+- 2026-11-30 to 2026-12-01 — The maintainer installed `v0.9.0` with Compose on a new machine and met each trap of the old install (a proxy to set up by hand, a subnet in use, passwords that break the database URL, the template's 0.1.0, no address printed). Planned with the maintainer (a proposal of a `setup` command, kept for later), then the pull request for Caddy in the stack, the template, the install test and the guides. No Docker daemon in the session: `make check`'s Compose rendering and the Go tests here, the install in CI.
+
 - 2026-11-29 to 2026-11-30 — Phase 28's second, third and fourth batches in one session under the phase's merge approval: pull requests 134–136 (`v0.9.0-rc.2`), 138, 140 (the lab follows `main`, and its file-mode fix), 141–142 (`rc.3`), 144–145 (`rc.4`), 147 (`rc.5`, the Settings and Administration redesign, compared on the homelab against the lab left on `rc.4` and kept). Each candidate approved by the maintainer and rolled out on the homelab (137, 143, 146, 152). Renovate's first Monday: one merged, its configuration fixed (153). The close: `make check`, `make test-integration`, the acceptance criteria; merged by the maintainer (154). `v0.9.0` released and on the homelab (155). Next: `/phase-start 29`.
 
 - 2026-11-29 — `/phase-start 28` and the whole first batch in one session under the phase's merge approval: pull requests 124–126 and 128–130 (28.0–28.17), 127 (the animals never reach a real model, added by the maintainer). The evals of 28.13 on Claude Haiku 5.5 with the maintainer's key: 76 of 78; one new miss traced to the model by repeating it on `main`. The maintainer found Renovate held back by the portal's *Automated PRs* switch and turned it on; pull request 131 fixes the dashboard's two warnings. `v0.9.0-rc.1` released and on the homelab (132). Next: the maintainer's evening with it, then the second batch.

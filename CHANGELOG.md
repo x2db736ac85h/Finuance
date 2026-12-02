@@ -6,6 +6,55 @@ notes of their version.
 
 ## [Unreleased]
 
+### Added
+
+- **HTTPS in the Docker install.** `compose.prod.yaml` runs Caddy in front of the app (profile
+  `caddy`, on in the `.env` template): set `FINUANCE_HOST` to the computer's address or your domain
+  and open `https://<FINUANCE_HOST>` from any device. A public domain gets a Let's Encrypt
+  certificate; an address on your network gets Caddy's own (browsers warn once, or never once you
+  import its root). With a proxy of your own, delete the profile line and set
+  `FINUANCE_PUBLIC_ORIGIN` as before (ADR 0052).
+- **A step-by-step install guide** for people who don't know Docker
+  ([deploy/docker/README.md](deploy/docker/README.md)), with a section for a computer that already
+  runs a reverse proxy (Traefik, nginx, a tunnel: Caddy off, examples for each) and the usual
+  failures (ports in use, the wrong address, certificate warnings); and prerequisites and a quick start in the
+  README. `docs/deploying.md` has certificates, trusting Caddy's root, your own proxy, ports and
+  the firewall, upgrading, backups and a troubleshooting table.
+- **The install is tested as written**: `tools/compose-install-test.sh` (`make
+  test-compose-install`) follows the guide on CI's images and on every release's, signs in over
+  HTTPS through Caddy, then switches to a proxy of your own and signs in again.
+- **The daily scan covers the Docker install's third-party images** (Caddy, PostgreSQL), and the
+  release notes list them.
+
+### Changed
+
+- **The `.env` template** sets `COMPOSE_FILE=compose.prod.yaml` (so every command is a plain
+  `docker compose …`), carries one line that fills the three database passwords and the instance
+  key with random values (it leaves values already set alone), and a release's copy names that
+  release's version (it said 0.1.0).
+- **A wrong address says which one works**: a sign-in from another name, address or port of the
+  computer is refused with the public address in the message, and the api logs it once. With no
+  address at all the api stops at start with `set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in
+  .env` (the Compose file renders on every Compose version now).
+- **The public address is kept as a browser sends it**: lowercase and without the scheme's default
+  port, so `https://finance.example:443` no longer refuses every sign-in.
+
+### Security
+
+- **react-router 8.5.1** (Dependabot alerts 3–6, HIGH: prototype pollution through its vendored
+  turbo-stream deserializer, and an unbounded route-manifest expansion in server rendering; the app
+  renders in the browser only, so neither was reachable).
+- **cross-spawn 7.1.2** (CVE-2026-137199, CRITICAL, a development tool's: command injection on
+  Windows).
+- **BusyBox 1.37.0-r32 in the web image** (CVE-2026-140044, HIGH): the base image still ships r31,
+  so it is upgraded in the build with zlib, musl and OpenSSL.
+
+### Upgrade notes
+
+- An existing Compose install needs nothing: its `.env` has no `COMPOSE_PROFILES` line, so Caddy
+  doesn't start, and its `FINUANCE_PUBLIC_ORIGIN` is used as before. To switch to Caddy, see
+  "Upgrading" in docs/deploying.md.
+
 ## [0.9.0] - 2026-11-30
 
 Phase 28, the corrections after 0.8.0, tried as `v0.9.0-rc.1` to `rc.5`. Seven migrations (00035: chats are kept seven days by

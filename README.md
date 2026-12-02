@@ -94,9 +94,42 @@ flowchart LR
 
 One Go binary runs as the API server, the background worker, the migration step and the admin CLI. PostgreSQL holds everything, the job queue included, so there is one thing to back up. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Quick start
+## Install with Docker
 
-You need Docker with Compose, Node 26 and GNU Make.
+**Prerequisites**
+
+- A 64-bit Linux computer or a Mac that stays switched on.
+- [Docker](https://docs.docker.com/get-docker/) with Compose 2.23.1 or newer (`docker compose version`).
+- The computer's address on your network (e.g. `192.168.1.50`), or a domain that points to it.
+
+**Quick start**
+
+```bash
+mkdir finuance && cd finuance
+curl -fLO https://github.com/x2db736ac85h/Finuance/releases/download/v0.9.1/compose.prod.yaml
+curl -fL -o .env https://github.com/x2db736ac85h/Finuance/releases/download/v0.9.1/finuance.env.example
+```
+
+Make the passwords (this fills the empty secrets in `.env`):
+
+```bash
+for k in POSTGRES_PASSWORD FINUANCE_OWNER_PASSWORD FINUANCE_APP_PASSWORD; do sed -i.bak "s|^$k=\$|$k=$(openssl rand -hex 24)|" .env; done; sed -i.bak "s|^FINUANCE_INSTANCE_KEY=\$|FINUANCE_INSTANCE_KEY=$(openssl rand -base64 32)|" .env; rm -f .env.bak; chmod 600 .env
+```
+
+Set `FINUANCE_HOST` in `.env` to the computer's address, then start Finuance and create your account (type a password of at least 12 characters and press Enter):
+
+```bash
+docker compose up -d --wait
+read -rs PW && printf '%s\n' "$PW" | docker compose exec -T api /finuance admin create-user -email=you@example.com -admin -password-stdin; unset PW
+```
+
+Open `https://<FINUANCE_HOST>` from any device on your network and sign in. The browser warns once about the certificate, which this server made itself; that's expected for an address on your network.
+
+Every step explained: [deploy/docker/README.md](deploy/docker/README.md). Your own proxy, ports, upgrades, backups and troubleshooting: [docs/deploying.md](docs/deploying.md). Kubernetes: [docs/deploying.md](docs/deploying.md#kubernetes-with-helm-cloudnativepg-and-argo-cd).
+
+## Run from source
+
+For development. You need Docker with Compose, Node 26 and GNU Make.
 
 ```sh
 git clone https://github.com/x2db736ac85h/Finuance.git
@@ -105,8 +138,6 @@ make up
 ```
 
 Open http://localhost:8000, sign up, and press **Load demo data**. `make up` creates `.env` from [`.env.example`](.env.example); those passwords are for local development only, and every port is bound to `127.0.0.1`. `make down` stops the stack and keeps the database.
-
-To run a released version instead of building, or to deploy on Kubernetes, see [docs/deploying.md](docs/deploying.md).
 
 ## Design decisions
 
