@@ -39,7 +39,15 @@ Ask your router to always give this computer the same address (often called "DHC
 sudo ss -ltnp '( sport = :443 or sport = :80 )'
 ```
 
-(On a Mac: `sudo lsof -nP -iTCP:443 -iTCP:80 -sTCP:LISTEN`.) Only a header line, or nothing, means they are free. If a program is listed, it is usually a reverse proxy: see [Already running a reverse proxy](#already-running-a-reverse-proxy).
+(On a Mac: `sudo lsof -nP -iTCP:443 -iTCP:80 -sTCP:LISTEN`.) Only a header line, or nothing, means no program listens on them.
+
+Kubernetes (k3s, MicroK8s) and some Docker setups take ports without a program listening, so also ask the ports themselves, with this computer's address from point 3:
+
+```bash
+curl -sk -o /dev/null -o /dev/null -w '%{http_code}\n' https://192.168.1.50 http://192.168.1.50
+```
+
+It prints two numbers. `000` and `000` mean nothing answers: the ports are free. Any other number means something already serves that port, usually a reverse proxy: see [Already running a reverse proxy](#already-running-a-reverse-proxy).
 
 ## Install
 
@@ -284,7 +292,8 @@ Start with `docker compose ps` (what runs) and `docker compose logs api` (or `ca
 | `bind: address already in use` when starting, or `caddy` keeps restarting | Another program holds port 443 or 80. Use [your proxy](#already-running-a-reverse-proxy) instead of Caddy, or move Caddy with `FINUANCE_HTTPS_PORT=8443` and `FINUANCE_HTTP_PORT=8080` in `.env` (Finuance is then at `https://<address>:8443`). |
 | `Pool overlaps with other one on this address space` | Another network uses Finuance's internal one: add `FINUANCE_SUBNET=172.16.42.0/24` to `.env` ([details](../../docs/deploying.md#troubleshooting)). |
 | `service "migrate" didn't complete successfully` | `docker compose logs migrate`. *password authentication failed* on a new install means the database was made with other passwords than those in `.env`: [details](../../docs/deploying.md#troubleshooting). |
-| The page opens but signing in fails | Open exactly the address in `.env` (`https://<FINUANCE_HOST>`, with its port when not 443, or `FINUANCE_PUBLIC_ORIGIN`), not another name of the computer. The error message names the address that works. Changed `.env`? Run `docker compose up -d --wait` again. |
+| A blank page, or the browser says it can't provide a secure connection | You opened another name or address of the computer than `FINUANCE_HOST` (for example `localhost` or `127.0.0.1` when `.env` has `192.168.1.50`). Caddy answers only the address in `.env`: open exactly `https://<FINUANCE_HOST>`, with its port when it isn't 443. Changed `.env`? Run `docker compose up -d --wait` again. |
+| The page opens but signing in fails | With your own proxy: open exactly `FINUANCE_PUBLIC_ORIGIN`, not another name of the computer. The error message names the address that works. |
 | Other devices can't connect, this computer can | `FINUANCE_HOST` is still `localhost` (step 5), or a firewall on the computer blocks port 443. |
 | The browser warns about the certificate again and again | Expected for `localhost` or an address on your network until the device trusts it: [Stop the certificate warning](#stop-the-certificate-warning). |
 | It works on `http://localhost:8000` but not on `https://` | Caddy didn't start: run `docker compose` in the folder without `-f`, and check the line `COMPOSE_PROFILES=caddy` in `.env`. |

@@ -124,6 +124,7 @@ Start with `docker compose ps` (what runs) and `docker compose logs <service>` (
 | `caddy` keeps restarting, *address already in use* | Another program holds 443 or 80: set `FINUANCE_HTTPS_PORT` / `FINUANCE_HTTP_PORT` (see [Ports](#ports-addresses-and-the-firewall)). |
 | Other devices can't connect | From the computer itself, `curl -k https://<FINUANCE_HOST>` must answer. If it does, check the address you type, the computer's firewall software and, for the internet, the router's port forwarding. |
 | A certificate for your domain never arrives | `docker compose logs caddy`: Let's Encrypt must reach ports 80 or 443 from the internet. For a name on your network, set `FINUANCE_LOCAL_CERTS=true`. |
+| A blank page, or the browser can't make a secure connection | Caddy answers only `FINUANCE_HOST`: another name or address of the computer (`localhost`, `127.0.0.1`, its name when `.env` has its IP address) gets a blank page or no certificate. Open exactly `https://<FINUANCE_HOST>`, with its port when not 443. |
 | The sign-in page loads but signing in fails | Open exactly `https://<FINUANCE_HOST>` (with its port when not 443) or `FINUANCE_PUBLIC_ORIGIN`, not another name or address of the computer. The refusal names the address that works, and `docker compose logs api` has a warning *a browser used another address than the public origin* with both. |
 
 ### Verifying the images
