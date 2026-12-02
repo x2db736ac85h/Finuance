@@ -23,8 +23,10 @@ notes of their version.
 - **The install is tested as written**: `tools/compose-install-test.sh` (`make
   test-compose-install`) follows the guide on CI's images and on every release's, signs in over
   HTTPS through Caddy, then switches to a proxy of your own and signs in again.
-- **The daily scan covers the Docker install's third-party images** (Caddy, PostgreSQL), and the
-  release notes list them.
+- **The daily scan covers the Docker install's third-party images** (Caddy, PostgreSQL): their
+  findings with a fix are reported in its summary without failing it, since a fix comes as a newer
+  upstream image (Renovate); the release notes list them. It also scans every released image now,
+  where it stopped at the first one with a finding.
 
 ### Changed
 

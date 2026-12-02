@@ -183,6 +183,17 @@ every severity.
 | api | GO-2026-6866 / GO-2026-6860 `golang.org/x/net` 0.61.0 (Trivy: CVE-2026-78661, CVE-2026-97045), found 2026-10-30 | UNKNOWN | **Fixed:** `golang.org/x/net` 0.62.0 (govulncheck: not called by Finuance's code before either). |
 | web | CVE-2026-107891 `musl`, `musl-utils` 1.2.6-r2 (fixed in 1.2.6-r3) | UNKNOWN | **Fixed 2026-10-30:** upgraded in the Dockerfile with zlib (1.2.6-r3). Before that: **Open, no details published** (no description, no score). The same base bump fixes it; it becomes a blocker if it is rated HIGH before then. |
 
+## Third-party images of the Docker install
+
+`compose.prod.yaml` runs two images this project doesn't build: `caddy` (the HTTPS in front, profile `caddy`) and `postgres`. Both are pinned by digest, and Renovate's `docker-compose` manager proposes a new digest when upstream rebuilds (Mondays, after its seven-day wait). The daily scan reads the latest release's copy of the file and scans both on amd64 and arm64. It **reports** the HIGH and CRITICAL findings that have a fixed version, in its summary and as warnings, and **doesn't fail** on them (the maintainer, 2026-12-02): this project can't change those images, and their fix is a newer upstream image. That is a different rule from Finuance's own images, whose findings fail the scan and are fixed in the Dockerfile. The release notes list both digests.
+
+**First scan, 2026-12-02** (Trivy 0.76.2, both platforms alike):
+
+| Image | Findings (HIGH, CRITICAL) | With a fix | Decision |
+|---|---|---|---|
+| `caddy:2.11.9-alpine@sha256:003a9780…` (the newest Caddy image) | 9 | 8: BusyBox CVE-2026-140044 and OpenSSL CVE-2026-107494, CVE-2026-124709 in its Alpine packages (fixed in Alpine after the image was built); `golang.org/x/net` CVE-2026-78661 in the `caddy` binary. Without a fix: `go-jose/v3` CVE-2026-116587 | **Official image kept** (the maintainer, 2026-12-02): Caddy serves your network, not the internet, unless you forward its ports; the fixes come with Caddy's next image. Its admin API is off, the container is read-only with only `NET_BIND_SERVICE`. |
+| `postgres:18.7-bookworm@sha256:1757c628…` | 145 (4 CRITICAL): 119 in Debian 12 packages, 26 in `gosu` | 33: PAM, zlib, zstd (7, Debian 12 updates); Go's standard library in `gosu` (26) | **Reported, taken with the next digest.** The database is reachable only inside the stack's own network. `gosu` runs once at start to drop root; none of its network or parsing code runs. The 112 without a fix are Debian 12 packages Debian hasn't fixed (or won't). The `trixie` variant has fewer (74 in Debian 13 packages, 2 of them with a fix), but moving an existing database to another C library is a change of its own (collation versions). |
+
 ## Trivy: repository
 
 `trivy fs --scanners vuln,secret,misconfig --include-dev-deps` (the CI `security` job). It skips
