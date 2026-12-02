@@ -5225,13 +5225,34 @@ guardrails failure fixed. **A step-by-step guide in `deploy/docker/README.md`**:
 download, secrets, choosing the host and its certificate (trusting Caddy's root), start, the first
 administrator, upgrade, backup and restore, troubleshooting.
 
+**Caddy is optional, on by default** (`COMPOSE_PROFILES=caddy` in `.env`): many homelabs already
+run a proxy (Traefik, nginx-proxy-manager, a Cloudflare Tunnel, Tailscale Serve) that owns ports 80
+and 443. What that brings, and how each is covered:
+- *Two install paths:* the guide's "Already running a reverse proxy" section (drop the profile,
+  set `FINUANCE_PUBLIC_ORIGIN` to the proxy's https address, forward to `web`, the trusted proxy
+  range; snippets for Traefik, nginx and Caddy); the install test also runs without the profile,
+  behind a stand-in proxy, and signs in.
+- *A wrong origin:* the api warns once when an origin built from `FINUANCE_HOST` doesn't match the
+  requests' `Host` or `Origin`, and a refused sign-in names the expected origin; Go tests.
+- *Ports 80 and 443 taken:* a check before `up`, the port variables, what Let's Encrypt needs;
+  "address already in use" in the troubleshooting table.
+- *A proxy behind a proxy:* advised against; if needed, Caddy serves plain http behind the outer
+  one.
+- *Certificate warnings* on an IP or LAN name: trusting Caddy's root per operating system, phones
+  included; an own domain or Tailscale certificates as the alternative.
+- *Bypassing `.env`:* plain `docker compose` from the folder; `check-compose-prod.sh` fails when the
+  template loses `COMPOSE_FILE` or `COMPOSE_PROFILES`.
+- *Patching:* the Caddy image by digest in the daily scan, the release notes and Renovate; its
+  hardening (read-only, capabilities dropped, admin API off, filtered logs) and THREAT-MODEL I27/I28
+  for both modes.
+
 29.3 **The README**: "Why it might interest you" as a few one-sentence bullets right under the
 description; Features shortened (the assistant's introduction and `fin` stay) with the screenshots
 in it; "Design decisions" and "How it was built" as one short section; the install pointing at the
 guide.
 
 **Acceptance criteria:** no open Dependabot alert; no open Renovate pull request but those waiting
-for their release age; `make test-compose-install` signs in over HTTPS through Caddy; the guide
+for their release age; `make test-compose-install` signs in over HTTPS through Caddy and, without it, behind another proxy; the guide
 followed by hand on a LAN address; every link in the README resolves; `make check`,
 `make test-integration`, the E2E suite; `v0.9.1` on the homelab.
 
