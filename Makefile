@@ -62,7 +62,7 @@ check: lint typecheck test gen-check fixtures-check check-private check-env-deta
 	@echo "check: ok"
 
 .PHONY: check-compose-prod
-check-compose-prod: ## compose.prod.yaml's inline database bootstrap equals deploy/db/
+check-compose-prod: ## compose.prod.yaml: its database bootstrap equals deploy/db/, it renders with Caddy and without, the guides carry the template's secrets line
 	@tools/check-compose-prod.sh
 
 .PHONY: check-db-bootstrap
@@ -379,6 +379,12 @@ images: ## Build the backend, web, simulator and mock-model images locally (web/
 	docker build -f deploy/docker/Dockerfile.web -t finuance-web:dev .
 	docker build -f deploy/docker/Dockerfile.sim --build-arg VERSION=$(VERSION) -t finuance-sim:dev .
 	docker build -f deploy/docker/Dockerfile.backend --target llmmock -t finuance-llmmock:dev .
+
+.PHONY: test-compose-install
+test-compose-install: ## The Docker install of docs/install-docker.md end to end with the local images: Caddy, HTTPS, the first administrator (run `make images` first)
+	docker tag finuance-backend:dev ghcr.io/x2db736ac85h/finuance-api:ci
+	docker tag finuance-web:dev ghcr.io/x2db736ac85h/finuance-web:ci
+	FINUANCE_VERSION=ci tools/compose-install-test.sh
 
 .PHONY: helm-lint
 helm-lint: ## Lint, render and validate the Helm charts, Argo CD manifests, dashboards and alert rules (needs helm, kubeconform, node, Docker, network)

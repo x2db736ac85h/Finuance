@@ -55,3 +55,4 @@ One file per decision, numbered in the order they were taken. A record is not re
 | [0049](0049-profile-pictures.md) | Profile pictures: a small JPEG in the database, re-encoded, visible to the person, friends and fellow members by the row's own policies | accepted | 2026-11-29 |
 | [0050](0050-category-merges-that-can-be-taken-back.md) | A category merge keeps the merged category (as removed) and writes down its sources, so it can be unmerged; the archive's records, too | accepted | 2026-11-29 |
 | [0051](0051-legacy-parity-retired.md) | Parity with the single-file app is no longer a requirement; the app, its oracle and the parity checks are removed, the recorded results stay as frozen test data | accepted | 2026-11-29 |
+| [0052](0052-compose-install-with-caddy.md) | The Compose install ships Caddy for HTTPS: certificates by themselves, one address, the template does the rest | accepted | 2026-12-01 |
