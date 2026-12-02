@@ -1,6 +1,6 @@
 # Progress
 
-**Current phase:** 28 — Corrections and control: the assistant, Settings, Administration · **Branch:** `main` · **Status:** closed on 2026-11-30 (confirmed with `/phase-start 28` on 2026-11-29; four batches, 28.0–28.37, in pull requests 124–147, tried as `v0.9.0-rc.1` to `rc.5` on the homelab; the close merged by the maintainer as pull request 154; `v0.9.0` released and on the homelab in pull request 155). Next: Phase 29, new on 2026-12-01 (PLAN Rev 7) and planned from the maintainer's list before `/phase-start 29`. The new interface and phone are Phase 30, Release 1.0 is Phase 31. Phase 27 is closed: `v0.7.1` and `v0.8.0` released on 2026-11-26. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and Phase 27's gate are the maintainer's, on demand.
+**Current phase:** 28 — Corrections and control: the assistant, Settings, Administration · **Branch:** `main` · **Status:** closed on 2026-11-30 (confirmed with `/phase-start 28` on 2026-11-29; four batches, 28.0–28.37, in pull requests 124–147, tried as `v0.9.0-rc.1` to `rc.5` on the homelab; the close merged by the maintainer as pull request 154; `v0.9.0` released and on the homelab in pull request 155). Next: `/phase-start 29`, new on 2026-12-01 (PLAN Rev 7): security fixes, HTTPS for Docker installs and a shorter README, `v0.9.1`. The new interface and phone are Phase 30, Release 1.0 is Phase 31. Phase 27 is closed: `v0.7.1` and `v0.8.0` released on 2026-11-26. The Google Cloud lab is prepared and not yet run (no account): its first run, the Vertex AI evals and Phase 27's gate are the maintainer's, on demand.
 
 **Released:** `v0.9.0` (2026-11-30). Phases 0–28 are complete; what each delivered is in [ROADMAP.md](ROADMAP.md) and the [CHANGELOG](../CHANGELOG.md). The detailed record of Phases 0–20 (every task, decision, deviation and session) is kept outside this repository; this file starts again with Phase 21.
 
@@ -18,7 +18,7 @@ Order of work (the maintainer, 2026-11-16)
 - **Security first:** Phases 22 and 23 before anything else, because the repository is public.
 - Then observability (24), the traffic simulator (25), cloud AI (26), the Google Cloud lab (27), the new interface and phone (30, design-led, its own large phase), Release 1.0 (31).
 - **Corrections before the new interface** (the maintainer, 2026-11-28): the list of 2026-11-28 is Phase 28, shipped as `v0.9.0-rc.1`; a second batch follows in the same phase, which closes with `v0.9.0`. In records written before that day "Phase 28" means the new interface and "Phase 29" the release.
-- **A new Phase 29 after `v0.9.0`** (the maintainer, 2026-12-01; PLAN Rev 7): it takes `v0.10.0`; the new interface is Phase 30 (`v0.11.0`) and Release 1.0 Phase 31. In records written from 2026-11-28 to 2026-11-30 "Phase 29" means the new interface and "Phase 30" the release.
+- **A new Phase 29 after `v0.9.0`** (the maintainer, 2026-12-01; PLAN Rev 7): it takes `v0.9.1` (the maintainer, 2026-12-02: security fixes, HTTPS for Docker installs, a shorter README); the new interface is Phase 30 (`v0.11.0`) and Release 1.0 Phase 31. In records written from 2026-11-28 to 2026-11-30 "Phase 29" means the new interface and "Phase 30" the release.
 - The simulator runs against a **separate lab instance**, never the instance with real data.
 - A cloud model sees **synthetic data only** at first; the instance with real data keeps its local model.
 - The Google Cloud environment is an **on-demand lab** with synthetic data, created and destroyed with Terraform. The public demo stays on a small VPS (decision of 2026-11-03).
@@ -523,7 +523,7 @@ Phase 21 — Going public (closed)
 
 In `docs/PLAN.md` §9, each with its findings, decisions, tasks, acceptance criteria and gate.
 
-- **Phase 29 — to be planned** (new, Rev 7 of 2026-12-01): its contents come from the maintainer's list; `v0.10.0`.
+- **Phase 29 — Security fixes, HTTPS for Docker installs, a shorter README** (new, Rev 7 of 2026-12-01): Renovate and Dependabot fixed (react-router 8.5.1), Caddy in the Compose install with a guide in `deploy/docker/README.md`, the README reordered; `v0.9.1`.
 - **Phase 30 — New interface and phone** (was 29, before that 28): several design directions and prototypes first, then the build; `v0.11.0`.
 - **Phase 31 — Release 1.0** (was 30, before that 29): the demo host, write-ups, screenshots, `v1.0.0`.
 
@@ -671,7 +671,7 @@ Still ideas
 
 ## Session log
 
-- 2026-12-01 — Planning, no code changed. The maintainer put a new Phase 29 in front of the new interface (PLAN Rev 7): the interface is Phase 30 (`v0.11.0`), Release 1.0 Phase 31; every forward reference renumbered. `v0.9.0`'s rollout recorded. Next: the maintainer's list for Phase 29, written into the plan before `/phase-start 29`.
+- 2026-12-01 and 02 — Planning, no code changed. The maintainer put a new Phase 29 in front of the new interface (PLAN Rev 7): the interface is Phase 30 (`v0.11.0`), Release 1.0 Phase 31; every forward reference renumbered. Phase 29 written from the maintainer's list of 2026-12-02 (Renovate and Dependabot, Caddy and a Docker guide, the README; `v0.9.1`). `v0.9.0`'s rollout recorded. Next: `/phase-start 29`.
 - 2026-11-29 to 2026-11-30 — Phase 28's second, third and fourth batches in one session under the phase's merge approval: pull requests 134–136 (`v0.9.0-rc.2`), 138, 140 (the lab follows `main`, and its file-mode fix), 141–142 (`rc.3`), 144–145 (`rc.4`), 147 (`rc.5`, the Settings and Administration redesign, compared on the homelab against the lab left on `rc.4` and kept). Each candidate approved by the maintainer and rolled out on the homelab (137, 143, 146, 152). Renovate's first Monday: one merged, its configuration fixed (153). The close: `make check`, `make test-integration`, the acceptance criteria; merged by the maintainer (154). `v0.9.0` released and on the homelab (155). Next: `/phase-start 29`.
 
 - 2026-11-29 — `/phase-start 28` and the whole first batch in one session under the phase's merge approval: pull requests 124–126 and 128–130 (28.0–28.17), 127 (the animals never reach a real model, added by the maintainer). The evals of 28.13 on Claude Haiku 5.5 with the maintainer's key: 76 of 78; one new miss traced to the model by repeating it on `main`. The maintainer found Renovate held back by the portal's *Automated PRs* switch and turned it on; pull request 131 fixes the dashboard's two warnings. `v0.9.0-rc.1` released and on the homelab (132). Next: the maintainer's evening with it, then the second batch.

@@ -25,7 +25,7 @@ The repository became public in November 2026 with synthetic test data only and 
 
 ## Now
 
-**Phase 29 is next** (0.10.0): a phase added on 2026-12-01, being planned; the new interface and phone follow it.
+**Phase 29 is next** (0.9.1): security fixes, HTTPS for Docker installs with a step-by-step guide, and a shorter README; the new interface and phone follow it.
 
 ## Next
 
