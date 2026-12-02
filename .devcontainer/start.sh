@@ -2,9 +2,9 @@
 # Starts Finuance in a GitHub Codespace; devcontainer.json runs it at every start of the codespace.
 # The latest release's compose.prod.yaml and images in ~/finuance, without Caddy: the codespace
 # forwards port 8000 over its own HTTPS, at https://<codespace>-8000.<forwarding domain>. Its proxy
-# rewrites a request's Origin header to https://localhost:8000 (found in a real codespace on
-# 2026-12-02), so that is the public address the api checks; the browser's cookie still belongs to
-# the forwarded host. Sign-up is on, because the forwarded port is private to the
+# rewrites an Origin header that names that address to https://localhost:8000 and passes any other
+# unchanged (found in a real codespace on 2026-12-02), so localhost is the public address the api
+# checks, and another site is still refused; the browser's cookie belongs to the forwarded host. Sign-up is on, because the forwarded port is private to the
 # codespace's owner (making it public would let anyone with the link sign up). Nothing is built,
 # so it is ready a minute or two after the codespace. The passwords are made here, written to
 # ~/finuance/.env (mode 600) and never printed.
