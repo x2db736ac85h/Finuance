@@ -57,7 +57,7 @@ bundle format only for attestations.
   to the registry; a release without it would not start. `release.yml` verifies it before it
   publishes. Images released before `v0.4.2-rc.1` carry no provenance and are not admitted.
 - Follow-ups: the label and the namespaces in git, with the application moved before the
-  admission policy's wave; the demo host (Phase 30) installs the same.
+  admission policy's wave; the demo host (Phase 31) installs the same.
 
 ## Alternatives considered
 

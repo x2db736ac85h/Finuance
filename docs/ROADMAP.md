@@ -25,11 +25,11 @@ The repository became public in November 2026 with synthetic test data only and 
 
 ## Now
 
-**Phase 29 is next:** the new interface and phone (below).
+**Phase 29 is next** (0.9.1): security fixes, HTTPS for Docker installs with a step-by-step guide, and a shorter README; the new interface and phone follow it.
 
 ## Next
 
-**A new interface that works on a phone (0.10.0).** Several design directions and prototypes first, then the build: a bottom tab bar, a two-line transaction list, windows that fit small screens, installing the app on a home screen.
+**A new interface that works on a phone (0.11.0).** Several design directions and prototypes first, then the build: a bottom tab bar, a two-line transaction list, windows that fit small screens, installing the app on a home screen.
 
 ## Later
 
