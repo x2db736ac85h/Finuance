@@ -21,7 +21,7 @@ x-hardening: &hardening
   security_opt: ["no-new-privileges:true"]
 
 x-backend: &backend
-  image: ghcr.io/x2db736ac85h/finuance-api:${FINUANCE_VERSION:?set FINUANCE_VERSION in .env, e.g. 0.1.0}
+  image: ghcr.io/x2db736ac85h/finuance-api:${FINUANCE_VERSION:?set FINUANCE_VERSION in .env, e.g. latest}
 
 # The address people open. With Caddy it is built from FINUANCE_HOST (and FINUANCE_HTTPS_PORT; the
 # api drops a default :443); with your own proxy it is FINUANCE_PUBLIC_ORIGIN, and FINUANCE_HOST is

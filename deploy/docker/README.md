@@ -63,7 +63,7 @@ for k in POSTGRES_PASSWORD FINUANCE_OWNER_PASSWORD FINUANCE_APP_PASSWORD; do sed
 nano .env
 ```
 
-Find the line `FINUANCE_HOST=` and add the address from "Before you start", point 3:
+Find the line `FINUANCE_HOST=localhost`. `localhost` works in a browser on this computer only; to use Finuance from other devices, replace it with the address from "Before you start", point 3:
 
 ```
 FINUANCE_HOST=192.168.1.50

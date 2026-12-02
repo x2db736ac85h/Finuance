@@ -126,14 +126,14 @@ Make the passwords (this fills the empty secrets in `.env`):
 for k in POSTGRES_PASSWORD FINUANCE_OWNER_PASSWORD FINUANCE_APP_PASSWORD; do sed -i.bak "s|^$k=\$|$k=$(openssl rand -hex 24)|" .env; done; sed -i.bak "s|^FINUANCE_INSTANCE_KEY=\$|FINUANCE_INSTANCE_KEY=$(openssl rand -base64 32)|" .env; rm -f .env.bak; chmod 600 .env
 ```
 
-Set `FINUANCE_HOST` in `.env` to the computer's address, then start Finuance and create your account (type a password of at least 12 characters and press Enter):
+Start Finuance and create your account (type a password of at least 12 characters and press Enter). The template runs the latest release on `https://localhost`; to open it from other devices, first set `FINUANCE_HOST` in `.env` to the computer's address:
 
 ```bash
 docker compose up -d --wait
 read -rs PW && printf '%s\n' "$PW" | docker compose exec -T api /finuance admin create-user -email=you@example.com -admin -password-stdin; unset PW
 ```
 
-Open `https://<FINUANCE_HOST>` from any device on your network and sign in. The browser warns once about the certificate, which this server made itself; that's expected for an address on your network.
+Open `https://localhost` (or `https://<FINUANCE_HOST>` from any device on your network) and sign in. The browser warns once about the certificate, which this server made itself; that's expected for an address on your network.
 
 Every step explained: [deploy/docker/README.md](deploy/docker/README.md). Your own proxy, ports, upgrades, backups and troubleshooting: [docs/deploying.md](docs/deploying.md). Kubernetes: [docs/deploying.md](docs/deploying.md#kubernetes-with-helm-cloudnativepg-and-argo-cd).
 

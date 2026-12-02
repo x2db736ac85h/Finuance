@@ -266,9 +266,9 @@ jobs:
           } > release.md
           # GitHub drops a leading dot from asset names (".env.prod.example" became "default.env.prod.example")
           cp deploy/compose/compose.prod.yaml .
-          # the template names this release, so the two files and the images match
-          sed "s/^FINUANCE_VERSION=.*/FINUANCE_VERSION=$VERSION/" deploy/compose/.env.prod.example > finuance.env.example
-          grep -q "^FINUANCE_VERSION=$VERSION\$" finuance.env.example
+          # the template runs the latest release (FINUANCE_VERSION=latest); people pin a number themselves
+          cp deploy/compose/.env.prod.example finuance.env.example
+          grep -q "^FINUANCE_VERSION=latest\$" finuance.env.example
           # the provenance bundles travel with the release too, next to the SBOMs
           cp "$PROVENANCE_API" finuance-api.intoto.jsonl
           cp "$PROVENANCE_WEB" finuance-web.intoto.jsonl

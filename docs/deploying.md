@@ -85,7 +85,7 @@ Sign-up is off by default. Create accounts with the admin CLI: `docker compose e
 
 ### Upgrading
 
-Back up first ([Backups](#backups)). Then, in the Finuance folder, with the new version in place of `0.9.2`:
+Back up first ([Backups](#backups)). With `FINUANCE_VERSION=latest` (the template's default), take the new release's `compose.prod.yaml` and run the last two commands. With a pinned number, in the Finuance folder, with the new version in place of `0.9.2`:
 
 ```bash
 curl -fLO https://github.com/x2db736ac85h/Finuance/releases/download/v0.9.2/compose.prod.yaml
