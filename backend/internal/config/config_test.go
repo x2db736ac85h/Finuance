@@ -200,6 +200,17 @@ func TestOriginLikeABrowser(t *testing.T) {
 	}
 }
 
+// TestOriginWithoutAHost: the Compose file builds https://${FINUANCE_HOST}:443 when no origin is
+// set, so an empty FINUANCE_HOST arrives as https://:443; the start stops and names the variable.
+func TestOriginWithoutAHost(t *testing.T) {
+	for _, in := range []string{"https://:443", "https://:8443", "http://:80"} {
+		_, err := Load(env(map[string]string{"FINUANCE_PUBLIC_ORIGIN": in}), ForHealthcheck)
+		if err == nil || !strings.Contains(err.Error(), "set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in .env") {
+			t.Errorf("%s: err = %v, want the missing host named", in, err)
+		}
+	}
+}
+
 // TestDemoMode: a demo instance takes no sign-ups, uploads of at most 2 MiB and no assistant
 // unless FINUANCE_DEMO_ASSISTANT turns it on; asking for sign-ups as well is a mistake.
 func TestDemoMode(t *testing.T) {

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# The Docker Compose install as docs/install-docker.md describes it, end to end: the released
+# The Docker Compose install as deploy/docker/README.md describes it, end to end: the released
 # compose.prod.yaml and .env template in a folder of their own, the secrets line read from the
 # template and run as a person would, Caddy in front, the first administrator made with the
-# documented command, and a sign-in over HTTPS with Caddy's own certificate for an IP address.
+# documented command, a sign-in over HTTPS with Caddy's own certificate for an IP address, then the
+# same install switched to a proxy of your own (Caddy off, FINUANCE_PUBLIC_ORIGIN) and signed in again.
 #
 #   FINUANCE_VERSION=<version without the v> tools/compose-install-test.sh
 #
@@ -16,9 +17,9 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 : "${FINUANCE_VERSION:?set FINUANCE_VERSION (the image tag, e.g. 0.9.0 or ci)}"
 project=finuance-install-test
 host=127.0.0.1 # an IP address: browsers (and curl) send no server name, Caddy's default_sni answers
-https_port=${INSTALL_TEST_HTTPS_PORT:-18443}
-http_port=${INSTALL_TEST_HTTP_PORT:-18080}
-web_port=${INSTALL_TEST_WEB_PORT:-18000}
+https_port=${INSTALL_TEST_HTTPS_PORT:-28443}
+http_port=${INSTALL_TEST_HTTP_PORT:-28080}
+web_port=${INSTALL_TEST_WEB_PORT:-28000}
 subnet=${INSTALL_TEST_SUBNET:-172.30.243.0/24}
 fail() { echo "compose-install-test: $*" >&2; exit 1; }
 
@@ -101,4 +102,26 @@ esac
 # The app itself still listens on this computer only, for an ssh tunnel or a proxy of your own.
 curl -fsS -o /dev/null "http://127.0.0.1:$web_port/healthz" || fail "web on 127.0.0.1:$web_port does not answer"
 
-echo "compose-install-test: ok (Finuance $FINUANCE_VERSION served on $origin through Caddy)"
+# A browser on another address of the same computer is refused, and the answer names the address
+# that works (the api also logs it once).
+body=$(https -X POST "$origin/api/v1/auth/login" -H 'Content-Type: application/json' -H 'X-Finuance-Client: web' \
+  -H "Origin: https://localhost:$https_port" -d "{\"email\":\"$email\",\"password\":\"$password\"}")
+grep -qF "open https://$host:$https_port (FINUANCE_PUBLIC_ORIGIN)" <<<"$body" || fail "a wrong origin's refusal doesn't name the public origin: $body"
+
+# "Already running a reverse proxy" in the guide: Caddy off, FINUANCE_PUBLIC_ORIGIN set to the
+# proxy's address, the proxy sending to 127.0.0.1:<web port>. The test is the proxy: it sends what
+# one forwards (Host, X-Forwarded-For) to the web port, with the browser's Origin.
+proxied=https://finance.home.example
+sed -i.bak -e '/^COMPOSE_PROFILES=caddy$/d' "$dir/.env" && rm -f "$dir/.env.bak"
+printf '%s\n' "FINUANCE_PUBLIC_ORIGIN=$proxied" >>"$dir/.env"
+dc rm -sf caddy >/dev/null
+dc up -d --wait
+[ -z "$(dc ps -q caddy 2>/dev/null)" ] || fail "caddy still runs without its profile"
+code=$(curl -sS -D "$dir/headers" -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$web_port/api/v1/auth/login" \
+  -H 'Host: finance.home.example' -H 'X-Forwarded-For: 192.0.2.10' -H 'X-Forwarded-Proto: https' \
+  -H 'Content-Type: application/json' -H 'X-Finuance-Client: web' -H "Origin: $proxied" \
+  -d "{\"email\":\"$email\",\"password\":\"$password\"}")
+[ "$code" = 200 ] || fail "sign-in behind your own proxy answered $code"
+grep -qi '^set-cookie: __Host-finuance_session=' "$dir/headers" || fail "no __Host-finuance_session cookie behind your own proxy"
+
+echo "compose-install-test: ok (Finuance $FINUANCE_VERSION served on $origin through Caddy, then on $proxied behind a proxy of your own)"

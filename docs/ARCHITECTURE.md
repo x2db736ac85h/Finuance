@@ -95,7 +95,7 @@ The production image (`deploy/docker/Dockerfile.web`) is unprivileged nginx: sta
 
 Two ways to run it, from the same images (`ghcr.io/x2db736ac85h/finuance-api`, `finuance-web`):
 
-- **Docker Compose** (`deploy/compose/compose.prod.yaml`, [docs/install-docker.md](install-docker.md)): one machine; Caddy serves it over HTTPS (ADR 0052), and nginx in the web container proxies `/api` to the api.
+- **Docker Compose** (`deploy/compose/compose.prod.yaml`, [deploy/docker/README.md](../deploy/docker/README.md)): one machine; Caddy serves it over HTTPS (ADR 0052), and nginx in the web container proxies `/api` to the api.
 - **Kubernetes** (Phase 16; [docs/RUNBOOK.md](RUNBOOK.md)): the Helm chart `deploy/helm/finuance`, the database chart `deploy/k8s/db` on CloudNativePG, the monitoring charts `deploy/k8s/observability`, `deploy/k8s/tempo` and `deploy/k8s/telemetry`, and Argo CD applications in `deploy/k8s/argocd` (their order is in [COMPONENTS.md §5](COMPONENTS.md#5-how-a-change-reaches-a-cluster)), with the homelab's values in `deploy/environments/homelab`.
 
 ```mermaid

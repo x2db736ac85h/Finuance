@@ -125,7 +125,7 @@ read -rs PW && printf '%s\n' "$PW" | docker compose exec -T api /finuance admin 
 
 Open `https://<FINUANCE_HOST>` from any device on your network and sign in. The browser warns once about the certificate, which this server made itself; that's expected for an address on your network.
 
-Every step explained: [docs/install-docker.md](docs/install-docker.md). Your own proxy, ports, upgrades, backups and troubleshooting: [docs/deploying.md](docs/deploying.md). Kubernetes: [docs/deploying.md](docs/deploying.md#kubernetes-with-helm-cloudnativepg-and-argo-cd).
+Every step explained: [deploy/docker/README.md](deploy/docker/README.md). Your own proxy, ports, upgrades, backups and troubleshooting: [docs/deploying.md](docs/deploying.md). Kubernetes: [docs/deploying.md](docs/deploying.md#kubernetes-with-helm-cloudnativepg-and-argo-cd).
 
 ## Run from source
 

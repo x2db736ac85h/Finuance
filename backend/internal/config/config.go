@@ -333,6 +333,12 @@ func (p *parser) httpURL(name string) *url.URL {
 
 func (p *parser) origin(name string) *url.URL {
 	u := p.httpURL(name)
+	if u != nil && u.Hostname() == "" {
+		// The Compose file builds https://${FINUANCE_HOST}:443 when FINUANCE_PUBLIC_ORIGIN is unset; an
+		// empty FINUANCE_HOST leaves no host name, which must stop the start with a clear message.
+		p.fail(name, "has no host name: set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in .env")
+		return nil
+	}
 	if u != nil && (u.Path != "" && u.Path != "/" || u.RawQuery != "" || u.Fragment != "") {
 		p.fail(name, "must be an origin (scheme://host[:port]) without a path, query or fragment")
 		return nil

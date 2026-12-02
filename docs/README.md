@@ -6,7 +6,7 @@
 |---|---|
 | [Main README](../README.md) | What Finuance is, the stack, quick start, design decisions, operations, testing |
 | [features.md](features.md) | Everything it does, the filter language, how duplicates are recognised |
-| [install-docker.md](install-docker.md) | Installing a release with Docker, step by step, for anyone |
+| [deploy/docker/README.md](../deploy/docker/README.md) | Installing a release with Docker, step by step, for anyone |
 | [deploying.md](deploying.md) | Running a release with Docker Compose (certificates, your own proxy, ports, upgrades, backups, troubleshooting), demo mode, verifying images, the Kubernetes charts |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Components, backend packages, data model (ERD), row-level security, request flow, the web app |
 | [COMPONENTS.md](COMPONENTS.md) | A map of every part as built: what runs, the packages inside the Go binary, jobs, data, the delivery pipeline, the signals, and what is planned |

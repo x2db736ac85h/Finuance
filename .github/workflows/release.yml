@@ -199,7 +199,7 @@ jobs:
             gh attestation verify "oci://$img" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
           done
 
-      # The install of docs/install-docker.md with the pushed images: compose.prod.yaml and its .env
+      # The install of deploy/docker/README.md with the pushed images: compose.prod.yaml and its .env
       # template, the secrets line, Caddy with its own certificate, the first administrator, a
       # sign-in over HTTPS.
       - name: Smoke test the released images with compose.prod.yaml (the Docker install)
@@ -247,6 +247,11 @@ jobs:
             echo
             echo "- \`$SIM\`"
             echo "- \`$MOCK\`"
+            echo
+            echo "The Docker install (compose.prod.yaml) also runs these third-party images, pinned by digest and scanned daily:"
+            echo
+            grep -oE '^[[:space:]]+image:[[:space:]]+[^$[:space:]]+@sha256:[0-9a-f]{64}' deploy/compose/compose.prod.yaml \
+              | awk '{print "- `" $2 "`"}' | sort -u
             echo
             echo "Signed with cosign (keyless) by this repository's release workflow, with an SBOM and SLSA build provenance attached. Verify with:"
             echo

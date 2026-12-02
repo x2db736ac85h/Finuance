@@ -2,9 +2,11 @@ package middleware
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 )
 
 // ClientHeader must be present, with this value, on every unsafe request (docs/PLAN.md §6.1).
@@ -22,6 +24,7 @@ func CSRF(publicOrigin *url.URL, reject func(http.ResponseWriter, *http.Request,
 	if publicOrigin != nil {
 		want = publicOrigin.Scheme + "://" + publicOrigin.Host
 	}
+	var warnOnce sync.Once
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.Method {
@@ -40,7 +43,14 @@ func CSRF(publicOrigin *url.URL, reject func(http.ResponseWriter, *http.Request,
 				return
 			}
 			if o := r.Header.Get("Origin"); o != "" && o != want {
-				reject(w, r, fmt.Errorf("origin %q is not allowed", o))
+				// The usual cause on a new install is the address: the browser opened another name, address
+				// or port than FINUANCE_PUBLIC_ORIGIN (or the https://FINUANCE_HOST Compose builds). Say
+				// which address works, and log it once so the operator sees it without a flood.
+				warnOnce.Do(func() {
+					slog.WarnContext(r.Context(), "a browser used another address than the public origin; sign-in works only on the public origin",
+						"public_origin", want, "request_origin", o)
+				})
+				reject(w, r, fmt.Errorf("origin %q is not allowed: open %s (FINUANCE_PUBLIC_ORIGIN)", o, want))
 				return
 			}
 			next.ServeHTTP(w, r)

@@ -22,11 +22,17 @@ diff -u deploy/db/initdb/00-bootstrap.sh <(block bootstrap-sh | sed 's/\$\$/$/g'
 # The secrets line people copy from the guides is the one the template carries (and the install test runs).
 line=$(grep -m1 '^#   for k in ' deploy/compose/.env.prod.example | sed 's/^#   //')
 if [ -z "$line" ]; then echo "check-compose-prod: no secrets line in deploy/compose/.env.prod.example"; status=1; fi
-for doc in README.md docs/install-docker.md; do
+for doc in README.md deploy/docker/README.md; do
   grep -qxF "$line" "$doc" || { echo "check-compose-prod: $doc does not carry the template's secrets line"; status=1; }
 done
 
-# Renders with Caddy, with a proxy of your own, and not at all without an address (when Compose is here).
+# The template makes a plain `docker compose …` in the install folder the right command: it names the
+# file and switches Caddy on. Without these lines a command that skips .env starts no HTTPS.
+for want in 'COMPOSE_FILE=compose.prod.yaml' 'COMPOSE_PROFILES=caddy'; do
+  grep -qxF "$want" deploy/compose/.env.prod.example || { echo "check-compose-prod: the template lost the line $want"; status=1; }
+done
+
+# Renders with Caddy, with a proxy of your own, and without an address to an origin the api refuses.
 if docker compose version >/dev/null 2>&1; then
   render() { env -i PATH="$PATH" HOME="${HOME:-/tmp}" FINUANCE_VERSION=0.0.0 POSTGRES_PASSWORD=x FINUANCE_OWNER_PASSWORD=x \
     FINUANCE_APP_PASSWORD=x "$@" docker compose --env-file /dev/null -f "$f" config; }
@@ -35,8 +41,10 @@ if docker compose version >/dev/null 2>&1; then
   grep -q '^  caddy:$' <<<"$out" || { echo "check-compose-prod: no caddy service with COMPOSE_PROFILES=caddy"; status=1; }
   out=$(render FINUANCE_PUBLIC_ORIGIN=https://finance.example 2>&1) || { echo "check-compose-prod: does not render with a proxy of your own: $out"; status=1; }
   if grep -q '^  caddy:$' <<<"$out"; then echo "check-compose-prod: caddy runs without its profile"; status=1; fi
-  if out=$(render 2>&1); then echo "check-compose-prod: renders without FINUANCE_HOST or FINUANCE_PUBLIC_ORIGIN"; status=1
-  elif ! grep -q 'set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in .env' <<<"$out"; then echo "check-compose-prod: the missing address is not named: $out"; status=1; fi
+  # Without an address the origin has no host; the api refuses it at start and names FINUANCE_HOST
+  # (config.TestOriginWithoutAHost), and Caddy's entrypoint does too.
+  out=$(render 2>&1) || { echo "check-compose-prod: does not render without an address: $out"; status=1; }
+  grep -q 'FINUANCE_PUBLIC_ORIGIN: https://:443$' <<<"$out" || { echo "check-compose-prod: without an address the origin is not https://:443"; status=1; }
 else
   echo "check-compose-prod: docker compose not found, rendering skipped (CI renders it)"
 fi

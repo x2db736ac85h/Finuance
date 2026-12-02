@@ -18,7 +18,7 @@
 
 ## Consequences (positive, negative, follow-ups)
 
-- Finuance is usable from every device on the network after `docker compose up -d --wait`, with no proxy to install. The README carries prerequisites and a quick start; `docs/install-docker.md` is a step-by-step guide for people who don't know Docker.
+- Finuance is usable from every device on the network after `docker compose up -d --wait`, with no proxy to install. The README carries prerequisites and a quick start; `deploy/docker/README.md` is a step-by-step guide for people who don't know Docker.
 - By default Caddy listens on every interface (the app alone listened on the loopback address). Docker's published ports bypass the host firewall; `FINUANCE_HTTPS_BIND` narrows it. THREAT-MODEL §5.
 - Caddy's own authority's key lives in the `caddy-data` volume; a device that imports its root trusts it for every name (THREAT-MODEL I27).
 - A new third-party image to keep up to date: Renovate proposes its updates (digest and version). Neither the daily scan nor CI's Trivy steps scan it yet; they cover Finuance's own images (a follow-up).

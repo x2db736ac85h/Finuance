@@ -1,5 +1,5 @@
 # Production stack with the released images. It needs only this file and a .env next to it
-# (finuance.env.example in the release); docs/install-docker.md is the step-by-step guide.
+# (finuance.env.example in the release); deploy/docker/README.md is the step-by-step guide.
 #
 #   docker compose up -d --wait
 #
@@ -25,8 +25,10 @@ x-backend: &backend
 
 # The address people open. With Caddy it is built from FINUANCE_HOST (and FINUANCE_HTTPS_PORT; the
 # api drops a default :443); with your own proxy it is FINUANCE_PUBLIC_ORIGIN, and FINUANCE_HOST is
-# not needed (Compose reads the inner default only when FINUANCE_PUBLIC_ORIGIN is unset).
-x-public-origin: &public-origin "${FINUANCE_PUBLIC_ORIGIN:-https://${FINUANCE_HOST:?set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in .env}:${FINUANCE_HTTPS_PORT:-443}}"
+# not needed. No `:?` inside the default: some Compose versions evaluate it even when
+# FINUANCE_PUBLIC_ORIGIN is set. With neither set the origin is https://:443, which the api refuses at
+# start with "set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in .env" (config.TestOriginWithoutAHost).
+x-public-origin: &public-origin "${FINUANCE_PUBLIC_ORIGIN:-https://${FINUANCE_HOST:-}:${FINUANCE_HTTPS_PORT:-443}}"
 
 services:
   db:

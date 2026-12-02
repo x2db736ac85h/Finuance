@@ -253,7 +253,7 @@ jobs:
           grep -qi "^content-security-policy: default-src 'self'" headers.txt
           grep -q '<div id="root">' index.html
           docker rm -f web-smoke
-      # The install of docs/install-docker.md with these images: compose.prod.yaml and its .env
+      # The install of deploy/docker/README.md with these images: compose.prod.yaml and its .env
       # template, the secrets line, Caddy with its own certificate, the first administrator, a
       # sign-in over HTTPS (tools/compose-install-test.sh).
       - name: Docker install with Caddy (make test-compose-install)

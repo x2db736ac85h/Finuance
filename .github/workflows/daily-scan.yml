@@ -83,7 +83,13 @@ jobs:
           if ! printf '%s\n' "${images[@]}" | grep -q '/finuance-api@' || ! printf '%s\n' "${images[@]}" | grep -q '/finuance-web@'; then
             echo "::error::release $tag does not list the api's and the web's image digests"; exit 1
           fi
-          echo "release $tag"
+          # The Docker install runs the third-party images its compose.prod.yaml pins (Caddy and
+          # PostgreSQL, by digest; Phase 29): what people run is scanned too, from the release's own copy.
+          if compose="$(gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern compose.prod.yaml --output - 2>/dev/null)"; then
+            mapfile -t -O "${#images[@]}" images < <(grep -oE '^[[:space:]]+image:[[:space:]]+[^$[:space:]]+@sha256:[0-9a-f]{64}' <<<"$compose" \
+              | awk '{print $2}' | sort -u)
+          fi
+          echo "release $tag: ${images[*]}"
           for img in "${images[@]}"; do
             for platform in linux/amd64 linux/arm64; do
               backend/bin/trivy image --ignorefile .trivyignore --platform "$platform" --scanners vuln \

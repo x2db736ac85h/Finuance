@@ -8,7 +8,7 @@ A release carries two files: [`compose.prod.yaml`](../deploy/compose/compose.pro
 
 ### Install
 
-[install-docker.md](install-docker.md) is the step-by-step guide. In short, in an empty folder:
+[deploy/docker/README.md](../deploy/docker/README.md) is the step-by-step guide. In short, in an empty folder:
 
 1. download `compose.prod.yaml` and `finuance.env.example` (as `.env`) from the [release](https://github.com/x2db736ac85h/Finuance/releases);
 2. run the line under "Secrets" in `.env` once: it fills the three database passwords and the instance key with random values and leaves any value already set alone;
@@ -115,12 +115,12 @@ Start with `docker compose ps` (what runs) and `docker compose logs <service>` (
 | What you see | Why, and what to do |
 |---|---|
 | `invalid pool request: Pool overlaps with other one on this address space` | Another Docker network or a network of the computer uses `172.30.42.0/24`. Set `FINUANCE_SUBNET` to a free range inside `172.16.0.0/12` (e.g. `172.16.42.0/24`): the stack's network exists only inside the computer, and it must not overlap your home network, usually `192.168.x`. List what is taken with `ip -4 route` and `docker network inspect $(docker network ls -q) --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}} {{end}}'`. |
-| `required variable FINUANCE_HOST is missing a value` | Set `FINUANCE_HOST` in `.env` (or `FINUANCE_PUBLIC_ORIGIN` with your own proxy). |
+| `api` stops with `FINUANCE_PUBLIC_ORIGIN has no host name: set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in .env` | Set `FINUANCE_HOST` in `.env` (or `FINUANCE_PUBLIC_ORIGIN` with your own proxy). |
 | `service "migrate" didn't complete successfully: exit 1` | `docker compose logs migrate`. *password authentication failed*: the database was created with other passwords (its volume is older than `.env`); on a new install with nothing in it, `docker compose down -v` deletes it and the next start creates it again. Never run `down -v` once you have data. |
 | `caddy` keeps restarting, *address already in use* | Another program holds 443 or 80: set `FINUANCE_HTTPS_PORT` / `FINUANCE_HTTP_PORT` (see [Ports](#ports-addresses-and-the-firewall)). |
 | Other devices can't connect | From the computer itself, `curl -k https://<FINUANCE_HOST>` must answer. If it does, check the address you type, the computer's firewall software and, for the internet, the router's port forwarding. |
 | A certificate for your domain never arrives | `docker compose logs caddy`: Let's Encrypt must reach ports 80 or 443 from the internet. For a name on your network, set `FINUANCE_LOCAL_CERTS=true`. |
-| The sign-in page loads but signing in fails | Open exactly `https://<FINUANCE_HOST>` (with its port when not 443), not another name or address of the computer. |
+| The sign-in page loads but signing in fails | Open exactly `https://<FINUANCE_HOST>` (with its port when not 443) or `FINUANCE_PUBLIC_ORIGIN`, not another name or address of the computer. The refusal names the address that works, and `docker compose logs api` has a warning *a browser used another address than the public origin* with both. |
 
 ### Verifying the images
 

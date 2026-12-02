@@ -381,7 +381,7 @@ images: ## Build the backend, web, simulator and mock-model images locally (web/
 	docker build -f deploy/docker/Dockerfile.backend --target llmmock -t finuance-llmmock:dev .
 
 .PHONY: test-compose-install
-test-compose-install: ## The Docker install of docs/install-docker.md end to end with the local images: Caddy, HTTPS, the first administrator (run `make images` first)
+test-compose-install: ## The Docker install of deploy/docker/README.md end to end with the local images: Caddy, HTTPS, the first administrator (run `make images` first)
 	docker tag finuance-backend:dev ghcr.io/x2db736ac85h/finuance-api:ci
 	docker tag finuance-web:dev ghcr.io/x2db736ac85h/finuance-web:ci
 	FINUANCE_VERSION=ci tools/compose-install-test.sh
