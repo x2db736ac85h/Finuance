@@ -8,8 +8,11 @@ cluster:
   name: finuance-db
   instances: 2
   # A pinned PostgreSQL image (the `standard` flavour works with backup plugins). Same major and
-  # minor as Compose (postgres:18.7).
-  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
+  # minor as Compose (postgres:18.7). By tag and digest: in a namespace under the signature check
+  # (policy-controller) every image is rewritten to tag@digest at admission, and CloudNativePG
+  # recreates an instance whose image differs from this text, so a tag alone made it recreate the
+  # standby without end (2026-12-03, docs/RUNBOOK.md).
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie@sha256:642f8994614f9cd395c59d29092d2c4b6e8d36694b27c76f16a3a5fecfb0343d
   storage:
     size: 10Gi
     # Empty: the cluster's default storage class.
