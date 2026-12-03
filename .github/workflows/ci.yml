@@ -1,8 +1,12 @@
 name: CI
 
+# On pull requests, and on main after a merge. Not on pushes to phase/** any more (2026-12-03): a
+# phase branch with an open pull request ran every job twice, and a cancelled push run's checks
+# counted against the pull request's green ones. A branch without a pull request gets its CI by
+# opening one (a draft is enough).
 on:
   push:
-    branches: [main, 'phase/**']
+    branches: [main]
   pull_request:
 
 permissions:
