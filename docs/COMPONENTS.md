@@ -1,6 +1,6 @@
 # Component map
 
-Every part of Finuance as it is built at `v0.9.0` (written 2026-11-16, brought up to date 2026-11-30 at the end of Phase 28), where its code lives and what it talks to. Parts that are planned and not built yet are marked **planned** with their phase (`docs/PLAN.md` §9). [ARCHITECTURE.md](ARCHITECTURE.md) explains the request path, the deployment, the data model, tenant isolation and the query engine in depth; this page is the map.
+Every part of Finuance as it is built at `v0.9.1` (written 2026-11-16, brought up to date 2026-12-03 at the end of Phase 29), where its code lives and what it talks to. Parts that are planned and not built yet are marked **planned** with their phase (`docs/PLAN.md` §9). [ARCHITECTURE.md](ARCHITECTURE.md) explains the request path, the deployment, the data model, tenant isolation and the query engine in depth; this page is the map.
 
 ## 1. What runs
 
@@ -193,7 +193,7 @@ One PostgreSQL database. Tables by area (migrations `00001`–`00041`):
 
 ```mermaid
 flowchart LR
-    pr["Pull request"] --> ci["CI<br/>guardrails · backend · web · images ·<br/>security · helm · oracle · e2e"]
+    pr["Pull request"] --> ci["CI<br/>guardrails · workflows · backend · db · web ·<br/>images · security · helm · e2e"]
     ci --> main["main"]
     main --> tag["Tag vX.Y.Z(-rc.N)"]
     tag --> rel["release<br/>approved by the maintainer;<br/>multi-arch build, Trivy, SBOM,<br/>cosign keyless, build provenance"]
@@ -208,13 +208,15 @@ flowchart LR
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | Pushes and pull requests | gitleaks and the private-data guards; pins, zizmor and actionlint; Go lint, tests, fuzz smoke, `govulncheck`; integration tests with PostgreSQL; both images built and scanned; Trivy on the tree; `npm audit`; Helm lint, kubeconform, rules tests, sealing round trip; the legacy oracle is fresh; web lint, types, Vitest, build; Playwright on Compose |
+| `ci.yml` | Pushes and pull requests | gitleaks and the private-data guards; pins, zizmor and actionlint; Go lint, tests, fuzz smoke, `govulncheck`; integration tests with PostgreSQL; both images built and scanned; Trivy on the tree; `npm audit`; Helm lint, kubeconform, rules tests, sealing round trip; web lint, types, Vitest, build; the Docker install with Caddy and behind another proxy (`make test-compose-install`); Playwright on Compose and on the simulator's lab |
 | `nightly.yml` | Daily | Fuzzing, 60 s per target |
 | `weekly.yml` | Mondays | ZAP baseline and API scan, k6 smoke against the SLO thresholds (on a lab, with synthetic users), the demo-mode E2E |
 | `k8s-rehearsal.yml` | Mondays, deploy pushes | The whole deployment on kind: operators, secrets, database with backup, the app, NetworkPolicy probes, no way out of the cluster for the app's pods, signatures at admission, ingress limits, the chart's Gateway route (Traefik as the implementation), streaming through the ingress and the route, logs and traces through Alloy, pod kills under load, restore, the lab with the simulator for five minutes, admission per namespace. `tools/rehearsal.sh target` runs the checks that apply to a cluster it didn't make (the Google Cloud lab) |
 | `release.yml` | Version tags, after the maintainer approves the `release` environment | Four images built, scanned, signed, with an SBOM and build provenance; release notes from the changelog, the bump pull request (final releases) |
 | `codeql.yml`, `scorecard.yml` | Pull requests (CodeQL), pushes to `main`, weekly | Code scanning (Go, TypeScript, the workflows, Python); OpenSSF Scorecard |
-| `daily-scan.yml` | Daily | Trivy on the four released images: opens an issue on a new finding and closes it when fixed |
+| `daily-scan.yml` | Daily | Trivy on the four released images: opens an issue on a new finding and closes it when fixed. The third-party images the Docker install pins (Caddy, PostgreSQL) are scanned and reported in the run's summary without failing it (ADR 0052 addendum) |
+
+`.devcontainer/` is the README's **Open in GitHub Codespaces**: the latest release's `compose.prod.yaml` and images in a codespace, Caddy off behind the codespace's own HTTPS, an administrator made at the first start and shown in the first terminal (`start.sh`, `hello.sh`; [deploying.md](deploying.md#github-codespaces)). Nothing of it ships in an image.
 
 Argo CD applications, one folder per environment: `deploy/k8s/argocd/apps` for the reference cluster, `deploy/k8s/argocd/gke-lab/apps` for the Google Cloud lab (projects → admission policy → CloudNativePG → the Gateway → the database → the mock and the instance → the simulator). The reference cluster's, in sync order: projects → admission policy → Tempo → CloudNativePG operator, Sealed Secrets → Barman Cloud plugin, kube-prometheus-stack → RustFS → the secrets → the database (synced by hand) → Finuance → its dashboards and rules, Alloy and Loki (`telemetry`) → policy-controller (synced by hand, ADR 0039).
 

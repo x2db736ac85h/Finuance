@@ -26,7 +26,7 @@ The repository became public in November 2026 with synthetic test data only and 
 
 ## Now
 
-**Phase 29** (0.9.1, released 2026-12-02): security fixes, HTTPS for Docker installs with a step-by-step guide, Open in GitHub Codespaces, and a shorter README; its gate is the maintainer's. The new interface and phone follow it.
+**Phase 29 is closed** (0.9.1, released 2026-12-02, its gate approved on 2026-12-03): security fixes, HTTPS for Docker installs with a step-by-step guide, Open in GitHub Codespaces (with an administrator made at the first start since then), and a shorter README. Next comes a short phase of small features (0.10.0), still to be planned; the new interface and phone follow it.
 
 ## Next
 

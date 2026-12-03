@@ -32,3 +32,10 @@
 - **Traefik:** its automatic configuration reads the Docker socket, a much larger grant than Caddy's static configuration.
 - **Allow plain-http sign-in on the local network:** production refuses non-secure cookies on purpose (S3, SYS-4).
 - **Caddy on by default without a profile:** people who already run a proxy would have to edit the Compose file; deleting one line of `.env` is simpler.
+
+## Addendum (2026-12-03, Phase 29's close)
+
+- **The browser does not warn once.** Caddy's own leaf certificates last 12 hours (its intermediate 7 days), and a click-through holds for one certificate, so the warning comes back several times a day. The guide makes trusting Caddy's root its own section ("Stop the certificate warning"); the Decision's "browsers warn once" is wrong.
+- **The third-party images are scanned.** The daily scan reads the latest release's `compose.prod.yaml` and scans the images it pins (Caddy and PostgreSQL), reporting their findings in the run's summary **without failing it** (the maintainer, 2026-12-02): both are official images whose fixes arrive as new digests through Renovate, and Caddy serves the home network unless someone forwards its ports. Finuance's own images still fail the scan on a finding. `docs/security-scan.md`, "Third-party images of the Docker install".
+- **The guide is `deploy/docker/README.md`**, one command per step, tested as written by `tools/compose-install-test.sh` (through Caddy on an IP address and on `localhost`, and behind a proxy of your own) and by hand on a network address; `check-compose-prod.sh` holds the README, the guide and the template to the same secrets command.
+- **A first administrator without a command** exists only in GitHub Codespaces (`.devcontainer/start.sh`); the `setup` command of the follow-ups is still open for the Docker install.
