@@ -58,8 +58,12 @@ help: ## List targets
 ##@ Quality
 
 .PHONY: check
-check: lint typecheck test gen-check fixtures-check check-private check-env-details check-sealed check-toolchain check-no-float check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, private-data, environment-details, sealed-secret, toolchain, float, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks
+check: lint typecheck test gen-check fixtures-check check-secrets check-private check-env-details check-sealed check-toolchain check-no-float check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, secrets, private-data, environment-details, sealed-secret, toolchain, float, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks
 	@echo "check: ok"
+
+.PHONY: check-secrets
+check-secrets: $(BIN)/gitleaks ## gitleaks over the history with .github/gitleaks.toml, the same pinned binary as CI's guardrails job
+	@$(BIN)/gitleaks git --config .github/gitleaks.toml --no-banner --redact --log-level warn . && echo "check-secrets: ok"
 
 .PHONY: check-compose-prod
 check-compose-prod: ## compose.prod.yaml: its database bootstrap equals deploy/db/, it renders with Caddy and without, the guides carry the template's secrets line
@@ -79,11 +83,8 @@ check-zap-hooks: ## The ZAP baseline's hook drops the report-uri notice and keep
 	@out=$$(python3 -I -B tools/zap/baseline_hooks_test.py 2>&1) || { echo "$$out"; exit 1; }; echo "check-zap-hooks: ok"
 
 .PHONY: check-workflows
-check-workflows: ## actionlint and zizmor (offline) over the workflows, when tools/bin-tools.sh installed them; CI always runs them, actionlint with shellcheck (have shellcheck on PATH to match)
-	@if [ -x backend/bin/actionlint ] && [ -x backend/bin/zizmor ]; then \
-	  sc=""; if shellcheck --version >/dev/null 2>&1; then sc=shellcheck; fi; \
-	  backend/bin/actionlint -shellcheck="$$sc" && backend/bin/zizmor --offline --quiet .github/workflows && echo "check-workflows: ok"; \
-	else echo "check-workflows: skipped (tools/bin-tools.sh actionlint and zizmor install them)"; fi
+check-workflows: $(BIN)/actionlint $(BIN)/zizmor $(BIN)/shellcheck ## actionlint (with shellcheck) and zizmor (offline) over the workflows, with the pinned binaries CI's workflows job uses
+	@$(BIN)/actionlint -shellcheck="$(BIN)/shellcheck" && $(BIN)/zizmor --offline --quiet .github/workflows && echo "check-workflows: ok"
 
 .PHONY: check-toolchain
 check-toolchain: ## Fail when go.mod's toolchain, mise.toml and Dockerfile.backend name different Go versions
@@ -192,7 +193,7 @@ bench: ## Go benchmarks with -benchmem
 
 ##@ Code generation
 
-$(SQLC) $(GOLANGCI): tools/bin-tools.sh
+$(SQLC) $(GOLANGCI) $(BIN)/actionlint $(BIN)/zizmor $(BIN)/shellcheck $(BIN)/gitleaks: tools/bin-tools.sh
 	tools/bin-tools.sh $(notdir $@)
 
 .PHONY: gen

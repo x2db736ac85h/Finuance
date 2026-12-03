@@ -16,11 +16,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # renovate: datasource=github-releases depName=gitleaks/gitleaks
-  GITLEAKS_VERSION: 8.30.1
-  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-
 jobs:
   guardrails:
     name: guardrails (secrets + private data)
@@ -32,17 +27,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # gitleaks scans the full history
 
-      - name: Install gitleaks
-        run: |
-          curl -sSfL -o gitleaks.tar.gz \
-            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
-          tar -xzf gitleaks.tar.gz gitleaks
-          sudo mv gitleaks /usr/local/bin/
-          rm gitleaks.tar.gz
-
+      # The pinned, checksum-verified binary of tools/bin-tools.sh: the one `make check-secrets` runs locally.
       - name: gitleaks
-        run: gitleaks git --config .github/gitleaks.toml --no-banner --redact --verbose .
+        run: |
+          tools/bin-tools.sh gitleaks
+          backend/bin/gitleaks git --config .github/gitleaks.toml --no-banner --redact --verbose .
 
       - name: Private-data check
         run: tools/check-private.sh && tools/check-private-test.sh
@@ -110,7 +99,8 @@ jobs:
         run: |
           tools/bin-tools.sh actionlint
           tools/bin-tools.sh zizmor
-          backend/bin/actionlint
+          tools/bin-tools.sh shellcheck
+          backend/bin/actionlint -shellcheck=backend/bin/shellcheck
           backend/bin/zizmor --format github .github/workflows
 
   dependency-review:
@@ -386,8 +376,8 @@ jobs:
           grep -q "^    api: \"$a\"$" "$f"
           grep -q "^    web: \"$w\"$" "$f"
           # the bumped file still renders, by digest
-          helm template finuance deploy/helm/finuance -n finuance --kube-version 1.33.0 -f "$f" -f deploy/environments/homelab/host-values.example.yaml \
-            | grep -c "image: ghcr.io/x2db736ac85h/finuance-api@$a" | grep -qx 3
+          rendered="$(helm template finuance deploy/helm/finuance -n finuance --kube-version 1.33.0 -f "$f" -f deploy/environments/homelab/host-values.example.yaml)"
+          test "$(grep -c "image: ghcr.io/x2db736ac85h/finuance-api@$a" <<<"$rendered")" -eq 3
           if tools/bump-homelab-tag.sh 9.8 "$a" "$w" "$f"; then exit 1; fi
           if tools/bump-homelab-tag.sh 9.8.7-beta "$a" "$w" "$f"; then exit 1; fi
           tools/bump-homelab-tag.sh 9.8.8-rc.1 "$a" "$w" "$f"

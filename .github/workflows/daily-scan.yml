@@ -81,7 +81,8 @@ jobs:
           mapfile -t images < <(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
             | grep -oE 'ghcr\.io/x2db736ac85h/finuance-(api|web|sim|llmmock)@sha256:[0-9a-f]{64}' | sort -u)
           # the api and the web image always; the lab's two (finuance-sim, finuance-llmmock) since 0.6.0
-          if ! printf '%s\n' "${images[@]}" | grep -q '/finuance-api@' || ! printf '%s\n' "${images[@]}" | grep -q '/finuance-web@'; then
+          listed="$(printf '%s\n' "${images[@]}")"
+          if ! grep -q '/finuance-api@' <<<"$listed" || ! grep -q '/finuance-web@' <<<"$listed"; then
             echo "::error::release $tag does not list the api's and the web's image digests"; exit 1
           fi
           echo "release $tag: ${images[*]}"

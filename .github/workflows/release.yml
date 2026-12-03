@@ -223,7 +223,7 @@ jobs:
           cd ../dist && sha256sum fin_*.tar.gz fin_*.zip > "fin_${v}_checksums.txt" && cat "fin_${v}_checksums.txt"
           # the checksum file is signed like the images (cosign verify-blob, SECURITY.md)
           cosign sign-blob --yes --bundle "fin_${v}_checksums.txt.sigstore.json" "fin_${v}_checksums.txt" >/dev/null
-          "../dist/fin_${v}_linux_amd64/fin" version | grep -qx "fin $v"
+          test "$("../dist/fin_${v}_linux_amd64/fin" version)" = "fin $v"
 
       - name: GitHub release
         env:

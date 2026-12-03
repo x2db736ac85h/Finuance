@@ -366,8 +366,8 @@ updates at once; `renovate-config-validator` checks the configuration in CI. A l
 | Terraform | `tools/bin-tools.sh` (the version that runs); `deploy/terraform/versions.tf`'s `required_version` is a minimum on purpose and left alone | version and checksums; a range | regex; the `terraform` manager's `required_version` switched off |
 | GitHub actions | `.github/workflows/*.yml` (`uses:`) | commit SHA, the version in a comment | `github-actions` |
 | Node in CI | `.github/workflows/*.yml` (`node-version`) | major version | `github-actions` |
-| Tools installed in workflows | `env:` blocks: Helm, kind, kubeseal, kubeconform, yq, cosign, syft (`go install`), gitleaks (with its checksum), the Renovate validator | version, marked by a `# renovate:` comment | regex |
-| Scanners and generators | `tools/bin-tools.sh`: sqlc, golangci-lint, Trivy, actionlint, zizmor, osv-scanner | version and four checksums each | regex; the checksums are updated by hand, CI fails until they are |
+| Tools installed in workflows | `env:` blocks: Helm, kind, kubeseal, kubeconform, yq, cosign, syft (`go install`), the Renovate validator | version, marked by a `# renovate:` comment | regex |
+| Scanners and generators | `tools/bin-tools.sh`: sqlc, golangci-lint, Trivy, actionlint, zizmor, osv-scanner, gitleaks, shellcheck | version and four checksums each | regex; the checksums are updated by hand, CI fails until they are |
 | Images run by scripts | `Makefile` (`K6_IMAGE`), `tools/rehearsal.sh`, `tools/homelab-drill.sh`, `tools/check-observability.sh` (promtool), `tools/zap-scan.sh`, `tools/openvas-scan.sh` | tag and digest | regex |
 | Finuance's own images | `deploy/environments/homelab/values.yaml`, `compose.prod.yaml` | release tag; by digest and signature from Phase 23 | the release's `gitops-bump` pull request |
 | The machine's software | k3s, Argo CD, Traefik, cert-manager on the reference machine | installed by the maintainer | none (RUNBOOK) |
