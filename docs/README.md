@@ -45,6 +45,7 @@ These are written for the maintainer and the AI agent that writes most of the co
 |---|---|
 | [PLAN.md](PLAN.md) | The full specification and the phase plan, with tasks, tests and the review gate of each phase |
 | [PROGRESS.md](PROGRESS.md) | The current phase and its tasks, the decisions that still apply, follow-ups and the backlog |
+| [archive/](archive/) | The task-by-task record of closed phases (Phases 21–29), kept for reference |
 | [ROADMAP.md](ROADMAP.md) | What has shipped, what is next and what comes later |
 | [perf-phase7-plans.md](perf-phase7-plans.md) | Raw `EXPLAIN ANALYZE` output behind the Phase 7 query measurements |
 | [../testdata/oracle/ALLOWED_DIFFS.md](../testdata/oracle/ALLOWED_DIFFS.md) | The recorded results of the retired single-file app that the tests still hold the code to, and the deliberate differences from them ([ADR 0051](adr/0051-legacy-parity-retired.md)) |
