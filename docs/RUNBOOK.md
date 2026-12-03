@@ -947,6 +947,19 @@ Symptoms: api pods not ready (`/readyz` 503), the app shows errors, `finuance-db
 3. Both instances down: `kubectl -n finuance get pods -l cnpg.io/cluster=finuance-db`, `kubectl -n finuance describe pod …` (scheduling, volume, image pull), `kubectl -n finuance logs <pod> -c postgres`.
 4. A volume that is lost or broken beyond repair: [restore](#switch-the-app-to-a-restored-cluster).
 
+### A database instance recreated without end
+
+Symptoms: `kubectl -n finuance get pods -l cnpg.io/cluster=finuance-db` shows an instance with a new age every few seconds or minutes, the cluster stays "Waiting for the instances to become active", and the operator logs `Pod rollout required` again and again (`kubectl -n cnpg-system logs deploy/cnpg-operator-cloudnative-pg | grep "Pod rollout required"`); its `reason` names the cause.
+
+- **"the instance is using a different image"** or **"an old bootstrap container image"** with `…@sha256:…` on the left and the same name without it on the right: the signature check (policy-controller) rewrote the image to tag@digest at admission, and CloudNativePG compares text. Both images are pinned by tag and digest for that reason: `cluster.imageName` in `deploy/k8s/db/values.yaml` and the operator chart's `image.tag` in `deploy/k8s/argocd/apps/cnpg-operator.yaml` (2026-12-03). A new one must be pinned the same way, with the registry's digest (`docker buildx imagetools inspect <image:tag>`). To stop a loop at once, `kubectl -n finuance patch cluster finuance-db --type merge -p '{"spec":{"imageName":"<image:tag@sha256:…>"}}'` matches the operand; the operator's own image goes through git (its application heals itself).
+- Anything else: the reason is CloudNativePG's own; read its release notes before changing anything.
+
+The primary keeps serving while a standby loops; the daily backup prefers a standby and waits for one (it ran from the primary once the loop stopped).
+
+### An Argo CD sync that waits for ever
+
+Symptoms: `finuance-root` stays "Progressing" with an operation "Running" and the message `waiting for healthy state of argoproj.io/Application/<name>`, for a revision older than `main` (`kubectl -n argocd get application finuance-root -o jsonpath='{.status.operationState}'`). An application that can only become healthy with a later commit holds the root's sync waves, and self-heal keeps applying the old revision over any manual fix. End the operation (the UI's *Terminate*, or `kubectl -n argocd patch application finuance-root --type merge -p '{"status":{"operationState":{"phase":"Terminating"}}}'`); the root then syncs `main` again, wave by wave.
+
 ### Disk full
 
 - **Database volume**: PostgreSQL stops accepting writes. The most common cause is **WAL piling up because archiving fails** (bucket unreachable, wrong keys). Check `kubectl cnpg status` (WAL archiving / last failed WAL) and the logs of the instance pod's plugin sidecar (`kubectl -n finuance logs <instance> --all-containers`). Fix the store or the keys; archiving catches up and PostgreSQL removes the archived WAL. If the volume can't grow (`local-path`), restore into a larger cluster.
