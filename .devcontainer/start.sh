@@ -4,10 +4,13 @@
 # forwards port 8000 over its own HTTPS, at https://<codespace>-8000.<forwarding domain>. Its proxy
 # rewrites an Origin header that names that address to https://localhost:8000 and passes any other
 # unchanged (found in a real codespace on 2026-12-02), so localhost is the public address the api
-# checks, and another site is still refused; the browser's cookie belongs to the forwarded host. Sign-up is on, because the forwarded port is private to the
-# codespace's owner (making it public would let anyone with the link sign up). Nothing is built,
-# so it is ready a minute or two after the codespace. The passwords are made here, written to
-# ~/finuance/.env (mode 600) and never printed.
+# checks, and another site is still refused; the browser's cookie belongs to the forwarded host.
+# Nothing is built, so it is ready a minute or two after the codespace. The database passwords are
+# made here, written to ~/finuance/.env (mode 600) and never printed. At the first start it also
+# creates an administrator, admin@example.com, with a random password in ~/finuance/admin-password
+# (mode 600), which hello.sh shows in the codespace's terminal. Sign-up stays on for a second
+# account (sharing, friends): the forwarded port is private to the codespace's owner, and made
+# public anyone with the link could sign up.
 set -euo pipefail
 release=https://github.com/x2db736ac85h/Finuance/releases/latest/download
 dir="$HOME/finuance"
@@ -37,6 +40,23 @@ if [ ! -f .env ]; then
 fi
 
 docker compose -f compose.prod.yaml --env-file .env up -d --wait
+
+# The first administrator, once: the password goes to the api on stdin (the README's Docker quick
+# start does the same) and is kept only when the account was made, so a failed try is repeated at
+# the next start. An address in a reserved domain, which never receives mail.
+if [ ! -f admin-password ]; then
+  : >admin-password.new
+  chmod 600 admin-password.new
+  head -c 18 /dev/urandom | base64 >admin-password.new
+  if docker compose -f compose.prod.yaml --env-file .env exec -T api /finuance admin create-user \
+    -email=admin@example.com -admin -password-stdin <admin-password.new; then
+    mv admin-password.new admin-password
+  else
+    echo "start.sh: the administrator was not created; the next start of the codespace tries again" >&2
+  fi
+fi
+
 echo
 echo "Finuance runs at https://${CODESPACE_NAME}-8000.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}"
-echo "Sign up there, then press Load demo data. Stop: docker compose -f ~/finuance/compose.prod.yaml --env-file ~/finuance/.env stop"
+echo "Sign in as admin@example.com with the password in ~/finuance/admin-password, then press Load demo data."
+echo "Stop: docker compose -f ~/finuance/compose.prod.yaml --env-file ~/finuance/.env stop"
