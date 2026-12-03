@@ -21,5 +21,6 @@
   column whitelist (`columns` in `backend/internal/query/columns.go`); extend export.
 
 ## Tests
-- `npm run test` (Vitest + MSW), `npm run e2e` (Playwright; needs `make up`).
+- `npm run test` (Vitest + MSW); `make test-e2e` (Playwright against a fresh Compose stack; `KEEP=1` leaves it running).
+- Waits (`findBy…`, `waitFor`) have five seconds (`src/test/setup.ts`); don't add per-test timeouts to get a test green.
 - Screenshot UI changes in dark and light themes for the PR.
