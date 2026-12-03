@@ -6,7 +6,7 @@
 > **Name:** **Finuance** (formerly CSV Inspector; purple book-with-$ logo). Code identifiers, env vars and DB roles use `finuance` / `FINUANCE_`.
 > **Phase 28's second batch (2026-11-29)** is at the end of Phase 28 in §9. **Legacy parity is retired** since that day (ADR 0051): §1–§8 and the phases up to 18 speak of the legacy app, its oracle and `docs/PARITY.md` as they were; none of that is a requirement any more.
 >
-> **Revision 7 (2026-12-01):** a new Phase 29 after Phase 28 (`v0.9.1`); the new interface becomes Phase 30 (`v0.11.0`) and Release 1.0 Phase 31. Revision 6 (2026-11-28) put Phase 28 (corrections and control) in front of the new interface. Revision 5 (2026-11-16) is the plan after the repository became public: Phases 22–30, security first. §1–§8 describe Phases 0–18 as specified; what was built later is in the ADRs and in `docs/COMPONENTS.md`. See [Revision history](#revision-history).
+> **Revision 8 (2026-12-04):** a new Phase 30 (languages, currencies, neutral sample data, Google Cloud; `v0.10.0`); the interface phase becomes Phase 31 (`v0.11.0`) and Release 1.0 Phase 32. Revision 7 (2026-12-01): a new Phase 29 after Phase 28 (`v0.9.1`); the new interface became Phase 30 and Release 1.0 Phase 31 (since Rev 8: 31 and 32). Revision 6 (2026-11-28) put Phase 28 (corrections and control) in front of the new interface. Revision 5 (2026-11-16) is the plan after the repository became public: Phases 22–30, security first. §1–§8 describe Phases 0–18 as specified; what was built later is in the ADRs and in `docs/COMPONENTS.md`. See [Revision history](#revision-history).
 
 ---
 
@@ -27,12 +27,30 @@
    - [Rev 5: the plan after going public](#rev-5--the-plan-after-going-public-2026-11-16)
    - [22 Security I](#phase-22--security-i-patches-pins-and-scanners--size-m) · [23 Security II](#phase-23--security-ii-runtime-cluster-and-privacy-hardening--size-l) · [24 Observability](#phase-24--observability-correlated-logs-complete-traces-the-synthetic-marker--size-m) · [25 Simulator](#phase-25--the-traffic-simulator-ten-animals-on-a-lab-instance--size-l)
    - [26 Cloud AI](#phase-26--cloud-ai-a-vertex-ai-connection-for-the-assistant--size-m) · [27 Google Cloud lab](#phase-27--google-cloud-lab-terraform-and-gke-autopilot-on-demand--size-l)
-   - [28 Corrections and control](#phase-28--corrections-and-control-the-assistant-settings-administration--size-l) · [29 Security fixes, HTTPS for Docker, README](#phase-29--security-fixes-https-for-docker-installs-a-shorter-readme--size-s) · [30 New interface and phone](#phase-30--new-interface-and-phone--size-xl-was-phase-29-before-that-28-and-22) · [31 Release 1.0](#phase-31--release-10--size-m-was-phase-30-before-that-29-and-23)
+   - [28 Corrections and control](#phase-28--corrections-and-control-the-assistant-settings-administration--size-l) · [29 Security fixes, HTTPS for Docker, README](#phase-29--security-fixes-https-for-docker-installs-a-shorter-readme--size-s) · [30 Languages, currencies, sample data, Google Cloud](#phase-30--languages-currencies-neutral-sample-data-google-cloud--size-xl) · [31 New interface and phone](#phase-31--new-interface-and-phone--size-xl-was-phase-30-before-that-29-28-and-22) · [32 Release 1.0](#phase-32--release-10--size-m-was-phase-31-before-that-30-29-and-23)
 10. [Appendices](#10-appendices)
 
 ---
 
 ## Revision history
+
+### Rev 8 — 2026-12-04 · a new Phase 30
+
+After `v0.9.1` (Phase 29 closed on 2026-12-03) the maintainer listed the next features: the web
+interface in several languages, a currency per account, sample data that belongs to no one
+country, and a first deployment on Cloud Run with Google's model services. They become a phase of
+their own and the two phases behind it move by one:
+
+| Phase | Content |
+|---|---|
+| **30** (new) | Languages, currencies, neutral sample data, Google Cloud; `v0.10.0` |
+| **31** (was 30, before that 29 and 28) | New interface and phone; `v0.11.0`. The maintainer, 2026-12-04: it is about using the app on a phone, and a full redesign may not come; its section is read again when it starts |
+| **32** (was 31, before that 30 and 29) | Release 1.0; `v1.0.0` |
+
+Where a part of this document or a record written from 2026-12-01 to 2026-12-03 says "Phase 30"
+for the new interface or "Phase 31" for the release, it means today's Phases 31 and 32. The
+non-goal "UI internationalisation" of §1.4 ends with this revision. The tables of Revs 5 to 7 below
+are left as they were written.
 
 ### Rev 7 — 2026-12-01 · a new Phase 29
 
@@ -266,7 +284,7 @@ It is in the same category as Firefly III or Actual Budget. Its differentiators 
 * Desktop app (Wails etc.), mobile app, offline mode.
 * Open-banking / PSD2 connections. CSV import is the only ingest.
 * Automated investment tracking (broker imports, market prices, net worth across asset classes) and loans. Manual investment data for the overview cards (PPK, positions; legacy §32.4) **is** in scope.
-* UI internationalisation. The UI stays English; data stays Polish. Keep strings centralised so i18n stays possible.
+* UI internationalisation. The UI stays English; data stays Polish. Keep strings centralised so i18n stays possible. *(No longer a non-goal since Rev 8: Phase 30 translates the web interface and makes the sample data neutral.)*
 * Microservices, message brokers, Redis. One modular monolith plus a worker, with Postgres as the only stateful dependency.
 * Cloud LLM providers as a default. The assistant targets self-hosted OpenAI-compatible servers (Ollama, LM Studio, llama.cpp, vLLM). A remote endpoint requires an explicit admin flag.
 
@@ -2147,7 +2165,7 @@ Write `docs/THREAT-MODEL.md` in Phase 5 and update it in Phase 16. Baseline cont
 | **M7 Going public** | 21 Synthetic test data, neutral wording, fail-closed defaults, README | The repository is public |
 | **M8 Secure and observable** (Rev 5) | 22 Security I: patches, pins, scanners · 23 Security II: runtime, cluster, privacy, two-step sign-in · 24 Observability and the synthetic marker | Every known finding closed; signed images enforced; one request can be followed through logs, traces and jobs (`v0.5.0`) |
 | **M9 Lab and cloud** (Rev 5) | 25 Traffic simulator · 26 Cloud AI (Vertex AI) · 27 Google Cloud lab (Terraform, GKE) | A lab instance with ten synthetic users, also on GKE on demand, with a cloud model on synthetic data (`v0.7.0`) |
-| **M10 Interface and release** (Rev 5, renumbered by Revs 6 and 7) | 28 Corrections and control · 29 Security fixes, HTTPS for Docker, README · 30 New interface and phone · 31 Release 1.0 | The corrections after `v0.8.0` (`v0.9.0`), Phase 29 (`v0.9.1`), a redesigned interface that works on a phone (`v0.11.0`), then `v1.0.0` with a public demo |
+| **M10 Interface and release** (Rev 5, renumbered by Revs 6 to 8) | 28 Corrections and control · 29 Security fixes, HTTPS for Docker, README · 30 Languages, currencies, sample data, Google Cloud · 31 New interface and phone · 32 Release 1.0 | The corrections after `v0.8.0` (`v0.9.0`), Phase 29 (`v0.9.1`), languages and currencies (`v0.10.0`), an interface that works on a phone (`v0.11.0`), then `v1.0.0` with a public demo |
 
 Each phase below lists: **Goal · Size · Read first · Tasks · Acceptance criteria · Gate**. Tasks are ordered. Each numbered task should be its own commit, or a few commits.
 
@@ -3673,7 +3691,8 @@ the Backlog.
 > only) are done in **Phases 22 and 23**. The sections after this one are the current plan.
 >
 > **Renumbered again by Rev 6 (2026-11-28) and Rev 7 (2026-12-01).** New Phases 28 and 29 came in
-> front: the new interface and phone are **Phase 30** and Release 1.0 is **Phase 31**.
+> front, and Rev 8 (2026-12-04) a new Phase 30: the new interface and phone are **Phase 31** and
+> Release 1.0 is **Phase 32**.
 
 **Goal:** a public repository and something a recruiter can click on, plus documents that make the
 engineering visible.
@@ -4132,7 +4151,7 @@ providers is replaced in Phase 26.
 23.6 **Limits at the ingress.** The application's limiters are per replica and in memory
 (ADR 0012, an accepted risk). Add optional Traefik middlewares to the chart: a rate limit per
 client address for `/api/v1/auth/` (strict) and for the rest (generous), and a cap on requests in
-flight per address. Off by default, on in `deploy/environments/demo` (Phase 31) and documented for
+flight per address. Off by default, on in `deploy/environments/demo` (Phase 32) and documented for
 any instance reachable from the internet. The rehearsal proves that a burst gets `429` at the
 ingress and that normal use, the k6 smoke profile and streamed answers are not affected.
 
@@ -4725,7 +4744,7 @@ identities, the lab instance, the simulator, monitoring, the Vertex AI connectio
 
 1. **27.F, the corrections first.** A list of twenty fixes and features (below), shipped as
    `v0.7.1` (the interface) and `v0.8.0` (the assistant, with this phase's lab work). Phase 28's
-   release becomes `v0.9.0`. (Since Rev 7 that phase is Phase 30 and its release `v0.11.0`;
+   release becomes `v0.9.0`. (Since Rev 8 that phase is Phase 31 and its release `v0.11.0`;
    `v0.9.0` is the new Phase 28's, `v0.9.1` the new Phase 29's.)
 2. **The lab is prepared, its rollout is optional.** Everything of 27.1–27.11 that can be built and
    proven without a Google account is done; running it against a real project (`make gcp-up`, the
@@ -5265,7 +5284,188 @@ followed by hand on a LAN address; every link in the README resolves; `make chec
 
 ---
 
-### Phase 30 — New interface and phone · Size XL (was Phase 29, before that 28 and 22)
+### Phase 30 — Languages, currencies, neutral sample data, Google Cloud · Size XL
+
+Added by the maintainer on 2026-12-04 (Rev 8), in front of the interface phase. **Goal:** the web
+interface in more than one language, a currency per account with no total across currencies, sample
+data and sample bank statements that belong to no one country, and a first real deployment on
+Google Cloud Run with both of Google's model services answering. Released as **`v0.10.0`**, in five
+batches that can ship one without the next; batch E needs the maintainer's Google account and
+follows as `v0.10.1` if the account is not ready.
+
+**Read first:** ADR 0004 (money), ADR 0014 (export formats), ADR 0025 (instance defaults), ADR 0045
+(cloud model providers), ADR 0051 (the frozen oracle), `web/CLAUDE.md` (formatting, the fit rule,
+the preference recipe), `docs/gcp.md`.
+
+**Findings in the code (2026-12-03).**
+- No translation mechanism: about 3,000–4,500 English strings in 233 files; tests find elements by
+  English text about 2,500 times. The initial bundle has 7 KB left under its 250 KB limit.
+- Totals mix currencies: the overview, every chart card, the table's totals, budgets, personal
+  groups and the assistant's tools sum every currency in scope and label the result with a guess
+  (`Insight.Currency`), against ADR 0004's "aggregates are per currency".
+- The server's exponent table has ten currencies, all with 2 decimals; the web asks the browser,
+  which gives HUF, JPY and KRW none, so those show 100 times too large.
+- `PATCH /accounts/{id}` without `currency` resets the account to PLN. An amount with one separator
+  followed by three digits (`1,234`) is read as a decimal.
+- The demo year is byte-identical to `testdata/fixtures/demo/demo-legacy.csv` by a test, and the
+  button, Codespaces, the screenshots, the evals and the oracle all read that Polish file.
+- Poland in the product's defaults: PLN for new accounts, shared groups and goals; Europe/Warsaw for
+  the assistant; `=ZABKA` in the rules box.
+- Cloud Run: nothing exists; the server does not read `$PORT`, the first administrator's password
+  comes only from stdin, a committed import needs the worker.
+- Gemini with a key: the panel reads `generativelanguage.googleapis.com` as Vertex AI
+  (`providerOf`), and a failed question's provider message is shown to no one.
+
+**Decisions (the maintainer, 2026-12-04).**
+
+| Decision | Choice |
+|---|---|
+| What is translated | Only the web interface. Scripts, the CLI, READMEs and the developer and operations documents stay English. English is the default and the fallback for a missing text |
+| First languages | Polish, German, French, Ukrainian, each marked beta |
+| Mechanism | A helper of our own, no new dependency: English text is the key, plurals through `Intl.PluralRules`, one JSON file per language loaded when chosen |
+| Sign-in and sign-up pages | The instance's default language (English from the start) |
+| Number and date format | Chosen from example patterns in General settings; "Automatic" follows the language |
+| Main currency | A setting; "Automatic" is the currency most accounts use. The instance has a default currency for new accounts |
+| "All accounts" with several currencies | One line per currency, the main one first; a short violet note "Currencies stay separate" when there is more than one |
+| The assistant | The currency in its system prompt; answers and digests in the language from settings |
+| Demo data | A new neutral demo year; the old Polish file stays as frozen test data only |
+| Errors | A switch "Show error details" in Defaults and features: every error message gets an (i) button that shows and copies the details; a provider's raw message for administrators only |
+| The investments card | Unchanged, shown only in PLN views; the overview's rework is in the Backlog |
+| Cloud Run | A trial first (the database inside the service, data lost when idle, said clearly); a lasting install only if the trial works well |
+| Exchange rates | None in this phase; estimates are a Backlog item |
+
+**30.0 Start.** This revision; the standing first tasks (`.trivyignore`, Renovate's open pull
+requests, the `scheduled-run` and `security-scan` issues); OpenVAS run again with new image digests,
+its result in the private repository's README and `docs/security-scan.md`.
+
+**Batch A — the base for languages.**
+
+30.1 **The helper** (`web/src/i18n/`): `t()`, `<T>` for a sentence with a link or bold inside (no
+`innerHTML`), `msg()` for text defined outside a component, plurals, the language in the store,
+`<html lang>`. `lib/format.ts` and `lib/dates.ts` follow the chosen language and formats instead of
+the browser's. A test-only long "language" that automated tests use to find text left outside the
+helper and controls that overflow; never offered to a person. ADR 0053.
+
+30.2 **The settings.** `users.language` and `users.main_currency` (empty: follow the instance);
+`/me` returns the choice and the value in force; the instance settings get a default language and a
+default currency. General settings: Language (a searchable list), Date format, Number format.
+Defaults and features: the default language. Not the preferences document, which copies the
+defaults at a person's first save.
+
+30.3 **Guards.** An ESLint rule (no new package) against plain text in JSX and in `aria-label`,
+`title`, `placeholder`; a script that collects the strings; a `make check` step for language files
+that name a string that is gone; a coverage number per language; the bundle limit unchanged.
+
+**Batch B — currencies** (`v0.10.0-rc.1`: a migration).
+
+30.4 **One list of currencies:** EUR, GBP, UAH, PLN, RON, TRY, SEK, CZK, HUF, CHF, USD, JPY, CNY,
+AUD, CAD, HKD, SGD, KRW, INR, MXN, and NOK and DKK (already supported). Exponents from one table
+on the server (JPY and KRW 0), given to the web through the API. A check constraint on the currency
+columns; a report of rows whose currency differs from their account's. ADR 0054 (corrects ADR 0004).
+
+30.5 **The account owns the currency:** chosen in the import settings (pre-filled from the file) and
+in the cash-account window, fixed once the account has transactions; a file's rows in another
+currency are left out and counted in the preview; the update bug fixed; the default is the person's
+main currency, then the instance's.
+
+30.6 **No total across currencies:** every sum on the server takes one currency (overview, chart
+cards, table totals, opening balance, goals, the assistant's tools); budgets and personal-group
+budgets get a currency; a personal group with two currencies shows two totals; shared groups'
+default stops being PLN.
+
+30.7 **The accounts menu and views:** "All accounts" per currency, the note, the currency beside
+each account, "Main currency" in General settings.
+
+30.8 **The assistant:** currencies in the system prompt, tools that answer in one currency and name
+the others, the language from settings in the prompt and in digests, eval questions with two
+currencies.
+
+30.9 **Amounts from more countries:** separators decided per column with an override; the codes and
+signs of all 22 currencies; Windows-1251 and Windows-1254; column names in the sample files'
+languages; two-digit years and `03 Dec 2026`; an unknown currency code as a visible warning.
+
+**Batch C — neutral sample data.**
+
+30.10 **The new demo year:** English, invented shops, no cities, an EUR account and a small USD
+one; region packs as data files (Europe, United States); used by the button, demo mode and
+Codespaces. The byte-for-byte test is retired with a row in `testdata/oracle/ALLOWED_DIFFS.md`.
+ADR 0055.
+
+30.11 **The simulator and the lab** on neutral data in EUR and USD; no `Europe/Warsaw` default.
+
+30.12 **Sample bank statements:** `samples/`, about ten files from invented banks made by a script
+(`make samples`, drift checked), differing in language, delimiter, encoding, date and amount style,
+preamble and currency; a test imports each untouched. Offered in the README, in the import
+window's empty state and in the Codespaces greeting.
+
+30.13 **The remaining Polish references:** real shop names in tests, the web tests' mock data, the
+rules box's example, the probe's made-up data, the documents' examples; the assistant's time zone
+from the browser. Kept: the frozen fixtures and oracle, tests of Polish letters in search, the
+Polish eval questions.
+
+30.14 **Screenshots** retaken on the new data; a `make screenshots` target.
+
+**Batch D — the interface's text and the languages** (`v0.10.0-rc.2`).
+
+30.15 **Moving the text** area by area, a pull request each: shell and sign-in; table and filters;
+import; overview and goals; charts; settings; administration; assistant; shared groups and
+friends; rules, groups, duplicates and cash. English stays the key, so the tests do not change.
+
+30.16 **Text from the server:** the stable error codes get their sentences in the web app; period
+labels are built there; the "Source" values are translated when shown. In English, and said so:
+validation details, CSV export headers (ADR 0014), the old backup wizard.
+
+30.17 **The languages:** a glossary, then Polish, German, French and Ukrainian.
+
+30.18 **Fit and proof:** side lists as wide as the longest translated label, long labels shortened
+with "…"; the fit specs in the test-only long language; an E2E in Polish; axe with the changed
+`lang`.
+
+30.19 **For contributors:** `docs/translating.md`, a coverage table, a "Help translate" link.
+
+**Batch E — Google** (independent; needs the maintainer's account).
+
+30.20 **Error details:** the switch and the (i) button on toasts and on errors inside windows (code,
+status, request id, time, the server's detail; a click copies). A provider's raw message for
+administrators only (it can name a project, an address and a model: AI-4); never a question, an
+answer or a tool result, and nothing more is logged.
+
+30.21 **Google AI Studio's Gemini with a key:** the failure reproduced with `llm-probe` and fixed;
+the address no longer read as Vertex AI; a card of its own with a key field and a line on its data
+terms (addendum to ADR 0045); the mock as strict as Google.
+
+30.22 **Vertex AI's first real run** (26.7 from the Backlog): the probe, one eval run,
+`docs/evals.md` rebuilt, the "not yet run against Google" notes removed.
+
+30.23 **What Cloud Run needs from the app:** `$PORT`; the first administrator from the environment,
+create-only (also the Docker install's `setup` step); migrations at start for a trial.
+
+30.24 **The Cloud Run trial:** a design note and ADR 0056 (the released images as one
+multi-container service, or one trial image; what the "Run on Google Cloud" button can express),
+the options shown to the maintainer before building. Then the button in the README, sign-up off, a
+random administrator password shown once, an optional keyless Vertex AI connection, one command to
+remove everything, THREAT-MODEL rows, `docs/cloud-run.md`.
+
+30.25 **A lasting install** (only if 30.24 goes well): Cloud SQL and the worker as its own process.
+
+**Acceptance criteria:** with a PLN, an EUR and a JPY account no endpoint returns a sum across
+them; every file in `samples/` imports without touching the mapping; no committed sample data or
+screenshot a visitor meets is Polish; the interface complete in English and switchable to four beta
+languages, a missing text shown in English, the bundle within its limit; an administrator's default
+language reaches a person who has not chosen; AI Studio and Vertex AI each answer a question with a
+tool call; the Cloud Run button followed from the README to a signed-in page in a fresh project;
+`make check`, `make test-integration`, the E2E suite; `v0.10.0` on the homelab.
+
+**Gate (the maintainer):** the app used in Polish or Ukrainian with an EUR account and one in a
+second currency; a sample statement imported; the Cloud Run trial opened from the README.
+
+---
+
+### Phase 31 — New interface and phone · Size XL (was Phase 30, before that 29, 28 and 22)
+
+> **The maintainer, 2026-12-04:** this phase is about using the app on a phone; a full redesign may
+> not come. The stages below are read again with the maintainer when the phase starts. The
+> interface languages named in stage A were decided and built in Phase 30.
 
 **Goal:** an interface designed on purpose, for a phone as much as for a desk, chosen from
 several directions the maintainer has seen and tried. The interface today is the legacy
@@ -5283,7 +5483,7 @@ table, import, the overview, insights, the assistant, Shared, settings, administ
 devices and situations matter (a phone in a shop adding a receipt; a desk reconciling a month);
 what must survive (the keyboard map of §7.11, the theme contract of ADR 0026 and its WCAG AA
 check, the strict CSP, accessibility as in `docs/a11y.md`). Two decisions that are cheap now and
-expensive later are taken here: **interface languages** (Polish is in Appendix J) and whether the
+expensive later are taken here: **interface languages** (done in Phase 30) and whether the
 legacy class names and the verbatim legacy CSS stay.
 
 **B — Directions.** Three clearly different design directions (for example: a denser desk-first
@@ -5312,7 +5512,7 @@ their own phone.
 
 ---
 
-### Phase 31 — Release 1.0 · Size M (was Phase 30, before that 29 and 23)
+### Phase 32 — Release 1.0 · Size M (was Phase 31, before that 30, 29 and 23)
 
 **Goal:** `v1.0.0`, a public demo and documents that make the engineering visible.
 
@@ -5610,6 +5810,6 @@ Template `docs/adr/0000-template.md`:
 * Import from email attachments, e.g. an n8n workflow posting statements to `POST /imports`, with an API token. *(API tokens: Phase 20.)*
 * Anomaly alerts (unusual spend, new subscription detected), email/ntfy notifications. *(In-app notifications: Phase 19; assistant digests: Phase 20.)*
 * Re-import of `GET /me/export` archives (full restore).
-* PWA / offline read-only cache; mobile layout. *(The phone layout and installing without offline data: Phase 30.)*
+* PWA / offline read-only cache; mobile layout. *(The phone layout and installing without offline data: Phase 31.)*
 * Desktop app (Wails v3) reusing the SPA. Explicitly out of scope for this plan.
-* UI i18n (Polish). *(Decided in Phase 30, stage A: a redesign is the cheap moment for it.)*
+* UI i18n (Polish). *(Phase 30 since Rev 8: Polish, German, French and Ukrainian, as beta.)*

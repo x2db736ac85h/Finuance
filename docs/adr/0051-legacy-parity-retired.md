@@ -32,7 +32,7 @@ and a rule that new interface work kept breaking on purpose.
 4. **The synthetic fixture generator** lived in the oracle's folder and has no part in the oracle:
    it moves to `tools/fixtures/`, and `make fixtures-check` stays in `make check` and CI.
 5. **The import of the old app's backup** (Settings → Data, `/legacy-imports`) stays in 0.9 and is
-   removed in Phase 30 (the maintainer's choice): removing it changes the API.
+   removed in Phase 31 (the maintainer's choice): removing it changes the API.
 
 ## Consequences (positive, negative, follow-ups)
 
@@ -54,4 +54,4 @@ and a rule that new interface work kept breaking on purpose.
 - **Delete `testdata/oracle/` too.** It would remove most of the importer's and the charts'
   regression coverage for no gain.
 - **Remove the backup import now.** It is an API change with its own migration notes; it goes with
-  Phase 30.
+  Phase 31.

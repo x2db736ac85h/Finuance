@@ -1,7 +1,7 @@
 # 0022. Phase 18 runs on a single-node k3s reference environment
 
 - Status: accepted; amended
-- Update (2026-11-18): the repository is public since November 2026 and the images follow (PLAN Phase 22 task 22.1), so the deploy key and the pull secret described below are only needed while something is private. The always-on host and the public demo are Phase 31.
+- Update (2026-11-18): the repository is public since November 2026 and the images follow (PLAN Phase 22 task 22.1), so the deploy key and the pull secret described below are only needed while something is private. The always-on host and the public demo are Phase 32.
 - Date: 2026-10-27 (machine details moved to the private environment repository on 2026-10-30)
 
 ## Context
@@ -58,7 +58,7 @@ Every tool is pinned by version in `docs/RUNBOOK.md`. None of them is an app dep
   an image pull secret, both sealed.
 - Machine-specific values (hardware, network, host name, measurements) are kept out of this
   repository; the RUNBOOK uses placeholders and the host files are templates.
-- Follow-up: Phase 31 chooses an always-on host for the instance and the public demo. These values
+- Follow-up: Phase 32 chooses an always-on host for the instance and the public demo. These values
   then move there with only host, storage and bucket changing.
 
 ## Alternatives considered

@@ -192,7 +192,7 @@ flowchart LR
 - **The cluster's administrators and the Sealed Secrets controller key are trusted.** Whoever holds cluster-admin or the controller key can read every secret, and with it the database.
 - **The model server's API has no authentication** (LM Studio). The NetworkPolicy limits the api to it, but anything else that can reach its port can use it; keep it on the tailnet or behind a firewall (ADR 0020).
 - **Instance administrators are trusted with accounts, not with finances** (ADR 0025): they can create, disable and delete accounts and reset passwords, so a malicious administrator can lock someone out or sign in as them after a reset (the user sees the reset in Activity). They can't read anyone's transactions through the product.
-- **Demo limits are per replica and per address** like the others: visitors behind one NAT share the 5-per-hour budget, and a distributed attacker can create more. The 24-hour cleanup bounds what they leave behind; the demo deployment adds an ingress limit (Phase 31).
+- **Demo limits are per replica and per address** like the others: visitors behind one NAT share the 5-per-hour budget, and a distributed attacker can create more. The 24-hour cleanup bounds what they leave behind; the demo deployment adds an ingress limit (Phase 32).
 - **Medium and low scan findings without a reachable path stay until their base image is rebuilt** (listed with the reason in [security-scan.md](security-scan.md)); HIGH and CRITICAL fail the build and are never accepted.
 - **A compromised host or database superuser is out of scope.** It can read everything. Disk encryption and backup encryption reduce what a stolen disk or backup reveals.
 
