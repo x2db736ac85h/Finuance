@@ -2,11 +2,13 @@
 
 **Self-hosted personal finance for bank CSV exports.** Drop in the statements your bank lets you download and get one clean, searchable history across all your accounts, on your own server.
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/x2db736ac85h/Finuance?quickstart=1)
 
 [![CI](https://github.com/x2db736ac85h/Finuance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/x2db736ac85h/Finuance/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/x2db736ac85h/Finuance?sort=semver)](https://github.com/x2db736ac85h/Finuance/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/x2db736ac85h/Finuance?quickstart=1) 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/assistant-dark.png">
@@ -65,9 +67,13 @@ Everything else, with the filter language and how duplicates are recognised: [do
 
 ## Quick start
 
-### In your browser, with GitHub Codespaces
+### In your browser, with GitHub Codespaces:
 
-Press **Open in GitHub Codespaces** at the top. A codespace of your own starts the latest release, and about two minutes later Finuance opens in a new tab. The codespace's terminal shows the administrator's password: sign in as `admin@example.com` and press **Load demo data**. To try the assistant, add a cloud provider's key in Administration → Assistant. It runs on your account's Codespaces hours: stop or delete the codespace when you're done. More in [docs/deploying.md](docs/deploying.md#github-codespaces).
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/x2db736ac85h/Finuance?quickstart=1)
+
+A codespace of your own starts the latest release, and about two minutes later Finuance opens in a new tab. The codespace's terminal shows the administrator's password: sign in as `admin@example.com` and press **Load demo data**. To try the assistant, add a cloud provider's key in Administration → Assistant.
+
+! Important ! - It runs on your account's Codespaces hours: stop or delete the codespace when you're done. More in [docs/deploying.md](docs/deploying.md#github-codespaces).
 
 ### Docker, on a home server or your own computer
 
@@ -82,7 +88,7 @@ docker compose up -d --wait
 openssl rand -base64 18 | tee /dev/stderr | docker compose exec -T api /finuance admin create-user -email=you@example.com -admin -password-stdin
 ```
 
-Open https://localhost and sign in with the password the last command printed; you can change it in Settings → Profile. To open Finuance from other devices, set `FINUANCE_HOST` in `.env` to the computer's address (`192.168.1.50`) or your domain, then run `docker compose up -d --wait` again. Every step explained, including the certificate warning, your own reverse proxy, upgrades and backups: [deploy/docker/README.md](deploy/docker/README.md).
+Open https://localhost and sign in with the password the last command printed; you can change it in Settings → Profile. To open Finuance from other devices, set `FINUANCE_HOST` in `.env` to the computer's address (`192.168.1.50`) or your domain, then run `docker compose up -d --wait` again. More details on certificate warning, your own reverse proxy, upgrades and backups: [Install Finuance with Docker](deploy/docker/README.md).
 
 ### Kubernetes, with Helm
 
@@ -168,10 +174,6 @@ flowchart LR
 
 One Go binary runs as the API server, the background worker, the migration step and the admin CLI. PostgreSQL holds everything, the job queue included, so there is one thing to back up. More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## How it was built
-
-I wrote the specification and the phase plan, made the decisions, reviewed each phase hands-on and run the deployment; most of the code was written by an AI coding agent ([Claude Code](https://claude.com/claude-code)) from that plan, with tests and documents in each change and CI green before review. The agent's instructions are in [`CLAUDE.md`](CLAUDE.md) and the plan in [docs/PLAN.md](docs/PLAN.md); every architectural decision is written down as a short decision record next to the documents. Money is stored as `int64` minor units, never floating point, and background jobs are queued in the same transaction as the change that needs them.
-
 ## Operations
 
 <img alt="Grafana: the API dashboard during a load test" src="docs/screenshots/grafana/homelab/finuance-api.png">
@@ -224,6 +226,10 @@ Released: **0.9.1** (security fixes, HTTPS in the Docker install with a step-by-
 | [`.github/`](.github) | CI workflows, issue templates, and the settings of Renovate and gitleaks |
 
 In the root itself: the `Makefile` (every command, `make help` lists them), `mise.toml` (tool versions), and the files GitHub and scanners look for there.
+
+## How it was built
+
+I wrote the specification and the phase plan, made the decisions, reviewed each phase hands-on and run the deployment; most of the code was written by an AI coding agent ([Claude Code](https://claude.com/claude-code)) from that plan, with tests and documents in each change and CI green before review. The agent's instructions are in [`CLAUDE.md`](CLAUDE.md) and the plan in [docs/PLAN.md](docs/PLAN.md); every architectural decision is written down as a short decision record next to the documents. Money is stored as `int64` minor units, never floating point, and background jobs are queued in the same transaction as the change that needs them.
 
 ## Documentation, security, license
 
