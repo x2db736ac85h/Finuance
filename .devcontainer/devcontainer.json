@@ -1,14 +1,18 @@
 {
   // Try Finuance in a GitHub Codespace (the README's "Open in GitHub Codespaces" button): the latest
   // release's images started with Docker Compose by start.sh, nothing built. The codespace forwards
-  // port 8000 over its own HTTPS, so Caddy stays off. docs/deploying.md, "GitHub Codespaces".
+  // port 8000 over its own HTTPS, so Caddy stays off. hello.sh says where it runs and the
+  // administrator's password: in the first terminal after each boot (its --install line in the
+  // shells' rc files, made before any terminal opens) and on attach. docs/deploying.md, "GitHub Codespaces".
   "name": "Finuance (latest release)",
   "image": "mcr.microsoft.com/devcontainers/base:2-ubuntu-24.04@sha256:d94c97dd9cacf183d0a6fd12a8e87b526e9e928307674ae9c94139139c0c6eae",
   "features": {
     "ghcr.io/devcontainers/features/docker-in-docker:2.17.0": {}
   },
   "hostRequirements": { "cpus": 2, "memory": "4gb" },
+  "onCreateCommand": "bash .devcontainer/hello.sh --install",
   "postStartCommand": "bash .devcontainer/start.sh",
+  "postAttachCommand": "bash .devcontainer/hello.sh",
   "forwardPorts": [8000],
   "portsAttributes": {
     "8000": { "label": "Finuance", "onAutoForward": "openBrowser" }

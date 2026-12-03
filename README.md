@@ -71,12 +71,9 @@ Everything else, with the filter language and how duplicates are recognised: [do
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/x2db736ac85h/Finuance?quickstart=1)
 
-A codespace of your own starts the latest release, about two minutes later Finuance opens in a new tab, and you sign up and press **Load demo data**. 
-! Important ! - It runs on your account's Codespaces hours: stop or delete the codespace when you're done. To grant yourself an admin:
-```bash
-cd ~/finuance/compose.prod.yaml && docker compose -f compose.prod.yaml exec -T api /finuance admin grant-admin -email=you@example.com
-```
-More in [docs/deploying.md](docs/deploying.md#github-codespaces).
+A codespace of your own starts the latest release, and about two minutes later Finuance opens in a new tab. The codespace's terminal shows the administrator's password: sign in as `admin@example.com` and press **Load demo data**. To try the assistant, add a cloud provider's key in Administration → Assistant.
+
+! Important ! - It runs on your account's Codespaces hours: stop or delete the codespace when you're done. More in [docs/deploying.md](docs/deploying.md#github-codespaces).
 
 ### Docker, on a home server or your own computer
 
