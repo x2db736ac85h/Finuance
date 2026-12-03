@@ -118,9 +118,6 @@ make up
 
 Open http://localhost:8000, sign up and press **Load demo data**. `make up` makes `.env` from [`.env.example`](.env.example) (passwords for local development only, every port on `127.0.0.1`); `make down` stops it and keeps the database.
 
-### Cloud Run (in progress)
-[![Run on Google Cloud](https://deploy.cloud.run/button.svg)](https://deploy.cloud.run)
-
 ## Tech stack
 
 | | |
