@@ -21,7 +21,7 @@ How we work (the maintainer, 2026-12-03, after a review of the agent's rules)
 Project
 - Name **Finuance**, MIT license, Go module path `github.com/x2db736ac85h/finuance/backend`.
 - Changes reach `main` only through pull requests with every CI job green, merged with a merge commit. A pull request's head commit never carries `[skip ci]`. CI runs on pull requests and on `main` (not on pushes to `phase/**` since 2026-12-03): a branch gets its CI by opening a pull request, a draft is enough.
-- Conventional Commits. New architectural decisions get an ADR (`docs/adr/`, 0001–0052 so far).
+- Conventional Commits. New architectural decisions get an ADR (`docs/adr/`, 0001–0053 so far).
 - No new dependencies without the maintainer's approval. The official `caddy` image in `compose.prod.yaml` was approved on 2026-12-01 (ADR 0052). Every accepted vulnerability needs a reason and an expiry. **Findings are fixed, not ignored** (the maintainer, 2026-11-18): an entry in `.trivyignore` is only for a finding that cannot be fixed yet, it is revisited in every phase, and an expiry is never extended without trying the fix first. The file is empty since 2026-11-19 (its one entry, `picomatch`, was withdrawn by the advisory).
 
 Order of work (the maintainer, 2026-11-16)
@@ -73,7 +73,7 @@ Phase 30. One line per finished task: what, the pull request, the proof.
 - [ ] 30.0b OpenVAS run again (new digests, a scan of the lab, the result in the private README and `docs/security-scan.md`).
 
 Batch A, the base for languages
-- [ ] 30.1 The helper (`web/src/i18n/`), formats that follow the chosen language, the test-only long language, ADR 0053.
+- [x] 30.1 The helper (`web/src/i18n/`: `t`, `tn`, `tx`, `msg`/`tm`, `<T>`), formats that follow the chosen language and pattern, the test-only long language, ADR 0053 (pull request 180): 23 new tests (Polish and Ukrainian plural forms, the English fallback, a redraw on a switch), 663 web tests green, the initial bundle 249.6 of 250 KB. `plural()`'s call sites move with their areas in 30.15.
 - [ ] 30.2 Settings: `users.language`, `users.main_currency`, the instance's default language and currency; Language, Date format and Number format in General settings.
 - [ ] 30.3 Guards: the ESLint rule, the string collection, the language-file check in `make check`.
 

@@ -12,6 +12,13 @@ notes of their version.
   `admin@example.com` with a random password, which the codespace's first terminal shows once
   Finuance answers, so Administration and the assistant's connections can be tried without a command.
 
+### Changed
+
+- **Month and weekday names are in the interface's language**, English for now, instead of the
+  browser's: a browser set to another language no longer puts its own month names into English
+  sentences. Numbers and dates in digits are written as before. The first step towards an interface
+  in several languages (ADR 0053).
+
 ## [0.9.1] - 2026-12-02
 
 Security fixes, HTTPS in the Docker install with a step-by-step guide, Open in GitHub Codespaces,
