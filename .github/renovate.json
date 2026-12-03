@@ -24,7 +24,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Tool versions in workflow env: blocks and tools/bin-tools.sh (and the validator's own version in ci.yml), marked by a `# renovate:` comment on the line above. A version with a checksum next to it (gitleaks, bin-tools.sh) fails CI until the checksum is updated by hand.",
+      "description": "Tool versions in workflow env: blocks and tools/bin-tools.sh (and the validator's own version in ci.yml), marked by a `# renovate:` comment on the line above. A version in bin-tools.sh has checksums next to it and fails CI until they are updated by hand.",
       "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/", "/^tools/bin-tools\\.sh$/"],
       "matchStrings": [
         "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\s*\\n\\s*[A-Z_]+_VERSION\\s*[:=]\\s*\"?(?<currentValue>[^\\s\"]+)\"?"
@@ -101,7 +101,7 @@
       "matchManagers": ["docker-compose", "dockerfile"]
     },
     {
-      "description": "Release tags carry a v that the versions in tools/bin-tools.sh and gitleaks leave out",
+      "description": "Release tags carry a v that the versions in tools/bin-tools.sh leave out",
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["github-releases"],
       "matchCurrentValue": "/^\\d/",

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Installs pinned, checksum-verified binaries into backend/bin/ (gitignored).
-# Usage: tools/bin-tools.sh sqlc|golangci-lint|trivy|actionlint|zizmor|osv-scanner|terraform
+# Usage: tools/bin-tools.sh sqlc|golangci-lint|trivy|actionlint|zizmor|osv-scanner|terraform|gitleaks|shellcheck
 # Update a version: change it here and the four checksums. They come from each release's checksum
-# file; sqlc publishes none and zizmor none as a file, so theirs were computed from the release
-# archives when the version was pinned (zizmor's match the digests GitHub shows for its assets).
+# file; sqlc publishes none, and zizmor and shellcheck none as a file, so theirs were computed from
+# the release archives when the version was pinned (zizmor's and shellcheck's match the digests
+# GitHub shows for their assets).
 # CI installs the scanners the same way (PLAN task 22.5: no scanner image, no Docker socket).
 set -euo pipefail
 
@@ -19,6 +20,12 @@ ACTIONLINT_VERSION=1.7.12
 ZIZMOR_VERSION=1.32.0
 # renovate: datasource=github-releases depName=google/osv-scanner
 OSV_SCANNER_VERSION=2.7.1
+# The secret scan of CI's guardrails job and of `make check` (one pin for both).
+# renovate: datasource=github-releases depName=gitleaks/gitleaks
+GITLEAKS_VERSION=8.30.1
+# actionlint checks the workflows' shell with it (`make check-workflows`, CI's workflows job).
+# renovate: datasource=github-releases depName=koalaman/shellcheck
+SHELLCHECK_VERSION=0.12.0
 # The Google Cloud lab's Terraform (deploy/terraform, PLAN Phase 27). Its checksums are the ones of
 # releases.hashicorp.com's SHA256SUMS file for the version.
 # renovate: datasource=github-releases depName=hashicorp/terraform
@@ -59,11 +66,19 @@ checksum() {
     osv-scanner:linux_arm64)     echo 983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81 ;;
     osv-scanner:darwin_amd64)    echo b8420d5485ba792626315f1bf9a5a2046e971d38eea75bf9090c38852dbc3b1b ;;
     osv-scanner:darwin_arm64)    echo b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3 ;;
+    gitleaks:linux_amd64)        echo 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb ;;
+    gitleaks:linux_arm64)        echo e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080 ;;
+    gitleaks:darwin_amd64)       echo dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709 ;;
+    gitleaks:darwin_arm64)       echo b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5 ;;
+    shellcheck:linux_amd64)      echo 11b3672390576d2dc9d7172d52d51a90f917100b07e0f840a1a96bcc6bc9294e ;;
+    shellcheck:linux_arm64)      echo 67c620344c90f87fe229844d537bc45499c9e6bb93efeb136d0ccf05b6f51aed ;;
+    shellcheck:darwin_amd64)     echo 5d7d970bb3b1f4bbc085bb832931732628969873df9e13678cd0204ab540fc65 ;;
+    shellcheck:darwin_arm64)     echo c014f7e5f766d68c9ce6f2cd322f8c2b7e531dc7ad7f008b30ec76b6d606a307 ;;
     *) echo "bin-tools: no pinned checksum for $1 on $plat" >&2; exit 1 ;;
   esac
 }
 
-tool="${1:?usage: bin-tools.sh sqlc|golangci-lint|trivy|actionlint|zizmor|osv-scanner}"
+tool="${1:?usage: bin-tools.sh sqlc|golangci-lint|trivy|actionlint|zizmor|osv-scanner|terraform|gitleaks|shellcheck}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 bin="$root/backend/bin"
 mkdir -p "$bin"
@@ -90,6 +105,14 @@ case "$tool" in
   osv-scanner)
     url="https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_${plat}"
     member="" ;; # a plain binary, not an archive
+  gitleaks)
+    case "$arch" in amd64) p=x64 ;; *) p=$arch ;; esac
+    url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_${os}_${p}.tar.gz"
+    member="gitleaks" ;;
+  shellcheck)
+    case "$arch" in amd64) p=x86_64 ;; arm64) p=aarch64 ;; *) p=$arch ;; esac
+    url="https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.${os}.${p}.tar.gz"
+    member="shellcheck-v${SHELLCHECK_VERSION}/shellcheck" ;;
   terraform)
     url="https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_${plat}.zip"
     member="zip:terraform" ;; # a zip archive with the one binary
