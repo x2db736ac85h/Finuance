@@ -6,6 +6,12 @@ notes of their version.
 
 ## [Unreleased]
 
+### Added
+
+- **Codespaces: an administrator from the start.** The first start of a codespace creates
+  `admin@example.com` with a random password, which the codespace's terminal shows each time it is
+  opened, so Administration and the assistant's connections can be tried without a command.
+
 ## [0.9.1] - 2026-12-02
 
 Security fixes, HTTPS in the Docker install with a step-by-step guide, Open in GitHub Codespaces,
