@@ -29,3 +29,26 @@ jobs:
         run: make fuzz FUZZTIME=60s
       - name: Database fuzz targets (testcontainers)
         run: make fuzz-db FUZZTIME=60s
+
+  report:
+    name: report (an issue when a scheduled run fails)
+    needs: [fuzz]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # the one issue labelled scheduled-run with this workflow's title
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          WORKFLOW: Nightly
+          EVENT: ${{ github.event_name }}
+          NEEDS: ${{ toJSON(needs) }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: tools/scheduled-run-issue.sh

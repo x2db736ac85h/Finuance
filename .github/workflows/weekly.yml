@@ -1,7 +1,8 @@
 name: Weekly
 
 # The slower checks (PLAN 17.5, 17.6, 19.1): the OWASP ZAP scans, a k6 smoke test against the SLOs
-# and the demo-mode E2E. Mondays and on demand; failures are annotations on the run.
+# and the demo-mode E2E. Mondays and on demand; failures are annotations on the run, and a failed scheduled run opens an issue
+# (the report job).
 on:
   schedule:
     - cron: "41 4 * * 1" # Mondays 04:41 UTC, after the k8s rehearsal
@@ -134,3 +135,26 @@ jobs:
         env:
           CI: "true"
         run: make test-e2e-demo
+
+  report:
+    name: report (an issue when a scheduled run fails)
+    needs: [zap, k6-smoke, demo-e2e]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write # the one issue labelled scheduled-run with this workflow's title
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          WORKFLOW: Weekly
+          EVENT: ${{ github.event_name }}
+          NEEDS: ${{ toJSON(needs) }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: tools/scheduled-run-issue.sh
