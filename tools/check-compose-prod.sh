@@ -48,7 +48,7 @@ if docker compose version >/dev/null 2>&1; then
   out=$(render 2>&1) || { echo "check-compose-prod: does not render without an address: $out"; status=1; }
   grep -q 'FINUANCE_PUBLIC_ORIGIN: https://:443$' <<<"$out" || { echo "check-compose-prod: without an address the origin is not https://:443"; status=1; }
 else
-  echo "check-compose-prod: docker compose not found, rendering skipped (CI renders it)"
+  tools/skip.sh check-compose-prod "docker compose not found, so the file was not rendered (CI renders it)"
 fi
 [ $status -eq 0 ] && echo "check-compose-prod: ok"
 exit $status

@@ -1,5 +1,4 @@
 # Finuance — every dev and CI entry point. `make help` lists the targets.
-# Targets whose tooling arrives in a later phase print "not yet implemented (Phase N)" and exit 0.
 
 SHELL := bash
 .SHELLFLAGS := -eu -o pipefail -c
@@ -42,11 +41,6 @@ UP_FLAGS ?= --build
 # Loads .env into the environment of host processes (dev-api, migrate-*).
 RUN_ENV  := set -a; . ./$(ENV_FILE); set +a;
 
-# Prints the standard placeholder for a target that a later phase implements.
-define todo
-	@echo "$@: not yet implemented (Phase $(1))"
-endef
-
 ##@ General
 
 .PHONY: help
@@ -57,9 +51,26 @@ help: ## List targets
 
 ##@ Quality
 
+# A check that can't run (no Docker, no private repository beside this one) reports it through
+# tools/skip.sh, which writes it to this file. `make check` then ends with the list and fails,
+# unless ALLOW_SKIP=1 accepts it; an accepted run is one line in the clone's own check-skips.log
+# (in the git directory, never committed), which /phase-close reads.
+GIT_DIR_ABS := $(shell git rev-parse --absolute-git-dir 2>/dev/null || echo .)
+export FINUANCE_CHECK_SKIPS := $(GIT_DIR_ABS)/check-skips
+CHECK_SKIP_LOG := $(GIT_DIR_ABS)/check-skips.log
+
+.PHONY: check-begin
+check-begin:
+	@: > "$(FINUANCE_CHECK_SKIPS)"
+
 .PHONY: check
-check: lint typecheck test gen-check fixtures-check check-secrets check-private check-env-details check-sealed check-toolchain check-no-float check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, secrets, private-data, environment-details, sealed-secret, toolchain, float, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks
-	@echo "check: ok"
+check: check-begin lint typecheck test gen-check fixtures-check check-secrets check-private check-env-details check-sealed check-toolchain check-no-float check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, secrets, private-data, environment-details, sealed-secret, toolchain, float, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks; fails when a check could not run, unless ALLOW_SKIP=1
+	@if [ -s "$(FINUANCE_CHECK_SKIPS)" ]; then \
+	  n=$$(grep -c . "$(FINUANCE_CHECK_SKIPS)"); echo; echo "check: $$n check(s) did not run:"; sed 's/^/  /' "$(FINUANCE_CHECK_SKIPS)"; \
+	  if [ -z "$(ALLOW_SKIP)" ]; then echo "check: FAILED because of them. Provide what is missing, or accept it for this run: ALLOW_SKIP=1 make check"; exit 1; fi; \
+	  echo "$$(date -u +%FT%TZ) $$(git rev-parse --short HEAD 2>/dev/null) $$(sed 's/: SKIPPED.*//' "$(FINUANCE_CHECK_SKIPS)" | paste -sd, -)" >> "$(CHECK_SKIP_LOG)"; \
+	  echo "check: ok, with $$n skipped (ALLOW_SKIP=1; recorded in $(CHECK_SKIP_LOG))"; \
+	else echo "check: ok"; fi
 
 .PHONY: check-secrets
 check-secrets: $(BIN)/gitleaks ## gitleaks over the history with .github/gitleaks.toml, the same pinned binary as CI's guardrails job
@@ -104,7 +115,7 @@ check-sealed: ## Every *.sealed.yaml is a SealedSecret without plain values (git
 	@tools/check-sealed.sh
 
 .PHONY: check-env-details
-check-env-details: ## Fail on private environment details (patterns from the private environment repository; skipped without it)
+check-env-details: ## Fail on private environment details (patterns from the private environment repository; a recorded skip without it)
 	@tools/check-env-details.sh
 
 .PHONY: check-private

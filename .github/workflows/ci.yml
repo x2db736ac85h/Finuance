@@ -73,6 +73,11 @@ jobs:
           cache-dependency-path: web/package-lock.json
 
       - name: make check
+        # ALLOW_SKIP: a pull request from a fork has no patterns for check-env-details (the step above
+        # says so); the run's last lines list anything that did not run.
+        env:
+          ALLOW_SKIP: "1"
+          FINUANCE_ENV_DIR: ${{ runner.temp }}/env
         # Failing lines become annotations: job logs can't be read from the cloud sessions that
         # build this project, annotations can (as in the k8s rehearsal).
         run: |

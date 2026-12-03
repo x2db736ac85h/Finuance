@@ -90,7 +90,7 @@ s.bind(("::1", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$port" &
   kill "$listener"
   listener=""
 else
-  echo "observe-test: no IPv6 loopback here; the [::1] case is skipped"
+  tools/skip.sh observe-test "no IPv6 loopback here, so the [::1] case did not run"
 fi
 
 # 3. an unreachable target is refused; 4. an unknown tool is a usage error
