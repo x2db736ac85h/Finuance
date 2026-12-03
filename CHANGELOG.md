@@ -9,8 +9,8 @@ notes of their version.
 ### Added
 
 - **Codespaces: an administrator from the start.** The first start of a codespace creates
-  `admin@example.com` with a random password, which the codespace's terminal shows each time it is
-  opened, so Administration and the assistant's connections can be tried without a command.
+  `admin@example.com` with a random password, which the codespace's first terminal shows once
+  Finuance answers, so Administration and the assistant's connections can be tried without a command.
 
 ## [0.9.1] - 2026-12-02
 
