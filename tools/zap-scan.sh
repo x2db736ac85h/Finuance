@@ -32,7 +32,7 @@ curl -sf -o /dev/null -b "$jar" -H 'X-Finuance-Client: web' -H "Origin: $BASE_UR
 
 zap() {
   docker run --rm --network host -e ZAP_BASE_URL="$BASE_URL" -e ZAP_SESSION="$session" \
-    -v "$out:/zap/wrk:rw" -v "$PWD/.zap:/zap/config:ro" -v "$PWD/api:/zap/api:ro" "$ZAP_IMAGE" "$@"
+    -v "$out:/zap/wrk:rw" -v "$PWD/tools/zap:/zap/config:ro" -v "$PWD/api:/zap/api:ro" "$ZAP_IMAGE" "$@"
 }
 # The API scan attacks every operation in a copy of the spec without the ones that would end its
 # own session (ZAP calls each operation while importing, so excluding URLs isn't enough).
