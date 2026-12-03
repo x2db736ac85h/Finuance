@@ -9,6 +9,6 @@
 ## Checklist
 - [ ] Tests added/updated; `make check` green; integration green (backend)
 - [ ] `make gen` run; generated code committed
-- [ ] PROGRESS.md (and an ADR if applicable) updated
+- [ ] PROGRESS.md updated with one line (and an ADR if applicable)
 - [ ] No new dependencies, or approved in: …
 - [ ] No private data
