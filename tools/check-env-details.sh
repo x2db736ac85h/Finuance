@@ -18,7 +18,7 @@ env_dir="${FINUANCE_ENV_DIR:-$root/../finuance-env}"
 patterns="$env_dir/private-patterns.txt"
 
 if [ ! -f "$patterns" ]; then
-  echo "check-env-details: skipped (no $patterns)"
+  tools/skip.sh check-env-details "no $patterns (the private environment repository beside this one)"
   exit 0
 fi
 

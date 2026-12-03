@@ -200,7 +200,8 @@ Finuance runs on a single-node k3s cluster at home, deployed by Argo CD from thi
 | Security | gitleaks, Trivy (images, repository, charts), `npm audit`, govulncheck on every push; ZAP weekly |
 
 ```sh
-make check              # linters, unit tests, generated-code drift, private-data guard
+make check              # linters, unit tests, generated-code drift, secrets and private-data guards
+                        # (a check that can't run fails the run; ALLOW_SKIP=1 accepts it)
 make test-integration   # Go tests with PostgreSQL (needs Docker)
 make test-e2e           # Playwright against a fresh stack
 ```
