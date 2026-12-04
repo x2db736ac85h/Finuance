@@ -78,6 +78,26 @@ test('accounts in two currencies: every total is in one of them', async ({ page 
   await page.goto('/overview/all-USD');
   await expect(page.getByText('Projected spend · USD').or(page.getByText('Avg / day · USD'))).toBeVisible();
 
+  // the assistant answers about one currency: asked from all accounts (euros) about the dollars,
+  // its lookup names the euros it left out and "Show in table" opens the dollars' "All accounts"
+  await page.goto('/transactions/all');
+  await page.keyboard.press('ControlOrMeta+j');
+  const panel = page.getByRole('complementary', { name: 'Assistant' });
+  await expect(panel.getByText('mock-tools')).toBeVisible();
+  const box = page.getByRole('textbox', { name: 'Question' });
+  await box.fill('What did I pay at "Diner" in USD?');
+  await box.press('Enter');
+  await expect(panel.getByText('query: Diner → 1 match')).toBeVisible();
+  await expect(panel.getByText(/Found 1 matching transactions; spent 7 USD/)).toBeVisible();
+  await panel.locator('details.step summary .st-t').click();
+  await expect(panel.locator('details.step pre')).toContainText('"other_currencies": [');
+  await panel.getByRole('button', { name: 'Show in table' }).click();
+  await expect(page).toHaveURL(/\/transactions\/all-USD$/);
+  await expect(page.locator('.chip', { hasText: '✦' })).toContainText('query: Diner');
+  await expect(page.locator('tr[data-i]')).toHaveCount(1);
+  await expect(page.getByRole('cell', { name: 'Diner' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+j');
+
   // the same for the figures behind every chart and the overview
   for (const [context, currency, spent] of [
     [{}, 'EUR', 1000],
