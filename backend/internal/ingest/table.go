@@ -208,9 +208,9 @@ func looksLikeData(r []string) bool {
 		if t == "" {
 			continue
 		}
-		if _, ok := ParseDate(t); ok {
+		if dateCell(t) {
 			date = true
-		} else if _, ok := ParseNumber(t); ok {
+		} else if numberCell(t) {
 			num = true
 		}
 	}
@@ -225,15 +225,34 @@ func looksLikeHeader(r []string) bool {
 		if t == "" {
 			continue
 		}
-		if _, ok := ParseDate(t); ok {
-			return false
-		}
-		if _, ok := ParseNumber(t); ok {
+		if dateCell(t) || numberCell(t) {
 			return false
 		}
 		n++
 	}
 	return n >= 2
+}
+
+// dateCell reports whether a cell is a date in either order of day and month: the header is
+// found before the order is worked out (DetectDateOrder), and "11/30/2026" is a date all the same.
+// Read day first only, a statement's rows after the 12th of a month were text, and one of them
+// could pass for the header of the rows below it.
+func dateCell(t string) bool {
+	if _, ok := ParseDate(t); ok {
+		return true
+	}
+	_, ok := ParseDateOrdered(t, DateOrderMDY)
+	return ok
+}
+
+// numberCell reports whether a cell is a number, or an amount as a statement writes it
+// ("-$17.46", "1 234,56 zł", "(12.00)"; amountNumber), so that a row of money out is never text.
+func numberCell(t string) bool {
+	if _, ok := ParseNumber(t); ok {
+		return true
+	}
+	_, ok := amountNumber(t)
+	return ok
 }
 
 // legacyHeader is the legacy automatic header rule (`buildTable`). It skips bank preambles:
