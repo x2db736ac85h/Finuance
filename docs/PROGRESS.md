@@ -64,7 +64,7 @@ Phase 30 (the maintainer, 2026-12-04; the full table is in PLAN §9)
 - **Sample data a visitor meets belongs to no country** (English, invented names, EUR and USD); the frozen Polish fixtures and oracle stay as importer test data.
 - **"Show error details"** is a switch in Defaults and features; a provider's raw message is for administrators only.
 - **Cloud Run is a trial first** (data lost when idle); its design options are shown to the maintainer before building.
-- **Answered on 2026-12-04 while building:** "Automatic" date and number formats follow the device's region; translations are filled as the texts move; without a default set by the administrator a first account starts in **EUR** (it was PLN); payments already in an account of another currency **stay, marked and left out of every total**, nothing moves at the upgrade (ADR 0054).
+- **Answered on 2026-12-04 while building:** "Automatic" date and number formats follow the device's region; translations are filled as the texts move; without a default set by the administrator a first account starts in **EUR** (it was PLN); payments already in an account of another currency **stay, marked and left out of every total**, nothing moves at the upgrade (ADR 0054); a category's budget is **per category and currency**; the assistant answers in the language a person **chose**, and with "Automatic" in the language of the question, as before (a digest: the instance's).
 
 ## Current phase tasks
 
@@ -202,6 +202,8 @@ Still ideas
 ## Session log
 
 Older entries are in [the archive](archive/PROGRESS-phases-21-29.md).
+
+- 2026-12-04 (night, later) — 30.8 built: pull request 188, with 187 merged on the way. The maintainer confirmed the language rule (a chosen language wins, "Automatic" follows the question). The evals' four currency questions wait for a run with a key (30.22). Next: 30.9, amounts from more countries, then `v0.10.0-rc.1` on the maintainer's OK.
 
 - 2026-12-04 (night) — 30.6 finished and 30.7 built: pull requests 185 to 187. The maintainer chose a budget per category and currency (ADR 0054). Two tests failed once and were not re-run away: the search plan test (`TestSearchReadsOnlyTheUsersEntries`, CI of 186) read the plan after `ANALYZE` alone, and the estimate for the trigram index moves with the moment autovacuum passes (now `VACUUM ANALYZE`); the Administration fit spec's helper found two buttons named "Assistant…" on the Usage page when the panel was closed there (locator scoped to the title bar; the shared panel state is in the follow-ups). The first local run of `make test-integration` for 186 failed in the store package on seven tests that insert a budget without the new column; fixed before the push. Next: 30.8, the assistant.
 
