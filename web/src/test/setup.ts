@@ -3,6 +3,8 @@ import { cleanup, configure } from '@testing-library/react';
 import { File as NodeFile } from 'node:buffer';
 import { afterEach } from 'vitest';
 
+import { setCatalog } from '../i18n/core';
+import { setLocale } from '../i18n/locale';
 import { useToasts } from '../ui/toastStore';
 
 // How long findBy… and waitFor look before they give up. Testing Library's default is one second,
@@ -96,4 +98,7 @@ globalThis.Request = class Request extends NodeRequest {
 afterEach(() => {
   cleanup();
   useToasts.setState({ queue: [] });
+  // a test that switched the language or a format leaves English and the defaults behind
+  setCatalog('en', {});
+  setLocale({ numbers: 'auto', dates: 'auto' });
 });

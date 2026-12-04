@@ -10,6 +10,9 @@
   an auto grid's column floor is `min(N, 100%)`, and a rule that depends on room is a container query or measures the
   page's own area, never the window (the assistant beside a page takes room the window still has). `e2e/fit.ts` checks it.
 - Sentence-case copy; actions keep the same verb through the flow; errors explain how to fix.
+- **Text a person reads goes through `src/i18n`** (ADR 0053): `t('Save')`, `tn(n, '{n} row', '{n} rows')`, `<T>` for a
+  sentence with a link inside, `msg()`/`tm()` for a label defined outside a component. The English text is the key and
+  is always written out in place, never passed in a variable. Areas not moved yet (task 30.15) still hold plain text.
 
 ## Recipes
 - **New API usage:** `make gen` (types from openapi.yaml) → hook in `src/api/hooks/<area>.ts` with a stable query key

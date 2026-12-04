@@ -2,9 +2,9 @@
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter } from 'react-router';
 
-import { newQueryClient } from '../App';
+import { newQueryClient, Screens } from '../App';
 import { useChat } from '../assistant/chatStore';
 import { redirectToLogin, routes } from '../routes';
 import { usePrefsReady } from '../stores/persist';
@@ -22,7 +22,7 @@ export function renderApp(path: string) {
   qc.setDefaultOptions({ queries: { ...qc.getDefaultOptions().queries, retry: false } });
   const view = render(
     <QueryClientProvider client={qc}>
-      <RouterProvider router={router} />
+      <Screens router={router} />
     </QueryClientProvider>,
   );
   return { ...view, router, qc };

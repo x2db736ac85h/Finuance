@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
-import { RouterProvider } from 'react-router';
+import { RouterProvider, type RouterProviderProps } from 'react-router';
 
 import { ApiError } from './api/client';
+import { useLocaleVersion } from './i18n/react';
 import { createRouter } from './routes';
 
 export function newQueryClient(): QueryClient {
@@ -17,12 +18,21 @@ export function newQueryClient(): QueryClient {
   });
 }
 
+/**
+ * The router's screens. A new language or format draws them again from the top (the key); the
+ * router's place and the fetched data are outside and stay.
+ */
+export function Screens({ router }: { router: RouterProviderProps['router'] }) {
+  const version = useLocaleVersion();
+  return <RouterProvider key={version} router={router} />;
+}
+
 export function App() {
   const [qc] = useState(newQueryClient);
   const [router] = useState(createRouter);
   return (
     <QueryClientProvider client={qc}>
-      <RouterProvider router={router} />
+      <Screens router={router} />
     </QueryClientProvider>
   );
 }

@@ -1,11 +1,47 @@
-// Number formatting (web/CLAUDE.md: format money and dates only here and in dates.ts). Money
-// formatting arrives with the grid; Phase 8 needs counts and percentages.
+// Number formatting (web/CLAUDE.md: format money and dates only here and in dates.ts). Numbers are
+// written as the browser does unless the person chose a pattern (i18n/locale.ts, ADR 0053).
 
-const intf = new Intl.NumberFormat();
+import { locale, localeVersion } from '../i18n/locale';
 
-/** A count with the browser locale's grouping (legacy intf). */
+/** Group and decimal marks of the fixed patterns; 'auto' leaves both to the browser. */
+const MARKS = {
+  'space-comma': ['\u00a0', ','],
+  'comma-point': [',', '.'],
+  'point-comma': ['.', ','],
+} as const;
+
+type Format = (value: number | `${number}`) => string;
+
+/** A number format in the pattern in force. A fixed pattern is en-US's digits with the marks swapped. */
+function numberFormat(options?: Intl.NumberFormatOptions): Format {
+  const style = locale().numbers;
+  if (style === 'auto') {
+    const nf = new Intl.NumberFormat(undefined, options);
+    return (value) => nf.format(value);
+  }
+  const nf = new Intl.NumberFormat('en-US', options);
+  const [group, decimal] = MARKS[style];
+  return (value) => nf.format(value).replace(/[,.]/g, (c) => (c === ',' ? group : decimal));
+}
+
+/** A value built once per language and format: a change of either rebuilds it at its next use. */
+export function perLocale<T>(make: () => T): () => T {
+  let built = -1;
+  let value: T | undefined;
+  return () => {
+    if (built !== localeVersion() || value === undefined) {
+      value = make();
+      built = localeVersion();
+    }
+    return value;
+  };
+}
+
+const intf = perLocale(() => numberFormat());
+
+/** A count with the locale's grouping (legacy intf). */
 export function fmtInt(n: number): string {
-  return intf.format(n);
+  return intf()(n);
 }
 
 /** "1 transaction" / "312 transactions". */
@@ -49,21 +85,22 @@ export function minorToDecimal(minor: number, exponent: number): `${number}` {
   return `${neg ? '-' : ''}${whole}${frac}` as `${number}`;
 }
 
-const moneyFormats = new Map<number, Intl.NumberFormat>();
+const moneyFormats = perLocale(() => new Map<number, Format>());
 
 /**
- * "-1 234,56" in the browser locale; with currency: "-1 234,56 PLN" (legacy money()). `whole`
+ * "-1 234,56" in the number format in force; with currency: "-1 234,56 PLN" (legacy money()). `whole`
  * rounds to whole units ("-1 235", legacy nf0), from the exact decimal string.
  */
 export function fmtMoney(m: Money, opts: { currency?: boolean; whole?: boolean } = {}): string {
   const exp = currencyExponent(m.currency);
   const digits = opts.whole ? 0 : exp;
-  let nf = moneyFormats.get(digits);
+  const formats = moneyFormats();
+  let nf = formats.get(digits);
   if (!nf) {
-    nf = new Intl.NumberFormat(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-    moneyFormats.set(digits, nf);
+    nf = numberFormat({ minimumFractionDigits: digits, maximumFractionDigits: digits });
+    formats.set(digits, nf);
   }
-  const s = nf.format(minorToDecimal(m.amountMinor, exp));
+  const s = nf(minorToDecimal(m.amountMinor, exp));
   return opts.currency ? `${s} ${m.currency}` : s;
 }
 
@@ -74,11 +111,11 @@ export function fmtSize(bytes: number): string {
   return `${(bytes / 1048576).toFixed(1)} MB`;
 }
 
-const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+const compact = perLocale(() => numberFormat({ notation: 'compact', maximumFractionDigits: 1 }));
 
 /** Compact axis numbers without currency: "12.3K" (legacy cpt). */
 export function fmtCompact(m: Money): string {
-  return compact.format(minorToDecimal(m.amountMinor, currencyExponent(m.currency)));
+  return compact()(minorToDecimal(m.amountMinor, currencyExponent(m.currency)));
 }
 
 /** A ratio as a percentage with fixed decimals, 0.4412 → "44.1%" (legacy toFixed, not localised). */
@@ -114,15 +151,19 @@ export function parseMoneyInput(text: string, currency: string): number | null {
   return m[1] === '-' && v !== 0 ? -v : v;
 }
 
-/** Minor units as text to edit, without grouping: 2450 → "24,50" (parseMoneyInput reads it back). */
+/**
+ * Minor units as text to edit, without grouping: 2450 → "24,50", or "24.50" for a person who chose
+ * the pattern with a decimal point (parseMoneyInput reads both back).
+ */
 export function moneyInputText(minor: number, currency: string): string {
   const exp = currencyExponent(currency);
   const digits = String(Math.abs(minor)).padStart(exp + 1, '0');
-  const text = exp ? `${digits.slice(0, -exp)},${digits.slice(-exp)}` : digits;
+  const mark = locale().numbers === 'comma-point' ? '.' : ',';
+  const text = exp ? `${digits.slice(0, -exp)}${mark}${digits.slice(-exp)}` : digits;
   return minor < 0 ? `-${text}` : text;
 }
 
-const oneDecimal = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const oneDecimal = perLocale(() => numberFormat({ maximumFractionDigits: 1 }));
 
 /** A size in binary units: 2048 → "2 KiB", 20971520 → "20 MiB". */
 export function fmtBytes(n: number): string {
@@ -133,5 +174,5 @@ export function fmtBytes(n: number): string {
     v /= 1024;
     i++;
   }
-  return `${i === 0 ? fmtInt(v) : oneDecimal.format(v)} ${units[i] ?? ''}`;
+  return `${i === 0 ? fmtInt(v) : oneDecimal()(v)} ${units[i] ?? ''}`;
 }
