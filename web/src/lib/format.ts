@@ -59,11 +59,6 @@ export function fmtInt(n: number): string {
   return intf()(n);
 }
 
-/** "1 transaction" / "312 transactions". */
-export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${fmtInt(n)} ${n === 1 ? one : many}`;
-}
-
 /** A scale factor as a whole percentage: 1.12 → "112%". */
 export function fmtPct(x: number): string {
   return `${Math.round(x * 100)}%`;
