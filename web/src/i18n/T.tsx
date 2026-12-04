@@ -8,6 +8,7 @@
 
 import { cloneElement, Fragment, type ReactElement, type ReactNode } from 'react';
 
+import { fmtInt } from '../lib/format';
 import { translated } from './core';
 
 type Lit<S extends string> = string extends S ? never : S;
@@ -65,4 +66,21 @@ export function T<S extends string>({ text, params, ...slots }: Props<S>): React
   // tags left open are closed at the end, for the same reason
   for (let open = stack.pop(); open; open = stack.pop()) close(open);
   return root;
+}
+
+/**
+ * A count's sentence from tn() with its number in bold, wherever the language put it:
+ * `<Counted n={rows} text={tn(rows, '{n} transaction', '{n} transactions')} />`.
+ */
+export function Counted({ n, text }: { n: number; text: string }): ReactNode {
+  const number = fmtInt(n);
+  const at = text.indexOf(number);
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      <b>{number}</b>
+      {text.slice(at + number.length)}
+    </>
+  );
 }

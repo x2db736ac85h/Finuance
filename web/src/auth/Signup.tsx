@@ -6,6 +6,8 @@ import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { AuthCard } from './AuthCard';
+import { t } from '../i18n/core';
+import { T } from '../i18n/T';
 
 /** The server's minimum (PLAN §6.1); checked here too so the message comes before the request. */
 export const MIN_PASSWORD = 12;
@@ -22,11 +24,11 @@ export function Signup() {
   if (meta.data && !meta.data.signupEnabled) {
     return (
       <AuthCard
-        title="Sign-up is turned off"
-        lead="This Finuance server doesn't accept new accounts. Ask its administrator to create one for you."
+        title={t('Sign-up is turned off')}
+        lead={t("This Finuance server doesn't accept new accounts. Ask its administrator to create one for you.")}
       >
         <p className="auth-alt">
-          <Link to="/login">Back to sign in</Link>
+          <Link to="/login">{t('Back to sign in')}</Link>
         </p>
       </AuthCard>
     );
@@ -34,11 +36,11 @@ export function Signup() {
 
   const submit = () => {
     if (!email.trim()) {
-      setError('Enter your email address.');
+      setError(t('Enter your email address.'));
       return;
     }
     if (password.length < MIN_PASSWORD) {
-      setError(`Use a password of at least ${MIN_PASSWORD} characters.`);
+      setError(t('Use a password of at least {min} characters.', { min: MIN_PASSWORD }));
       return;
     }
     setError('');
@@ -55,12 +57,16 @@ export function Signup() {
   };
 
   return (
-    <AuthCard title="Create an account" lead="Your transactions stay on this Finuance server." onSubmit={submit}>
+    <AuthCard
+      title={t('Create an account')}
+      lead={t('Your transactions stay on this Finuance server.')}
+      onSubmit={submit}
+    >
       <TextInput
         type="email"
         name="email"
-        placeholder="Email"
-        aria-label="Email"
+        placeholder={t('Email')}
+        aria-label={t('Email')}
         autoComplete="username"
         autoFocus
         value={email}
@@ -70,8 +76,8 @@ export function Signup() {
       />
       <TextInput
         name="displayName"
-        placeholder="Name (optional)"
-        aria-label="Name"
+        placeholder={t('Name (optional)')}
+        aria-label={t('Name')}
         autoComplete="name"
         value={displayName}
         onChange={(e) => {
@@ -81,8 +87,8 @@ export function Signup() {
       <TextInput
         type="password"
         name="password"
-        placeholder={`Password (${MIN_PASSWORD}+ characters)`}
-        aria-label="Password"
+        placeholder={t('Password ({min}+ characters)', { min: MIN_PASSWORD })}
+        aria-label={t('Password')}
         autoComplete="new-password"
         value={password}
         onChange={(e) => {
@@ -90,13 +96,13 @@ export function Signup() {
         }}
       />
       <Button type="submit" variant="primary" disabled={signup.isPending}>
-        {signup.isPending ? 'Creating account…' : 'Create account'}
+        {signup.isPending ? t('Creating account…') : t('Create account')}
       </Button>
       <div className="lock-err" role="alert">
         {error}
       </div>
       <p className="auth-alt">
-        Already have an account? <Link to="/login">Sign in</Link>
+        <T text="Already have an account? <a>Sign in</a>" a={<Link to="/login" />} />
       </p>
     </AuthCard>
   );

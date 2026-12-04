@@ -8,7 +8,7 @@ import { bootLocale, languageLocked } from './boot';
 import { LONG, msg, setCatalog, switchLanguage, t, tm, tn, tx, type Catalog } from './core';
 import { LANGUAGES } from './languages';
 import { locale, pinAutoDates, setLocale } from './locale';
-import { T } from './T';
+import { Counted, T } from './T';
 
 const pl: Catalog = {
   Save: 'Zapisz',
@@ -144,6 +144,39 @@ describe('<T>', () => {
     // only the element the code passed exists: no <i>, no <script>
     expect(p.querySelectorAll('*').length).toBe(1);
     expect(p.querySelector('a')?.textContent).toBe('Przykład tu x');
+  });
+});
+
+describe('<Counted>', () => {
+  it("puts a count's number in bold where the language put it", () => {
+    setCatalog('pl', {
+      '{n} transaction': {
+        one: '{n} transakcja',
+        few: '{n} transakcje',
+        many: 'Transakcji: {n}',
+        other: '{n} transakcji',
+      },
+    });
+    render(
+      <p data-testid="p">
+        <Counted n={1234} text={tn(1234, '{n} transaction', '{n} transactions')} />
+      </p>,
+    );
+    expect(screen.getByTestId('p').textContent).toBe(`${fmtInt(1234)} transakcje`);
+    expect(screen.getByText(fmtInt(1234)).tagName).toBe('B');
+  });
+
+  it('keeps a number placed after the words, and a sentence without it as it is', () => {
+    setCatalog('pl', { '{n} transaction': { one: 'Transakcje: {n}', other: 'Transakcje: {n}' } });
+    render(
+      <p data-testid="p">
+        <Counted n={5} text={tn(5, '{n} transaction', '{n} transactions')} />
+      </p>,
+    );
+    expect(screen.getByText('5').tagName).toBe('B');
+    expect(screen.getByTestId('p').textContent).toBe('Transakcje: 5');
+    render(<Counted n={5} text="None" />);
+    expect(screen.getByText('None').tagName).toBe('DIV');
   });
 });
 

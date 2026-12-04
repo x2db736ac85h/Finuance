@@ -27,6 +27,15 @@ export function languageLocked(): boolean {
   return locked;
 }
 
+/**
+ * Holds the test-only long language, whatever the account's settings say, or lets go of it back to
+ * English. Playwright asks for it through the stored test key, Vitest's tests call it directly.
+ */
+export async function holdLongLanguage(on: boolean): Promise<void> {
+  locked = on;
+  await switchLanguage(on ? LONG : 'en');
+}
+
 function stored(): unknown {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? 'null');
@@ -50,8 +59,7 @@ export async function bootLocale(): Promise<void> {
   const dates = DATE_STYLES.find((s) => s === rec.dates) ?? ('auto' satisfies DateStyle);
   setLocale({ numbers, dates });
   if (test === LONG) {
-    await switchLanguage(LONG);
-    locked = true;
+    await holdLongLanguage(true);
   } else if (typeof rec.language === 'string') {
     await switchLanguage(rec.language);
   }

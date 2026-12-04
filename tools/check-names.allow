@@ -46,9 +46,6 @@ backend/internal/sim/statements/statements_test.go PLN|zł|warszaw|blik
 # The anonymiser reads real exports on purpose
 backend/cmd/anonymize/
 
-# The README's screenshots: task 30.14 retakes them on the new demo year
-web/e2e/screenshots.spec.ts
-
 # This check: its own list of words, the allowlist and its self-test
 tools/check-names.sh
 tools/check-names.allow

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from
 import { IconButton } from './IconButton';
 import { useLayer, useLayers } from './layers';
 import { PortalRoot } from './portal';
+import { t } from '../i18n/core';
 
 type Props = {
   open: boolean;
@@ -82,7 +83,7 @@ export function Modal({ open, onClose, title, sub, size, actions, dismissOnBackd
                 {sub !== undefined && <span className="sub">{sub}</span>}
                 <span className="spacer" />
                 {actions}
-                <IconButton icon="x" title="Close (Esc)" onClick={onClose} />
+                <IconButton icon="x" title={t('Close ({key})', { key: 'Esc' })} onClick={onClose} />
               </div>
               {children}
             </div>

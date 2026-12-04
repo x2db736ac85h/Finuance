@@ -3,7 +3,8 @@
 
 import type { ReactNode } from 'react';
 
-import { fmtInt, plural } from '../lib/format';
+import { t, tn } from '../i18n/core';
+import { Counted } from '../i18n/T';
 import { Icon } from '../ui/Icon';
 
 type Props = { hasData: boolean; rows: number; accounts: number; children?: ReactNode };
@@ -18,14 +19,14 @@ export function StatusBar({ hasData, rows, accounts, children }: Props) {
               <>
                 <span className="st">
                   <Icon name="table" />
-                  <b>{fmtInt(rows)}</b> {rows === 1 ? 'transaction' : 'transactions'}
+                  <Counted n={rows} text={tn(rows, '{n} transaction', '{n} transactions')} />
                 </span>
-                <span className="st">{plural(accounts, 'account')}</span>
+                <span className="st">{tn(accounts, '{n} account', '{n} accounts')}</span>
               </>
             ) : (
               <span className="st">
                 <Icon name="table" />
-                Ready — drop CSV files anywhere to begin
+                {t('Ready — drop CSV files anywhere to begin')}
               </span>
             )}
           </div>

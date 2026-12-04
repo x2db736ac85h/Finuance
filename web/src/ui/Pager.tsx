@@ -3,6 +3,7 @@
 // around the current page are shown, with gaps between.
 
 import { IconButton } from './IconButton';
+import { t } from '../i18n/core';
 
 type Props = {
   /** The current page, from 1. */
@@ -34,11 +35,11 @@ export function Pager({ page, pages, onPage, label }: Props) {
   if (pages <= 1) return null;
   const numbers = pageNumbers(page, pages);
   return (
-    <nav className="pager" aria-label={`${label}: pages`}>
+    <nav className="pager" aria-label={t('{what}: pages', { what: label })}>
       <IconButton
         icon="chevl"
         size="sm"
-        title="Previous page"
+        title={t('Previous page')}
         disabled={page <= 1}
         onClick={() => {
           onPage(page - 1);
@@ -55,7 +56,7 @@ export function Pager({ page, pages, onPage, label }: Props) {
             key={n}
             type="button"
             className={n === page ? 'pager-n on' : 'pager-n'}
-            aria-label={`Page ${String(n)}`}
+            aria-label={t('Page {n}', { n })}
             {...(n === page ? { 'aria-current': 'page' as const } : {})}
             onClick={() => {
               onPage(n);
@@ -68,7 +69,7 @@ export function Pager({ page, pages, onPage, label }: Props) {
       <IconButton
         icon="chevr"
         size="sm"
-        title="Next page"
+        title={t('Next page')}
         disabled={page >= pages}
         onClick={() => {
           onPage(page + 1);
