@@ -60,7 +60,7 @@ func (d DigestSettings) validate(ve *platform.ValidationError) {
 		ve.Add("digest.weekday", "must be 1 (Monday) to 7 (Sunday)")
 	}
 	if _, err := time.LoadLocation(d.TimeZone); err != nil || d.TimeZone == "" || len(d.TimeZone) > 64 {
-		ve.Add("digest.timeZone", "must be a time zone such as Europe/Warsaw")
+		ve.Add("digest.timeZone", "must be an IANA time zone such as Europe/Berlin or America/New_York")
 	}
 	if len(d.Connection) > 40 || len(d.Model) > 200 {
 		ve.Add("digest.model", "is too long")

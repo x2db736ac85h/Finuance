@@ -3217,7 +3217,7 @@ type AssistantDigest struct {
 	Model      string                  `json:"model"`
 	Schedule   AssistantDigestSchedule `json:"schedule"`
 
-	// TimeZone An IANA time zone such as Europe/Warsaw.
+	// TimeZone An IANA time zone such as Europe/Berlin or America/New_York; the web app sends the browser's.
 	TimeZone string `json:"timeZone"`
 
 	// Weekday ISO weekday (1 = Monday), for weekly digests.
@@ -3269,9 +3269,9 @@ type AssistantMessageRequest struct {
 	Settings    *AssistantRunSettings         `json:"settings,omitempty"`
 	Text        string                        `json:"text"`
 
-	// TimeZone The browser's IANA time zone, for "today" (default Europe/Warsaw).
+	// TimeZone The browser's IANA time zone, for "today" (UTC when missing or unknown).
 	//
-	// Example: Europe/Warsaw
+	// Example: Europe/Berlin
 	TimeZone *string `json:"timeZone,omitempty"`
 }
 
@@ -4837,14 +4837,14 @@ type ModelTuningToolset string
 
 // Money defines model for Money.
 type Money struct {
-	// AmountMinor Signed amount in minor units (grosze for PLN). Negative = money out.
+	// AmountMinor Signed amount in minor units (cents for EUR, none for JPY; `Meta.currencies` has each one's exponent). Negative = money out.
 	//
 	// Example: -4498
 	AmountMinor int64 `json:"amountMinor"`
 
 	// Currency ISO 4217 code.
 	//
-	// Example: PLN
+	// Example: EUR
 	Currency string `json:"currency"`
 }
 
@@ -5467,7 +5467,7 @@ type SharedGroupInput struct {
 	BudgetMinor *int64 `json:"budgetMinor,omitempty"`
 	Color       *int   `json:"color,omitempty"`
 
-	// Currency Create only (default PLN, or the linked group's currency).
+	// Currency Create only (default the owner's main currency).
 	Currency *string             `json:"currency,omitempty"`
 	EndsOn   *openapi_types.Date `json:"endsOn,omitempty"`
 

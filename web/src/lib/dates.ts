@@ -56,6 +56,15 @@ export function fmtDay(iso: string | undefined): string {
 }
 
 /** Today in the browser's time zone as YYYY-MM-DD (a new expense's default date). */
+/** The browser's time zone, which the server counts "today" and days in: where the person is. */
+export const browserTimeZone = (): string => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+};
+
 export function todayISO(now: Date = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${String(now.getFullYear())}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;

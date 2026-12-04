@@ -9,10 +9,11 @@ notes of their version.
 ## [0.10.0] - 2026-12-04
 
 Phase 30: languages, currencies, neutral sample data and Google Cloud. `v0.10.0-rc.1` holds the base
-for languages and the currencies. Three migrations (00042: `users.language`; 00043: one list of 22
+for languages and the currencies. Four migrations (00042: `users.language`; 00043: one list of 22
 currencies with their decimals, a check on the form of every currency column a person sets, amounts in
 yen and won brought to whole units, `users.main_currency`; 00044: a budget per category and currency,
-`groups.budget_currency`, and a reduce goal in its owner's main currency). **Changed for API
+`groups.budget_currency`, and a reduce goal in its owner's main currency; 00045: the schema's
+defaults of an account's currency and a digest's time zone are EUR and UTC). **Changed for API
 clients:** the API lines under *Changed* below (budgets, groups, imports, the query context, `/me`
 and `/meta`); nothing is removed.
 
@@ -53,6 +54,10 @@ and `/meta`); nothing is removed.
 
 ### Changed
 
+- **No defaults or examples from one country:** the assistant counts "today" in UTC when a
+  request names no time zone (it was Europe/Warsaw; the app always sends the browser's, chats and
+  digest settings alike), and the examples in the rules box, the assistant's memory and prompts and
+  the theme preview are English with invented names. A digest already set up keeps its time zone.
 - **Month and weekday names are in the interface's language** instead of the browser's: a browser
   set to another language no longer puts its own month names into English sentences (ADR 0053).
 - **Dates in digits follow the region your device is set to** until you choose a pattern: a browser
