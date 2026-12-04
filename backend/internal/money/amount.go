@@ -112,26 +112,65 @@ func cleanAmount(s string) (body string, negative, ok bool) {
 	return s, negative, digit
 }
 
-// plausibleAmount is a cheap pre-check that rejects most text without allocating: an amount has a
-// digit, at most four ASCII letters ("EURO") and little else.
+// plausibleAmount is a cheap pre-check that rejects most text without allocating: an amount has
+// one to fifteen digits (Split's limit), at most four ASCII letters ("EURO") and little else, and
+// when all it has besides the number is ASCII, those letters are a currency's ("USD", "kr", the
+// "US" of "US$"). A reference such as "REF 20451" and an account number stop here.
 func plausibleAmount(s string) bool {
-	digit, letters, other := false, 0, 0
+	digits, other := 0, 0
+	var letters [4]byte
+	n := 0
 	for i := 0; i < len(s); i++ {
 		switch c := s[i]; {
 		case isDigitByte(c):
-			digit = true
-		case c|0x20 >= 'a' && c|0x20 <= 'z':
-			if letters++; letters > 4 {
+			if digits++; digits > 15 {
 				return false
 			}
+		case c|0x20 >= 'a' && c|0x20 <= 'z':
+			if n == len(letters) {
+				return false
+			}
+			letters[n] = c &^ 0x20
+			n++
 		case c >= 0x80:
 			if other++; other > 24 { // signs, spaces and a minus outside ASCII are two or three bytes each
 				return false
 			}
 		}
 	}
-	return digit
+	if digits == 0 {
+		return false
+	}
+	// with bytes outside ASCII the letters may be part of a longer sign ("zł", "Kč"): cleanAmount decides
+	return n == 0 || other > 0 || asciiTokens[string(letters[:n])]
 }
+
+// asciiTokens are the ASCII letters, in upper case, of every code of the list and of every sign
+// CodeOf knows that is written in ASCII: "USD", "KR", "FR" (of "Fr."), "US" (of "US$").
+var asciiTokens = func() map[string]bool {
+	out := map[string]bool{}
+	add := func(token string) {
+		var letters []byte
+		for i := 0; i < len(token); i++ {
+			switch c := token[i]; {
+			case c >= 0x80:
+				return
+			case c >= 'A' && c <= 'Z':
+				letters = append(letters, c)
+			}
+		}
+		if len(letters) > 0 {
+			out[string(letters)] = true
+		}
+	}
+	for _, c := range currencies {
+		add(c.Code)
+	}
+	for sign := range signs {
+		add(sign)
+	}
+	return out
+}()
 
 // needsClean reports whether s holds a byte cleanAmount has to remove or replace.
 func needsClean(s string) bool {
@@ -166,11 +205,21 @@ func undecided(body string) (mark byte, ok bool) {
 // rule, except the one that cannot ("1,234": one mark followed by exactly three digits): that one is
 // read with dec, the decision for its column, and as Split reads it (a decimal mark) with DecimalAuto.
 func SplitAmount(s string, dec Decimal) (Parts, bool) {
-	if dec == DecimalAuto {
-		if p, ok := Split(s); ok {
+	// What Split reads needs no second look, unless it is the cell that cannot say and the column
+	// has an answer: Split read its mark as the decimal one.
+	if p, ok := Split(s); ok {
+		if dec == DecimalAuto || len(p.Frac) != 3 || p.Int == "" || len(p.Int) > 3 || p.Int[0] == '0' ||
+			strings.Count(s, ".")+strings.Count(s, ",") != 1 || strings.IndexByte(s, byte(dec)) >= 0 {
 			return p, true
 		}
+		return Parts{Negative: p.Negative, Int: p.Int + p.Frac}, true
 	}
+	return splitCleaned(s, dec)
+}
+
+// splitCleaned is SplitAmount without its short cut for what Split reads: every cell taken apart
+// by cleanAmount. The two agree on every cell (FuzzSplitAmountShortCut).
+func splitCleaned(s string, dec Decimal) (Parts, bool) {
 	body, negative, ok := cleanAmount(s)
 	if !ok {
 		return Parts{}, false

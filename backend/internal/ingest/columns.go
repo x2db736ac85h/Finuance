@@ -51,11 +51,9 @@ func AnalyzeColumn(index int, name string, rows [][]string, order DateOrder) Col
 			c.Dates[i] = d
 			dates++
 		}
-		if x, ok := ParseNumber(v); ok {
-			c.Numbers[i] = x
-			numbers++
-		} else if x, ok := amountNumber(v); ok {
-			// what only a statement writes: "¥1,234", "(12.50)", "125,00 kr."
+		// what ParseNumber reads, with the same value, and what only a statement writes:
+		// "¥1,234", "(12.50)", "125,00 kr."
+		if x, ok := amountNumber(v); ok {
 			c.Numbers[i] = x
 			numbers++
 		}
@@ -128,7 +126,8 @@ func MDYColumns(t *Table) []int {
 }
 
 // amountNumber is ParseNumber for an amount as a statement writes it (money.SplitAmount), each
-// cell read on its own. Like ParseNumber's, the value only types a column.
+// cell read on its own: for what ParseNumber reads it is the same value, in one pass. Like
+// ParseNumber's, the value only types a column.
 func amountNumber(s string) (float64, bool) {
 	p, ok := money.SplitAmount(s, money.DecimalAuto)
 	if !ok {

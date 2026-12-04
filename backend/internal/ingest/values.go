@@ -183,26 +183,59 @@ func timeOrEnd(s string, i int) bool {
 // letters ("Sept" too), in any case, with or without a full stop.
 var months = [...]string{"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"}
 
+// monthByLetters finds a month by its first three letters in lower case, without a loop: every
+// text cell of a file that starts with a letter asks.
+func monthByLetters(a, b, c byte) int {
+	switch string([]byte{a, b, c}) { // the compiler does not allocate for a switch on a converted array
+	case "jan":
+		return 1
+	case "feb":
+		return 2
+	case "mar":
+		return 3
+	case "apr":
+		return 4
+	case "may":
+		return 5
+	case "jun":
+		return 6
+	case "jul":
+		return 7
+	case "aug":
+		return 8
+	case "sep":
+		return 9
+	case "oct":
+		return 10
+	case "nov":
+		return 11
+	case "dec":
+		return 12
+	}
+	return 0
+}
+
 // month reads a month name at s[i:] and returns its number and the index after it (and after a
 // full stop that ends an abbreviation).
 func month(s string, i int) (int, int, bool) {
-	j := i
+	if i+3 > len(s) {
+		return 0, i, false
+	}
+	m := monthByLetters(s[i]|0x20, s[i+1]|0x20, s[i+2]|0x20)
+	if m == 0 {
+		return 0, i, false
+	}
+	j := i + 3
 	for j < len(s) && (s[j]|0x20) >= 'a' && (s[j]|0x20) <= 'z' {
 		j++
 	}
-	word := s[i:j]
-	if len(word) < 3 {
+	if word := s[i:j]; len(word) != 3 && !strings.EqualFold(word, months[m-1]) && (m != 9 || !strings.EqualFold(word, "sept")) {
 		return 0, j, false
 	}
-	for k, name := range months {
-		if strings.EqualFold(word, name) || strings.EqualFold(word, name[:3]) || (k == 8 && strings.EqualFold(word, "sept")) {
-			if j < len(s) && s[j] == '.' {
-				j++
-			}
-			return k + 1, j, true
-		}
+	if j < len(s) && s[j] == '.' {
+		j++
 	}
-	return 0, j, false
+	return m, j, true
 }
 
 // skip returns the index after the bytes of set at s[i:], and whether there was at least one.
