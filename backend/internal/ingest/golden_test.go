@@ -64,7 +64,15 @@ func goldenOf(fixture string, raw []byte) golden {
 			g.Roles[name] = t.Headers[i]
 		}
 	}
-	rows, st, _ := Stage(context.Background(), t, MappingFromRoles(r), StageOptions{ImportCurrency: r.Currency})
+	if r.SplitAmount { // what the import proposes: the two columns in place of a signed amount
+		delete(g.Roles, "amount")
+		g.Roles["debit"], g.Roles["credit"] = t.Headers[r.Debit], t.Headers[r.Credit]
+	}
+	so := StageOptions{ImportCurrency: r.Currency}
+	if r.SplitAmount { // money out and money in as two columns, as the import proposes it
+		so.AmountMode = AmountDebitCredit
+	}
+	rows, st, _ := Stage(context.Background(), t, MappingFromRoles(r), so)
 	g.Stats = &st
 	for i := range rows {
 		gr := goldenRow{StagedRow: rows[i]}

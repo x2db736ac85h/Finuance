@@ -17,21 +17,22 @@
     "number"
   ],
   "roles": {
-    "amount": "Obciążenia",
     "bookedOn": "Data",
+    "credit": "Uznania",
+    "debit": "Obciążenia",
     "payee": "Opis"
   },
   "headerSignature": "bccfe695598b220041a59464ca5bf3b0d6a0db83f7b0abebda8f23d263ffcb3e",
   "stats": {
     "rows": 3,
-    "valid": 2,
-    "errors": 1
+    "valid": 3,
+    "errors": 0
   },
   "rows": [
     {
       "rowIndex": 0,
       "bookedOn": "2025-01-02",
-      "amountMinor": 4520,
+      "amountMinor": -4520,
       "currency": "PLN",
       "payee": "Sklep",
       "raw": [
@@ -56,12 +57,12 @@
       "payeeN": "sklep",
       "payeeGroup": "Sklep",
       "occurrence": 1,
-      "fingerprint": "57e7ae33b4961f3252171fd9faff944200e3d98f644c18df33be22a0e252dce2"
+      "fingerprint": "a33d58ff845a432cc47d3d4759ec8e4f35da3fb3e98d3bc1944a466a1a31664b"
     },
     {
       "rowIndex": 1,
       "bookedOn": "2025-01-10",
-      "amountMinor": 0,
+      "amountMinor": 850000,
       "currency": "PLN",
       "payee": "Wynagrodzenie",
       "raw": [
@@ -85,13 +86,13 @@
       "searchText": "10.01.2025\u0001wynagrodzenie\u0001\u00018 500,00",
       "payeeN": "wynagrodzenie",
       "payeeGroup": "Wynagrodzenie",
-      "occurrence": 0,
-      "error": "amount is empty"
+      "occurrence": 1,
+      "fingerprint": "cb1c4e2db83f0e1c8ce9fe2226f68c4534d19cf3b658c555d8cd87b12495c2d4"
     },
     {
       "rowIndex": 2,
       "bookedOn": "2025-01-11",
-      "amountMinor": 1400,
+      "amountMinor": -1400,
       "currency": "PLN",
       "payee": "Kawiarnia",
       "raw": [
@@ -116,7 +117,7 @@
       "payeeN": "kawiarnia",
       "payeeGroup": "Kawiarnia",
       "occurrence": 1,
-      "fingerprint": "cbb740c9fdd9b670cf8051a2a9de8937d3b1b95b6b7caa658f5b6c2d445afc69"
+      "fingerprint": "b2eb3ff65d5979cf27b6c99f1866c52e8bc906ae972d98c18330790ff5271549"
     }
   ]
 }

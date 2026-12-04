@@ -64,6 +64,7 @@ Phase 30 (the maintainer, 2026-12-04; the full table is in PLAN §9)
 - **Sample data a visitor meets belongs to no country** (English, invented names, EUR and USD); the frozen Polish fixtures and oracle stay as importer test data.
 - **"Show error details"** is a switch in Defaults and features; a provider's raw message is for administrators only.
 - **Cloud Run is a trial first** (data lost when idle); its design options are shown to the maintainer before building.
+- **Answered on 2026-12-04 for 30.9** (ADR 0054): the import works out the order of day and month ("Automatic" is the default; day first unless the file proves month first); columns of money out and money in are proposed from their names; "Automatic" recognises Cyrillic and Turkish files that are not UTF-8, Western European ones stay a choice by hand; a cell that disagrees with its column's decimal mark is read as it is written, not refused.
 - **Answered on 2026-12-04 while building:** "Automatic" date and number formats follow the device's region; translations are filled as the texts move; without a default set by the administrator a first account starts in **EUR** (it was PLN); payments already in an account of another currency **stay, marked and left out of every total**, nothing moves at the upgrade (ADR 0054); a category's budget is **per category and currency**; the assistant answers in the language a person **chose**, and with "Automatic" in the language of the question, as before (a digest: the instance's).
 
 ## Current phase tasks
@@ -84,7 +85,7 @@ Batch B, currencies (`v0.10.0-rc.1`)
 - [x] 30.6 No total across currencies (pull requests 185 and 186): a view has one currency, found once by the query engine, and every statement that adds amounts up takes it (overview, chart cards, the table's totals, the assistant's tools); the status bar names it and counts the rows that are in none; a selection is summed per currency. A category's budget is per category and currency (the maintainer's choice), a personal group has a total and a report per currency and its budget names its currency, a goal counts its own currency's accounts, the investment cards show only in views in PLN (migration 00044). Go tests against accounts in three currencies (every statement), of the migration up and down, of merge, archive and undo with budgets in two currencies, three HTTP tests; 5 new web tests; two E2E tests.
 - [x] 30.7 The accounts menu (pull request 187): with accounts in more than one currency an "All accounts" line per currency, the main one first, each a view of its own (`all`, `all-USD`), every account with its currency and the note "Currencies stay separate"; "Main currency" in Settings → General. `web/src/lib/views.ts` says what a view covers. 4 unit tests of the rules, 3 new web tests, the E2E spec extended with the menu and its accessibility check (which found a contrast and a role fault in the new menu, both fixed).
 - [x] 30.8 The assistant (pull request 188): a run is about one currency and the prompt names the others with their accounts and the main one; every lookup takes `currency` and its result says which currencies it left out; a budget, a goal and a group summary take one too, and a goal no longer takes the first account's currency; "Show in table" opens the currency a lookup was about; the prompt asks for the language the person chose (a digest: else the instance's). Go tests of the facts, every tool and a run in two currencies, 4 new unit tests of the prompt, 2 new web tests, the E2E spec asks about dollars; the eval user has a dollar card and 4 new questions (82).
-- [ ] 30.9 Amounts from more countries (separators per column, signs, encodings, dates).
+- [x] 30.9 Statements of other countries (pull request 189): the decimal mark decided per amount column for the cells that cannot say it (`1,234`), with *Decimal mark* in the import's settings; the 22 currencies' codes and signs, a trailing or real minus and brackets in an amount; two-digit years and English month names; the order of day and month, the two columns of money out and in, and Windows-1251 and -1254 worked out from the file (the maintainer's four answers); column names in nine more languages. Go tests of nine countries' statements read untouched, of the pipeline and the API, a fuzz target for the amount reader; 2 new web tests; three E2E tests. Two rows in `ALLOWED_DIFFS.md` (one fixture's amount column, two-digit years).
 
 Batch C, neutral sample data
 - [ ] 30.10 The new demo year with region packs; ADR 0055.
@@ -120,6 +121,7 @@ In `docs/PLAN.md` §9, each with its findings, decisions, tasks, acceptance crit
 
 The deviations of Phases 21–29 are in [the archive](archive/PROGRESS-phases-21-29.md) under the same heading.
 
+- **30.9 works out more than the plan listed** (the maintainer's answers of 2026-12-04): the order of day and month and the columns of money out and money in are detected, because 30.12's samples are to import untouched. Less than it could: month names are read in English only, and Western European files that are not UTF-8 are not guessed (Windows-1252 stays a choice by hand).
 - **30.2 has no `users.main_currency` and no default currency of the instance:** both were built in 30.4 (the column, the API and the administrator's control); "Main currency" in General settings comes with 30.7 and the default of a new account with 30.5.
 - **30.3 was built before 30.2**, so that the settings' new texts were collected and checked from the start.
 - **30.5 also took the PLN default out of a new shared group and a new goal** (planned for 30.6): with accounts starting in the main currency, a group made beside them would otherwise refuse their payments. Budgets and the assistant's own fallbacks stay for 30.6 and 30.8.
@@ -202,6 +204,8 @@ Still ideas
 ## Session log
 
 Older entries are in [the archive](archive/PROGRESS-phases-21-29.md).
+
+- 2026-12-04 (night, later still) — 30.8 merged (188) and 30.9 built: pull request 189. The maintainer answered four questions on the way (date order, debit and credit columns, encodings, mixed decimal marks). Batch B's tasks are done; next: `v0.10.0-rc.1` on the maintainer's OK, 30.0b (OpenVAS), then batch C.
 
 - 2026-12-04 (night, later) — 30.8 built: pull request 188, with 187 merged on the way. The maintainer confirmed the language rule (a chosen language wins, "Automatic" follows the question). The evals' four currency questions wait for a run with a key (30.22). Next: 30.9, amounts from more countries, then `v0.10.0-rc.1` on the maintainer's OK.
 

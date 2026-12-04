@@ -1,5 +1,6 @@
 // The settings bar of the import window (legacy #impBar): account, encoding, delimiter, header row,
-// skip rows, date order, amount mode and the three switches.
+// skip rows, date order, decimal mark, amount mode and the three switches. "Automatic" names what
+// the server worked out for this file, where the preview says it.
 
 import { useState } from 'react';
 
@@ -28,12 +29,36 @@ type Enc = NonNullable<ImportOptions['encoding']>;
 type Delim = NonNullable<ImportOptions['delimiter']>;
 
 const ENCODINGS: Option<Enc>[] = [
-  { value: 'auto', label: 'Auto (UTF-8 → Windows-1250)' },
+  { value: 'auto', label: 'Automatic' },
   { value: 'utf-8', label: 'UTF-8' },
   { value: 'windows-1250', label: 'Windows-1250 (Central EU)' },
   { value: 'iso-8859-2', label: 'ISO-8859-2' },
   { value: 'windows-1252', label: 'Windows-1252 (Western)' },
+  { value: 'windows-1251', label: 'Windows-1251 (Cyrillic)' },
+  { value: 'windows-1254', label: 'Windows-1254 (Turkish)' },
 ];
+
+type DateOrder = NonNullable<ImportOptions['dateOrder']>;
+type DecimalMark = NonNullable<ImportOptions['decimalMark']>;
+
+/** The date orders, "Automatic" saying which one the file was read with. */
+export function dateOrders(read: ImportPreview['dateOrder']): Option<DateOrder>[] {
+  return [
+    { value: 'auto', label: read === 'mdy' ? 'Automatic — month first' : 'Automatic — day first' },
+    { value: 'dmy', label: 'Day first — 31.12.2025' },
+    { value: 'mdy', label: 'Month first — 12/31/2025' },
+  ];
+}
+
+/** The decimal marks, "Automatic" saying which one the amounts were read with (when the file says). */
+export function decimalMarks(read: ImportPreview['decimalMark']): Option<DecimalMark>[] {
+  const found = read === 'comma' ? ' — 1.234,56' : read === 'dot' ? ' — 1,234.56' : '';
+  return [
+    { value: 'auto', label: `Automatic${found}` },
+    { value: 'comma', label: 'Comma — 1.234,56' },
+    { value: 'dot', label: 'Point — 1,234.56' },
+  ];
+}
 
 export const DELIMITERS: Option<Delim>[] = [
   { value: 'auto', label: 'Auto-detect' },
@@ -135,15 +160,25 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Pro
       )}
       <label>
         Dates
-        <Select
-          value={o.dateOrder ?? 'dmy'}
-          options={[
-            { value: 'dmy', label: 'Day first — 31.12.2025' },
-            { value: 'mdy', label: 'Month first — 12/31/2025' },
-          ]}
+        <Select<DateOrder>
+          value={o.dateOrder ?? 'auto'}
+          options={dateOrders(preview.dateOrder)}
           disabled={locked}
+          title="How 03/04/2026 is read. Automatic: day first, unless the file has a date like 12/31/2026"
           onChange={(dateOrder) => {
             opt({ dateOrder });
+          }}
+        />
+      </label>
+      <label>
+        Decimal mark
+        <Select<DecimalMark>
+          value={o.decimalMark ?? 'auto'}
+          options={decimalMarks(preview.decimalMark)}
+          disabled={locked}
+          title="Only for amounts like 1,234 that can be read both ways; every other amount is read as it is written"
+          onChange={(decimalMark) => {
+            opt({ decimalMark });
           }}
         />
       </label>

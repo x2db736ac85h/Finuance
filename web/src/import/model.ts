@@ -39,6 +39,10 @@ export function storedPreview(detail: ImportDetail, rows: StagedRow[]): ImportPr
       ...(dateFrom ? { dateFrom } : {}),
       ...(dateTo ? { dateTo } : {}),
     },
+    // what the rows were read with, kept in the stored statistics (imports from before 0.10 say nothing)
+    dateOrder: str('dateOrder') === 'mdy' || detail.options.dateOrder === 'mdy' ? 'mdy' : 'dmy',
+    ...(str('decimalMark') === 'comma' ? { decimalMark: 'comma' as const } : {}),
+    ...(str('decimalMark') === 'dot' ? { decimalMark: 'dot' as const } : {}),
     suggestedAccount: {},
     sampleRows: rows.slice(0, 50),
     tailRows: [],

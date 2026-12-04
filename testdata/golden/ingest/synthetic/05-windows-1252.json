@@ -13,10 +13,11 @@
   "types": [
     "date",
     "text",
-    "text",
+    "number",
     "text"
   ],
   "roles": {
+    "amount": "Amount",
     "bookedOn": "Date",
     "currency": "Currency",
     "payee": "Description"
@@ -25,14 +26,14 @@
   "headerSignature": "4f4428a5affdf0d9ff9ae05932248d9e71043cf6c1a004f248ad45ff99337907",
   "stats": {
     "rows": 3,
-    "valid": 0,
-    "errors": 3
+    "valid": 3,
+    "errors": 0
   },
   "rows": [
     {
       "rowIndex": 0,
       "bookedOn": "2025-02-01",
-      "amountMinor": 0,
+      "amountMinor": -1250,
       "currency": "EUR",
       "payee": "Café Müller",
       "raw": [
@@ -56,13 +57,13 @@
       "searchText": "2025-02-01\u0001cafe muller\u0001-€12,50\u0001eur",
       "payeeN": "cafe muller",
       "payeeGroup": "Café Müller",
-      "occurrence": 0,
-      "error": "no amount column is mapped"
+      "occurrence": 1,
+      "fingerprint": "85fb1a71b26f9d17017b56907d94a195d405a488bbce8666a665ab0da16cfd36"
     },
     {
       "rowIndex": 1,
       "bookedOn": "2025-02-02",
-      "amountMinor": 0,
+      "amountMinor": -320,
       "currency": "EUR",
       "payee": "Straße Brötchen",
       "raw": [
@@ -86,13 +87,13 @@
       "searchText": "2025-02-02\u0001straße brotchen\u0001-3,20\u0001eur",
       "payeeN": "straße brotchen",
       "payeeGroup": "Straße Brötchen",
-      "occurrence": 0,
-      "error": "no amount column is mapped"
+      "occurrence": 1,
+      "fingerprint": "02b76b4af1829a8825226b745c09658bbe6a14b036268a9c164c8ba810f8cab5"
     },
     {
       "rowIndex": 2,
       "bookedOn": "2025-02-03",
-      "amountMinor": 0,
+      "amountMinor": -700,
       "currency": "EUR",
       "payee": "Crčme brulée",
       "raw": [
@@ -116,8 +117,8 @@
       "searchText": "2025-02-03\u0001crcme brulee\u0001-7,00\u0001eur",
       "payeeN": "crcme brulee",
       "payeeGroup": "Crčme brulée",
-      "occurrence": 0,
-      "error": "no amount column is mapped"
+      "occurrence": 1,
+      "fingerprint": "60a5456a91bc80c556c82a9d12ae89bb4cd77929abf1c27e31a13f2adcbf94f8"
     }
   ]
 }

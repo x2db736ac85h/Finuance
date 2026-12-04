@@ -84,6 +84,20 @@ An amount a person sets is compared with a sum, so it says which currency it is 
 - **A step records the currency its lookup was about**, so "Show in table" from a question about all accounts opens that currency's "All accounts".
 - **Not converted, by decision:** asked for one total across currencies, the model is told to give each currency's own and say that they cannot be added. Estimates with exchange rates are a Backlog item.
 
+### Statements of other countries (task 30.9)
+
+An account in any currency is of little use if the import only reads statements written the Polish way. What changed in the reader, and the choices behind it (the maintainer's answers of 2026-12-04):
+
+- **An amount cell** may carry the code or the sign of any currency of the list on either side (`¥1,234`, `1 234,56 грн.`, `125,00 kr.`, `Fr. 12.50`), its minus before or after the sign, a real minus sign (U+2212), a trailing sign (`12,50-`), or brackets for a negative amount (`(12.50)`). A token that is no currency of the list makes the cell no amount, as before. `money.ParseAmount` reads these; `money.ParseMinor` and the filters' numbers are unchanged.
+- **The decimal mark is decided per amount column, and only for the cells that cannot say it themselves.** `1,234` (one mark followed by exactly three digits) is 1.234 or 1234 depending on how the bank writes; every other cell says what its marks are (`1.234,56`, `12,5`, `1,234,567`). A column takes the mark most of its cells name; a column where none does takes the mark the file's other amount columns name (a bank writes its amounts and its balance alike); with nothing but such cells anywhere, the mark groups thousands, because no currency of the list has three decimals. *A cell that disagrees with its column is read as it is written, not refused:* no file that imports today starts failing. The import's settings have *Decimal mark* (Automatic, Comma, Point) for the file that proves nothing; the preview says what "Automatic" read.
+- **The order of day and month is worked out too:** day first, unless the file's date columns have a number above 12 in second place and never in first (`12/31/2026`). "Automatic" is the default of a new import; *Day first* and *Month first* stay as choices, a remembered layout keeps what it has, and a backup of the old app is read day first as it was. A file whose dates all read both ways is day first, as before.
+- **Dates:** a two-digit year (`03.12.26`; 69–99 are 1969–1999, the POSIX rule) and a month written as an English name or its three letters, the day before or after it (`03 Dec 2026`, `Dec 3, 2026`). Month names of other languages are not read; no sample of a bank that writes them was at hand.
+- **Money out and money in as two columns** are proposed from the columns' names (Debit / Credit, Paid out / Paid in, Soll / Haben, Débit / Crédit, Cargo / Abono, Obciążenia / Uznania …) when the file has both and no column named like an amount. It was a setting to find and two columns to map by hand. An empty credit column counts (a statement without income).
+- **Column names** are recognised in German, French, Spanish, Italian, Dutch, Swedish, Turkish, Ukrainian and Russian beside Polish and English. A name only proposes a role; the person can change every one.
+- **Encodings:** Windows-1251 and Windows-1254 join the list. "Automatic" reads UTF-8, else Windows-1251 when the text is Cyrillic (whole words of bytes above 127, where a Latin-script language only sprinkles them into words of ASCII letters), else Windows-1254 when Turkish's own letters appear and three times as often as any letter of Windows-1250 that Turkish does not use, else Windows-1250 as before. *Western European text is not guessed:* French and Spanish cannot be told from Polish or Czech by their bytes without a model of each language, and a wrong guess would change how files read today, so Windows-1252 stays a choice of the person (German reads the same in both).
+- **An unknown currency** in the currency column was already a warning in the preview since task 30.5 (`unknown_currency`); beside an amount it makes the cell no amount, which the preview shows as a row error.
+- **The frozen expectations** change in one fixture, with rows 15 and 16 of `testdata/oracle/ALLOWED_DIFFS.md`: `-€12,50` is an amount now, and `01.01.25` a date.
+
 ## Consequences (positive, negative, follow-ups)
 
 - One place answers "how many decimals": the server's table, for SQL (`query` scales by it), the importer, the assistant's tools, the command line and the web app.
@@ -94,6 +108,8 @@ An amount a person sets is compared with a sum, so it says which currency it is 
 - A question about "all my spending" from someone with two currencies costs a lookup per currency, and a small local model may answer for the main currency only; the result's `other_currencies` and the prompt's rule make it say so.
 - The numbers of "All accounts" change for an instance that mixed currencies: they were a sum of unlike amounts under one label.
 - A currency sign (`€`) instead of the code, a sort order of currency names, and exchange estimates are not part of this decision (Backlog).
+- An import that read `1,234` as 1.23 (a file that groups thousands with commas) reads it as 1234 now. Rows already imported keep what they have; reprocessing the import from Settings → Data reads them again. The same file imported again is not found as a duplicate of those rows, because the amount is part of a row's fingerprint.
+- The two heuristics for a file that is not UTF-8 can be wrong on a short file (a Turkish statement full of French names, a Cyrillic file of three words). The import says which encoding it used and the setting overrides it.
 
 ## Alternatives considered
 

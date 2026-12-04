@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -150,7 +152,31 @@ func legacyViewOf(t *testing.T, o oracleIngest, ours legacyView) legacyView {
 		}
 		v.Numbers, v.Dates = append(v.Numbers, nums), append(v.Dates, dates)
 	}
+	if fix, ok := amountFixes[o.Fixture]; ok {
+		ci := slices.Index(o.Headers, fix.column)
+		if ci < 0 || ci >= len(v.Types) {
+			t.Fatalf("%s has no column %q any more; remove it from amountFixes", o.Fixture, fix.column)
+		}
+		if v.Types[ci] != "text" || v.Roles[fix.role] != "" {
+			t.Errorf("%s: the legacy already reads %q as %s with the role %q; remove it from amountFixes", o.Fixture, fix.column, v.Types[ci], v.Roles[fix.role])
+		}
+		v.Types[ci], v.Numbers[ci] = "number", fix.numbers
+		v.Roles = maps.Clone(v.Roles)
+		v.Roles[fix.role] = fix.column
+	}
 	return v
+}
+
+// amountFixes are the fixtures in which a column is a number column on purpose where the legacy
+// called it text (ALLOWED_DIFFS.md row 16): it holds an amount written as only a statement writes
+// it ("-€12,50": the sign before the currency), which the legacy's parseNum did not read. The value
+// is what the rebuild must find there: the column's numbers and the role the typed column takes.
+var amountFixes = map[string]struct {
+	column  string
+	numbers []string
+	role    string
+}{
+	"synthetic/05-windows-1252.csv": {column: "Amount", numbers: []string{"-12.5", "-3.2", "-7"}, role: "amount"},
 }
 
 // headerFixes are the fixtures whose automatic header differs from the legacy on purpose

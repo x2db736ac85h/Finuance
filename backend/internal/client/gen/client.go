@@ -1331,6 +1331,42 @@ func (e ImportLinesLinesStatus) Valid() bool {
 	}
 }
 
+// Defines values for ImportPreviewDateOrder.
+const (
+	Dmy ImportPreviewDateOrder = "dmy"
+	Mdy ImportPreviewDateOrder = "mdy"
+)
+
+// Valid indicates whether the value is a known member of the ImportPreviewDateOrder enum.
+func (e ImportPreviewDateOrder) Valid() bool {
+	switch e {
+	case Dmy:
+		return true
+	case Mdy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportPreviewDecimalMark.
+const (
+	Comma ImportPreviewDecimalMark = "comma"
+	Dot   ImportPreviewDecimalMark = "dot"
+)
+
+// Valid indicates whether the value is a known member of the ImportPreviewDecimalMark enum.
+func (e ImportPreviewDecimalMark) Valid() bool {
+	switch e {
+	case Comma:
+		return true
+	case Dot:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ImportSummaryMappingSource.
 const (
 	ImportSummaryMappingSourceDetected ImportSummaryMappingSource = "detected"
@@ -4216,7 +4252,7 @@ type ImportDetail struct {
 	ProfileLabel *string `json:"profileLabel,omitempty"`
 	SizeBytes    int     `json:"sizeBytes"`
 
-	// Stats {rows, errors, headerAt, dropped, dateFrom, dateTo, otherCurrencies} and, once committed, {new, duplicates}.
+	// Stats {rows, errors, headerAt, dropped, dateFrom, dateTo, otherCurrencies, dateOrder, decimalMark} and, once committed, {new, duplicates}.
 	Stats  map[string]interface{} `json:"stats"`
 	Status ImportDetailStatus     `json:"status"`
 }
@@ -4260,6 +4296,12 @@ type ImportPreview struct {
 	// CurrencyFixed The account has payments, so the import's settings can't choose another currency.
 	CurrencyFixed bool `json:"currencyFixed"`
 
+	// DateOrder The order the dates were read in, chosen in the settings or worked out from the file.
+	DateOrder ImportPreviewDateOrder `json:"dateOrder"`
+
+	// DecimalMark The decimal mark the amounts were read with, chosen in the settings or worked out from the amount column. Absent when nothing in the file says (no amount with a mark).
+	DecimalMark *ImportPreviewDecimalMark `json:"decimalMark,omitempty"`
+
 	// Detected Columns per canonical role (PLAN §4.3). An absent role is not mapped.
 	Detected Mapping      `json:"detected"`
 	Import   ImportDetail `json:"import"`
@@ -4284,6 +4326,12 @@ type ImportPreview struct {
 		Message string `json:"message"`
 	} `json:"warnings"`
 }
+
+// ImportPreviewDateOrder The order the dates were read in, chosen in the settings or worked out from the file.
+type ImportPreviewDateOrder string
+
+// ImportPreviewDecimalMark The decimal mark the amounts were read with, chosen in the settings or worked out from the amount column. Absent when nothing in the file says (no amount with a mark).
+type ImportPreviewDecimalMark string
 
 // ImportRowPage defines model for ImportRowPage.
 type ImportRowPage struct {
@@ -4330,7 +4378,7 @@ type ImportSummary struct {
 	ProfileLabel *string `json:"profileLabel,omitempty"`
 	SizeBytes    int     `json:"sizeBytes"`
 
-	// Stats {rows, errors, headerAt, dropped, dateFrom, dateTo, otherCurrencies} and, once committed, {new, duplicates}.
+	// Stats {rows, errors, headerAt, dropped, dateFrom, dateTo, otherCurrencies, dateOrder, decimalMark} and, once committed, {new, duplicates}.
 	Stats  map[string]interface{} `json:"stats"`
 	Status ImportSummaryStatus    `json:"status"`
 }

@@ -75,6 +75,10 @@ type PreviewStats struct {
 	// OtherCurrencies are the rows left out because the file gives them another currency than the
 	// import's, the largest group first. They are in none of the counts above.
 	OtherCurrencies []CurrencyRows
+	// DateOrder ("dmy", "mdy") and DecimalMark ("comma", "dot" or "") are what the rows were read
+	// with (Preview has the same); kept with the import so that it can still say after its commit.
+	DateOrder   string
+	DecimalMark string
 }
 
 // CurrencyRows counts rows by the currency their file gives them: a code of money.Currencies, or
@@ -113,6 +117,11 @@ type Preview struct {
 	// account's and the account has payments, so the import's settings can't choose another.
 	Currency      string
 	CurrencyFixed bool
+	// DateOrder ("dmy", "mdy") and DecimalMark ("comma", "dot", "" when nothing in the file says)
+	// are what the dates and amounts were read with, chosen by the person or worked out from the
+	// file: what "Automatic" means for this file.
+	DateOrder   string
+	DecimalMark string
 }
 
 // reading is one read of a file: the parse, the settings used and the staged rows.
@@ -132,8 +141,9 @@ type reading struct {
 	so ingest.StageOptions
 }
 
-// read parses content with o (DefaultOptions when nil) and stages it with m (the detected roles when
-// nil). With useProfile, a remembered profile for the file's layout replaces both (mappingSource
+// read parses content with o (DefaultOptions when nil) and stages it with m. When m is nil the
+// columns are the detected roles, and the amount settings of o are detection's too (one signed
+// column, or the file's two columns of money out and money in: ProposeAmountMode). With useProfile, a remembered profile for the file's layout replaces both (mappingSource
 // "profile"). acc is the currency of the import's account (zero while none is chosen): the rows are
 // staged in one currency, picked by importCurrency.
 func (l *Ledger) read(ctx context.Context, userID uuid.UUID, content []byte, o *OptionsDoc, m *MappingDoc, useProfile bool, acc accountCurrency) (reading, error) {
@@ -170,12 +180,17 @@ func (l *Ledger) read(ctx context.Context, userID uuid.UUID, content []byte, o *
 			}
 		}
 		rd.mapping = MappingFromRoles(res.Roles, res.Table.Headers)
+		ProposeAmountMode(&rd.options, res.Roles, res.Table.Headers)
 	default:
 		rd.mapping = MappingFromRoles(res.Roles, res.Table.Headers)
+		ProposeAmountMode(&rd.options, res.Roles, res.Table.Headers)
 	}
 	im, so, err := Resolve(rd.mapping, rd.options, res.Table.Headers)
 	if err != nil {
 		return reading{}, err
+	}
+	if so.DateOrder == ingest.DateOrderAuto {
+		so.DateOrder = res.DateOrder // worked out once, by Parse
 	}
 	rd.im, rd.so = im, so
 	if err := l.stage(ctx, userID, &rd, acc); err != nil {
@@ -317,12 +332,19 @@ func (l *Ledger) UpdatePreview(ctx context.Context, userID, id uuid.UUID, ch Cha
 	case ch.Mapping != nil:
 		rd, err = l.read(ctx, userID, content, &opts, ch.Mapping, false, currency)
 	default:
-		// Try the stored mapping; if the new options changed the columns, detect again.
+		// Try the stored mapping; if the new options changed the columns, detect again. A stored
+		// reference that no longer fits says so (the columns of money out and money in are columns
+		// of the old layout too). A mapping that says little still resolves against other headers
+		// (a file read without its header row maps almost nothing), so the headers are compared.
 		rd, err = l.read(ctx, userID, content, &opts, &mapping, false, currency)
 		var ve *platform.ValidationError
-		if errors.As(err, &ve) && slices.ContainsFunc(ve.Fields, func(f platform.FieldError) bool { return len(f.Field) > 8 && f.Field[:8] == "mapping." }) {
+		stale := errors.As(err, &ve) && slices.ContainsFunc(ve.Fields, func(f platform.FieldError) bool {
+			return strings.HasPrefix(f.Field, "mapping.") || f.Field == "options.debitColumn" || f.Field == "options.creditColumn"
+		})
+		switch {
+		case stale, err == nil && !slices.Equal(rd.res.Table.Headers, imp.Headers):
 			rd, err = l.read(ctx, userID, content, &opts, nil, false, currency)
-		} else if err == nil {
+		case err == nil:
 			rd.source = imp.MappingSource
 		}
 		if ch.Options != nil && rd.source == "profile" {
@@ -436,7 +458,8 @@ func (l *Ledger) suggest(ctx context.Context, userID uuid.UUID, rd reading) (Sug
 }
 
 func previewStats(rd reading) PreviewStats {
-	s := PreviewStats{Rows: len(rd.rows), HeaderAt: rd.res.Table.HeaderAt, Dropped: rd.res.Table.Dropped}
+	s := PreviewStats{Rows: len(rd.rows), HeaderAt: rd.res.Table.HeaderAt, Dropped: rd.res.Table.Dropped,
+		DateOrder: DateOrderName(rd.stats.DateOrder), DecimalMark: DecimalMarkName(rd.stats.Decimal)}
 	for i := range rd.rows {
 		r := &rd.rows[i]
 		if r.Error != "" {
@@ -468,6 +491,10 @@ func storedStats(s PreviewStats) map[string]any {
 	if s.DateFrom != nil {
 		m["dateFrom"], m["dateTo"] = s.DateFrom.String(), s.DateTo.String()
 	}
+	m["dateOrder"] = s.DateOrder
+	if s.DecimalMark != "" {
+		m["decimalMark"] = s.DecimalMark
+	}
 	if len(s.OtherCurrencies) > 0 {
 		m["otherCurrencies"] = s.OtherCurrencies
 	}
@@ -487,7 +514,8 @@ func columnTypes(res *ingest.Result) []string {
 func (l *Ledger) preview(ctx context.Context, userID uuid.UUID, imp Import, rd reading, stats PreviewStats, suggested SuggestedAccount) (Preview, error) {
 	p := Preview{Import: imp, Mapping: rd.mapping, Options: rd.options, Stats: stats, Suggested: suggested,
 		Missing: Missing(rd.mapping, rd.options), Detected: MappingFromRoles(rd.res.Roles, rd.res.Table.Headers),
-		Currency: rd.currency, CurrencyFixed: rd.fixed}
+		Currency: rd.currency, CurrencyFixed: rd.fixed,
+		DateOrder: stats.DateOrder, DecimalMark: stats.DecimalMark}
 	if imp.AccountID != nil {
 		err := l.st.WithUser(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
 			n, err := q.CountDuplicateEstimate(ctx, db.CountDuplicateEstimateParams{UserID: userID, ImportID: imp.ID, AccountID: *imp.AccountID})

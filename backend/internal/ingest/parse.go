@@ -30,9 +30,9 @@ type Options struct {
 	Encoding   Encoding // "" or EncodingAuto
 	Delimiter  rune     // 0 = detect
 	Shape      ShapeOptions
-	DateOrder  DateOrder
-	MaxRows    int // 0 = DefaultMaxRows
-	MaxColumns int // 0 = DefaultMaxColumns
+	DateOrder  DateOrder // DateOrderAuto: worked out from the file
+	MaxRows    int       // 0 = DefaultMaxRows
+	MaxColumns int       // 0 = DefaultMaxColumns
 }
 
 // Result is a parsed file: the shaped table, its typed columns and the detected roles, plus what
@@ -40,6 +40,9 @@ type Options struct {
 type Result struct {
 	Encoding  Encoding
 	Delimiter rune
+	// DateOrder is the order the columns were typed with: Options.DateOrder, or what
+	// DetectDateOrder found when that was DateOrderAuto.
+	DateOrder DateOrder
 	Table     *Table
 	Columns   []Column
 	Roles     Roles
@@ -74,7 +77,10 @@ func Parse(ctx context.Context, raw []byte, o Options) (*Result, error) {
 	if err := ctx.Err(); err != nil {
 		return res, err
 	}
-	res.Columns = AnalyzeTable(res.Table, o.DateOrder)
+	if res.DateOrder = o.DateOrder; res.DateOrder == DateOrderAuto {
+		res.DateOrder = DetectDateOrder(res.Table)
+	}
+	res.Columns = AnalyzeTable(res.Table, res.DateOrder)
 	res.Roles = DetectRoles(res.Columns, res.Table.Rows)
 	return res, nil
 }

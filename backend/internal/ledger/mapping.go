@@ -79,23 +79,63 @@ func (h *HeaderRowOpt) UnmarshalJSON(b []byte) error {
 
 // OptionsDoc are the reading options. The zero value is not valid; start from DefaultOptions.
 type OptionsDoc struct {
-	Encoding         string       `json:"encoding"`  // auto | utf-8 | windows-1250 | iso-8859-2 | windows-1252
+	Encoding         string       `json:"encoding"`  // auto | utf-8 | windows-1250 | iso-8859-2 | windows-1252 | windows-1251 | windows-1254
 	Delimiter        string       `json:"delimiter"` // auto | ; | , | \t | |
 	HeaderRow        HeaderRowOpt `json:"headerRow"`
 	SkipRows         int          `json:"skipRows"`
 	DropShort        bool         `json:"dropShort"`
-	DateOrder        string       `json:"dateOrder"` // dmy | mdy
+	DateOrder        string       `json:"dateOrder"` // auto | dmy | mdy
 	StripQuote       bool         `json:"stripQuote"`
 	InvertSign       bool         `json:"invertSign"`
 	AmountMode       string       `json:"amountMode"` // single | debit_credit
 	DebitColumn      *ColRef      `json:"debitColumn,omitempty"`
 	CreditColumn     *ColRef      `json:"creditColumn,omitempty"`
 	CurrencyFallback string       `json:"currencyFallback"`
+	// DecimalMark is the decimal mark of the amounts when the person chose one: auto | comma | dot.
+	// It reads only the cells that cannot say it themselves ("1,234"); empty is auto.
+	DecimalMark string `json:"decimalMark,omitempty"`
 }
 
-// DefaultOptions are the automatic settings of a fresh upload (legacy defaults).
+// DefaultOptions are the automatic settings of a fresh upload: the legacy defaults, except that the
+// order of day and month is worked out from the file (day first unless the file proves otherwise).
 func DefaultOptions() OptionsDoc {
-	return OptionsDoc{Encoding: "auto", Delimiter: "auto", DropShort: true, DateOrder: "dmy", StripQuote: true, AmountMode: string(ingest.AmountSingle)}
+	return OptionsDoc{Encoding: "auto", Delimiter: "auto", DropShort: true, DateOrder: "auto", StripQuote: true, AmountMode: string(ingest.AmountSingle)}
+}
+
+// dateOrderOf reads options.dateOrder; ok is false for a value that is none of the three.
+func dateOrderOf(s string) (ingest.DateOrder, bool) {
+	switch s {
+	case "", "auto":
+		return ingest.DateOrderAuto, true
+	case "dmy":
+		return ingest.DateOrderDMY, true
+	case "mdy":
+		return ingest.DateOrderMDY, true
+	}
+	return ingest.DateOrderAuto, false
+}
+
+// DateOrderName is the name of a date order in the API: "dmy" or "mdy" ("auto" for
+// ingest.DateOrderAuto, which a preview never reports: it says what was worked out).
+func DateOrderName(o ingest.DateOrder) string {
+	switch o {
+	case ingest.DateOrderMDY:
+		return "mdy"
+	case ingest.DateOrderAuto:
+		return "auto"
+	}
+	return "dmy"
+}
+
+// DecimalMarkName is the name of a decimal mark in the API: "comma", "dot", or "" when nothing says.
+func DecimalMarkName(d money.Decimal) string {
+	switch d {
+	case money.DecimalComma:
+		return "comma"
+	case money.DecimalDot:
+		return "dot"
+	}
+	return ""
 }
 
 // ParseOptions converts the reading part of o for ingest.Parse.
@@ -121,12 +161,9 @@ func (o OptionsDoc) ParseOptions() (ingest.Options, error) {
 	default:
 		ve.Add("options.delimiter", fmt.Sprintf("unknown delimiter %q", o.Delimiter))
 	}
-	switch o.DateOrder {
-	case "", "dmy":
-	case "mdy":
-		out.DateOrder = ingest.DateOrderMDY
-	default:
-		ve.Add("options.dateOrder", "must be dmy or mdy")
+	var ok bool
+	if out.DateOrder, ok = dateOrderOf(o.DateOrder); !ok {
+		ve.Add("options.dateOrder", "must be auto, dmy or mdy")
 	}
 	if o.SkipRows < 0 {
 		ve.Add("options.skipRows", "must not be negative")
@@ -150,10 +187,27 @@ func MappingFromRoles(r ingest.Roles, headers []string) MappingDoc {
 		}
 		return &ColRef{Index: i, Header: headers[i]}
 	}
-	return MappingDoc{BookedOn: ref(r.BookedOn), Amount: ref(r.Amount), Payee: ref(r.Payee), Description: ref(r.Description),
+	m := MappingDoc{BookedOn: ref(r.BookedOn), Amount: ref(r.Amount), Payee: ref(r.Payee), Description: ref(r.Description),
 		Reference: ref(r.Reference), Category: ref(r.Category), Currency: ref(r.CurrencyColumn), ValueOn: ref(r.ValueOn),
 		TxType: ref(r.TxType), CounterpartyAccount: ref(r.CounterpartyAccount), OwnAccount: ref(r.OwnAccount),
 		Balance: ref(r.Balance), Ignore: []ColRef{}}
+	if r.SplitAmount { // money out and money in are two columns (ProposeAmountMode): no signed amount
+		m.Amount = nil
+	}
+	return m
+}
+
+// ProposeAmountMode sets the amount settings of o to what detection found in a file: its two
+// columns of money out and money in when it has them and no column named like an amount
+// (ingest.Roles.SplitAmount), one signed column otherwise. It goes with MappingFromRoles: both
+// are proposals the person can change.
+func ProposeAmountMode(o *OptionsDoc, r ingest.Roles, headers []string) {
+	o.AmountMode, o.DebitColumn, o.CreditColumn = string(ingest.AmountSingle), nil, nil
+	if r.SplitAmount && r.Debit >= 0 && r.Debit < len(headers) && r.Credit >= 0 && r.Credit < len(headers) {
+		o.AmountMode = string(ingest.AmountDebitCredit)
+		o.DebitColumn = &ColRef{Index: r.Debit, Header: headers[r.Debit]}
+		o.CreditColumn = &ColRef{Index: r.Credit, Header: headers[r.Credit]}
+	}
 }
 
 // Resolve checks the mapping and options against the shaped headers and returns the ingest forms.
@@ -194,8 +248,15 @@ func Resolve(m MappingDoc, o OptionsDoc, headers []string) (ingest.Mapping, inge
 		}
 	}
 	so := ingest.StageOptions{InvertSign: o.InvertSign}
-	if o.DateOrder == "mdy" {
-		so.DateOrder = ingest.DateOrderMDY
+	so.DateOrder, _ = dateOrderOf(o.DateOrder) // checked by ParseOptions
+	switch o.DecimalMark {
+	case "", "auto":
+	case "comma":
+		so.Decimal = money.DecimalComma
+	case "dot":
+		so.Decimal = money.DecimalDot
+	default:
+		ve.Add("options.decimalMark", "must be auto, comma or dot")
 	}
 	switch ingest.AmountMode(o.AmountMode) {
 	case ingest.AmountSingle, "":

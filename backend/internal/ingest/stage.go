@@ -52,6 +52,9 @@ func MappingFromRoles(r Roles) Mapping {
 	m.BookedOn, m.Amount, m.Payee, m.Description, m.Reference = r.BookedOn, r.Amount, r.Payee, r.Description, r.Reference
 	m.Category, m.Currency, m.ValueOn, m.TxType = r.Category, r.CurrencyColumn, r.ValueOn, r.TxType
 	m.CounterpartyAccount, m.OwnAccount, m.Balance = r.CounterpartyAccount, r.OwnAccount, r.Balance
+	if r.SplitAmount { // money out and money in are two columns: no signed amount (use AmountDebitCredit)
+		m.Amount, m.Debit, m.Credit = NoColumn, r.Debit, r.Credit
+	}
 	return m
 }
 
@@ -68,7 +71,13 @@ const (
 type StageOptions struct {
 	AmountMode AmountMode
 	InvertSign bool // the bank exports expenses as positive numbers
-	DateOrder  DateOrder
+	// DateOrder is how a d/m/y-shaped date is read; with DateOrderAuto Stage works it out from the
+	// table (DetectDateOrder) and says in Stats.DateOrder what it used.
+	DateOrder DateOrder
+	// Decimal is the decimal mark of the amounts when the person chose one. With money.DecimalAuto
+	// it is decided per amount column (DetectDecimal). Either way it only reads the cells that
+	// cannot say it themselves ("1,234"); see money.SplitAmount.
+	Decimal money.Decimal
 	// Only is the one currency this import takes: its account's (ADR 0054). A row whose own
 	// currency cell names another is left out and counted in Stats.OtherCurrencies; a row
 	// without one gets it. The import pipeline always sets it.
@@ -139,13 +148,19 @@ type Stats struct {
 	// UnknownCurrencies are the codes among them, or among the staged rows when Only is empty,
 	// that money.Currencies does not have; the preview warns about them.
 	UnknownCurrencies []string `json:"unknownCurrencies,omitempty"`
+	// DateOrder is the order the mapped dates were read in (never DateOrderAuto). Decimal is the
+	// decimal mark the amounts were read with: the amount column's, or the debit and credit
+	// columns' when they agree; money.DecimalAuto when nothing in the file says.
+	DateOrder DateOrder     `json:"-"`
+	Decimal   money.Decimal `json:"-"`
 }
 
 // Stage maps every data row of t to a StagedRow (PLAN §4.3) and assigns occurrences.
 //
 //   - Required: the booking date and the amount. A missing or unparseable value is a row error,
 //     not a failed import: the preview shows the row and the error.
-//   - Amount: money.ParseMinor of the mapped column, in the row's currency exponent. In debit/credit
+//   - Amount: money.ParseAmount of the mapped column, in the row's currency exponent and with the
+//     column's decimal mark (StageOptions.Decimal, else DetectDecimal). In debit/credit
 //     mode the amount is |credit| − |debit|; a side that is not a number counts as 0, and an error
 //     is reported only when neither side is a number. If a signed Amount is mapped too,
 //     the legacy rule applies: Amount is used and debit/credit stay ordinary columns. InvertSign
@@ -165,10 +180,14 @@ func Stage(ctx context.Context, t *Table, m Mapping, o StageOptions) ([]StagedRo
 	if mode == "" || m.Amount != NoColumn {
 		mode = AmountSingle
 	}
+	if o.DateOrder == DateOrderAuto {
+		o.DateOrder = DetectDateOrder(t)
+	}
 	mdy := map[int]bool{}
 	if o.DateOrder == DateOrderMDY {
 		mdy[m.BookedOn], mdy[m.ValueOn] = true, true
 	}
+	decs := columnDecimals(t, o.Decimal, m.Amount, m.Debit, m.Credit, m.Balance)
 	rows := make([]StagedRow, len(t.Rows))
 	// Rows are independent until AssignOccurrences, so they are staged in parallel chunks. Each
 	// worker writes only its own rows and its own counters; the merge below is deterministic.
@@ -196,7 +215,7 @@ func Stage(ctx context.Context, t *Table, m Mapping, o StageOptions) ([]StagedRo
 						return
 					}
 				}
-				switch ok := stageRow(&rows[i], i, t, m, o, mode, mdy, ignored, p.unknown); {
+				switch ok := stageRow(&rows[i], i, t, m, o, mode, mdy, decs, ignored, p.unknown); {
 				case rows[i].leftOut != "":
 					p.other[rows[i].leftOut]++
 				case ok:
@@ -208,7 +227,10 @@ func Stage(ctx context.Context, t *Table, m Mapping, o StageOptions) ([]StagedRo
 		}()
 	}
 	wg.Wait()
-	stats := Stats{Rows: len(t.Rows)}
+	stats := Stats{Rows: len(t.Rows), DateOrder: o.DateOrder, Decimal: decs[m.Amount]}
+	if mode == AmountDebitCredit && decs[m.Debit] == decs[m.Credit] {
+		stats.Decimal = decs[m.Debit]
+	}
 	unknown := map[string]bool{}
 	for _, p := range parts {
 		if p.err != nil {
@@ -240,7 +262,7 @@ func Stage(ctx context.Context, t *Table, m Mapping, o StageOptions) ([]StagedRo
 }
 
 // stageRow fills r from data row i and reports whether it is valid (see Stage for the rules).
-func stageRow(r *StagedRow, i int, t *Table, m Mapping, o StageOptions, mode AmountMode, mdy, ignored map[int]bool, unknown map[string]bool) bool {
+func stageRow(r *StagedRow, i int, t *Table, m Mapping, o StageOptions, mode AmountMode, mdy map[int]bool, decs map[int]money.Decimal, ignored map[int]bool, unknown map[string]bool) bool {
 	cells, long := boundCells(t.Rows[i], t.Headers)
 	cell := func(k int) string {
 		if k < 0 || k >= len(cells) {
@@ -300,7 +322,7 @@ func stageRow(r *StagedRow, i int, t *Table, m Mapping, o StageOptions, mode Amo
 			r.ValueOn = &d
 		}
 	}
-	amount, err := stageAmount(cell, m, mode, exp)
+	amount, err := stageAmount(cell, m, mode, exp, decs)
 	if err != "" {
 		errs = append(errs, err)
 	} else if o.InvertSign {
@@ -308,7 +330,7 @@ func stageRow(r *StagedRow, i int, t *Table, m Mapping, o StageOptions, mode Amo
 	}
 	r.AmountMinor = amount
 	if v := cell(m.Balance); m.Balance != NoColumn && v != "" {
-		if b, err := money.ParseMinor(v, exp); err == nil {
+		if b, err := money.ParseAmount(v, exp, decs[m.Balance]); err == nil {
 			r.BalanceMinor = &b
 		}
 	}
@@ -336,9 +358,9 @@ func stageRow(r *StagedRow, i int, t *Table, m Mapping, o StageOptions, mode Amo
 }
 
 // stageAmount reads the amount of one row in minor units, or returns an error message.
-func stageAmount(cell func(int) string, m Mapping, mode AmountMode, exp int) (int64, string) {
+func stageAmount(cell func(int) string, m Mapping, mode AmountMode, exp int, decs map[int]money.Decimal) (int64, string) {
 	parse := func(what, v string) (int64, string) {
-		x, err := money.ParseMinor(v, exp)
+		x, err := money.ParseAmount(v, exp, decs[m.Amount])
 		if err != nil {
 			return 0, fmt.Sprintf("%s %q is not an amount", what, v)
 		}
@@ -357,8 +379,8 @@ func stageAmount(cell func(int) string, m Mapping, mode AmountMode, exp int) (in
 		}
 		// Legacy rule: a cell that is not a number counts as empty, so "—" next to a valid credit
 		// is fine. Only when neither side is a number is the amount missing.
-		d, errD := money.ParseMinor(debit, exp)
-		c, errC := money.ParseMinor(credit, exp)
+		d, errD := money.ParseAmount(debit, exp, decs[m.Debit])
+		c, errC := money.ParseAmount(credit, exp, decs[m.Credit])
 		if errD != nil && errC != nil {
 			return 0, fmt.Sprintf("neither debit %q nor credit %q is an amount", debit, credit)
 		}
@@ -384,6 +406,79 @@ func stageAmount(cell func(int) string, m Mapping, mode AmountMode, exp int) (in
 		return 0, "amount is empty"
 	}
 	return parse("amount", v)
+}
+
+// DetectDecimal works out the decimal mark of the amount column col of t from what its cells say
+// (money.DecimalVote): the mark most cells name. Only when no cell names one do the cells that
+// cannot say it themselves count ("1,234" in every row: a comma that groups thousands, so the
+// decimal mark is the point). strong tells the two cases apart; money.DecimalAuto with nothing to
+// go by, or with as many cells for one mark as for the other.
+func DetectDecimal(t *Table, col int) (dec money.Decimal, strong bool) {
+	if col < 0 {
+		return money.DecimalAuto, false
+	}
+	var votes [2][2]int // [weak, strong][comma, point]
+	for _, row := range t.Rows {
+		if col >= len(row) || row[col] == "" {
+			continue
+		}
+		if d, s, ok := money.DecimalVote(row[col]); ok {
+			i, j := 0, 0
+			if s {
+				i = 1
+			}
+			if d == money.DecimalDot {
+				j = 1
+			}
+			votes[i][j]++
+		}
+	}
+	for i := 1; i >= 0; i-- {
+		switch comma, dot := votes[i][0], votes[i][1]; {
+		case comma > dot:
+			return money.DecimalComma, i == 1
+		case dot > comma:
+			return money.DecimalDot, i == 1
+		case comma > 0: // a tie: every cell on its own
+			return money.DecimalAuto, false
+		}
+	}
+	return money.DecimalAuto, false
+}
+
+// columnDecimals gives each amount column of cols (NoColumn entries are skipped) its decimal mark:
+// chosen when the person chose one; else what its own cells name; else what the file's other
+// amount columns name (a bank writes its amount and its balance the same way); else what its cells
+// suggest without naming it.
+func columnDecimals(t *Table, chosen money.Decimal, cols ...int) map[int]money.Decimal {
+	out := map[int]money.Decimal{}
+	var named money.Decimal
+	weak := map[int]money.Decimal{}
+	for _, col := range cols {
+		if col < 0 {
+			continue
+		}
+		if chosen != money.DecimalAuto {
+			out[col] = chosen
+			continue
+		}
+		switch dec, strong := DetectDecimal(t, col); {
+		case strong:
+			out[col] = dec
+			if named == money.DecimalAuto {
+				named = dec
+			}
+		default:
+			weak[col] = dec
+		}
+	}
+	for col, dec := range weak {
+		if named != money.DecimalAuto {
+			dec = named
+		}
+		out[col] = dec
+	}
+	return out
 }
 
 func abs(x int64) int64 {
