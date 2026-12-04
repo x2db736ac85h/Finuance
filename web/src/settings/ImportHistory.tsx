@@ -6,6 +6,8 @@ import { useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router';
 
 import { importFileUrl, useDeleteImport, type ImportSummary } from '../api/hooks/imports';
+import { msg, t, tm, tn, type Msg } from '../i18n/core';
+import { T } from '../i18n/T';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { fmtInt } from '../lib/format';
@@ -16,18 +18,19 @@ import { Menu, MenuItem } from '../ui/Menu';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
 
-const STATUS: Record<ImportSummary['status'], string | null> = {
-  previewed: 'preview',
-  committing: 'importing…',
+/** An import's state as its badge says it; a committed import has none. */
+const STATUS: Record<ImportSummary['status'], Msg | null> = {
+  previewed: msg('preview'),
+  committing: msg('importing…'),
   committed: null,
-  failed: 'failed',
+  failed: msg('failed'),
 };
 
 function counts(i: ImportSummary): string {
   const n = Number(i.stats['new'] ?? 0);
   const d = Number(i.stats['duplicates'] ?? 0);
   if (i.status !== 'committed') return fmtInt(Number(i.stats['rows'] ?? 0));
-  return d ? `+${fmtInt(n)} · ${fmtInt(d)} dup` : `+${fmtInt(n)}`;
+  return d ? tn(d, '+{new} · {n} dup', '+{new} · {n} dup', { new: fmtInt(n) }) : `+${fmtInt(n)}`;
 }
 
 export function ImportHistory({ imports }: { imports: readonly ImportSummary[] }) {
@@ -39,17 +42,22 @@ export function ImportHistory({ imports }: { imports: readonly ImportSummary[] }
     e.stopPropagation();
     setMenu({ imp, anchor: e.currentTarget });
   };
-  if (!imports.length) return <div className="fi-empty imp">No imports</div>;
+  if (!imports.length) return <div className="fi-empty imp">{t('No imports')}</div>;
   return (
     <div role="list" className="imp-list">
       {imports.map((i) => {
         const badge = STATUS[i.status];
+        const imported = t('{file} · imported {date}', {
+          file: i.filename,
+          date: fmtDateTime(i.committedAt ?? i.createdAt),
+        });
         return (
           <div
             key={i.id}
             role="listitem"
             className={i.status === 'failed' ? 'fi imp err' : 'fi imp'}
-            title={`${i.filename} · imported ${fmtDateTime(i.committedAt ?? i.createdAt)}${i.error ? ` · ${i.error}` : ''}`}
+            // the error is the server's own words (task 30.16)
+            title={i.error ? `${imported} · ${i.error}` : imported}
             onClick={() => void navigate(`/imports/${i.id}`)}
             onContextMenu={(e) => {
               open(e, i);
@@ -60,17 +68,19 @@ export function ImportHistory({ imports }: { imports: readonly ImportSummary[] }
             {i.profileLabel && (
               <span
                 className="tag src"
-                title={`Import profile ${i.profileLabel}: files with the same columns share a label`}
+                title={t('Import profile {label}: files with the same columns share a label', {
+                  label: i.profileLabel,
+                })}
               >
                 {i.profileLabel}
               </span>
             )}
-            {badge && <span className={`tag st-${i.status}`}>{badge}</span>}
+            {badge && <span className={`tag st-${i.status}`}>{tm(badge)}</span>}
             <span className="fc">{counts(i)}</span>
             <IconButton
               icon="sliders"
               size="sm"
-              title={`Actions for ${i.filename}`}
+              title={t('Actions for {file}', { file: i.filename })}
               aria-haspopup="menu"
               onClick={(e) => {
                 open(e, i);
@@ -86,7 +96,7 @@ export function ImportHistory({ imports }: { imports: readonly ImportSummary[] }
           onClose={() => {
             setMenu(null);
           }}
-          label={`Actions for ${menu.imp.filename}`}
+          label={t('Actions for {file}', { file: menu.imp.filename })}
           width={250}
         >
           <MenuItem
@@ -96,7 +106,7 @@ export function ImportHistory({ imports }: { imports: readonly ImportSummary[] }
               setMenu(null);
             }}
           >
-            Download original
+            {t('Download original')}
           </MenuItem>
           <MenuItem
             icon="pen"
@@ -106,7 +116,7 @@ export function ImportHistory({ imports }: { imports: readonly ImportSummary[] }
               setMenu(null);
             }}
           >
-            {menu.imp.status === 'previewed' ? 'Open preview' : 'Re-map and reprocess'}
+            {menu.imp.status === 'previewed' ? t('Open preview') : t('Re-map and reprocess')}
           </MenuItem>
           <MenuItem
             icon="x"
@@ -116,7 +126,7 @@ export function ImportHistory({ imports }: { imports: readonly ImportSummary[] }
               setMenu(null);
             }}
           >
-            Delete…
+            {t('Delete…')}
           </MenuItem>
         </Menu>
       )}
@@ -133,14 +143,17 @@ export function ImportHistory({ imports }: { imports: readonly ImportSummary[] }
 function DeleteImport({ imp, onClose }: { imp: ImportSummary | null; onClose: () => void }) {
   const del = useDeleteImport();
   return (
-    <Modal open={imp !== null} onClose={onClose} title="Delete import" size="sm">
+    <Modal open={imp !== null} onClose={onClose} title={t('Delete import')} size="sm">
       <div className="modal-form">
         <p>
-          Delete the import of <b>{imp?.filename}</b>? Its transactions are removed, except the ones another import of
-          this account also contains — those are kept.
+          <T
+            text="Delete the import of <b>{file}</b>? Its transactions are removed, except the ones another import of this account also contains — those are kept."
+            params={{ file: imp?.filename ?? '' }}
+            b={<b />}
+          />
         </p>
         <div className="set-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="danger"
             disabled={del.isPending}
@@ -148,7 +161,7 @@ function DeleteImport({ imp, onClose }: { imp: ImportSummary | null; onClose: ()
               if (!imp) return;
               del.mutate(imp.id, {
                 onSuccess: () => {
-                  toast(`Deleted the import of ${imp.filename}`);
+                  toast(t('Deleted the import of {file}', { file: imp.filename }));
                   onClose();
                 },
                 onError: (e) => {
@@ -157,7 +170,7 @@ function DeleteImport({ imp, onClose }: { imp: ImportSummary | null; onClose: ()
               });
             }}
           >
-            Delete import
+            {t('Delete import')}
           </Button>
         </div>
       </div>

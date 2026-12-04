@@ -3446,6 +3446,12 @@ body.has-qbar .toast {
   line-height: 1.45;
   text-align: left;
 }
+/* the server's own words, below a sentence in the interface's language (task 30.16) */
+.conn-err > .sub {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--muted);
+}
 /* the result of the panel's Test, and the connection the administrator set (Phase 20 follow-ups) */
 .conn-test {
   display: flex;

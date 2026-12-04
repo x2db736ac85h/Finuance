@@ -228,7 +228,7 @@ function Details({ d, tokens }: { d: TransactionDetail; tokens: readonly string[
             </Field>
           );
         }
-        const text = c.text(d);
+        const text = c.shown ? c.shown(c.text(d)) : c.text(d);
         const minor =
           c.id === 'amount' ? d.amount.amountMinor : c.id === 'balanceAfter' ? d.balanceAfter?.amountMinor : 0;
         const sign = (minor ?? 0) < 0 ? ' neg' : (minor ?? 0) > 0 ? ' pos' : '';

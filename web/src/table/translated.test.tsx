@@ -124,9 +124,6 @@ const DATA = [
   'Booking date',
   'november.csv',
   'december.csv',
-  // the Source column's values come from the server (task 30.16)
-  'Bank',
-  'Manual',
   'EUR',
   'USD',
   // a key's name, as printed on a keyboard
@@ -227,6 +224,8 @@ describe('the table in the long language', () => {
   it('the toolbar with every kind of chip, the grid, the status bar and the merge card', async () => {
     db.otherCurrencies = [{ currency: 'USD', rows: 2 }];
     db.duplicatesSkipped = 3;
+    // the server's English label is not what the screen says: the web app names the period (30.16)
+    db.period = { kind: 'range', from: '2025-10-07', to: '2025-11-06', label: 'Server label' };
     db.mergeSuggestions = [
       {
         typedId: 't1',
@@ -252,15 +251,18 @@ describe('the table in the long language', () => {
       hideTransfers: true,
       aiOnly: true,
       toolFilter: { query: 'bread' },
+      period: 'l30',
     });
     await screen.findByRole('button', { name: /^\[Rémóvé .*bread/ });
+    await screen.findByRole('button', { name: /Lást 30 dáys/ });
     fireEvent.click(row(grid, 'Salary'));
     await inspector();
 
     const data = [...DATA, 'bread', '!rent'];
     // the groups button is area (j)'s
     expect(untranslated(part('.toolbar', '[aria-haspopup="dialog"]'), data)).toEqual([]);
-    expect(document.querySelectorAll('.toolbar .chip')).toHaveLength(9);
+    expect(document.querySelectorAll('.toolbar .chip')).toHaveLength(10);
+    expect(document.querySelector('#stL')?.textContent).toMatch(/Lást 30 dáys/);
     expect(untranslated(grid, data)).toEqual([]);
     for (const tag of ['.tag.ai', '.tag.manual', '.tag.xfer', '.gtag']) expect(grid.querySelector(tag)).toBeTruthy();
     for (const side of ['#stL', '#stR']) expect(untranslated(part(side), data)).toEqual([]);

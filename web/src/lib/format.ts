@@ -39,6 +39,18 @@ export function perLocale<T>(make: () => T): () => T {
 
 const intf = perLocale(() => numberFormat());
 
+const lists = perLocale(() => {
+  const language = locale().language;
+  return new Intl.ListFormat(Intl.ListFormat.supportedLocalesOf([language]).length ? language : 'en', {
+    type: 'conjunction',
+  });
+});
+
+/** Items joined as the interface's language joins a list: "a, b, and c" in English. */
+export function fmtList(items: readonly string[]): string {
+  return lists().format(items);
+}
+
 /** A count with the locale's grouping (legacy intf). */
 export function fmtInt(n: number): string {
   return intf()(n);

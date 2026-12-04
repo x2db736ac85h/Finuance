@@ -6,6 +6,7 @@
 
 import { useState } from 'react';
 
+import { t, tn } from '../i18n/core';
 import { MY_THEMES_MAX, THEME_NAME_MAX, themeFileName, themeFileText } from '../styles/themeFile';
 import { completeTokens, contrastReport, type Mode, type ThemeTokens } from '../styles/themes';
 import { useUi } from '../stores/uiStore';
@@ -30,10 +31,12 @@ export function ThemeMaker({ starts, editing, onClose }: Props) {
   const myThemes = useUi((s) => s.myThemes);
   const first = editing ?? starts[0];
   const [from, setFrom] = useState(first?.id ?? '');
-  const [name, setName] = useState(editing ? editing.name : first ? `My ${first.name}` : 'My theme');
+  const [name, setName] = useState(
+    editing ? editing.name : first ? t('My {theme}', { theme: first.name }) : t('My theme'),
+  );
   const [tokens, setTokens] = useState<ThemeTokens>(() => structuredClone(first?.tokens ?? { dark: {}, light: {} }));
   const set = (mode: Mode, key: string, value: string) => {
-    setTokens((t) => ({ ...t, [mode]: { ...t[mode], [key]: value.trim().toLowerCase() } }));
+    setTokens((was) => ({ ...was, [mode]: { ...was[mode], [key]: value.trim().toLowerCase() } }));
   };
   const trimmed = name.trim();
   const valid = completeTokens(tokens) && trimmed.length > 0;
@@ -42,23 +45,33 @@ export function ThemeMaker({ starts, editing, onClose }: Props) {
   const add = () => {
     if (editing) {
       useUi.getState().updateMyTheme(editing.id, trimmed, tokens);
-      toast(`Saved the theme ${trimmed}`);
+      toast(t('Saved the theme {name}', { name: trimmed }));
     } else {
       useUi.getState().addMyTheme(trimmed, tokens);
       toast(
         hard
-          ? `Added ${trimmed}. ${String(hard)} of its text colours are hard to read on their background.`
-          : `Added the theme ${trimmed}`,
+          ? tn(
+              hard,
+              'Added {name}. {n} of its text colours is hard to read on its background.',
+              'Added {name}. {n} of its text colours are hard to read on their background.',
+              { name: trimmed },
+            )
+          : t('Added the theme {name}', { name: trimmed }),
       );
     }
     onClose();
   };
   return (
-    <Modal open title={editing ? `Change ${editing.name}` : 'Create a theme'} sub="Only you see it." onClose={onClose}>
+    <Modal
+      open
+      title={editing ? t('Change {name}', { name: editing.name }) : t('Create a theme')}
+      sub={t('Only you see it.')}
+      onClose={onClose}
+    >
       <div className="modal-form theme-maker">
         <div className="form-row">
           <label className="st-col">
-            Name
+            {t('Name')}
             <TextInput
               value={name}
               maxLength={THEME_NAME_MAX}
@@ -69,15 +82,15 @@ export function ThemeMaker({ starts, editing, onClose }: Props) {
           </label>
           {!editing && (
             <label className="st-col">
-              Start from
+              {t('Start from')}
               <Select
                 value={from}
-                options={starts.map((t) => ({ value: t.id, label: t.name }))}
+                options={starts.map((th) => ({ value: th.id, label: th.name }))}
                 onChange={(id) => {
-                  const t = starts.find((x) => x.id === id);
-                  if (!t) return;
+                  const th = starts.find((x) => x.id === id);
+                  if (!th) return;
                   setFrom(id);
-                  setTokens(structuredClone(t.tokens));
+                  setTokens(structuredClone(th.tokens));
                 }}
               />
             </label>
@@ -86,11 +99,15 @@ export function ThemeMaker({ starts, editing, onClose }: Props) {
         <ThemeColours tokens={tokens} onChange={set} />
         {full && (
           <p className="set-err" role="alert">
-            You keep at most {MY_THEMES_MAX} themes of your own. Remove one first, or export this one.
+            {tn(
+              MY_THEMES_MAX,
+              'You keep at most {n} theme of your own. Remove one first, or export this one.',
+              'You keep at most {n} themes of your own. Remove one first, or export this one.',
+            )}
           </p>
         )}
         <div className="set-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             icon="download"
             disabled={!valid}
@@ -101,10 +118,10 @@ export function ThemeMaker({ starts, editing, onClose }: Props) {
               );
             }}
           >
-            Export
+            {t('Export')}
           </Button>
           <Button variant="primary" disabled={!valid || full} onClick={add}>
-            {editing ? 'Save' : 'Add'}
+            {editing ? t('Save') : t('Add')}
           </Button>
         </div>
       </div>

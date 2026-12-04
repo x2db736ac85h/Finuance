@@ -2,7 +2,7 @@
 // is drawn in the test-only long language, where a word that was written straight into the screen
 // keeps its plain vowels (test/untranslated.ts). What the test data puts on the screen (payees,
 // categories, the currency's code) and what Intl writes (month and weekday names) is passed as data.
-// The server's period label (task 30.16) is kept out of these screens: the summary has no period.
+// A period is named by the web app (lib/periods, task 30.16), never by the label the server sends.
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -346,6 +346,15 @@ describe('what the charts say in their other states, in the long language', () =
       const { container } = render(<div>{p.body}</div>);
       expect(untranslated(container, data())).toEqual([]);
       container.remove();
+    }
+  });
+
+  it("the summary's period, named by the web app whatever the server's label", () => {
+    const period = { kind: 'range' as const, from: '2025-10-07', to: '2025-11-06', label: 'Server label' };
+    for (const pref of ['l30', 'l3m', 'l12m', 'ytd', 'custom']) {
+      const p = summaryParts({ ...summary, period }, env({ period: pref }));
+      expect(p.sub).not.toContain('Server label');
+      expect(untranslated(words(p), data())).toEqual([]);
     }
   });
 

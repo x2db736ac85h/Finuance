@@ -105,7 +105,7 @@ const KNOWN: [start: string, say: Msg][] = [
 ];
 
 /** English is the language the server writes in: its words are shown as they are. */
-const english = () => locale().language === 'en';
+export const english = () => locale().language === 'en';
 
 /** A sentence for the user: the server's explanation, or what to do about a network failure. */
 export function errorMessage(e: unknown): string {

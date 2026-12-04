@@ -11,6 +11,8 @@ import {
   useSecondFactor,
   useStartSecondFactor,
 } from '../api/hooks/secondFactor';
+import { t, tn, tx } from '../i18n/core';
+import { T } from '../i18n/T';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
@@ -40,11 +42,12 @@ function CodeInput({ value, onChange, label }: { value: string; onChange: (v: st
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
   const text = codes.join('\n');
   return (
-    <div className="set-card" role="status" aria-label="Recovery codes">
-      <div className="lbl">Your recovery codes</div>
+    <div className="set-card" role="status" aria-label={t('Recovery codes')}>
+      <div className="lbl">{t('Your recovery codes')}</div>
       <p className="hint">
-        Each code signs you in once if you don't have your phone. They aren't shown again: copy or print them now and
-        keep them somewhere other than your phone.
+        {t(
+          "Each code signs you in once if you don't have your phone. They aren't shown again: copy or print them now and keep them somewhere other than your phone.",
+        )}
       </p>
       <ul className="recovery-codes">
         {codes.map((c) => (
@@ -57,14 +60,14 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
         <Button
           onClick={() => {
             void navigator.clipboard.writeText(text).then(() => {
-              toast('Copied the recovery codes');
+              toast(t('Copied the recovery codes'));
             });
           }}
         >
-          Copy
+          {t('Copy')}
         </Button>
         <Button variant="primary" onClick={onDone}>
-          I have saved them
+          {t('I have saved them')}
         </Button>
       </div>
     </div>
@@ -91,7 +94,8 @@ export function SecuritySettings() {
     setMode('none');
   };
 
-  if (!factor.data) return <div className="set-card">{factor.isError ? errorMessage(factor.error) : 'Loading…'}</div>;
+  if (!factor.data)
+    return <div className="set-card">{factor.isError ? errorMessage(factor.error) : t('Loading…')}</div>;
   const f = factor.data;
 
   if (codes)
@@ -107,20 +111,26 @@ export function SecuritySettings() {
   if (!f.enabled) {
     return (
       <div className="set-card">
-        <div className="lbl">Two-step sign-in</div>
+        <div className="lbl">{t('Two-step sign-in')}</div>
         <p className="hint">
-          After your password, signing in asks for a six-digit code from an authenticator app on your phone (any app for
-          one-time codes works). Someone who learns your password still can't sign in.
+          {t(
+            "After your password, signing in asks for a six-digit code from an authenticator app on your phone (any app for one-time codes works). Someone who learns your password still can't sign in.",
+          )}
         </p>
         {f.requiredForAdmins && (
           <p className="set-err" role="status">
-            This instance requires two-step sign-in for administrators. Administration opens once you have set it up.
+            {t(
+              'This instance requires two-step sign-in for administrators. Administration opens once you have set it up.',
+            )}
           </p>
         )}
         {!f.available && (
           <p className="hint">
-            It can't be set up here: demo accounts don't have it, and an instance needs its instance key (
-            <code>FINUANCE_INSTANCE_KEY</code>) to keep the secret.
+            <T
+              text="It can't be set up here: demo accounts don't have it, and an instance needs its instance key (<code>{key}</code>) to keep the secret."
+              params={{ key: 'FINUANCE_INSTANCE_KEY' }}
+              code={<code />}
+            />
           </p>
         )}
         {f.available && !enrolment && (
@@ -132,13 +142,13 @@ export function SecuritySettings() {
                 start.mutate(undefined, { onSuccess: setEnrolment, onError: fail });
               }}
             >
-              Set up two-step sign-in
+              {t('Set up two-step sign-in')}
             </Button>
           </div>
         )}
         {enrolment && (
           <form
-            aria-label="Set up two-step sign-in"
+            aria-label={t('Set up two-step sign-in')}
             onSubmit={(e) => {
               e.preventDefault();
               confirm.mutate(code, {
@@ -152,13 +162,17 @@ export function SecuritySettings() {
             }}
           >
             <p>
-              <b>1.</b> Scan this with your authenticator app, or type the key into it.
+              <T
+                text="<b>{n}.</b> Scan this with your authenticator app, or type the key into it."
+                params={{ n: 1 }}
+                b={<b />}
+              />
             </p>
             <div className="qr-row">
-              <QrCode text={enrolment.uri} label="QR code for your authenticator app" />
+              <QrCode text={enrolment.uri} label={t('QR code for your authenticator app')} />
               <div>
-                <div className="hint">The key (time-based, six digits):</div>
-                <code className="token-secret" aria-label="The key for your authenticator app">
+                <div className="hint">{t('The key (time-based, six digits):')}</div>
+                <code className="token-secret" aria-label={t('The key for your authenticator app')}>
                   {grouped(enrolment.secret)}
                 </code>{' '}
                 <Button
@@ -166,24 +180,24 @@ export function SecuritySettings() {
                   type="button"
                   onClick={() => {
                     void navigator.clipboard.writeText(enrolment.secret).then(() => {
-                      toast('Copied the key');
+                      toast(t('Copied the key'));
                     });
                   }}
                 >
-                  Copy
+                  {t('Copy')}
                 </Button>
                 <p className="hint">
-                  On this device? <a href={enrolment.uri}>Open it in your authenticator app</a>.
+                  <T text="On this device? <a>Open it in your authenticator app</a>." a={<a href={enrolment.uri} />} />
                 </p>
               </div>
             </div>
             <p>
-              <b>2.</b> Type the code the app shows now.
+              <T text="<b>{n}.</b> Type the code the app shows now." params={{ n: 2 }} b={<b />} />
             </p>
             <div className="form-row">
-              <CodeInput value={code} onChange={setCode} label="Code from your authenticator app" />
+              <CodeInput value={code} onChange={setCode} label={t('Code from your authenticator app')} />
               <Button type="submit" variant="primary" disabled={code.trim().length < 6 || confirm.isPending}>
-                Switch it on
+                {t('Switch it on')}
               </Button>
               <Button
                 type="button"
@@ -192,10 +206,10 @@ export function SecuritySettings() {
                   setCode('');
                 }}
               >
-                Cancel
+                {t('Cancel')}
               </Button>
             </div>
-            <p className="hint">Nothing changes for signing in until the code is accepted.</p>
+            <p className="hint">{t('Nothing changes for signing in until the code is accepted.')}</p>
           </form>
         )}
       </div>
@@ -204,17 +218,18 @@ export function SecuritySettings() {
 
   return (
     <div className="set-card">
-      <div className="lbl">Two-step sign-in</div>
+      <div className="lbl">{t('Two-step sign-in')}</div>
       <p>
-        <span className="tag src">on</span>{' '}
+        <span className="tag src">{tx('a setting that is switched on', 'on')}</span>{' '}
         <span className="hint">
-          {f.confirmedAt ? `since ${fmtDateTime(f.confirmedAt)} · ` : ''}
-          {f.recoveryCodes === 1 ? '1 recovery code left' : `${String(f.recoveryCodes)} recovery codes left`}
+          {f.confirmedAt ? `${t('since {date}', { date: fmtDateTime(f.confirmedAt) })} · ` : ''}
+          {tn(f.recoveryCodes, '{n} recovery code left', '{n} recovery codes left')}
         </span>
       </p>
       <p className="hint">
-        Signing in asks for a code from your authenticator app after the password. Without your phone, a recovery code
-        works once; without both, an administrator can remove two-step sign-in for you.
+        {t(
+          'Signing in asks for a code from your authenticator app after the password. Without your phone, a recovery code works once; without both, an administrator can remove two-step sign-in for you.',
+        )}
       </p>
       {mode === 'none' && (
         <div className="set-actions">
@@ -223,7 +238,7 @@ export function SecuritySettings() {
               setMode('codes');
             }}
           >
-            New recovery codes
+            {t('New recovery codes')}
           </Button>
           <Button
             variant="danger"
@@ -231,13 +246,13 @@ export function SecuritySettings() {
               setMode('off');
             }}
           >
-            Switch it off
+            {t('Switch it off')}
           </Button>
         </div>
       )}
       {mode === 'codes' && (
         <form
-          aria-label="New recovery codes"
+          aria-label={t('New recovery codes')}
           onSubmit={(e) => {
             e.preventDefault();
             fresh.mutate(code, {
@@ -249,21 +264,23 @@ export function SecuritySettings() {
             });
           }}
         >
-          <p className="hint">The codes you have now stop working. Type the code your authenticator app shows.</p>
+          <p className="hint">
+            {t('The codes you have now stop working. Type the code your authenticator app shows.')}
+          </p>
           <div className="form-row">
-            <CodeInput value={code} onChange={setCode} label="Code from your authenticator app" />
+            <CodeInput value={code} onChange={setCode} label={t('Code from your authenticator app')} />
             <Button type="submit" variant="primary" disabled={code.trim().length < 6 || fresh.isPending}>
-              Make new codes
+              {t('Make new codes')}
             </Button>
             <Button type="button" onClick={reset}>
-              Cancel
+              {t('Cancel')}
             </Button>
           </div>
         </form>
       )}
       {mode === 'off' && (
         <form
-          aria-label="Switch two-step sign-in off"
+          aria-label={t('Switch two-step sign-in off')}
           onSubmit={(e) => {
             e.preventDefault();
             disable.mutate(
@@ -271,31 +288,31 @@ export function SecuritySettings() {
               {
                 onSuccess: () => {
                   reset();
-                  toast('Two-step sign-in is off');
+                  toast(t('Two-step sign-in is off'));
                 },
                 onError: fail,
               },
             );
           }}
         >
-          <p className="hint">Your password, and a code from the app or a recovery code.</p>
+          <p className="hint">{t('Your password, and a code from the app or a recovery code.')}</p>
           <div className="form-row">
             <TextInput
               type="password"
               autoComplete="current-password"
-              placeholder="Password"
-              aria-label="Password"
+              placeholder={t('Password')}
+              aria-label={t('Password')}
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
               }}
             />
-            <CodeInput value={code} onChange={setCode} label="Code or recovery code" />
+            <CodeInput value={code} onChange={setCode} label={t('Code or recovery code')} />
             <Button type="submit" variant="danger" disabled={!password || code.trim().length < 6 || disable.isPending}>
-              Switch it off
+              {t('Switch it off')}
             </Button>
             <Button type="button" onClick={reset}>
-              Cancel
+              {t('Cancel')}
             </Button>
           </div>
         </form>

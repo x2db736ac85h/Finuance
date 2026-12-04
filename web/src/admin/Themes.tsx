@@ -14,6 +14,7 @@ import {
   type AdminTheme,
 } from '../api/hooks/admin';
 import { ApiError } from '../api/client';
+import { msg, t, tm, tn, type Msg } from '../i18n/core';
 import { errorMessage } from '../lib/errors';
 import { BUILTIN_THEMES, completeTokens, contrastReport, type Mode, type ThemeTokens } from '../styles/themes';
 import { Button } from '../ui/Button';
@@ -21,10 +22,11 @@ import { Select, TextInput } from '../ui/inputs';
 import { ThemeColours } from '../ui/ThemeColours';
 import { toast } from '../ui/toastStore';
 
-const STATUS: Record<AdminTheme['status'], string> = {
-  draft: 'draft',
-  approved: 'offered to everyone',
-  retired: 'retired',
+/** A theme's state, shown with tm(). */
+const STATUS: Record<AdminTheme['status'], Msg> = {
+  draft: msg('draft'),
+  approved: msg('offered to everyone'),
+  retired: msg('retired'),
 };
 
 function slugOf(name: string): string {
@@ -40,17 +42,17 @@ function slugOf(name: string): string {
 export function ThemesAdmin() {
   const themes = useAdminThemes();
   const [editing, setEditing] = useState<string | null>(null);
-  const current = themes.data?.find((t) => t.id === editing);
+  const current = themes.data?.find((th) => th.id === editing);
   return (
     <>
       <NewTheme onCreated={setEditing} />
       <div className="set-card">
-        <div className="lbl">Themes made here</div>
+        <div className="lbl">{t('Themes made here')}</div>
         {themes.isError && <p className="set-err">{errorMessage(themes.error)}</p>}
-        {themes.data?.length === 0 && <p className="hint">None yet. Start one from a built-in theme above.</p>}
+        {themes.data?.length === 0 && <p className="hint">{t('None yet. Start one from a built-in theme above.')}</p>}
         <ul className="set-list">
-          {themes.data?.map((t) => (
-            <ThemeRow key={t.id} theme={t} editing={editing === t.id} onEdit={setEditing} />
+          {themes.data?.map((th) => (
+            <ThemeRow key={th.id} theme={th} editing={editing === th.id} onEdit={setEditing} />
           ))}
         </ul>
       </div>
@@ -64,15 +66,15 @@ function NewTheme({ onCreated }: { onCreated: (id: string) => void }) {
   const [base, setBase] = useState('indigo');
   const [name, setName] = useState('');
   const submit = () => {
-    const from = BUILTIN_THEMES.find((t) => t.id === base) ?? BUILTIN_THEMES[0];
+    const from = BUILTIN_THEMES.find((th) => th.id === base) ?? BUILTIN_THEMES[0];
     if (!from) return;
     create.mutate(
       { slug: slugOf(name), name: name.trim(), basedOn: from.id as 'indigo', tokens: structuredClone(from.tokens) },
       {
-        onSuccess: (t) => {
+        onSuccess: (made) => {
           setName('');
-          onCreated(t.id);
-          toast(`Created the draft ${t.name}`);
+          onCreated(made.id);
+          toast(t('Created the draft {name}', { name: made.name }));
         },
         onError: (e) => {
           toast(errorMessage(e), { kind: 'error' });
@@ -88,19 +90,21 @@ function NewTheme({ onCreated }: { onCreated: (id: string) => void }) {
         submit();
       }}
     >
-      <div className="lbl">New theme</div>
-      <p className="hint">Start from a built-in theme and change its colours. Users only see it once you approve it.</p>
+      <div className="lbl">{t('New theme')}</div>
+      <p className="hint">
+        {t('Start from a built-in theme and change its colours. Users only see it once you approve it.')}
+      </p>
       <div className="form-row">
         <label className="st-col">
-          Start from
+          {t('Start from')}
           <Select
             value={base}
-            options={BUILTIN_THEMES.map((t) => ({ value: t.id, label: t.name }))}
+            options={BUILTIN_THEMES.map((th) => ({ value: th.id, label: th.name }))}
             onChange={setBase}
           />
         </label>
         <label className="st-col">
-          Name
+          {t('Name')}
           <TextInput
             value={name}
             maxLength={40}
@@ -110,7 +114,7 @@ function NewTheme({ onCreated }: { onCreated: (id: string) => void }) {
           />
         </label>
         <Button type="submit" variant="primary" disabled={!slugOf(name) || create.isPending}>
-          Create draft
+          {t('Create draft')}
         </Button>
       </div>
     </form>
@@ -146,9 +150,12 @@ function ThemeRow({
     <li>
       <div className="set-li-main">
         <b>{theme.name}</b>
-        <span className="tag src">{STATUS[theme.status]}</span>
+        <span className="tag src">{tm(STATUS[theme.status])}</span>
         <span className="hint">
-          id {theme.slug} · from {BUILTIN_THEMES.find((b) => b.id === theme.basedOn)?.name ?? theme.basedOn}
+          {t('id {slug} · from {theme}', {
+            slug: theme.slug,
+            theme: BUILTIN_THEMES.find((b) => b.id === theme.basedOn)?.name ?? theme.basedOn,
+          })}
         </span>
       </div>
       <Button
@@ -157,42 +164,40 @@ function ThemeRow({
           onEdit(editing ? null : theme.id);
         }}
       >
-        {editing ? 'Close' : 'Edit'}
+        {editing ? t('Close') : t('Edit')}
       </Button>
       {theme.status === 'draft' && (
         <Button
           size="sm"
           variant="danger"
           onClick={() => {
-            del.mutate(theme.id, {
-              onSuccess: () => {
-                toast(`Deleted the draft ${theme.name}`);
-              },
-              onError: fail,
-            });
+            // mutateAsync: the refetch removes this row, and mutate()'s callbacks would be dropped with it
+            void del.mutateAsync(theme.id).then(() => {
+              toast(t('Deleted the draft {name}', { name: theme.name }));
+            }, fail);
           }}
         >
-          Delete
+          {t('Delete')}
         </Button>
       )}
       {theme.status === 'approved' && (
         <Button
           size="sm"
           onClick={() => {
-            set('retired', `Retired ${theme.name}; its users go back to the default theme`);
+            set('retired', t('Retired {name}; its users go back to the default theme', { name: theme.name }));
           }}
         >
-          Retire
+          {t('Retire')}
         </Button>
       )}
       {theme.status === 'retired' && (
         <Button
           size="sm"
           onClick={() => {
-            set('draft', `${theme.name} is a draft again`);
+            set('draft', t('{name} is a draft again', { name: theme.name }));
           }}
         >
-          Back to draft
+          {t('Back to draft')}
         </Button>
       )}
     </li>
@@ -214,9 +219,14 @@ function ThemeEditor({ theme }: { theme: AdminTheme }) {
   };
   const fail = (e: unknown) => {
     if (e instanceof ApiError && e.problem.contrast?.length) {
-      toast(`${String(e.problem.contrast.length)} colour pairs are too hard to read; see the report below.`, {
-        kind: 'error',
-      });
+      toast(
+        tn(
+          e.problem.contrast.length,
+          '{n} colour pair is too hard to read; see the report below.',
+          '{n} colour pairs are too hard to read; see the report below.',
+        ),
+        { kind: 'error' },
+      );
       return;
     }
     toast(errorMessage(e), { kind: 'error' });
@@ -224,14 +234,14 @@ function ThemeEditor({ theme }: { theme: AdminTheme }) {
   const save = () => {
     // mutateAsync: the new version remounts the editor, and mutate()'s callbacks would be dropped
     void update.mutateAsync({ id: theme.id, body: { version: theme.version, name: name.trim(), tokens } }).then(() => {
-      toast(`Saved ${name}`);
+      toast(t('Saved {name}', { name }));
     }, fail);
   };
   return (
     <div className="set-card">
-      <div className="lbl">Edit {theme.name}</div>
+      <div className="lbl">{t('Edit {name}', { name: theme.name })}</div>
       <label className="st-col">
-        Name
+        {t('Name')}
         <TextInput
           value={name}
           maxLength={40}
@@ -244,22 +254,24 @@ function ThemeEditor({ theme }: { theme: AdminTheme }) {
       <ThemeColours tokens={tokens} onChange={set} />
       <div className="set-actions">
         <Button disabled={!dirty || !valid || update.isPending} onClick={save}>
-          Save
+          {t('Save')}
         </Button>
         {theme.status !== 'approved' && (
           <Button
             variant="primary"
             disabled={dirty || failing.length > 0 || !valid || status.isPending}
-            title={dirty ? 'Save first' : failing.length > 0 ? 'Fix the colour pairs below 4.5:1 first' : undefined}
+            title={
+              dirty ? t('Save first') : failing.length > 0 ? t('Fix the colour pairs below 4.5:1 first') : undefined
+            }
             onClick={() => {
               void status
                 .mutateAsync({ id: theme.id, body: { version: theme.version, status: 'approved' } })
                 .then(() => {
-                  toast(`Approved ${theme.name}; everyone can pick it now`);
+                  toast(t('Approved {name}; everyone can pick it now', { name: theme.name }));
                 }, fail);
             }}
           >
-            Approve
+            {t('Approve')}
           </Button>
         )}
       </div>
