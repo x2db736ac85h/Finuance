@@ -178,6 +178,21 @@ func TestFindHeaderBeforeData(t *testing.T) {
 		{"headerless", []string{"02.01.2025;Sklep;-10,00", "03.01.2025;Kino;-20,00"}, 0},
 		{"single-name record before data", []string{"Operacje", "02.01.2025;Sklep;-10,00"}, 1},
 		{"numbers in the record before data", []string{"Nr;Data;Kwota", "1;02.01.2025;-10,00", "2;03.01.2025;-20,00"}, 0},
+		// month first with the sign before the dollar: a row of money out after the 12th is no header
+		// for the first row that day-first reading and ParseNumber can read (a credit before the 13th)
+		{"month first, money out before money in", []string{
+			"Posting Date;Description;Type;Amount",
+			"11/30/2026;Hometown Bakery;Debit Card;-$17.46",
+			"11/29/2026;Valley Fresh Foods;Debit Card;-$67.09",
+			"11/12/2026;Payroll;Direct Deposit;$2,000.00",
+		}, 0},
+		{"a preamble, then month first and amounts with a code", []string{
+			"Statement of account",
+			"Date;Payee;Amount",
+			"12/31/2026;Corner Market;-17.46 USD",
+			"12/05/2026;Payroll;2,000.00 USD",
+		}, 1},
+		{"amounts in brackets", []string{"Date;Payee;Amount", "31/12/2026;Corner Market;(17.46)", "05/12/2026;Payroll;2000.00"}, 0},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

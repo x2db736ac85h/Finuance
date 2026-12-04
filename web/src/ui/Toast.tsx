@@ -43,7 +43,9 @@ export function Toaster() {
       aria-live={head?.kind === 'error' ? 'assertive' : 'polite'}
     >
       {head?.icon && <Icon name={head.icon} />}
-      {head?.msg}
+      {head?.msg.split('\n')[0]}
+      {/* a second line is the server's own words under a translated sentence (lib/errors.ts) */}
+      {head?.msg.includes('\n') && <span className="toast-sub">{head.msg.slice(head.msg.indexOf('\n') + 1)}</span>}
       {head?.actions.map((a) => (
         <button
           key={a.label}

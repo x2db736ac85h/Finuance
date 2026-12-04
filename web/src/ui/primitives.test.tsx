@@ -206,6 +206,18 @@ describe('IconButton', () => {
   });
 });
 
+describe('Toast lines', () => {
+  it("shows the server's words under a translated sentence as a quieter second line (30.16)", async () => {
+    render(<Toaster />);
+    act(() => {
+      toast('To koliduje z czymś, co już istnieje.\nan account named Travel already exists', { kind: 'error' });
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert.firstChild?.textContent).toBe('To koliduje z czymś, co już istnieje.');
+    expect(alert.querySelector('.toast-sub')?.textContent).toBe('an account named Travel already exists');
+  });
+});
+
 describe('Toast actions', () => {
   it('runs an action and closes the toast', async () => {
     const undo = vi.fn();

@@ -148,6 +148,10 @@ and `/meta`); nothing is removed.
   recurring payments and the transfer detection after each import read every row once per row.
   With 5,000 rows the overview took 5 seconds and the detection 17; both now take tens of
   milliseconds either way.
+- **A statement with dates month first and a sign before the currency** (`11/30/2026`, `-$17.46`)
+  could have one of its rows taken for the column names, when it has no balance column and a payment
+  out came just before the first payment in dated before the 13th. Finding the header now reads dates
+  in either order and amounts as the import does.
 - **`1,234` was imported as 1.23** when a statement groups thousands with commas (and `1.234` as
   1.23 where a point groups them). The decimal mark is now decided for the whole amount column.
   Rows already imported keep their amount; *Reprocess* on the import in Settings → Data reads the
