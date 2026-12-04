@@ -260,3 +260,19 @@ func TestDetectDateOrder(t *testing.T) {
 		t.Errorf("a text column with one date in it: order %d, want day first", got)
 	}
 }
+
+// TestDayMonthPair: the hand-written scanner accepts exactly what the two regular expressions do.
+func TestDayMonthPair(t *testing.T) {
+	for _, v := range []string{
+		"12/31/2026", "1.2.2026", "01-02-26", "12/31/26 10:00", "12/31/2026x", "12/31/20267", "1/2/26x", "31.12.2026 14:05",
+		"12/31/202", "12/31/2", "12/31/267", "123/1/2026", "1/123/2026", "12/31", "12.50", "1,234.56", "2026-12-31", "", "a/b/c", "1//2026", "12/31/",
+	} {
+		want := mdyCandidate.MatchString(v) || mdyShort.MatchString(v)
+		if _, _, ok := dayMonthPair(v); ok != want {
+			t.Errorf("dayMonthPair(%q) = %v, the expressions say %v", v, ok, want)
+		}
+	}
+	if x, y, _ := dayMonthPair("7/28/2026"); x != 7 || y != 28 {
+		t.Errorf("7/28/2026 = %d, %d", x, y)
+	}
+}

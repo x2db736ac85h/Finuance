@@ -287,8 +287,29 @@ func ParseDateOrdered(s string, order DateOrder) (platform.Date, bool) {
 }
 
 // dayMonthShaped reports whether v starts like d/m/y with a year of four or two digits, whichever
-// of the first two numbers is the day.
-func dayMonthShaped(v string) bool { return mdyCandidate.MatchString(v) || mdyShort.MatchString(v) }
+// of the first two numbers is the day: mdyCandidate or mdyShort, which it is the same as.
+func dayMonthShaped(v string) bool {
+	_, _, ok := dayMonthPair(v)
+	return ok
+}
+
+// dayMonthPair reads the first two numbers of a d/m/y-shaped value. It is the two regular
+// expressions written out by hand: every cell of a file goes through it when the order of day and
+// month is worked out.
+func dayMonthPair(v string) (x, y int, ok bool) {
+	i := 0
+	if x, i, ok = digits(v, i, 1, 2); !ok || !dateSep(v, i) {
+		return 0, 0, false
+	}
+	if y, i, ok = digits(v, i+1, 1, 2); !ok || !dateSep(v, i) {
+		return 0, 0, false
+	}
+	n := 0
+	for i++; i+n < len(v) && n < 4 && isDigit(v[i+n]); n++ {
+	}
+	// four digits and anything after them, or two digits and no third
+	return x, y, n == 4 || n == 2
+}
 
 // DetectDateOrder works out whether the dates of t are written month first. Day first is the
 // answer unless the file proves otherwise: among its columns of d/m/y-shaped values (at least 80 %
@@ -304,12 +325,11 @@ func DetectDateOrder(t *Table) DateOrder {
 				continue
 			}
 			cells++
-			if !isDigit(v[0]) || !dayMonthShaped(v) {
+			x, y, ok := dayMonthPair(v)
+			if !ok {
 				continue
 			}
 			shaped++
-			x, i, _ := digits(v, 0, 1, 2)
-			y, _, _ := digits(v, i+1, 1, 2)
 			switch {
 			case x > 12 && x <= 31 && y >= 1 && y <= 12:
 				a++
