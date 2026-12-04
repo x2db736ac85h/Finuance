@@ -118,6 +118,10 @@ make up
 
 Open http://localhost:8000, sign up and press **Load demo data**. `make up` makes `.env` from [`.env.example`](.env.example) (passwords for local development only, every port on `127.0.0.1`); `make down` stops it and keeps the database.
 
+### Try it with a sample statement
+
+[`samples/`](samples/) holds the statements of ten invented banks of Germany, France, the United Kingdom, the United States, Ukraine, Japan, Sweden, Poland, Turkey and Switzerland, each in its country's language, encoding and layout. Drop one on Finuance and it imports without a setting changed; the start screen offers three of them to download.
+
 ## Tech stack
 
 | | |

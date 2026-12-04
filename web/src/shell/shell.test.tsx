@@ -35,6 +35,36 @@ describe('shell', () => {
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Search all columns' }).disabled).toBe(true);
   });
 
+  it('offers three sample statements to download, and a click on one does not open the file picker (task 30.12)', async () => {
+    renderApp('/');
+    await screen.findByRole('heading', { name: 'Drop CSV files here' });
+    const links = [
+      ['Germany · EUR', '/samples/germany-lindenbank.csv'],
+      ['United Kingdom · GBP', '/samples/united-kingdom-hollyhock-bank.csv'],
+      ['United States · USD', '/samples/united-states-cedar-ridge-credit-union.csv'],
+    ] as const;
+    for (const [name, href] of links) {
+      const link = screen.getByRole('link', { name });
+      expect(link.getAttribute('href')).toBe(href);
+      expect(link.hasAttribute('download')).toBe(true);
+    }
+    const picker = document.querySelector<HTMLInputElement>('input[type=file][accept*=".csv"]');
+    let opened = 0;
+    picker?.addEventListener('click', (e) => {
+      opened++;
+      e.preventDefault();
+    });
+    const link = screen.getByRole('link', { name: 'Germany · EUR' });
+    link.addEventListener('click', (e) => {
+      e.preventDefault(); // jsdom does not download
+    });
+    fireEvent.click(link);
+    expect(opened).toBe(0);
+    // the zone around it still opens the picker
+    fireEvent.click(screen.getByRole('heading', { name: 'Drop CSV files here' }));
+    expect(opened).toBe(1);
+  });
+
   it('names a lab instance in the title bar, and only a lab', async () => {
     renderApp('/');
     expect(await screen.findByRole('heading', { name: 'Drop CSV files here' })).toBeTruthy();

@@ -1,0 +1,46 @@
+{
+  "file": "germany-lindenbank.csv",
+  "bank": "Lindenbank",
+  "country": "Germany",
+  "shows": "Semicolons, a byte order mark and Windows line ends; a preamble and a footer; money out and in as *Soll* and *Haben*; `1.234,56`; `31.12.2026`.",
+  "offered": true,
+  "currency": "EUR",
+  "seed": 3012001,
+  "from": "2026-09-01",
+  "to": "2026-12-01",
+  "opening": 184250,
+  "months": ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
+  "layout": {
+    "delimiter": ";",
+    "date": "dd.mm.yyyy",
+    "decimal": ",",
+    "thousands": ".",
+    "encoding": "utf-8-bom",
+    "crlf": true,
+    "preamble": ["Lindenbank – Umsatzanzeige Girokonto", "Zeitraum: {from} bis {to}", ""],
+    "footer": ["", "Alter Kontostand;{opening} EUR", "Neuer Kontostand;{closing} EUR"],
+    "columns": [
+      { "field": "bookedOn", "name": "Buchungstag" },
+      { "field": "valueOn", "name": "Wertstellung" },
+      { "field": "payee", "name": "Auftraggeber/Empfänger" },
+      { "field": "type", "name": "Umsatzart" },
+      { "field": "description", "name": "Verwendungszweck" },
+      { "field": "debit", "name": "Soll" },
+      { "field": "credit", "name": "Haben" },
+      { "field": "currency", "name": "Währung" }
+    ]
+  },
+  "monthly": [
+    { "day": 27, "payee": "Nordlicht Software GmbH", "description": "Gehalt {month}", "amount": [341000, 341000], "income": true, "type": "Gutschrift", "category": "Gehalt" },
+    { "day": 1, "payee": "Hausverwaltung Ahornhof", "description": "Miete {month}", "amount": [98000, 98000], "type": "Dauerauftrag", "category": "Wohnen" },
+    { "day": 15, "payee": "Sonnenstrom Energie", "description": "Abschlag Strom", "amount": [7400, 7400], "type": "Lastschrift", "category": "Rechnungen" },
+    { "day": 5, "payee": "Funkwelle Mobilfunk", "description": "Mobilfunk {month}", "amount": [1999, 1999], "type": "Lastschrift", "category": "Rechnungen" }
+  ],
+  "daily": [
+    { "category": "Lebensmittel", "payees": ["Frischmarkt Kern", "Bäckerei am Markt", "Biomarkt Grünkorb"], "perMille": 750, "amount": [280, 6400], "type": "Kartenzahlung" },
+    { "category": "Restaurants", "payees": ["Café Mohnblume", "Gasthaus Zum Kranich"], "perMille": 250, "amount": [450, 4800], "type": "Kartenzahlung" },
+    { "category": "Verkehr", "payees": ["Tankstelle Blitzblank", "Nahverkehr Fahrkarte"], "perMille": 200, "amount": [290, 7200], "type": "Kartenzahlung" },
+    { "category": "Online", "payees": ["Kaufnest Versand"], "perMille": 90, "amount": [999, 8900], "type": "Lastschrift" },
+    { "category": "Drogerie", "payees": ["Drogerie Seifenblase"], "perMille": 80, "amount": [195, 3200], "type": "Kartenzahlung" }
+  ]
+}

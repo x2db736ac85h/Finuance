@@ -1,0 +1,37 @@
+{
+  "file": "sweden-granskog-sparbank.csv",
+  "bank": "Granskog Sparbank",
+  "country": "Sweden",
+  "shows": "Semicolons; one signed amount with *kr* after it and a space between thousands, `-1 234,56 kr`; ISO dates, `2026-12-31`; a value date and a balance.",
+  "currency": "SEK",
+  "seed": 3012007,
+  "from": "2026-09-01",
+  "to": "2026-12-01",
+  "opening": 2183000,
+  "months": ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"],
+  "layout": {
+    "delimiter": ";",
+    "date": "yyyy-mm-dd",
+    "decimal": ",",
+    "thousands": " ",
+    "suffix": " kr",
+    "columns": [
+      { "field": "bookedOn", "name": "Bokföringsdag" },
+      { "field": "valueOn", "name": "Valutadag" },
+      { "field": "payee", "name": "Text" },
+      { "field": "amount", "name": "Belopp" },
+      { "field": "balance", "name": "Saldo" }
+    ]
+  },
+  "monthly": [
+    { "day": 25, "payee": "LÖN NORRSTRAND KONSULT AB", "description": "Lön {month}", "amount": [3850000, 3850000], "income": true, "type": "Insättning", "category": "Lön" },
+    { "day": 28, "payee": "HYRA BOSTADS AB LÖNNEN", "description": "Hyra", "amount": [1095000, 1095000], "type": "Autogiro", "category": "Boende" },
+    { "day": 14, "payee": "ELBOLAGET VÅGEN", "description": "El", "amount": [48000, 91000], "type": "Autogiro", "category": "Räkningar" }
+  ],
+  "daily": [
+    { "category": "Mat", "payees": ["KORTKÖP MATBUTIKEN NORR", "KORTKÖP BAGERI KANEL"], "perMille": 750, "amount": [2500, 85000], "type": "Kortköp" },
+    { "category": "Café", "payees": ["KORTKÖP FIKASTUGAN"], "perMille": 300, "amount": [4500, 18000], "type": "Kortköp" },
+    { "category": "Resor", "payees": ["KORTKÖP PENDELKORT", "KORTKÖP TAXI SNABB"], "perMille": 150, "amount": [3900, 45000], "type": "Kortköp" },
+    { "category": "Nöje", "payees": ["KORTKÖP BIO STJÄRNAN"], "perMille": 60, "amount": [12000, 32000], "type": "Kortköp" }
+  ]
+}

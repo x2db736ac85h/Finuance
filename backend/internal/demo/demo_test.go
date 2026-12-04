@@ -158,11 +158,11 @@ func TestAmountInLayout(t *testing.T) {
 		{eu, -115000, "-1.150,00"}, {eu, 5, "0,05"}, {eu, 123456789, "1.234.567,89"}, {eu, -2999, "-29,99"},
 		{us, -165000, "-1,650.00"}, {us, 100, "1.00"}, {us, 0, "0.00"},
 	} {
-		if got := c.p.amount(c.minor, 2); got != c.want {
+		if got := c.p.Layout.amount(c.minor, 2); got != c.want {
 			t.Errorf("%s: amount(%d) = %q, want %q", c.p.ID, c.minor, got, c.want)
 		}
 	}
-	if got := eu.amount(-1234, 0); got != "-1.234" {
+	if got := eu.Layout.amount(-1234, 0); got != "-1.234" {
 		t.Errorf("no decimals: %q", got)
 	}
 }

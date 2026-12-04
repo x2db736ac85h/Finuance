@@ -1,0 +1,43 @@
+{
+  "file": "france-banque-des-tilleuls.csv",
+  "bank": "Banque des Tilleuls",
+  "country": "France",
+  "shows": "Semicolons; *Débit* and *Crédit* columns; a no-break space between thousands, `1 234,56`; `31/12/2026`; a preamble and a closing balance; a category column.",
+  "currency": "EUR",
+  "seed": 3012002,
+  "from": "2026-09-01",
+  "to": "2026-12-01",
+  "opening": 196510,
+  "months": ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+  "layout": {
+    "delimiter": ";",
+    "date": "dd/mm/yyyy",
+    "decimal": ",",
+    "thousands": " ",
+    "preamble": ["Banque des Tilleuls;Compte chèques", "Période du {from} au {to}", ""],
+    "footer": ["Solde final;{closing}"],
+    "columns": [
+      { "field": "bookedOn", "name": "Date opération" },
+      { "field": "valueOn", "name": "Date de valeur" },
+      { "field": "payee", "name": "Libellé" },
+      { "field": "type", "name": "Type d'opération" },
+      { "field": "category", "name": "Catégorie" },
+      { "field": "debit", "name": "Débit" },
+      { "field": "credit", "name": "Crédit" },
+      { "field": "currency", "name": "Devise" }
+    ]
+  },
+  "monthly": [
+    { "day": 28, "payee": "Atelier Hirondelle", "description": "Salaire {month}", "amount": [264000, 264000], "income": true, "type": "Virement reçu", "category": "Salaire" },
+    { "day": 3, "payee": "Résidence Les Glycines", "description": "Loyer {month}", "amount": [82000, 82000], "type": "Prélèvement", "category": "Logement" },
+    { "day": 10, "payee": "Énergie Douce", "description": "Électricité", "amount": [6100, 6100], "type": "Prélèvement", "category": "Factures" },
+    { "day": 12, "payee": "Box Libellule", "description": "Internet et mobile", "amount": [3499, 3499], "type": "Prélèvement", "category": "Factures" }
+  ],
+  "daily": [
+    { "category": "Alimentation", "payees": ["Épicerie du Coin", "Boulangerie Au Bon Grain", "Primeur Les Saisons"], "perMille": 800, "amount": [180, 5600], "type": "Carte" },
+    { "category": "Restaurants", "payees": ["Café des Arts", "Brasserie du Moulin"], "perMille": 250, "amount": [380, 4200], "type": "Carte" },
+    { "category": "Transports", "payees": ["Station Libre-Essence", "Ticket Transport"], "perMille": 180, "amount": [190, 6500], "type": "Carte" },
+    { "category": "Santé", "payees": ["Pharmacie de la Fontaine"], "perMille": 70, "amount": [390, 3100], "type": "Carte" },
+    { "category": "Loisirs", "payees": ["Cinéma Lumière", "Librairie La Page"], "perMille": 80, "amount": [690, 3900], "type": "Carte" }
+  ]
+}

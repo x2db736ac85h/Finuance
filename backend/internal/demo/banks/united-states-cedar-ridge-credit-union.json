@@ -1,0 +1,39 @@
+{
+  "file": "united-states-cedar-ridge-credit-union.csv",
+  "bank": "Cedar Ridge Credit Union",
+  "country": "United States",
+  "shows": "Commas; one signed amount column with a dollar sign, `-$1,234.56`; month first, `12/31/2026`; a balance column.",
+  "offered": true,
+  "currency": "USD",
+  "seed": 3012004,
+  "from": "2026-09-01",
+  "to": "2026-12-01",
+  "opening": 238040,
+  "layout": {
+    "delimiter": ",",
+    "date": "mm/dd/yyyy",
+    "decimal": ".",
+    "thousands": ",",
+    "prefix": "$",
+    "columns": [
+      { "field": "bookedOn", "name": "Posting Date" },
+      { "field": "payee", "name": "Description" },
+      { "field": "type", "name": "Type" },
+      { "field": "amount", "name": "Amount" },
+      { "field": "balance", "name": "Balance" }
+    ]
+  },
+  "monthly": [
+    { "day": 1, "payee": "PAYROLL BLUE HERON LABS", "description": "PAYROLL", "amount": [198500, 198500], "income": true, "type": "ACH Credit", "category": "Income" },
+    { "day": 15, "payee": "PAYROLL BLUE HERON LABS", "description": "PAYROLL", "amount": [198500, 198500], "income": true, "type": "ACH Credit", "category": "Income" },
+    { "day": 2, "payee": "WILLOW PARK APARTMENTS", "description": "RENT", "amount": [165000, 165000], "type": "ACH Debit", "category": "Housing" },
+    { "day": 20, "payee": "SUMMIT AUTO INSURANCE", "description": "INSURANCE", "amount": [12800, 12800], "type": "ACH Debit", "category": "Bills" }
+  ],
+  "daily": [
+    { "category": "Groceries", "payees": ["GREEN BASKET MARKET", "HOMETOWN BAKERY", "VALLEY FRESH FOODS"], "perMille": 700, "amount": [350, 11000], "type": "Debit Card" },
+    { "category": "Dining", "payees": ["MAPLE LEAF DINER", "BREW & BEAN COFFEE"], "perMille": 300, "amount": [450, 5500], "type": "Debit Card" },
+    { "category": "Gas", "payees": ["FILL-UP FUEL"], "perMille": 140, "amount": [2500, 6800], "type": "Debit Card" },
+    { "category": "Shopping", "payees": ["MEGAMART ONLINE"], "perMille": 120, "amount": [999, 14900], "type": "Debit Card" },
+    { "category": "Health", "payees": ["CORNERSTONE PHARMACY"], "perMille": 60, "amount": [500, 4500], "type": "Debit Card" }
+  ]
+}
