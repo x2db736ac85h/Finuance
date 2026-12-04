@@ -64,7 +64,7 @@ check-begin:
 	@: > "$(FINUANCE_CHECK_SKIPS)"
 
 .PHONY: check
-check: check-begin lint typecheck test gen-check fixtures-check check-secrets check-private check-env-details check-sealed check-toolchain check-no-float check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, secrets, private-data, environment-details, sealed-secret, toolchain, float, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks; fails when a check could not run, unless ALLOW_SKIP=1
+check: check-begin lint typecheck test gen-check fixtures-check check-i18n check-secrets check-private check-env-details check-sealed check-toolchain check-no-float check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, interface texts, secrets, private-data, environment-details, sealed-secret, toolchain, float, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks; fails when a check could not run, unless ALLOW_SKIP=1
 	@if [ -s "$(FINUANCE_CHECK_SKIPS)" ]; then \
 	  n=$$(grep -c . "$(FINUANCE_CHECK_SKIPS)"); echo; echo "check: $$n check(s) did not run:"; sed 's/^/  /' "$(FINUANCE_CHECK_SKIPS)"; \
 	  if [ -z "$(ALLOW_SKIP)" ]; then echo "check: FAILED because of them. Provide what is missing, or accept it for this run: ALLOW_SKIP=1 make check"; exit 1; fi; \
@@ -88,6 +88,10 @@ check-db-bootstrap: ## The CloudNativePG bootstrap SQL (deploy/k8s/db) matches d
 check-pins: ## Every action by commit SHA and every image the repository doesn't build by digest
 	@tools/check-pins.sh
 	@tools/check-pins-test.sh
+
+.PHONY: check-i18n
+check-i18n: web/node_modules ## The interface's texts (ADR 0053): web/src/i18n/messages.json matches the source, and no language file names a text that is gone, loses a value or lacks a plural form
+	@cd web && node scripts/i18n.mjs --self-test >/dev/null && node scripts/i18n.mjs --check
 
 .PHONY: check-zap-hooks
 check-zap-hooks: ## The ZAP baseline's hook drops the report-uri notice and keeps every other CSP finding

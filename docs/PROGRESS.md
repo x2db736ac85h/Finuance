@@ -75,7 +75,7 @@ Phase 30. One line per finished task: what, the pull request, the proof.
 Batch A, the base for languages
 - [x] 30.1 The helper (`web/src/i18n/`: `t`, `tn`, `tx`, `msg`/`tm`, `<T>`), formats that follow the chosen language and pattern, the test-only long language, ADR 0053 (pull request 180): 23 new tests (Polish and Ukrainian plural forms, the English fallback, a redraw on a switch), 663 web tests green, the initial bundle 249.6 of 250 KB. `plural()`'s call sites move with their areas in 30.15.
 - [ ] 30.2 Settings: `users.language`, `users.main_currency`, the instance's default language and currency; Language, Date format and Number format in General settings.
-- [ ] 30.3 Guards: the ESLint rule, the string collection, the language-file check in `make check`.
+- [x] 30.3 Guards (pull request 181): `web/scripts/i18n.mjs` collects the texts into `web/src/i18n/messages.json` and checks every language file (`make check-i18n`, in `make check`); ESLint selectors against plain text in a screen (`web/eslint.i18n.js`), on per folder as 30.15 moves each area. 22 selector tests and the script's self-test.
 
 Batch B, currencies (`v0.10.0-rc.1`)
 - [ ] 30.4 One list of 22 currencies with exponents from the server; constraints; ADR 0054.

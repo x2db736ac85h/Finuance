@@ -4,6 +4,24 @@ import { defineConfig } from 'eslint/config';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
+import { I18N_SYNTAX } from './eslint.i18n.js';
+
+// XSS by construction (PLAN §7.1): no HTML strings anywhere.
+const NO_HTML = [
+  {
+    selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+    message: 'No dangerouslySetInnerHTML (PLAN §7.1).',
+  },
+  { selector: "MemberExpression[property.name='innerHTML']", message: 'No innerHTML (PLAN §7.1).' },
+  { selector: "MemberExpression[property.name='outerHTML']", message: 'No outerHTML (PLAN §7.1).' },
+];
+
+/**
+ * The folders whose texts all go through src/i18n (ADR 0053): plain text in a screen is an error
+ * there. A folder is added when its texts have been moved (task 30.15).
+ */
+const TRANSLATED = ['src/i18n/**/*.tsx'];
+
 export default defineConfig(
   {
     ignores: [
@@ -21,7 +39,7 @@ export default defineConfig(
   {
     languageOptions: {
       parserOptions: {
-        projectService: { allowDefaultProject: ['eslint.config.js', 'scripts/*.mjs'] },
+        projectService: { allowDefaultProject: ['eslint.config.js', 'eslint.i18n.js', 'scripts/*.mjs'] },
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -30,18 +48,15 @@ export default defineConfig(
       ...reactHooks.configs.recommended.rules,
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
-      // XSS by construction (PLAN §7.1): no HTML strings anywhere.
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
-          message: 'No dangerouslySetInnerHTML (PLAN §7.1).',
-        },
-        { selector: "MemberExpression[property.name='innerHTML']", message: 'No innerHTML (PLAN §7.1).' },
-        { selector: "MemberExpression[property.name='outerHTML']", message: 'No outerHTML (PLAN §7.1).' },
-      ],
+      'no-restricted-syntax': ['error', ...NO_HTML],
     },
   },
-  // The config file and the build scripts are plain JS: no type-aware rules.
-  { files: ['eslint.config.js', 'scripts/*.mjs'], ...tseslint.configs.disableTypeChecked },
+  {
+    files: TRANSLATED,
+    ignores: ['**/*.test.tsx'],
+    // a later entry replaces the rule's options, so the HTML selectors are repeated
+    rules: { 'no-restricted-syntax': ['error', ...NO_HTML, ...I18N_SYNTAX] },
+  },
+  // The config files and the build scripts are plain JS: no type-aware rules.
+  { files: ['eslint.config.js', 'eslint.i18n.js', 'scripts/*.mjs'], ...tseslint.configs.disableTypeChecked },
 );
