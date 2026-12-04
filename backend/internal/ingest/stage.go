@@ -68,9 +68,14 @@ type StageOptions struct {
 	AmountMode AmountMode
 	InvertSign bool // the bank exports expenses as positive numbers
 	DateOrder  DateOrder
-	// ImportCurrency is the file-level currency (Roles.Currency, or chosen in the preview).
-	ImportCurrency string
-	// AccountCurrency is the currency of the target account; the last fallback before PLN.
+	// Only is the one currency this import takes: its account's (ADR 0054). A row whose own
+	// currency cell names another is left out and counted in Stats.OtherCurrencies; a row
+	// without one gets it. The import pipeline always sets it.
+	Only string
+	// ImportCurrency and AccountCurrency are the fallbacks of the time before an account owned
+	// its currency, used when Only is empty: the row's own cell, else these, else PLN. The frozen
+	// expectations in testdata/oracle were recorded that way; nothing else leaves Only empty.
+	ImportCurrency  string
 	AccountCurrency string
 }
 
@@ -110,6 +115,10 @@ type StagedRow struct {
 	CounterpartyN string `json:"counterpartyN,omitempty"`
 	PayeeGroup    string `json:"payeeGroup"`
 
+	// leftOut is the row's own currency when it is not the import's (StageOptions.Only): such a
+	// row is dropped before Stage returns.
+	leftOut string
+
 	// De-duplication identity (fingerprint.go); zero for errored rows.
 	Fingerprint [32]byte `json:"-"`
 	Occurrence  int      `json:"occurrence"`
@@ -119,10 +128,15 @@ type StagedRow struct {
 
 // Stats summarises a staging run.
 type Stats struct {
+	// Rows counts the staged rows: the file's data rows without the ones left out for their currency.
 	Rows   int `json:"rows"`
 	Valid  int `json:"valid"`
 	Errors int `json:"errors"`
-	// UnknownCurrencies were treated with money.DefaultExponent; the preview warns about them.
+	// OtherCurrencies counts the rows left out because their own currency is not StageOptions.Only,
+	// by the code the file wrote (upper case).
+	OtherCurrencies map[string]int `json:"otherCurrencies,omitempty"`
+	// UnknownCurrencies are the codes among them, or among the staged rows when Only is empty,
+	// that money.Currencies does not have; the preview warns about them.
 	UnknownCurrencies []string `json:"unknownCurrencies,omitempty"`
 }
 
@@ -135,8 +149,9 @@ type Stats struct {
 //     is reported only when neither side is a number. If a signed Amount is mapped too,
 //     the legacy rule applies: Amount is used and debit/credit stay ordinary columns. InvertSign
 //     flips the result.
-//   - Currency: the row's currency cell, else the import currency, else the account currency,
-//     else PLN.
+//   - Currency: StageOptions.Only. A row whose currency cell names another currency is not staged
+//     at all (Stats.OtherCurrencies); it keeps no row index of its own, so the staged rows' indexes
+//     have gaps where it stood.
 //   - Raw keeps every column except the ignored ones, in order; SearchText is built from it.
 //   - Size: a cell longer than MaxCellBytes is cut to it and makes its row an error; SearchText is
 //     cut to MaxSearchTextBytes (IMP-6). Both cuts keep whole characters.
@@ -161,6 +176,7 @@ func Stage(ctx context.Context, t *Table, m Mapping, o StageOptions) ([]StagedRo
 	type part struct {
 		valid, errors int
 		unknown       map[string]bool
+		other         map[string]int
 		err           error
 	}
 	parts := make([]part, workers)
@@ -172,15 +188,19 @@ func Stage(ctx context.Context, t *Table, m Mapping, o StageOptions) ([]StagedRo
 			defer wg.Done()
 			p := &parts[w]
 			p.unknown = map[string]bool{}
+			p.other = map[string]int{}
 			for i := lo; i < hi; i++ {
 				if (i-lo)%ctxCheckEvery == 0 {
 					if p.err = ctx.Err(); p.err != nil {
 						return
 					}
 				}
-				if stageRow(&rows[i], i, t, m, o, mode, mdy, ignored, p.unknown) {
+				switch ok := stageRow(&rows[i], i, t, m, o, mode, mdy, ignored, p.unknown); {
+				case rows[i].leftOut != "":
+					p.other[rows[i].leftOut]++
+				case ok:
 					p.valid++
-				} else {
+				default:
 					p.errors++
 				}
 			}
@@ -198,6 +218,17 @@ func Stage(ctx context.Context, t *Table, m Mapping, o StageOptions) ([]StagedRo
 		for c := range p.unknown {
 			unknown[c] = true
 		}
+		for c, n := range p.other {
+			if stats.OtherCurrencies == nil {
+				stats.OtherCurrencies = map[string]int{}
+			}
+			stats.OtherCurrencies[c] += n
+			stats.Rows -= n
+		}
+	}
+	if stats.OtherCurrencies != nil { // before the occurrences are numbered: a row left out is no occurrence
+		rows = slices.DeleteFunc(rows, func(r StagedRow) bool { return r.leftOut != "" })
+		capGroups(stats.OtherCurrencies, unknown)
 	}
 	AssignOccurrences(rows)
 	for c := range unknown {
@@ -221,7 +252,21 @@ func stageRow(r *StagedRow, i int, t *Table, m Mapping, o StageOptions, mode Amo
 	r.TxType, r.BankCategory = cell(m.TxType), cell(m.Category)
 	r.CounterpartyAccount, r.OwnAccount = cell(m.CounterpartyAccount), cell(m.OwnAccount)
 
-	r.Currency = firstNonEmpty(strings.ToUpper(jsTrim(cell(m.Currency))), strings.ToUpper(o.ImportCurrency), strings.ToUpper(o.AccountCurrency), "PLN")
+	own := strings.ToUpper(jsTrim(cell(m.Currency)))
+	if only := strings.ToUpper(o.Only); only != "" {
+		// "zł", "€" and "$" are read as the codes they stand for (money.CodeOf)
+		if own = money.CodeOf(own, only); own != "" && own != only {
+			if !money.Known(own) {
+				own = shortCode(own)
+				unknown[own] = true
+			}
+			r.leftOut = own
+			return false
+		}
+		r.Currency = only
+	} else {
+		r.Currency = firstNonEmpty(own, strings.ToUpper(o.ImportCurrency), strings.ToUpper(o.AccountCurrency), "PLN")
+	}
 	exp, known := money.Exponent(r.Currency)
 	if !known {
 		unknown[r.Currency] = true
@@ -384,4 +429,79 @@ func firstNonEmpty(vs ...string) string {
 		}
 	}
 	return ""
+}
+
+// CurrencyCount is how many data rows of a file name a currency.
+type CurrencyCount struct {
+	Code string
+	Rows int
+}
+
+// CurrencyCounts reads the currency column col of t (NoColumn: none) and returns the currencies of
+// money.Currencies its rows name, the most common first and of two as common the one seen first.
+// Signs are read as money.CodeOf reads them, with expected as the currency a shared sign means when
+// it can. Cells that are empty or name nothing known are not counted.
+func CurrencyCounts(t *Table, col int, expected string) []CurrencyCount {
+	if col < 0 {
+		return nil
+	}
+	at := map[string]int{}
+	var out []CurrencyCount
+	for _, row := range t.Rows {
+		if col >= len(row) {
+			continue
+		}
+		code := money.CodeOf(jsTrim(row[col]), expected)
+		if !money.Known(code) {
+			continue
+		}
+		i, ok := at[code]
+		if !ok {
+			i = len(out)
+			at[code] = i
+			out = append(out, CurrencyCount{Code: code})
+		}
+		out[i].Rows++
+	}
+	slices.SortStableFunc(out, func(a, b CurrencyCount) int { return b.Rows - a.Rows })
+	return out
+}
+
+// A currency column that holds something else (a wrongly mapped column) would give one group per
+// row. What the statistics keep is bounded: a text that is no code is cut to maxCodeRunes, and
+// beyond maxCurrencyGroups groups the smallest are counted together under otherGroup.
+const (
+	maxCodeRunes      = 8
+	maxCurrencyGroups = 20
+	otherGroup        = "…"
+)
+
+func shortCode(s string) string {
+	if utf8.RuneCountInString(s) <= maxCodeRunes {
+		return s
+	}
+	return string([]rune(s)[:maxCodeRunes]) + "…"
+}
+
+func capGroups(groups map[string]int, unknown map[string]bool) {
+	if len(groups) <= maxCurrencyGroups {
+		return
+	}
+	keys := make([]string, 0, len(groups))
+	for k := range groups {
+		keys = append(keys, k)
+	}
+	slices.SortFunc(keys, func(a, b string) int {
+		if groups[a] != groups[b] {
+			return groups[b] - groups[a]
+		}
+		return strings.Compare(a, b)
+	})
+	rest := 0
+	for _, k := range keys[maxCurrencyGroups-1:] {
+		rest += groups[k]
+		delete(groups, k)
+		delete(unknown, k)
+	}
+	groups[otherGroup] = rest
 }

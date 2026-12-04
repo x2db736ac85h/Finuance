@@ -6,6 +6,7 @@
 import { useState, type ReactNode } from 'react';
 
 import { useAccounts } from '../api/hooks/accounts';
+import { useMainCurrency } from '../api/hooks/currency';
 import { useCreateGoal, useDeleteGoal, useGoals, useUpdateGoal, type Goal } from '../api/hooks/goals';
 import { useCategories } from '../api/hooks/transactions';
 import { money, whole } from '../charts/lib/money';
@@ -164,11 +165,11 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
   const create = useCreateGoal();
   const update = useUpdateGoal();
   const remove = useDeleteGoal();
+  const main = useMainCurrency(); // a goal on no account is in the person's main currency, as the server makes it
   const [kind, setKind] = useState<Goal['kind']>(goal?.kind ?? 'save');
   const [name, setName] = useState(goal?.name ?? '');
   const [accountId, setAccountId] = useState(goal?.account?.id ?? '');
-  const currency =
-    accounts.find((a) => a.id === accountId)?.currency ?? goal?.currency ?? accounts[0]?.currency ?? 'PLN';
+  const currency = accounts.find((a) => a.id === accountId)?.currency ?? goal?.currency ?? main;
   const [target, setTarget] = useState(goal?.targetMinor ? moneyInputText(goal.targetMinor, goal.currency) : '');
   const [categoryId, setCategoryId] = useState(goal?.category?.id ?? '');
   const [reducePct, setReducePct] = useState(String(goal?.reducePct ?? 20));

@@ -3,6 +3,7 @@ package money
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -56,5 +57,32 @@ func TestZeroExponent(t *testing.T) {
 	}
 	if got := FormatMinor(-1234, 0); got != "-1234" {
 		t.Errorf("FormatMinor(-1234, 0) = %q", got)
+	}
+}
+
+// A statement's currency cell: a code in any case, or the sign a bank writes instead.
+func TestCodeOf(t *testing.T) {
+	for _, c := range []struct{ text, expected, want string }{
+		{"EUR", "", "EUR"}, {" eur ", "PLN", "EUR"}, {"€", "", "EUR"}, {"zł", "", "PLN"}, {"ZL", "", "PLN"},
+		{"грн", "", "UAH"}, {"Kč", "", "CZK"}, {"Ft", "", "HUF"}, {"lei", "", "RON"}, {"₺", "", "TRY"},
+		// a sign several currencies share: the expected one when it can mean it, else the most common
+		{"$", "", "USD"}, {"$", "CAD", "CAD"}, {"$", "EUR", "USD"}, {"kr", "NOK", "NOK"}, {"kr", "", "SEK"},
+		{"¥", "CNY", "CNY"}, {"¥", "", "JPY"}, {"A$", "USD", "AUD"},
+		// neither a code of the list nor a sign: back in upper case, for the caller to report
+		{"btc", "", "BTC"}, {"Dollars", "USD", "DOLLARS"}, {"", "EUR", ""}, {"  ", "", ""},
+	} {
+		if got := CodeOf(c.text, c.expected); got != c.want {
+			t.Errorf("CodeOf(%q, %q) = %q, want %q", c.text, c.expected, got, c.want)
+		}
+	}
+	for sign, codes := range signs {
+		if sign != strings.ToUpper(sign) || len(codes) == 0 {
+			t.Errorf("sign %q must be in upper case and mean something", sign)
+		}
+		for _, c := range codes {
+			if !Known(c) {
+				t.Errorf("sign %q names %s, which is not in the list", sign, c)
+			}
+		}
 	}
 }

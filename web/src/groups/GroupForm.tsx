@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 
+import { useMainCurrency } from '../api/hooks/currency';
 import { useCreateGroup, useGroups, useUpdateGroup, type Group } from '../api/hooks/groups';
 import { errorMessage } from '../lib/errors';
 import { parseMoneyInput } from '../lib/format';
@@ -33,7 +34,8 @@ export function GroupForm({ anchor, group, onClose, onDone }: Props) {
   const update = useUpdateGroup();
   const [name, setName] = useState(group?.name ?? '');
   const [color, setColor] = useState(() => group?.color ?? nextColor(groups.map((g) => g.color)));
-  const cur = group?.spent.currency ?? groups[0]?.spent.currency ?? 'PLN';
+  const main = useMainCurrency();
+  const cur = group?.spent.currency ?? groups[0]?.spent.currency ?? main;
   const [budget, setBudget] = useState(group?.budgetMinor ? inputText(group.budgetMinor, cur) : '');
   const busy = create.isPending || update.isPending;
 

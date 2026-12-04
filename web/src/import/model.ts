@@ -45,6 +45,9 @@ export function storedPreview(detail: ImportDetail, rows: StagedRow[]): ImportPr
     missing: [],
     warnings: [],
     detected: { ignore: [] },
+    // a stored import was read in its account's currency, which is fixed by its payments
+    currency: rows.find((r) => r.amount)?.amount?.currency ?? '',
+    currencyFixed: true,
   };
 }
 

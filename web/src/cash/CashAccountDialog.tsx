@@ -5,11 +5,14 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { useCreateCashAccount } from '../api/hooks/accounts';
+import { useMainCurrency } from '../api/hooks/currency';
+import { t } from '../i18n/core';
+import { currencyOptions } from '../lib/currencies';
 import { errorMessage } from '../lib/errors';
-import { knownCurrencies } from '../lib/format';
 import { Button } from '../ui/Button';
-import { Select, TextInput } from '../ui/inputs';
+import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
+import { SearchSelect } from '../ui/SearchSelect';
 import { toast } from '../ui/toastStore';
 import { useCashDialogs } from './store';
 import { txPath } from '../lib/paths';
@@ -23,7 +26,10 @@ export function CashAccountDialog() {
 
 function Form({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('Cash');
-  const [currency, setCurrency] = useState<string>('PLN');
+  // the person's main currency until they choose another here
+  const main = useMainCurrency();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const currency = chosen ?? main;
   const [error, setError] = useState('');
   const create = useCreateCashAccount();
   const navigate = useNavigate();
@@ -79,14 +85,18 @@ function Form({ onClose }: { onClose: () => void }) {
             }}
           />
         </label>
-        <label className="st-col">
-          Currency
-          <Select
+        <div className="st-col">
+          <label htmlFor="cash-currency">{t('Currency')}</label>
+          <SearchSelect
+            id="cash-currency"
             value={currency}
-            options={knownCurrencies().map((c) => ({ value: c.code, label: c.code }))}
-            onChange={setCurrency}
+            options={currencyOptions()}
+            label={t('Currency')}
+            empty={t('No currency matches')}
+            onChange={setChosen}
           />
-        </label>
+          <span className="hint">{t('It can change until the account has its first transaction.')}</span>
+        </div>
         <p className="set-err" role="alert">
           {error}
         </p>

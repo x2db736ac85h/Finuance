@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import overlapAB from '../../testdata/oracle/dedupe/overlap-A-B.json' with { type: 'json' };
-import { openFiles, signUp } from './helpers';
+import { API_HEADERS as API, openFiles, signUp } from './helpers';
 
 const A = 'synthetic/overlap/A_jan-mar.csv';
 const B = 'synthetic/overlap/B_mar-may.csv';
@@ -173,4 +173,65 @@ test('fast path: a known layout is imported at once and Undo removes it', async 
   await toast.getByRole('button', { name: 'Undo' }).click();
   await expect(toast).toContainText('Removed the import of B_mar-may.csv');
   await expectCount(page, 'Fast', before ?? '');
+});
+
+// The account owns its currency (ADR 0054): the import is read in one currency, proposed from the
+// file; rows in another are left out and said so; the new account takes the import's currency, and
+// from then on it is fixed.
+test('a statement in two currencies: one is imported, the other is left out and counted', async ({ page }) => {
+  await signUp(page);
+  const statement = (shop: string) =>
+    [
+      'Date;Payee;Amount;Currency',
+      `2026-10-01;${shop} A;-10,00;USD`,
+      `2026-10-02;${shop} B;-20,00;USD`,
+      `2026-10-03;${shop} C;-30,00;EUR`,
+      `2026-10-04;${shop} D;-40,00;`,
+    ].join('\n') + '\n';
+  const open = (name: string, text: string) =>
+    page
+      .locator('input[type=file][accept*=".csv"]')
+      .setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text, 'utf8') });
+
+  await open('two-currencies.csv', statement('Shop'));
+  const w = win(page);
+  await expect(w).toBeVisible();
+  const currency = w.getByRole('combobox', { name: 'Currency' });
+  // most rows are in dollars
+  await expect(currency).toHaveValue(/^USD · /);
+  await expect(currency).toBeEnabled();
+  await expect(w.getByText('1 row in EUR was left out: this import is in USD', { exact: false })).toBeVisible();
+  await newAccount(page, 'Travel card');
+
+  // the person can say the file is in euro: then the dollar rows are the ones left out
+  await currency.click();
+  await currency.fill('euro');
+  await w.getByRole('option', { name: /^EUR · / }).click();
+  await expect(w.getByText('2 rows in USD were left out: this import is in EUR', { exact: false })).toBeVisible();
+  await expect(w.getByRole('button', { name: 'Import 2 transactions' })).toBeEnabled();
+  await currency.click();
+  await currency.fill('usd');
+  await w.getByRole('option', { name: /^USD · / }).click();
+  const go = w.getByRole('button', { name: 'Import 3 transactions' });
+  await expect(go).toBeEnabled();
+  await go.click();
+  await expect(page.getByRole('status')).toContainText('Imported 3 transactions');
+
+  // the account is a dollar account now, and nothing of the euro row arrived
+  const accounts = (await (await page.request.get('/api/v1/accounts', { headers: API })).json()) as {
+    name: string;
+    currency: string;
+    txCount: number;
+  }[];
+  expect(accounts.map((a) => [a.name, a.currency, a.txCount])).toEqual([['Travel card', 'USD', 3]]);
+  const rows = await transactions(page);
+  expect(rows.map((r) => r.payee).sort()).toEqual(['Shop A', 'Shop B', 'Shop D']);
+
+  // a second file into it: the currency is the account's and can't be chosen any more
+  await page.goto('/transactions/all');
+  await open('two-currencies-2.csv', statement('Store'));
+  await expect(w).toBeVisible();
+  await w.getByRole('combobox', { name: 'Account', exact: true }).selectOption({ label: 'Travel card' });
+  await expect(currency).toHaveValue(/^USD · /);
+  await expect(currency).toBeDisabled();
 });

@@ -25,6 +25,19 @@ DELETE FROM accounts WHERE user_id = @user_id AND id = @id;
 -- Account suggestion (PLAN §4.4): last four digits of the own-account column.
 SELECT * FROM accounts WHERE user_id = @user_id AND number_hint = @number_hint AND archived_at IS NULL ORDER BY created_at;
 
+-- name: MostUsedAccountCurrency :one
+-- The currency most of a person's accounts in use have; of two as common, the one of the older
+-- account. No row for someone without accounts.
+SELECT currency::text FROM accounts WHERE user_id = @user_id AND archived_at IS NULL
+GROUP BY currency ORDER BY count(*) DESC, min(created_at), currency LIMIT 1;
+
+-- name: AccountHasTransactions :one
+-- An account with payments keeps its currency (ADR 0054).
+SELECT EXISTS (SELECT 1 FROM transactions WHERE user_id = @user_id AND account_id = @account_id);
+
+-- name: SetAccountCurrency :exec
+UPDATE accounts SET currency = @currency WHERE user_id = @user_id AND id = @id;
+
 -- name: AccountStats :many
 -- Transaction count and date range per account (GET /accounts).
 SELECT account_id, count(*) AS tx_count, min(booked_on)::date AS first_on, max(booked_on)::date AS last_on

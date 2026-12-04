@@ -188,6 +188,70 @@ func TestStageCurrencyAndOptionalFields(t *testing.T) {
 	}
 }
 
+// TestStageOneCurrency: an import takes one currency, its account's (ADR 0054). A row whose own
+// currency cell names another is not staged, and counted; a row without one gets the account's; a
+// sign is read as the code it stands for; the amounts are read with the currency's decimals.
+func TestStageOneCurrency(t *testing.T) {
+	tb := table([]string{"Date", "Payee", "Amount", "Currency"},
+		[]string{"2026-01-02", "Shop A", "-10.00", "EUR"},
+		[]string{"2026-01-02", "Shop A", "-10.00", "USD"}, // the same payment but for its currency
+		[]string{"2026-01-03", "Shop B", "-5.50", " eur "},
+		[]string{"2026-01-04", "Shop C", "-7.00", "€"},
+		[]string{"2026-01-05", "Shop D", "-1.00", ""},
+		[]string{"2026-01-06", "Shop E", "-2.00", "usd"},
+		[]string{"2026-01-07", "Shop F", "-3.00", "Dollars"},
+		[]string{"2026-01-08", "Shop G", "abc", "EUR"},
+		[]string{"2026-01-09", "Shop H", "abc", "GBP"}, // left out, not an error
+	)
+	m := NewMapping()
+	m.BookedOn, m.Payee, m.Amount, m.Currency = 0, 1, 2, 3
+	rows, st, err := Stage(context.Background(), tb, m, StageOptions{Only: "eur"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var idx []int
+	for _, r := range rows {
+		idx = append(idx, r.RowIndex)
+		if r.Currency != "EUR" {
+			t.Errorf("row %d is in %q", r.RowIndex, r.Currency)
+		}
+	}
+	if !slices.Equal(idx, []int{0, 2, 3, 4, 7}) {
+		t.Errorf("staged rows %v, want the euro rows and the one without a currency (0, 2, 3, 4, 7)", idx)
+	}
+	if st.Rows != 5 || st.Valid != 4 || st.Errors != 1 {
+		t.Errorf("stats %+v, want 5 rows, 4 valid, 1 error", st)
+	}
+	if len(st.OtherCurrencies) != 3 || st.OtherCurrencies["USD"] != 2 || st.OtherCurrencies["DOLLARS"] != 1 || st.OtherCurrencies["GBP"] != 1 {
+		t.Errorf("left out: %v", st.OtherCurrencies)
+	}
+	if !slices.Equal(st.UnknownCurrencies, []string{"DOLLARS"}) {
+		t.Errorf("unknown: %v", st.UnknownCurrencies)
+	}
+	// the dollar twin of row 0 is no second occurrence of it
+	if rows[0].Occurrence != 1 {
+		t.Errorf("occurrence of the first euro row = %d", rows[0].Occurrence)
+	}
+
+	// a sign several currencies share is the account's when it can mean it
+	dollars := table([]string{"Date", "Amount", "Currency"}, []string{"2026-01-02", "-10.00", "$"}, []string{"2026-01-03", "-1.00", "€"})
+	m = NewMapping()
+	m.BookedOn, m.Amount, m.Currency = 0, 1, 2
+	rows, st, _ = Stage(context.Background(), dollars, m, StageOptions{Only: "CAD"})
+	if len(rows) != 1 || rows[0].Currency != "CAD" || st.OtherCurrencies["EUR"] != 1 {
+		t.Errorf("a Canadian account: %d rows, left out %v", len(rows), st.OtherCurrencies)
+	}
+
+	// no decimals in yen: "1234.00" is 1,234 yen
+	yen := table([]string{"Date", "Amount"}, []string{"2026-01-02", "-1234.00"}, []string{"2026-01-03", "500"})
+	m = NewMapping()
+	m.BookedOn, m.Amount = 0, 1
+	rows, _, _ = Stage(context.Background(), yen, m, StageOptions{Only: "JPY"})
+	if len(rows) != 2 || rows[0].AmountMinor != -1234 || rows[1].AmountMinor != 500 || rows[0].Currency != "JPY" {
+		t.Errorf("yen: %+v", rows)
+	}
+}
+
 func TestStageMonthFirstAndCancel(t *testing.T) {
 	tb := table([]string{"Date", "Amount"}, []string{"03/04/2025", "-1.00"}, []string{"10/31/2025", "2.00"})
 	m := NewMapping()
@@ -248,5 +312,52 @@ func TestSearchTextEqualsNormOfJoin(t *testing.T) {
 		if want := Norm(strings.Join(tb.Rows[i], "\u0001")); r.SearchText != want {
 			t.Errorf("row %d: %q, want %q", i, r.SearchText, want)
 		}
+	}
+}
+
+// TestCurrencyCounts: what a file's currency column says, the most common first.
+func TestCurrencyCounts(t *testing.T) {
+	tb := table([]string{"Date", "Currency"},
+		[]string{"2026-01-01", "usd"}, []string{"2026-01-02", "€"}, []string{"2026-01-03", " EUR "}, []string{"2026-01-04", ""},
+		[]string{"2026-01-05", "points"}, []string{"2026-01-06", "$"}, []string{"2026-01-07"}, []string{"2026-01-08", "GBP"})
+	got := CurrencyCounts(tb, 1, "")
+	want := []CurrencyCount{{"USD", 2}, {"EUR", 2}, {"GBP", 1}} // of two as common, the one seen first
+	if !slices.Equal(got, want) {
+		t.Errorf("counts = %v, want %v", got, want)
+	}
+	// "$" in a file meant for a Canadian account
+	if got := CurrencyCounts(tb, 1, "CAD"); !slices.Equal(got, []CurrencyCount{{"EUR", 2}, {"USD", 1}, {"CAD", 1}, {"GBP", 1}}) {
+		t.Errorf("counts for a Canadian account = %v", got)
+	}
+	if got := CurrencyCounts(tb, NoColumn, ""); got != nil {
+		t.Errorf("without a currency column: %v", got)
+	}
+}
+
+// TestStageWronglyMappedCurrency: a "currency" column that holds something else leaves every row
+// out, and the statistics stay small: long texts are cut and the many groups are counted together.
+func TestStageWronglyMappedCurrency(t *testing.T) {
+	rows := make([][]string, 500)
+	for i := range rows {
+		rows[i] = []string{"2026-01-02", fmt.Sprintf("%03d, a payee with a long name", i%100), "-1.00"}
+	}
+	rows = append(rows, []string{"2026-01-03", "", "-2.00"})
+	m := NewMapping()
+	m.BookedOn, m.Currency, m.Amount = 0, 1, 2
+	staged, st, err := Stage(context.Background(), table([]string{"Date", "Payee", "Amount"}, rows...), m, StageOptions{Only: "EUR"})
+	if err != nil || len(staged) != 1 || st.Rows != 1 || staged[0].Currency != "EUR" {
+		t.Fatalf("staged %d rows, stats %+v, %v", len(staged), st, err)
+	}
+	total := 0
+	for code, n := range st.OtherCurrencies {
+		total += n
+		if utf8.RuneCountInString(code) > maxCodeRunes+1 {
+			t.Errorf("group %q is longer than %d characters", code, maxCodeRunes+1)
+		}
+	}
+	// 100 different texts: the 19 largest groups and one for the rest
+	if total != 500 || len(st.OtherCurrencies) != maxCurrencyGroups || st.OtherCurrencies[otherGroup] != 5*(100-maxCurrencyGroups+1) ||
+		len(st.UnknownCurrencies) != maxCurrencyGroups-1 {
+		t.Errorf("%d rows in %d groups, %d unknown", total, len(st.OtherCurrencies), len(st.UnknownCurrencies))
 	}
 }

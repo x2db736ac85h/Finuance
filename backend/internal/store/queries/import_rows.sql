@@ -35,3 +35,10 @@ FROM import_rows WHERE user_id = @user_id AND import_id = @import_id;
 -- name: DeleteImportRows :execrows
 -- Re-staging (PATCH / reprocess) and the first step of deleting an import.
 DELETE FROM import_rows WHERE user_id = @user_id AND import_id = @import_id;
+
+-- name: ImportRowsCurrency :one
+-- The currency an import was read in: every row that can be imported has the same (ADR 0054). Should
+-- rows ever differ, the answer is still one and the same each time: the most common, then by code.
+SELECT currency::text FROM import_rows
+WHERE user_id = @user_id AND import_id = @import_id AND parse_error IS NULL AND currency IS NOT NULL
+GROUP BY currency ORDER BY count(*) DESC, currency LIMIT 1;

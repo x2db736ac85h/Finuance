@@ -152,6 +152,17 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 	return i, err
 }
 
+const getUserMainCurrency = `-- name: GetUserMainCurrency :one
+SELECT main_currency FROM users WHERE id = $1
+`
+
+func (q *Queries) GetUserMainCurrency(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getUserMainCurrency, id)
+	var main_currency string
+	err := row.Scan(&main_currency)
+	return main_currency, err
+}
+
 const setUserDisplayName = `-- name: SetUserDisplayName :exec
 UPDATE users SET display_name = $1 WHERE id = $2
 `

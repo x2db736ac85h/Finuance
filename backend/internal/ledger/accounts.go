@@ -2,6 +2,8 @@ package ledger
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,8 +32,11 @@ type Account struct {
 
 // AccountInput is what a user sets on create and update.
 type AccountInput struct {
-	Name                string
-	Currency            string // ISO 4217; "" means PLN
+	Name string
+	// Currency: one of money.Currencies. "" on create is the person's main currency in force
+	// (Ledger.MainCurrency); "" on update keeps the account's. It can change only while the account
+	// has no payments (ADR 0054).
+	Currency            string
 	NumberHint          string
 	OpeningBalanceMinor int64
 	Archived            bool   // update only
@@ -52,9 +57,7 @@ func (in AccountInput) clean() (AccountInput, error) {
 	if in.Name, err = cleanName("account", in.Name, maxAccountName); err != nil {
 		return in, err
 	}
-	if in.Currency == "" {
-		in.Currency = defaultCurrency
-	}
+	in.Currency = strings.ToUpper(strings.TrimSpace(in.Currency))
 	switch in.Kind {
 	case "":
 		in.Kind = KindBank
@@ -62,7 +65,7 @@ func (in AccountInput) clean() (AccountInput, error) {
 	default:
 		return in, invalidf("account kind must be %q or %q", KindBank, KindCash)
 	}
-	if _, ok := money.Exponent(in.Currency); !ok {
+	if in.Currency != "" && !money.Known(in.Currency) {
 		return in, invalidf("unknown currency %q", in.Currency)
 	}
 	if n := len(in.NumberHint); n != 0 && (n != 4 || !allDigits(in.NumberHint)) {
@@ -96,6 +99,12 @@ func (l *Ledger) CreateAccount(ctx context.Context, userID uuid.UUID, in Account
 	}
 	var out Account
 	err = l.st.WithUser(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
+		if in.Currency == "" {
+			var err error
+			if in.Currency, err = mainCurrency(ctx, q, userID); err != nil {
+				return err
+			}
+		}
 		a, err := q.CreateAccount(ctx, db.CreateAccountParams{ID: platform.NewID(), UserID: userID, Name: in.Name,
 			NameN: nameKey(in.Name), Currency: in.Currency, NumberHint: optional(in.NumberHint),
 			OpeningBalanceMinor: in.OpeningBalanceMinor, IsDemo: in.IsDemo, Kind: in.Kind})
@@ -178,8 +187,23 @@ func (l *Ledger) UpdateAccount(ctx context.Context, userID, id uuid.UUID, in Acc
 			now := l.clock.Now()
 			archived = &now
 		}
+		// The currency: left out, it stays (it used to fall back to PLN, which changed an account's
+		// currency by renaming it); another one only while the account has no payments.
+		currency := cur.Currency
+		if in.Currency != "" && in.Currency != cur.Currency {
+			has, err := q.AccountHasTransactions(ctx, db.AccountHasTransactionsParams{UserID: userID, AccountID: id})
+			if err != nil {
+				return err
+			}
+			if has {
+				ve := &platform.ValidationError{}
+				ve.Add("currency", fmt.Sprintf("this account is in %s and has transactions; its currency can't change any more", cur.Currency))
+				return ve
+			}
+			currency = in.Currency
+		}
 		a, err := q.UpdateAccount(ctx, db.UpdateAccountParams{UserID: userID, ID: id, Name: in.Name, NameN: nameKey(in.Name),
-			Currency: in.Currency, NumberHint: optional(in.NumberHint), OpeningBalanceMinor: in.OpeningBalanceMinor, ArchivedAt: archived})
+			Currency: currency, NumberHint: optional(in.NumberHint), OpeningBalanceMinor: in.OpeningBalanceMinor, ArchivedAt: archived})
 		out = accountOf(a)
 		return err
 	})

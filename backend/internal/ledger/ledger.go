@@ -26,10 +26,10 @@ var (
 	ErrInvalid = errors.New("ledger: invalid")
 	// ErrState means the record is in the wrong state for the operation (e.g. committing a failed import).
 	ErrState = errors.New("ledger: wrong state")
+	// ErrCurrency means an import was read in one currency and its account, which has payments, is
+	// in another (ADR 0054): the preview has to be made again.
+	ErrCurrency = errors.New("ledger: the import's currency is not its account's")
 )
-
-// defaultCurrency is the currency of an account created without one, and of empty group totals.
-const defaultCurrency = "PLN"
 
 // Ledger is the entry point; it is safe for concurrent use.
 type Ledger struct {

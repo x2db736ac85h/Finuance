@@ -6,6 +6,7 @@
 
 import { useEffect } from 'react';
 
+import { useMainCurrency } from '../api/hooks/currency';
 import { useHasDuplicates } from '../api/hooks/duplicates';
 import { useGroups } from '../api/hooks/groups';
 import { useImports } from '../api/hooks/imports';
@@ -45,7 +46,8 @@ export function TableStatus({ viewId, all }: Props) {
   const statLabel = columnById(statColumn)?.label ?? statColumn;
   const stats = head?.stats?.column === statColumn ? head.stats : undefined;
   // Totals are minor units of the view's currency (an account has one; "all" uses the first row's).
-  const currency = head?.rows[0]?.amount.currency ?? 'PLN';
+  const main = useMainCurrency();
+  const currency = head?.rows[0]?.amount.currency ?? main;
   const money = (n: number | undefined) => (n === undefined ? '–' : fmtMoney({ amountMinor: n, currency }));
   const dupes = head?.duplicatesSkipped ?? 0;
   // With nothing skipped the link stays while decided groups exist (legacy "duplicates reviewed");

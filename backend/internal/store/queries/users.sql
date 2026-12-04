@@ -26,6 +26,9 @@ UPDATE users SET display_name = @display_name WHERE id = @id;
 -- '' means "follow the instance's default language" (migration 00042).
 UPDATE users SET language = @language WHERE id = @id;
 
+-- name: GetUserMainCurrency :one
+SELECT main_currency FROM users WHERE id = @id;
+
 -- name: SetUserMainCurrency :exec
 -- '' means "the currency most of my accounts use, then the instance's default" (migration 00043).
 UPDATE users SET main_currency = @main_currency WHERE id = @id;

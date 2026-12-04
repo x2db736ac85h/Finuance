@@ -31,15 +31,30 @@ notes of their version.
 - `PATCH /me` takes `language` and `mainCurrency` besides `displayName`, each optional; `GET /me`
   returns both (empty: follow the defaults), and the instance's defaults have `language` and
   `currency`. `GET /meta` lists the currencies the server knows, with their decimals.
+- The import preview has `currency` and `currencyFixed`, and its `stats` list the rows left out
+  for their currency (`otherCurrencies`). `options.currencyFallback` is now the import's chosen
+  currency. `POST /accounts` without `currency` takes the person's main currency.
 - **Twelve more currencies**, 22 in all: UAH, RON, TRY, JPY, CNY, AUD, CAD, HKD, SGD, KRW, INR and
   MXN join EUR, GBP, PLN, SEK, CZK, HUF, CHF, USD, NOK and DKK (ADR 0054). The cash-account window
-  offers all of them; the import settings follow in this release.
+  and the import settings offer all of them, in a list to search by code or by name.
+- **An account has one currency, and a file is imported in one.** The import settings have
+  *Currency*: proposed from the file's currency column (signs such as `zł`, `€` and `Kč` are read
+  too), else the account's, and yours to change. Rows the file gives in another currency are left
+  out and the preview says how many ("12 rows in USD were left out"); import the file again into an
+  account of that currency to get them. A new account takes the currency of its first statement,
+  and once it has transactions its currency no longer changes. Until now such rows went into the
+  same account under their own currency; the ones already there stay.
+- **A new account, shared group or goal starts in your main currency** instead of PLN: the currency
+  most of your accounts have; for someone without accounts the instance's default, else EUR.
 - **An administrator can set the instance's default currency** in Defaults and features. Without
   one, a new account of someone who has no account yet starts in EUR; it was PLN. If your instance
   relied on that, set PLN there once.
 
 ### Fixed
 
+- **Changing an account through the API reset its currency to PLN** when the request named none
+  (`PATCH /accounts/{id}`). The currency now stays; another one is refused once the account has
+  transactions.
 - **Forint amounts showed a hundred times too large.** The server counted HUF with two decimals
   and the browser wrote it with none. The app now takes every currency's decimals from the server
   (ISO 4217: none for JPY and KRW, two for the rest).

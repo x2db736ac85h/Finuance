@@ -118,7 +118,10 @@ func (a *api) UploadImport(ctx context.Context, req gen.UploadImportRequestObjec
 		return nil, err
 	}
 	auto := req.Params.AutoCommit != nil && *req.Params.AutoCommit
-	if auto && p.Import.MappingSource == "profile" && p.Stats.Errors == 0 && p.Import.AccountID != nil && len(p.Missing) == 0 {
+	// The fast path imports a known layout without showing the preview. Not when rows were left out
+	// for their currency: the preview is where the person learns of them (ADR 0054).
+	if auto && p.Import.MappingSource == "profile" && p.Stats.Errors == 0 && p.Import.AccountID != nil && len(p.Missing) == 0 &&
+		len(p.Stats.OtherCurrencies) == 0 {
 		imp, err := a.ledger.StartCommit(ctx, u, p.Import.ID, a.enqueueCommit(u, p.Import.ID, false))
 		if err != nil {
 			return nil, err

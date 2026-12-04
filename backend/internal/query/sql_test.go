@@ -67,7 +67,7 @@ func fixture(t *testing.T, rel string) []byte {
 // importFile commits a file into a new account through the real import path (preview, commit).
 func (e *env) importFile(u uuid.UUID, name string, content []byte) ledger.Account {
 	e.t.Helper()
-	acc, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: name})
+	acc, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: name, Currency: "PLN"})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -545,7 +545,7 @@ func FuzzQueryDB(f *testing.F) {
 func TestDuplicatesSkippedFormula(t *testing.T) {
 	e := newEnv(t)
 	u := e.user()
-	acc, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "Overlap"})
+	acc, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "Overlap", Currency: "PLN"})
 	if err != nil {
 		t.Fatal(err)
 	}

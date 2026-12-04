@@ -98,7 +98,7 @@ func TestOverlappingStatementsImportOnce(t *testing.T) {
 		t.Run(fmt.Sprintf("%s-%s", p.Slug, statements.LayoutOf(p, c.account)), func(t *testing.T) {
 			im.t = t
 			account := func(u uuid.UUID) uuid.UUID {
-				a, err := im.l.CreateAccount(im.ctx, u, ledger.AccountInput{Name: statements.AccountName(c.account)})
+				a, err := im.l.CreateAccount(im.ctx, u, ledger.AccountInput{Name: statements.AccountName(c.account), Currency: "PLN"})
 				if err != nil {
 					t.Fatal(err)
 				}

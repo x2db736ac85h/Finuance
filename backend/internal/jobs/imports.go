@@ -73,6 +73,10 @@ type CommitImportWorker struct {
 // queued it (observability.WithReference). Internal error text stays in the log.
 const failedMessage = "The import could not be committed. Try again; if it keeps failing, check the server logs."
 
+// currencyMessage is what the user sees when the commit found the account in another currency than
+// the import was read in (ledger.ErrCurrency).
+const currencyMessage = "The account now has transactions in another currency than this file was read in. Delete this import and add the file again."
+
 // Work commits the import. The whole commit is one database transaction, so a failed attempt
 // leaves nothing behind and the retry starts clean. After the last attempt the import is marked
 // failed with a sanitised message.
@@ -86,6 +90,13 @@ func (w *CommitImportWorker) Work(ctx context.Context, job *river.Job[CommitImpo
 	w.Metrics.Duration.Observe(time.Since(start).Seconds())
 	log := observability.Logger(ctx)
 	if err != nil {
+		if errors.Is(err, ledger.ErrCurrency) {
+			// The account got payments in another currency after this import was queued: trying again
+			// can't help, and the person has to know why nothing arrived.
+			w.Metrics.Imports.WithLabelValues("failed").Inc()
+			log.WarnContext(ctx, "commit_import refused", "import", a.ImportID, "error", err)
+			return w.Ledger.FailImport(context.WithoutCancel(ctx), a.UserID, a.ImportID, currencyMessage)
+		}
 		if errors.Is(err, ledger.ErrState) || errors.Is(err, ledger.ErrNotFound) {
 			// Deleted, or no longer committing: nothing left to do, and retrying won't change it.
 			log.WarnContext(ctx, "commit_import skipped", "import", a.ImportID, "error", err)

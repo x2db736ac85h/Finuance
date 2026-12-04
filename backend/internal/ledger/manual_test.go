@@ -13,7 +13,7 @@ import (
 
 func (e *env) cash(u uuid.UUID, name string) ledger.Account {
 	e.t.Helper()
-	a, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: name, Kind: ledger.KindCash})
+	a, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: name, Kind: ledger.KindCash, Currency: "PLN"})
 	if err != nil {
 		e.t.Fatal(err)
 	}

@@ -5,9 +5,12 @@ import { useState } from 'react';
 
 import { useAccounts, useCreateAccount } from '../api/hooks/accounts';
 import type { ImportChanges, ImportOptions, ImportPreview } from '../api/hooks/imports';
+import { t } from '../i18n/core';
+import { currencyOptions } from '../lib/currencies';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { Checkbox, Select, TextInput, type Option } from '../ui/inputs';
+import { SearchSelect } from '../ui/SearchSelect';
 import { toast } from '../ui/toastStore';
 import type { Effective } from './editor';
 
@@ -61,6 +64,14 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Pro
         disabled={!!readOnly || !!lockAccount}
         onChange={(accountId) => {
           onChange({ accountId });
+        }}
+      />
+      <CurrencyPicker
+        preview={preview}
+        chosen={o.currencyFallback}
+        disabled={locked}
+        onChange={(currencyFallback) => {
+          opt({ currencyFallback });
         }}
       />
       <label>
@@ -184,6 +195,49 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Pro
           }
         />
       </div>
+    </div>
+  );
+}
+
+/**
+ * The one currency the import is read in (ADR 0054). The server proposes it (the file's currency
+ * column, else the account's, else the person's main currency) and the person can choose another,
+ * until the account has payments: then it is the account's and the control only shows it.
+ */
+function CurrencyPicker({
+  preview,
+  chosen,
+  disabled,
+  onChange,
+}: {
+  preview: ImportPreview;
+  chosen: string | undefined;
+  disabled: boolean;
+  onChange: (code: string) => void;
+}) {
+  const fixed = preview.currencyFixed;
+  const value = fixed ? preview.currency : chosen?.toUpperCase() || preview.currency;
+  return (
+    <div
+      className="imp-cur"
+      title={
+        fixed
+          ? t('This account has transactions in {currency}: its currency can no longer change.', {
+              currency: preview.currency,
+            })
+          : t('The currency of this file. An account without transactions takes it.')
+      }
+    >
+      <label htmlFor="imp-currency">{t('Currency')}</label>
+      <SearchSelect
+        id="imp-currency"
+        value={value}
+        options={currencyOptions()}
+        label={t('Currency')}
+        empty={t('No currency matches')}
+        disabled={disabled || fixed}
+        onChange={onChange}
+      />
     </div>
   );
 }

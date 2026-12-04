@@ -137,6 +137,17 @@ func previewDTO(p ledger.Preview, labels map[[32]byte]string) gen.ImportPreview 
 	s := p.Stats
 	out.Stats = gen.ImportStats{Rows: s.Rows, Errors: s.Errors, DuplicatesEstimate: s.DuplicatesEstimate, NewEstimate: s.NewEstimate,
 		DateFrom: dateDTO(s.DateFrom), DateTo: dateDTO(s.DateTo), HeaderAt: s.HeaderAt, Dropped: s.Dropped}
+	out.Currency, out.CurrencyFixed = p.Currency, p.CurrencyFixed
+	if len(s.OtherCurrencies) > 0 {
+		other := make([]struct {
+			Currency string `json:"currency"`
+			Rows     int    `json:"rows"`
+		}, len(s.OtherCurrencies))
+		for i, c := range s.OtherCurrencies {
+			other[i].Currency, other[i].Rows = c.Currency, c.Rows
+		}
+		out.Stats.OtherCurrencies = &other
+	}
 	out.SuggestedAccount.Id = p.Suggested.ID
 	if p.Suggested.CreateName != "" {
 		n := p.Suggested.CreateName

@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -71,6 +72,16 @@ type PreviewStats struct {
 	DateFrom, DateTo   *platform.Date
 	HeaderAt           int // 1-based record of the header; 0 = none
 	Dropped            int // short summary rows removed
+	// OtherCurrencies are the rows left out because the file gives them another currency than the
+	// import's, the largest group first. They are in none of the counts above.
+	OtherCurrencies []CurrencyRows
+}
+
+// CurrencyRows counts rows by the currency their file gives them: a code of money.Currencies, or
+// the cell's text in upper case when it names none.
+type CurrencyRows struct {
+	Currency string `json:"currency"`
+	Rows     int    `json:"rows"`
 }
 
 // SuggestedAccount is the account suggestion of PLAN §4.4: an existing account whose number hint
@@ -98,6 +109,10 @@ type Preview struct {
 	Missing    []string // required roles not mapped yet; commit needs this empty
 	Warnings   []Warning
 	Detected   MappingDoc // what detection maps for the current options (the preview's "auto" hints)
+	// Currency is the one currency the rows were read in (importCurrency). CurrencyFixed: it is the
+	// account's and the account has payments, so the import's settings can't choose another.
+	Currency      string
+	CurrencyFixed bool
 }
 
 // reading is one read of a file: the parse, the settings used and the staged rows.
@@ -108,12 +123,20 @@ type reading struct {
 	source  string // detected | profile | user
 	rows    []ingest.StagedRow
 	stats   ingest.Stats
+	// currency is the one currency the rows were staged in (importCurrency); fixed: it is the
+	// account's, which has payments.
+	currency string
+	fixed    bool
+	// what staging needs to run again for another account, without parsing the file again
+	im ingest.Mapping
+	so ingest.StageOptions
 }
 
 // read parses content with o (DefaultOptions when nil) and stages it with m (the detected roles when
 // nil). With useProfile, a remembered profile for the file's layout replaces both (mappingSource
-// "profile"). accountCurrency is the last currency fallback.
-func (l *Ledger) read(ctx context.Context, userID uuid.UUID, content []byte, o *OptionsDoc, m *MappingDoc, useProfile bool, accountCurrency string) (reading, error) {
+// "profile"). acc is the currency of the import's account (zero while none is chosen): the rows are
+// staged in one currency, picked by importCurrency.
+func (l *Ledger) read(ctx context.Context, userID uuid.UUID, content []byte, o *OptionsDoc, m *MappingDoc, useProfile bool, acc accountCurrency) (reading, error) {
 	opts := DefaultOptions()
 	if o != nil {
 		opts = *o
@@ -139,7 +162,7 @@ func (l *Ledger) read(ctx context.Context, userID uuid.UUID, content []byte, o *
 			var pm MappingDoc
 			var pOpts OptionsDoc
 			if json.Unmarshal(p.Mapping, &pm) == nil && json.Unmarshal(p.Options, &pOpts) == nil {
-				if again, err := l.read(ctx, userID, content, &pOpts, &pm, false, accountCurrency); err == nil {
+				if again, err := l.read(ctx, userID, content, &pOpts, &pm, false, acc); err == nil {
 					again.source = "profile"
 					return again, nil
 				}
@@ -154,12 +177,27 @@ func (l *Ledger) read(ctx context.Context, userID uuid.UUID, content []byte, o *
 	if err != nil {
 		return reading{}, err
 	}
-	if so.ImportCurrency == "" {
-		so.ImportCurrency = res.Roles.Currency
+	rd.im, rd.so = im, so
+	return rd, l.stage(ctx, userID, &rd, acc)
+}
+
+// stage picks the import's currency for acc and stages rd's parsed table in it. It can run again
+// on the same reading when the account becomes known or changes.
+func (l *Ledger) stage(ctx context.Context, userID uuid.UUID, rd *reading, acc accountCurrency) error {
+	chosen := rd.so.ImportCurrency // the import's settings (options.currencyFallback), checked by Resolve
+	rd.fixed = acc.fixed
+	rd.currency = importCurrency(acc, chosen, ingest.CurrencyCounts(rd.res.Table, rd.im.Currency, acc.code))
+	if rd.currency == "" { // nothing says: no account yet, no choice, no currency in the file
+		var err error
+		if rd.currency, err = l.MainCurrency(ctx, userID); err != nil {
+			return err
+		}
 	}
-	so.AccountCurrency = accountCurrency
-	rd.rows, rd.stats, err = ingest.Stage(ctx, res.Table, im, so)
-	return rd, err
+	so := rd.so
+	so.Only, so.ImportCurrency = rd.currency, ""
+	var err error
+	rd.rows, rd.stats, err = ingest.Stage(ctx, rd.res.Table, rd.im, so)
+	return err
 }
 
 // parseErr turns ingest's input errors into validation errors (422); everything else passes.
@@ -193,7 +231,7 @@ func (l *Ledger) CreatePreview(ctx context.Context, userID uuid.UUID, up Upload)
 	if bytes.IndexByte(up.Content[:min(len(up.Content), sniffBytes)], 0) >= 0 {
 		return Preview{}, fmt.Errorf("%s is not a text (CSV/TSV) file: %w", up.Filename, platform.ErrUnsupportedFile)
 	}
-	rd, err := l.read(ctx, userID, up.Content, nil, nil, true, "")
+	rd, err := l.read(ctx, userID, up.Content, nil, nil, true, accountCurrency{})
 	if err != nil {
 		return Preview{}, err
 	}
@@ -210,13 +248,9 @@ func (l *Ledger) CreatePreview(ctx context.Context, userID uuid.UUID, up Upload)
 		if err != nil {
 			return Preview{}, err
 		}
-		if a.Currency != "PLN" { // re-stage so rows without a currency get the account's
-			if rd, err = l.read(ctx, userID, up.Content, &rd.options, &rd.mapping, false, a.Currency); err != nil {
-				return Preview{}, err
-			}
-			if rd.source == "user" {
-				rd.source = "detected"
-			}
+		// now that the account is known, the import takes its currency (or gives it one, while it is empty)
+		if err := l.stage(ctx, userID, &rd, currencyOf(a)); err != nil {
+			return Preview{}, err
 		}
 	}
 	stats := previewStats(rd)
@@ -262,13 +296,13 @@ func (l *Ledger) UpdatePreview(ctx context.Context, userID, id uuid.UUID, ch Cha
 	if ch.AccountID != nil {
 		account = ch.AccountID
 	}
-	currency := ""
+	var currency accountCurrency
 	if account != nil {
 		a, err := l.GetAccount(ctx, userID, *account)
 		if err != nil {
 			return Preview{}, err
 		}
-		currency = a.Currency
+		currency = currencyOf(a)
 	}
 	var rd reading
 	switch {
@@ -411,6 +445,12 @@ func previewStats(rd reading) PreviewStats {
 		}
 	}
 	s.NewEstimate = s.Rows - s.Errors
+	for c, n := range rd.stats.OtherCurrencies {
+		s.OtherCurrencies = append(s.OtherCurrencies, CurrencyRows{Currency: c, Rows: n})
+	}
+	slices.SortFunc(s.OtherCurrencies, func(a, b CurrencyRows) int {
+		return cmp.Or(cmp.Compare(b.Rows, a.Rows), cmp.Compare(a.Currency, b.Currency))
+	})
 	return s
 }
 
@@ -419,6 +459,9 @@ func storedStats(s PreviewStats) map[string]any {
 	m := map[string]any{"rows": s.Rows, "errors": s.Errors, "headerAt": s.HeaderAt, "dropped": s.Dropped}
 	if s.DateFrom != nil {
 		m["dateFrom"], m["dateTo"] = s.DateFrom.String(), s.DateTo.String()
+	}
+	if len(s.OtherCurrencies) > 0 {
+		m["otherCurrencies"] = s.OtherCurrencies
 	}
 	return m
 }
@@ -435,7 +478,8 @@ func columnTypes(res *ingest.Result) []string {
 // database (the account's existing transactions), the missing roles and warnings.
 func (l *Ledger) preview(ctx context.Context, userID uuid.UUID, imp Import, rd reading, stats PreviewStats, suggested SuggestedAccount) (Preview, error) {
 	p := Preview{Import: imp, Mapping: rd.mapping, Options: rd.options, Stats: stats, Suggested: suggested,
-		Missing: Missing(rd.mapping, rd.options), Detected: MappingFromRoles(rd.res.Roles, rd.res.Table.Headers)}
+		Missing: Missing(rd.mapping, rd.options), Detected: MappingFromRoles(rd.res.Roles, rd.res.Table.Headers),
+		Currency: rd.currency, CurrencyFixed: rd.fixed}
 	if imp.AccountID != nil {
 		err := l.st.WithUser(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
 			n, err := q.CountDuplicateEstimate(ctx, db.CountDuplicateEstimateParams{UserID: userID, ImportID: imp.ID, AccountID: *imp.AccountID})
@@ -477,6 +521,13 @@ func (l *Ledger) preview(ctx context.Context, userID uuid.UUID, imp Import, rd r
 			r.Duplicate = dup[r.RowIndex]
 			p.TailRows = append(p.TailRows, r)
 		}
+	}
+	if w, ok := otherCurrenciesWarning(stats.OtherCurrencies, rd.currency); ok {
+		p.Warnings = append(p.Warnings, w)
+	}
+	if len(rd.stats.UnknownCurrencies) > 0 {
+		p.Warnings = append(p.Warnings, Warning{Code: "unknown_currency", Message: fmt.Sprintf(
+			"the currency column says %s, which is not a currency Finuance knows", quotedList(rd.stats.UnknownCurrencies))})
 	}
 	if stats.Errors > 0 {
 		p.Warnings = append(p.Warnings, Warning{Code: "row_errors", Message: fmt.Sprintf("%d of %d rows can't be imported (see the errors)", stats.Errors, stats.Rows)})
@@ -538,6 +589,12 @@ func (l *Ledger) StartCommit(ctx context.Context, userID, id uuid.UUID, enqueue 
 		if counts.Rows-counts.Errors == 0 {
 			return notCommittable("no row can be imported")
 		}
+		// said here, while the import can still be changed; the commit itself checks again
+		if rows, account, differs, held, err := currencyConflict(ctx, q, userID, id, *imp.AccountID); err != nil {
+			return err
+		} else if differs && held {
+			return notCommittable("the import was read in %s and its account is in %s now: choose the account again", rows, account)
+		}
 		updated, err := q.SetImportStatus(ctx, db.SetImportStatusParams{UserID: userID, ID: id, FromStatus: string(imp.Status),
 			ToStatus: string(StatusCommitting), Now: l.clock.Now()})
 		if err != nil {
@@ -580,7 +637,8 @@ func (l *Ledger) Reprocess(ctx context.Context, userID, id uuid.UUID, ch Changes
 	if err != nil {
 		return Import{}, err
 	}
-	rd, err := l.read(ctx, userID, content, &opts, &mapping, false, a.Currency)
+	// the account has this import's payments at least, so its currency holds
+	rd, err := l.read(ctx, userID, content, &opts, &mapping, false, accountCurrency{code: a.Currency, fixed: true})
 	if err != nil {
 		return Import{}, err
 	}

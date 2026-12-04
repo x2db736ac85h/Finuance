@@ -5,11 +5,14 @@
   "Date format": "Format daty",
   "For a new account of someone who has no account yet and has not chosen a main currency.": "Dla nowego konta osoby, która nie ma jeszcze żadnego konta i nie wybrała waluty głównej.",
   "For everyone who has not chosen a language themselves, and for the sign-in pages.": "Dla wszystkich, którzy sami nie wybrali języka, oraz dla stron logowania.",
+  "It can change until the account has its first transaction.": "Można ją zmienić, dopóki konto nie ma pierwszej transakcji.",
   "Language": "Język",
   "Language and formats": "Język i formaty",
   "Languages marked beta were translated by a machine and not yet read through by a speaker. A text without a translation shows in English.": "Języki oznaczone jako beta zostały przetłumaczone maszynowo i nie zostały jeszcze sprawdzone przez osobę znającą język. Tekst bez tłumaczenia jest wyświetlany po angielsku.",
   "No currency matches": "Żadna waluta nie pasuje",
   "No language matches": "Żaden język nie pasuje",
   "Number format": "Format liczb",
+  "The currency of this file. An account without transactions takes it.": "Waluta tego pliku. Konto bez transakcji ją przejmuje.",
+  "This account has transactions in {currency}: its currency can no longer change.": "To konto ma transakcje w {currency}: jego waluty nie można już zmienić.",
   "beta": "beta"
 }

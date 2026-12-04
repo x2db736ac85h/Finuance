@@ -9,7 +9,7 @@ import (
 func TestAccounts(t *testing.T) {
 	e := newEnv(t)
 	u := e.user()
-	a, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "  Konto Pekao ", NumberHint: "1234", OpeningBalanceMinor: 100})
+	a, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "  Konto Pekao ", Currency: " pln ", NumberHint: "1234", OpeningBalanceMinor: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
