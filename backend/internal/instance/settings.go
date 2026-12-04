@@ -12,6 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/x2db736ac85h/finuance/backend/internal/money"
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 )
 
@@ -104,6 +105,9 @@ type Defaults struct {
 	// pages (ADR 0053). Missing means English. Unlike the keys above it is not a preference key:
 	// a person's own choice is users.language, so a change here reaches everyone who follows it.
 	Language *string `json:"language,omitempty"`
+	// Currency: the currency of a new account of a person who has no account yet and chose no main
+	// currency (ADR 0054); EUR when missing. Like Language it is read each time, not copied.
+	Currency *string `json:"currency,omitempty"`
 }
 
 // Features switch parts of the app off for everyone. A missing switch means on.
@@ -168,6 +172,9 @@ func (s Settings) Validate() error {
 	}
 	if d.Language != nil && (len(*d.Language) > 16 || !languageTag.MatchString(*d.Language)) {
 		ve.Add("defaults.language", "must be a language tag such as \"pl\"")
+	}
+	if d.Currency != nil && !money.Known(*d.Currency) {
+		ve.Add("defaults.currency", "must be a currency this server knows, such as \"EUR\"")
 	}
 	if d.UI != nil && !slices.Contains(uiScales, *d.UI) {
 		ve.Add("defaults.ui", "must be auto or one of the interface sizes")

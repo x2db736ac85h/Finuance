@@ -1,11 +1,14 @@
 {
   "Automatic ({example})": "Automatisch ({example})",
   "Automatic formats follow the region your device is set to. Month names are always in the language of the interface.": "Automatische Formate richten sich nach der Region, die auf deinem Gerät eingestellt ist. Monatsnamen stehen immer in der Sprache der Oberfläche.",
+  "Currency": "Währung",
   "Date format": "Datumsformat",
+  "For a new account of someone who has no account yet and has not chosen a main currency.": "Für ein neues Konto von jemandem, der noch kein Konto hat und keine Hauptwährung gewählt hat.",
   "For everyone who has not chosen a language themselves, and for the sign-in pages.": "Für alle, die selbst keine Sprache gewählt haben, und für die Anmeldeseiten.",
   "Language": "Sprache",
   "Language and formats": "Sprache und Formate",
   "Languages marked beta were translated by a machine and not yet read through by a speaker. A text without a translation shows in English.": "Als Beta markierte Sprachen wurden maschinell übersetzt und noch nicht von jemandem gegengelesen, der die Sprache spricht. Ein Text ohne Übersetzung erscheint auf Englisch.",
+  "No currency matches": "Keine passende Währung",
   "No language matches": "Keine passende Sprache",
   "Number format": "Zahlenformat",
   "beta": "Beta"

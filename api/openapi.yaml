@@ -4166,10 +4166,17 @@ components:
     Meta:
       type: object
       additionalProperties: false
-      required: [version, signupEnabled, demoMode, assistantEnabled, confirmPassword, simulation, features, defaults, themes]
+      required: [version, signupEnabled, demoMode, assistantEnabled, confirmPassword, simulation, features, defaults, themes, currencies]
       properties:
         features:
           $ref: "#/components/schemas/Features"
+        currencies:
+          type: array
+          description: |
+            The currencies this server knows, by code (ADR 0054). An account takes one of them; a client formats and reads
+            amounts by `exponent` and does not use a table of its own.
+          items:
+            $ref: "#/components/schemas/Currency"
         defaults:
           $ref: "#/components/schemas/ViewDefaults"
         themes:
@@ -4199,11 +4206,33 @@ components:
             Whether this instance is a lab for the traffic simulator (`FINUANCE_SIMULATION`, ADR 0041 and 0043): only here can
             synthetic users exist and sign in. The simulator refuses to start against an instance that does not report it, and the
             web app shows a "Lab" chip.
+    Currency:
+      type: object
+      additionalProperties: false
+      required: [code, exponent]
+      properties:
+        code:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          description: ISO 4217 code.
+          example: EUR
+        exponent:
+          type: integer
+          minimum: 0
+          maximum: 4
+          description: Digits of the minor unit, as in ISO 4217; `amountMinor` counts these units (2 for EUR, 0 for JPY).
+          example: 2
     User:
       type: object
       additionalProperties: false
-      required: [id, email, displayName, language, isDemo, createdAt, isAdmin, mustChangePassword, secondFactor, secondFactorRequired, limits]
+      required: [id, email, displayName, language, mainCurrency, isDemo, createdAt, isAdmin, mustChangePassword, secondFactor, secondFactorRequired, limits]
       properties:
+        mainCurrency:
+          type: string
+          description: |
+            The currency this person chose as their main one (a code from `Meta.currencies`): the one "All accounts"
+            opens in and a new account takes. Empty when they chose none: then it is the currency most of their accounts
+            use, and for a person without accounts the instance's (`Meta.defaults.currency`, EUR when that is missing).
         language:
           type: string
           description: |
@@ -4358,6 +4387,10 @@ components:
           maxLength: 16
           pattern: "^([a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2})?$"
           description: The interface language, a tag such as `pl`; empty to follow the instance's default again.
+        mainCurrency:
+          type: string
+          pattern: "^([A-Z]{3})?$"
+          description: A code from `Meta.currencies`; empty to follow the accounts and the instance's default again.
     ChangePasswordRequest:
       type: object
       additionalProperties: false
@@ -8490,6 +8523,12 @@ components:
           description: |
             The interface language of everyone who has not chosen one, and of the sign-in pages;
             English when missing. Not a preference key: a person's own choice is `User.language`.
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          description: |
+            The currency of a new account of a person who has no account yet and chose no main currency
+            (a code from `Meta.currencies`); EUR when missing. Not a preference key.
     LimitOverrides:
       type: object
       additionalProperties: false

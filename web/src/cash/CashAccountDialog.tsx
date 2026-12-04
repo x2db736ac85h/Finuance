@@ -6,14 +6,13 @@ import { useNavigate } from 'react-router';
 
 import { useCreateCashAccount } from '../api/hooks/accounts';
 import { errorMessage } from '../lib/errors';
+import { knownCurrencies } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Select, TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
 import { useCashDialogs } from './store';
 import { txPath } from '../lib/paths';
-
-const CURRENCIES = ['PLN', 'EUR', 'USD', 'GBP', 'CHF', 'CZK', 'SEK', 'NOK', 'DKK', 'HUF'] as const;
 
 export function CashAccountDialog() {
   const open = useCashDialogs((s) => s.newAccount);
@@ -82,7 +81,11 @@ function Form({ onClose }: { onClose: () => void }) {
         </label>
         <label className="st-col">
           Currency
-          <Select value={currency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} onChange={setCurrency} />
+          <Select
+            value={currency}
+            options={knownCurrencies().map((c) => ({ value: c.code, label: c.code }))}
+            onChange={setCurrency}
+          />
         </label>
         <p className="set-err" role="alert">
           {error}

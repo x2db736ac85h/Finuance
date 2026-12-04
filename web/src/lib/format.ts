@@ -57,20 +57,30 @@ export function fmtPct(x: number): string {
 /** A money amount in minor units with its ISO 4217 code (the API's Money). */
 export type Money = { amountMinor: number; currency: string };
 
-const exponents = new Map<string, number>();
+/** A currency the server knows: its ISO 4217 code and the digits of its minor unit. */
+export type Currency = { code: string; exponent: number };
 
-/** Minor-unit digits of a currency (2 for PLN, 0 for JPY), from Intl; 2 for unknown codes. */
+let currencies: readonly Currency[] = [];
+let exponents = new Map<string, number>();
+
+/**
+ * Takes the server's list of currencies (GET /meta, ADR 0054). The server counts `amountMinor` by
+ * this table, so the app must format by the same one: the browser's own differs (it writes HUF
+ * without decimals, which showed every forint amount a hundred times too large).
+ */
+export function setCurrencies(list: readonly Currency[]): void {
+  currencies = list;
+  exponents = new Map(list.map((c) => [c.code, c.exponent]));
+}
+
+/** The currencies an account can have, by code. Empty until the server's list has arrived. */
+export function knownCurrencies(): readonly Currency[] {
+  return currencies;
+}
+
+/** Minor-unit digits of a currency (2 for EUR, 0 for JPY), from the server's list; 2 for a code it doesn't have. */
 export function currencyExponent(currency: string): number {
-  let e = exponents.get(currency);
-  if (e === undefined) {
-    try {
-      e = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
-    } catch {
-      e = 2;
-    }
-    exponents.set(currency, e);
-  }
-  return e;
+  return exponents.get(currency) ?? 2;
 }
 
 /**

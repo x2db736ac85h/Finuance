@@ -16,6 +16,7 @@ import (
 	"github.com/x2db736ac85h/finuance/backend/internal/insights"
 	"github.com/x2db736ac85h/finuance/backend/internal/ledger"
 	"github.com/x2db736ac85h/finuance/backend/internal/legacyimport"
+	"github.com/x2db736ac85h/finuance/backend/internal/money"
 	"github.com/x2db736ac85h/finuance/backend/internal/notify"
 	"github.com/x2db736ac85h/finuance/backend/internal/observability"
 	"github.com/x2db736ac85h/finuance/backend/internal/query"
@@ -70,6 +71,9 @@ func (a *api) GetMeta(ctx context.Context, _ gen.GetMetaRequestObject) (gen.GetM
 		AssistantEnabled: a.conns().Enabled() && f.Assistant, Themes: []gen.PublicTheme{},
 		Features: gen.Features{Overview: f.Overview, Assistant: f.Assistant, AssistantDigests: f.AssistantDigests && !a.cfg.DemoMode,
 			Friends: f.Friends, SharedGroups: f.SharedGroups, PersonalThemes: f.PersonalThemes && !a.cfg.DemoMode}}
+	for _, c := range money.Currencies() {
+		out.Currencies = append(out.Currencies, gen.Currency{Code: c.Code, Exponent: c.Exponent})
+	}
 	if a.admin != nil {
 		pub, err := a.admin.Public(ctx)
 		if err != nil {

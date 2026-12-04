@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -627,5 +628,73 @@ func TestWindowWithStaleStatistics(t *testing.T) {
 		if p := e.page(u, req); p.Total == 0 || len(p.Rows) == 0 {
 			t.Fatalf("no rows for %+v", req)
 		}
+	}
+}
+
+// TestCurrencyWithoutDecimals: an amount in yen is whole units from the file to the filters (ADR
+// 0054). "> 1000" means 1,000 yen, not 10 yen, and the amount's text has no decimals; a zloty
+// account of the same person keeps its two.
+func TestCurrencyWithoutDecimals(t *testing.T) {
+	e := newEnv(t)
+	u := e.user()
+	const head = "Date;Payee;Description;Amount\n"
+	importInto := func(name, currency, rows string) ledger.Account {
+		t.Helper()
+		acc, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: name, Currency: currency})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := e.l.CreatePreview(e.ctx, u, ledger.Upload{Filename: name + ".csv", Content: []byte(head + rows), AccountID: &acc.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.l.StartCommit(e.ctx, u, p.Import.ID, func(context.Context, pgx.Tx) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.l.CommitImport(e.ctx, u, p.Import.ID); err != nil {
+			t.Fatal(err)
+		}
+		return acc
+	}
+	yen := importInto("Yen", "JPY", "2026-01-05;Shop A;Lunch;-1234\n2026-01-06;Shop B;Refund;500\n2026-01-07;Shop C;Coffee;-80.00\n")
+	zloty := importInto("Zloty", "PLN", "2026-01-05;Sklep A;Obiad;-12,34\n")
+
+	rows := e.all(u, query.Context{AccountIDs: []uuid.UUID{yen.ID}}, &query.Sort{Column: "bookedOn"})
+	var got []int64
+	for _, r := range rows {
+		if r.Currency != "JPY" {
+			t.Errorf("a yen row in %s", r.Currency)
+		}
+		got = append(got, r.AmountMinor)
+	}
+	if !slices.Equal(got, []int64{-1234, 500, -80}) {
+		t.Errorf("yen amounts in minor units = %v, want whole yen", got)
+	}
+	in := func(acc ledger.Account, cond string) int {
+		t.Helper()
+		return len(e.all(u, query.Context{AccountIDs: []uuid.UUID{acc.ID}, Filters: []query.Filter{{Column: "amount", Cond: cond}}}, nil))
+	}
+	for cond, want := range map[string]int{"<-1000": 1, "=-1234": 1, "-100..600": 2, ">1000": 0} {
+		if n := in(yen, cond); n != want {
+			t.Errorf("yen, amount %s: %d rows, want %d", cond, n, want)
+		}
+	}
+	if n := in(zloty, "=-12,34"); n != 1 {
+		t.Errorf("zloty, amount =-12,34: %d rows", n)
+	}
+	vals, err := e.q.Distinct(e.ctx, u, query.Context{AccountIDs: []uuid.UUID{yen.ID}}, "amount", "", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var texts []string
+	for _, v := range vals {
+		texts = append(texts, v.Value)
+	}
+	slices.Sort(texts)
+	if !slices.Equal(texts, []string{"-1234", "-80", "500"}) {
+		t.Errorf("yen amounts as text = %v", texts)
+	}
+	if vals, _ := e.q.Distinct(e.ctx, u, query.Context{AccountIDs: []uuid.UUID{zloty.ID}}, "amount", "", 10); len(vals) != 1 || vals[0].Value != "-12,34" {
+		t.Errorf("zloty amounts as text = %v", vals)
 	}
 }

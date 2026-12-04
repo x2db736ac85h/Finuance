@@ -9,7 +9,7 @@ RETURNING *;
 -- name: ResolveAccessToken :one
 -- A live token and its user: not revoked, not expired, and the account not disabled.
 SELECT t.id AS token_id, t.scope, t.last_used_at, t.user_id,
-       u.email, u.display_name, u.language, u.is_demo, u.created_at AS user_created_at,
+       u.email, u.display_name, u.language, u.main_currency, u.is_demo, u.created_at AS user_created_at,
        u.is_admin, u.must_change_password, u.limits, u.kind
 FROM access_tokens t
 JOIN users u ON u.id = t.user_id

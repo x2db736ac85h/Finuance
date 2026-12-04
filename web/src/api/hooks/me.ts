@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { setCurrencies } from '../../lib/format';
 import { api, data, type Schemas } from '../client';
 import { keys } from '../keys';
 
@@ -8,7 +9,16 @@ export type Meta = Schemas['Meta'];
 
 /** Public instance information (signup enabled, demo mode). */
 export function useMeta() {
-  return useQuery({ queryKey: keys.meta, queryFn: async () => data(await api.GET('/meta')), staleTime: Infinity });
+  return useQuery({
+    queryKey: keys.meta,
+    queryFn: async () => {
+      const meta = data(await api.GET('/meta'));
+      // amounts are formatted outside components too, so the list goes where the formatters read it
+      setCurrencies(meta.currencies);
+      return meta;
+    },
+    staleTime: Infinity,
+  });
 }
 
 /** The signed-in user; a 401 sends the browser to /login (client middleware). */
@@ -83,8 +93,8 @@ export function useLogout() {
 export function useUpdateMe() {
   const qc = useQueryClient();
   return useMutation({
-    // a field left out stays as it is; language '' follows the instance's default again
-    mutationFn: async (change: { displayName?: string; language?: string }) =>
+    // a field left out stays as it is; an empty language or main currency follows the defaults again
+    mutationFn: async (change: { displayName?: string; language?: string; mainCurrency?: string }) =>
       data(await api.PATCH('/me', { body: change })),
     onSuccess: (user) => {
       qc.setQueryData(keys.me, user);

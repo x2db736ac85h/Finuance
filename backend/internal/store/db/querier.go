@@ -628,6 +628,8 @@ type Querier interface {
 	SetUserLanguage(ctx context.Context, arg SetUserLanguageParams) error
 	SetUserLastLogin(ctx context.Context, arg SetUserLastLoginParams) error
 	SetUserLimits(ctx context.Context, arg SetUserLimitsParams) (int64, error)
+	// '' means "the currency most of my accounts use, then the instance's default" (migration 00043).
+	SetUserMainCurrency(ctx context.Context, arg SetUserMainCurrencyParams) error
 	SetUserMustChangePassword(ctx context.Context, arg SetUserMustChangePasswordParams) error
 	SetUserPassword(ctx context.Context, arg SetUserPasswordParams) error
 	// An administrator's reset: a new one-time password the user has to replace at the next sign-in.

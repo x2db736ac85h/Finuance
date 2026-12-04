@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import { fmtDay } from './dates';
-import { currencyExponent, fmtMoney, fmtSize, minorToDecimal, parseMoneyInput } from './format';
+import { CURRENCIES } from '../test/currencies';
+import {
+  currencyExponent,
+  fmtMoney,
+  fmtSize,
+  knownCurrencies,
+  minorToDecimal,
+  parseMoneyInput,
+  setCurrencies,
+} from './format';
 
 describe('money', () => {
   it('converts minor units exactly', () => {
@@ -13,10 +22,25 @@ describe('money', () => {
     expect(minorToDecimal(9007199254740991, 2)).toBe('90071992547409.91');
   });
 
-  it('knows currency exponents', () => {
+  it("takes a currency's decimals from the server's list, not from the browser", () => {
     expect(currencyExponent('PLN')).toBe(2);
     expect(currencyExponent('JPY')).toBe(0);
+    expect(currencyExponent('KRW')).toBe(0);
     expect(currencyExponent('nope')).toBe(2);
+    // the browser writes forints without decimals; the server counts them in fillér (ISO 4217)
+    expect(
+      new Intl.NumberFormat('en', { style: 'currency', currency: 'HUF' }).resolvedOptions().maximumFractionDigits,
+    ).toBe(0);
+    expect(currencyExponent('HUF')).toBe(2);
+    expect(fmtMoney({ amountMinor: 1234500, currency: 'HUF' }).replace(/[^\d,.]/g, '')).toMatch(/^12[,.]?345[.,]00$/);
+    expect(knownCurrencies()).toHaveLength(22);
+
+    // whatever the server says holds, also for a code this build has never heard of
+    setCurrencies([{ code: 'BHD', exponent: 3 }]);
+    expect(currencyExponent('BHD')).toBe(3);
+    expect(currencyExponent('JPY')).toBe(2);
+    expect(parseMoneyInput('1,2345', 'BHD')).toBe(1235);
+    setCurrencies(CURRENCIES);
   });
 
   it('formats with the locale and optionally the code', () => {

@@ -137,3 +137,19 @@ describe('the two formats as preferences', () => {
     useUi.setState(uiDefaults);
   });
 });
+
+describe("the instance's language and currency", () => {
+  it("are not copied into a person's own preferences", async () => {
+    const user = userEvent.setup();
+    db.defaults = { language: 'de', currency: 'USD', noViz: true };
+    renderApp('/settings/general');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Zahlenformat' }), '1,234.56');
+    await waitFor(() => {
+      expect(db.puts.at(-1)?.prefs).toMatchObject({ numberFormat: 'comma-point' });
+    });
+    // a view default lies under the preferences and is saved with them, as before
+    expect(db.puts.at(-1)?.prefs).toMatchObject({ noViz: true });
+    expect(db.puts.at(-1)?.prefs).not.toHaveProperty('language');
+    expect(db.puts.at(-1)?.prefs).not.toHaveProperty('currency');
+  });
+});

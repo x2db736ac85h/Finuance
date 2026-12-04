@@ -58,10 +58,23 @@ describe('a redraw of every screen (a change of language or format, ADR 0053)', 
     stop(); // the gate is taken away with the screens…
     const stopAgain = startPrefsSync('user-alex', doc); // …and drawn again
     expect(useUi.getState().dateFormat).toBe('ymd-dash');
+    // the instance's defaults are built anew by the gate each time: equal ones are the same
+    stopAgain();
+    const stopWith = startPrefsSync('user-alex', doc, undefined, { noViz: true });
+    expect(useUi.getState().dateFormat).toBe('auto'); // other defaults: the stores start over
+    useUi.getState().setFormats({ dateFormat: 'mdy-slash' });
+    stopWith();
+    const stopWithAgain = startPrefsSync('user-alex', doc, undefined, { noViz: true });
+    expect(useUi.getState().dateFormat).toBe('mdy-slash');
+    stopWithAgain();
+    const stopBack = startPrefsSync('user-alex', doc);
+    useUi.getState().setFormats({ dateFormat: 'ymd-dash' });
+    stopBack();
+    const stopAgain2 = startPrefsSync('user-alex', doc);
     expect(usePrefsReady.getState().userId).toBe('user-alex');
 
     // the document loaded again from the server is news: the stores take what it says
-    stopAgain();
+    stopAgain2();
     const stopReloaded = startPrefsSync('user-alex', { version: 2, prefs: {} });
     expect(useUi.getState().dateFormat).toBe('auto');
     stopReloaded();
