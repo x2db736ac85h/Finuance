@@ -140,6 +140,10 @@ type RunnerConfig struct {
 	// the deployment's own non-cloud connection (Connections.SyntheticConnection). New sets it from
 	// the store; nil (some unit tests) treats everybody as a person.
 	IsSynthetic func(ctx context.Context, userID uuid.UUID) (bool, error)
+	// Language returns the interface language a person chose ("" for none) and the instance's
+	// default (ADR 0053): the assistant answers in the first, and writes a digest in the second
+	// when there is no first. New sets it from the store; nil: the language of the question.
+	Language func(ctx context.Context, userID uuid.UUID) (chosen, instance string, err error)
 }
 
 // Choice is who picks the connection and model, from the instance settings: the administrator (the
@@ -521,6 +525,15 @@ func (run *Run) Execute(ctx context.Context, emit func(Event)) {
 		return
 	}
 	sc.MultiAccount = facts != nil && facts.Accounts > 1
+	if facts != nil {
+		// the run is about one currency from here on, the one its facts are in; a tool call that
+		// names another of the scope's currencies looks at that one (ADR 0054)
+		sc.Context.Currency = facts.Currency
+		for _, c := range facts.Currencies {
+			sc.Currencies = append(sc.Currencies, c.Currency)
+		}
+	}
+	sc.Language = r.answerLanguage(ctx, run.userID, req.Digest)
 	if r.cfg.Instructions != nil {
 		run.extra = r.cfg.Instructions(ctx)
 	}
@@ -893,6 +906,25 @@ func (run *Run) runTools(ctx context.Context, emit func(Event), sc Scope, facts 
 	return Message{Role: llm.RoleAssistant, Content: roundsNote}, nil
 }
 
+// answerLanguage is the language the prompt asks the answer in: the one the person has the app
+// in when they chose one; for a digest, whose question is the server's own English text, else the
+// instance's default; otherwise none, and the answer follows the question. A failed read costs
+// the language, not the answer.
+func (r *Runner) answerLanguage(ctx context.Context, userID uuid.UUID, digest bool) string {
+	if r.cfg.Language == nil {
+		return ""
+	}
+	chosen, instance, err := r.cfg.Language(ctx, userID)
+	if err != nil {
+		r.cfg.Logger.WarnContext(ctx, "assistant: the person's language was not read", "error", err)
+		return ""
+	}
+	if chosen == "" && digest {
+		chosen = instance
+	}
+	return LanguageName(chosen)
+}
+
 // step executes one tool call and reports it.
 func (run *Run) step(ctx context.Context, emit func(Event), sc Scope, t *turn, name, rawArgs string) (Outcome, error) {
 	name, rawArgs = asProposal(name, rawArgs)
@@ -921,7 +953,7 @@ func (run *Run) step(ctx context.Context, emit func(Event), sc Scope, t *turn, n
 	}
 	run.r.cfg.Metrics.ToolCalls.WithLabelValues(knownTool(name), result, observability.Traffic(ctx)).Inc()
 	st := Step{Tool: name, Args: args, Summary: out.Summary, Result: cutBytes(out.JSON, MaxStepResult), Matched: out.Matched,
-		Truncated: len(out.JSON) > MaxStepResult, ToolFilter: stepFilter(out.Filter), Proposal: out.Proposal}
+		Truncated: len(out.JSON) > MaxStepResult, ToolFilter: stepFilter(out.Filter), Proposal: out.Proposal, Currency: out.Currency}
 	t.steps = append(t.steps, st)
 	t.tools = append(t.tools, knownTool(name))
 	emit(Event{"step", StepEvent{Index: len(t.steps) - 1, Step: st}})

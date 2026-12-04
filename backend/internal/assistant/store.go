@@ -120,6 +120,10 @@ type Step struct {
 	Matched    *int            `json:"matched,omitempty"`
 	ToolFilter *StepFilter     `json:"toolFilter,omitempty"`
 	Proposal   *Proposal       `json:"proposal,omitempty"` // propose_action (PLAN 15.7)
+	// Currency is the one currency the lookup was about (ADR 0054): the view's own, or another of
+	// its accounts' that the call named, whose rows are in that currency's "All accounts". "" for a
+	// step stored before Phase 30 and for a tool that is about no currency.
+	Currency string `json:"currency,omitempty"`
 }
 
 // StepFilter is a step's lookup filter in the API's ToolFilter form, for "Show in table".

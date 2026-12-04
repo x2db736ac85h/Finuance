@@ -25,6 +25,11 @@ type Facts struct {
 	Payees     []query.Counted // at most 40
 	Groups     []string
 	Accounts   int // accounts with rows in scope
+	// Currencies are the currencies of the scope's accounts with their accounts' names, Currency
+	// first (ADR 0054: every figure above and every tool result is about one currency). Main is the
+	// person's main currency, the one a goal or a budget made without one is in.
+	Currencies []query.CurrencyAccounts
+	Main       string
 }
 
 // Vocabulary sizes (legacy).
@@ -35,18 +40,49 @@ const (
 
 // Facts reads the prompt's facts for a scope; nil when the scope has no transactions (legacy: no
 // data loaded).
+//
+// The facts are about one currency, the scope's (query's rule: the one named, the accounts' own,
+// the main one). When the accounts of that currency hold no transaction and those of another do,
+// they are about the first that has some, in the order of Currencies: someone whose main currency
+// has an empty account still has data to ask about.
 func (t *Tools) Facts(ctx context.Context, userID uuid.UUID, sc Scope) (*Facts, error) {
+	f, others, err := t.factsIn(ctx, userID, sc)
+	for i := 0; err == nil && f == nil && i < len(others); i++ {
+		in := sc
+		in.Context.Currency = others[i]
+		f, _, err = t.factsIn(ctx, userID, in)
+	}
+	if err != nil || f == nil {
+		return nil, err
+	}
+	if f.Main, err = t.eng.MainCurrency(ctx, userID); err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+// factsIn reads the facts of the scope's own currency (nil without a transaction in it) and names
+// the other currencies its accounts have.
+func (t *Tools) factsIn(ctx context.Context, userID uuid.UUID, sc Scope) (*Facts, []string, error) {
 	var f *Facts
+	var others []string
 	err := t.eng.Insight(ctx, userID, sc.Context, func(in *query.Insight) error {
+		cur, err := in.Currency()
+		if err != nil {
+			return err
+		}
+		all := in.Currencies()
+		for _, c := range all {
+			if c.Currency != cur {
+				others = append(others, c.Currency)
+			}
+		}
 		tot, err := in.Totals(true)
 		if err != nil || tot.Count == 0 {
 			return err
 		}
-		f = &Facts{Rows: tot.Count, Min: tot.Range.Min, Max: tot.Range.Max}
+		f = &Facts{Rows: tot.Count, Min: tot.Range.Min, Max: tot.Range.Max, Currency: cur, Currencies: all}
 		if f.Accounts, err = in.AccountCount(); err != nil {
-			return err
-		}
-		if f.Currency, err = in.Currency(); err != nil {
 			return err
 		}
 		if f.Columns, err = in.ColumnSamples(); err != nil {
@@ -67,6 +103,14 @@ func (t *Tools) Facts(ctx context.Context, userID uuid.UUID, sc Scope) (*Facts, 
 	})
 	// the names in the system prompt go to a cloud model masked like the rows (AI-2)
 	if f != nil && sc.Mask {
+		masked := make([]query.CurrencyAccounts, len(f.Currencies))
+		for i, c := range f.Currencies {
+			masked[i] = query.CurrencyAccounts{Currency: c.Currency, Accounts: make([]string, len(c.Accounts))}
+			for j, name := range c.Accounts {
+				masked[i].Accounts[j] = MaskDigits(name)
+			}
+		}
+		f.Currencies = masked
 		for i := range f.Categories {
 			f.Categories[i].Value = MaskDigits(f.Categories[i].Value)
 		}
@@ -77,7 +121,7 @@ func (t *Tools) Facts(ctx context.Context, userID uuid.UUID, sc Scope) (*Facts, 
 			f.Groups[i] = MaskDigits(f.Groups[i])
 		}
 	}
-	return f, err
+	return f, others, err
 }
 
 func topNonEmpty(vs []query.Counted, n int) []query.Counted {
@@ -136,7 +180,8 @@ Today is %s (%s). Weeks start on Monday: "last week" = the previous Monday–Sun
 	if f.Currency != "" {
 		fmt.Fprintf(&b, ", currency %s", f.Currency)
 	}
-	b.WriteString(".\nThe transactions are NOT in this message. Look them up with the tools — they run locally over the full data and return only what you ask for.\nColumns:\n")
+	b.WriteString("." + currenciesBlock(f))
+	b.WriteString("\nThe transactions are NOT in this message. Look them up with the tools — they run locally over the full data and return only what you ask for.\nColumns:\n")
 	var cols []string
 	for _, c := range f.Columns {
 		if c.Sample == "" {
@@ -167,9 +212,71 @@ RULES
 - Use aggregate_transactions for totals, counts, rankings and trends; search_transactions to list or inspect specific purchases; find_values when unsure how a merchant or category is spelled (e.g. "amazon" may appear as "AMAZON MARKETPLACE").
 - Every number in your answer must come from a tool result. Never invent or estimate data.
 - If the requested period is outside the data range, say so and mention the latest available date.
-- Answer in the user's language, briefly. State the date range you used. Use a small markdown table or list when it helps.`)
+- ` + answerIn(sc.Language) + ` State the date range you used. Use a small markdown table or list when it helps.`)
 	b.WriteString(extraRules(toolset))
 	return b.String()
+}
+
+// promptAccounts is the most account names the prompt lists for one currency.
+const promptAccounts = 12
+
+// currenciesBlock tells the model that the accounts are in more than one currency (ADR 0054):
+// which, with their accounts, which one the facts and the tools are about, and that nothing is
+// added or converted across them. Empty with one currency: the prompt is then as it always was.
+func currenciesBlock(f *Facts) string {
+	if len(f.Currencies) < 2 {
+		return ""
+	}
+	parts := make([]string, len(f.Currencies))
+	for i, c := range f.Currencies {
+		names := c.Accounts
+		more := ""
+		if len(names) > promptAccounts {
+			more = fmt.Sprintf(" and %d more", len(names)-promptAccounts)
+			names = names[:promptAccounts]
+		}
+		parts[i] = c.Currency
+		if len(names) > 0 {
+			parts[i] += " (" + strings.Join(names, ", ") + more + ")"
+		}
+	}
+	s := "\nCURRENCIES: the user's accounts are in more than one currency: " + strings.Join(parts, "; ") + "."
+	if f.Main != "" {
+		s += " Their main currency is " + f.Main + "."
+	}
+	return s + " The data described here and every tool result are about the " + f.Currency + " accounts only, unless you pass \"currency\" to a tool: " +
+		"each result names its currency and, in other_currencies, the ones it left out. There are no exchange rates: never add up, subtract or convert amounts of different currencies. " +
+		"When a question is about all of the user's money or names another currency, look each currency up and report each one separately with its code; " +
+		"otherwise answer for " + f.Currency + " and say in a few words that the accounts in the other currencies are not included."
+}
+
+// languageNames are the English names of the interface's languages (ADR 0053), as the prompt
+// names the language to answer in. Another tag is given to the model as it is.
+var languageNames = map[string]string{
+	"en": "English", "pl": "Polish", "de": "German", "fr": "French", "uk": "Ukrainian",
+}
+
+// LanguageName is how the prompt names a language tag: "Polish" for pl and pl-PL, and for a tag
+// the interface has no file for, the tag itself ("the language pt-BR"); "" for no tag.
+func LanguageName(tag string) string {
+	tag = strings.TrimSpace(tag)
+	if tag == "" {
+		return ""
+	}
+	base, _, _ := strings.Cut(strings.ToLower(tag), "-")
+	if n, ok := languageNames[base]; ok {
+		return n
+	}
+	return "the language " + tag
+}
+
+// answerIn is the rule on the answer's language: the one the person has the app in when the run
+// names one (Runner.answerLanguage), or the question's own.
+func answerIn(language string) string {
+	if language == "" {
+		return "Answer in the user's language, briefly."
+	}
+	return "Answer in " + language + ", the language the user has the app in, briefly, whatever language the question or the data is in."
 }
 
 // extraRules follow the legacy RULES (new in the rebuild).

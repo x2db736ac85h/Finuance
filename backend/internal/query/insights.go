@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/x2db736ac85h/finuance/backend/internal/currency"
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/store/db"
 )
@@ -59,6 +60,23 @@ func (in *Insight) DataRange() (DateRange, error) {
 // viewCurrency has the rule). Empty when the context has no accounts.
 func (in *Insight) Currency() (string, error) {
 	return in.r.currency, nil
+}
+
+// Currencies lists the currencies of the context's accounts, the view's own first, then by the
+// number of accounts, then by code. An answer about one currency names the others with it.
+func (in *Insight) Currencies() []CurrencyAccounts {
+	return in.r.currencies
+}
+
+// MainCurrency is the person's main currency (currency.Main), read with the engine's own access.
+func (e *Engine) MainCurrency(ctx context.Context, userID uuid.UUID) (string, error) {
+	var cur string
+	err := e.st.WithUserReadOnly(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
+		var err error
+		cur, err = currency.Main(ctx, q, userID)
+		return err
+	})
+	return cur, err
 }
 
 // Totals are counts and sums of a set of rows. Spent is the sum of −amount over expenses.

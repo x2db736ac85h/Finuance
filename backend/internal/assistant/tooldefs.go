@@ -21,27 +21,32 @@ const filters = `"query":{"type":"string","description":"Words that must ALL app
 	`"min_amount":{"type":"number","description":"Minimum absolute amount"},` +
 	`"max_amount":{"type":"number","description":"Maximum absolute amount"}`
 
+// currencyArg chooses the accounts a lookup is about, for someone with accounts in more than one
+// currency (ADR 0054). A result is always about one currency and names it.
+const currencyArg = `"currency":{"type":"string","description":"ISO 4217 code (e.g. USD) of the accounts to look at, when the user has accounts in more than one currency; default the currency named in the prompt. A result is about one currency and never adds two"}`
+
 var toolDefs = []llm.Tool{
 	{Name: ToolSearch, Description: "List individual transactions that match filters. Returns the matched count, totals and up to `limit` rows.",
 		Parameters: json.RawMessage(`{"type":"object","properties":{` + filters +
-			`,"sort":{"type":"string","enum":["date_desc","date_asc","amount_desc","amount_asc"]},"limit":{"type":"integer","description":"Rows to return (default 25)"}}}`)},
+			`,"sort":{"type":"string","enum":["date_desc","date_asc","amount_desc","amount_asc"]},"limit":{"type":"integer","description":"Rows to return (default 25)"},` + currencyArg + `}}`)},
 	{Name: ToolAggregate, Description: `Counts and totals (spent, income, net) grouped by a dimension. Use for "how much", "how many", trends, rankings and comparisons.`,
 		Parameters: json.RawMessage(`{"type":"object","properties":{"group_by":{"type":"string","enum":["none","category","payee","month","week","day","weekday","type","group","account"]},` +
-			filters + `,"top":{"type":"integer","description":"Max groups to return"}},"required":["group_by"]}`)},
+			filters + `,"top":{"type":"integer","description":"Max groups to return"},` + currencyArg + `},"required":["group_by"]}`)},
 	{Name: ToolValues, Description: "Distinct payee, category or group names containing some text, with counts. Use it to resolve how a merchant or category is spelled in the data.",
-		Parameters: json.RawMessage(`{"type":"object","properties":{"field":{"type":"string","enum":["payee","category","group"]},"query":{"type":"string"}},"required":["field"]}`)},
+		Parameters: json.RawMessage(`{"type":"object","properties":{"field":{"type":"string","enum":["payee","category","group"]},"query":{"type":"string"},` + currencyArg + `},"required":["field"]}`)},
 	{Name: ToolMonth, Description: "One month at a glance: spent, income, net, savings rate, the projection for an unfinished month, the previous month, " +
 		"spending per category with budgets and status, income sources and the largest expenses. Use for month summaries and budget questions.",
-		Parameters: json.RawMessage(`{"type":"object","properties":{"month":{"type":"string","description":"YYYY-MM; default the latest month with data"}}}`)},
+		Parameters: json.RawMessage(`{"type":"object","properties":{"month":{"type":"string","description":"YYYY-MM; default the latest month with data"},` + currencyArg + `}}`)},
 	{Name: ToolRecurring, Description: "Subscriptions and regular bills found in the data (the same payee charging a similar amount every week, month or year), " +
 		"with the cadence, typical amount, yearly cost, last and next expected charge.",
-		Parameters: json.RawMessage(`{"type":"object","properties":{"active_only":{"type":"boolean","description":"Only payments still charging (the last charge is recent for its cadence)"}}}`)},
+		Parameters: json.RawMessage(`{"type":"object","properties":{"active_only":{"type":"boolean","description":"Only payments still charging (the last charge is recent for its cadence)"},` + currencyArg + `}}`)},
 	{Name: ToolBudgets, Description: "Budget status for one month: each category's spending against its budget (set by the user or the default from earlier months), " +
 		"what is left and whether it is on track, ahead of pace or over. Use for \"am I over budget\" questions.",
-		Parameters: json.RawMessage(`{"type":"object","properties":{"month":{"type":"string","description":"YYYY-MM; default the latest month with data"}}}`)},
+		Parameters: json.RawMessage(`{"type":"object","properties":{"month":{"type":"string","description":"YYYY-MM; default the latest month with data"},` + currencyArg + `}}`)},
 	{Name: ToolGroup, Description: "Summary of one user-defined transaction group (e.g. a trip): totals, first and last day, spending per day, " +
 		"the group budget and what is left, categories and top payees.",
-		Parameters: json.RawMessage(`{"type":"object","properties":{"group":{"type":"string","description":"The group name (find_values with field group lists them)"}},"required":["group"]}`)},
+		Parameters: json.RawMessage(`{"type":"object","properties":{"group":{"type":"string","description":"The group name (find_values with field group lists them)"},` +
+			`"currency":{"type":"string","description":"ISO 4217 code, for a group with transactions in more than one currency; default the one most of them are in"}},"required":["group"]}`)},
 	{Name: ToolGoals, Description: "The user's goals with their progress: saving an amount by a deadline (saved so far against the steady pace) " +
 		"or spending a percentage less on a category (this month against the goal's monthly limit). Default every open goal.",
 		Parameters: json.RawMessage(`{"type":"object","properties":{"goal":{"type":"string","description":"One goal's name; default every open goal"}}}`)},
@@ -80,7 +85,7 @@ var toolDefs = []llm.Tool{
 			`"account":{"type":"string","description":"add_expense: the cash account's name (may be left out when there is one), or the bank account a card payment belongs to; create_goal: optionally the one account the savings go to; attach_receipt: the account of the matching payment"},` +
 			`"shop":{"type":"string","description":"attach_receipt: the shop's name as printed on the receipt"},` +
 			`"items":{"type":"string","description":"attach_receipt: what was bought, a few words"},` +
-			`"currency":{"type":"string","description":"attach_receipt: the receipt's ISO 4217 currency code"},` +
+			`"currency":{"type":"string","description":"ISO 4217 code. attach_receipt: the receipt's currency. set_category, set_group, add_to_shared_group: the accounts to select transactions from; set_budget: the budget's currency (a category has one budget per currency); create_goal: the goal's currency. Default the currency named in the prompt"},` +
 			`"goal":{"type":"string","description":"update_goal: the goal's name"},` +
 			`"goal_name":{"type":"string","description":"create_goal: a short name; update_goal: a new name"},` +
 			`"goal_kind":{"type":"string","enum":["save","reduce"],"description":"create_goal: save an amount, or spend less on a category"},` +

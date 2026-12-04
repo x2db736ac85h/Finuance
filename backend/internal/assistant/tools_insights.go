@@ -23,6 +23,7 @@ import (
 
 type budgetResult struct {
 	Currency    string      `json:"currency"`
+	Others      []string    `json:"other_currencies,omitempty"`
 	Month       string      `json:"month"`
 	Partial     bool        `json:"partial"`
 	DaysElapsed int         `json:"days_elapsed,omitempty"`
@@ -69,7 +70,7 @@ func (t *Tools) budgets(ctx context.Context, userID uuid.UUID, sc Scope, a args)
 		return outcome(map[string]string{"error": "No dated transactions in scope"}, "budget status · no data"), nil
 	}
 	cur := ov.Currency
-	r := budgetResult{Currency: cur, Month: ov.Month.String()[:7], Partial: ov.Partial, DaysInMonth: ov.DaysInMonth,
+	r := budgetResult{Currency: cur, Others: sc.others(cur), Month: ov.Month.String()[:7], Partial: ov.Partial, DaysInMonth: ov.DaysInMonth,
 		Categories: []budgetCat{},
 		Note:       "A budget without budget_is_default was set by the user; a default budget is the rounded average of up to 3 earlier months. ahead = spending faster than the month's pace."}
 	if ov.Partial {
@@ -113,6 +114,7 @@ func (t *Tools) budgets(ctx context.Context, userID uuid.UUID, sc Scope, a args)
 type groupResult struct {
 	Group        string       `json:"group"`
 	Currency     string       `json:"currency"`
+	Others       []string     `json:"other_currencies,omitempty"`
 	Transactions int64        `json:"transactions"`
 	Spent        json.Number  `json:"spent"`
 	Income       json.Number  `json:"income"`
@@ -196,12 +198,20 @@ func (t *Tools) group(ctx context.Context, userID uuid.UUID, sc Scope, a args) (
 		return outcome(map[string]any{"error": fmt.Sprintf("No single group named %q", name), "groups": candidates},
 			"group summary · no group "+name), nil
 	}
-	rep, err := t.ins.GroupReport(ctx, userID, g.ID, "")
+	// the report is in the currency most of the group's transactions are in, as the group's own
+	// sums, unless the call names another of the group's currencies (ADR 0054)
+	cur, asked := g.Currency, ""
+	if want := strings.ToUpper(strings.TrimSpace(a.str("currency"))); want != "" && want != cur {
+		if !slices.Contains(g.Others, want) {
+			return outcome(map[string]any{"error": fmt.Sprintf("The group %q has no transactions in %s", g.Name, clip(want, 8)),
+				"currencies": append([]string{cur}, g.Others...)}, "group summary · "+g.Name+" · unknown currency"), nil
+		}
+		cur, asked = want, want
+	}
+	rep, err := t.ins.GroupReport(ctx, userID, g.ID, asked)
 	if err != nil {
 		return Outcome{}, err
 	}
-	// the report is in the currency most of the group's transactions are in, as the group's own sums
-	cur := g.Currency
 	r := groupResult{Group: g.Name, Currency: cur, Transactions: g.Count, Spent: amount(g.SpentMinor, cur), Income: amount(g.IncomeMinor, cur),
 		Net: amount(g.IncomeMinor-g.SpentMinor, cur), Days: rep.Days, SpentPerDay: amount(rep.AvgPerDayMinor, cur),
 		Categories: []groupCat{}, TopPayees: []groupPayee{},
@@ -209,8 +219,22 @@ func (t *Tools) group(ctx context.Context, userID uuid.UUID, sc Scope, a args) (
 	if g.FirstOn != nil && g.LastOn != nil {
 		r.FirstDay, r.LastDay = g.FirstOn.String(), g.LastOn.String()
 	}
+	spent := g.SpentMinor
+	for _, c := range append([]string{g.Currency}, g.Others...) {
+		if c != cur {
+			r.Others = append(r.Others, c)
+		}
+	}
+	if asked != "" { // the group's own figures are its first currency's: these are the report's
+		spent = rep.SpentMinor
+		r.Transactions, r.Spent, r.Income = rep.Count, amount(rep.SpentMinor, cur), amount(rep.IncomeMinor, cur)
+		r.Net, r.FirstDay, r.LastDay = amount(rep.IncomeMinor-rep.SpentMinor, cur), "", ""
+		if rep.Range.Min != nil && rep.Range.Max != nil {
+			r.FirstDay, r.LastDay = rep.Range.Min.String(), rep.Range.Max.String()
+		}
+	}
 	if g.BudgetMinor != nil && g.BudgetCurrency == cur { // a budget in another currency is not this money's
-		b, left := amount(*g.BudgetMinor, cur), amount(*g.BudgetMinor-g.SpentMinor, cur)
+		b, left := amount(*g.BudgetMinor, cur), amount(*g.BudgetMinor-spent, cur)
 		r.Budget, r.BudgetLeft = &b, &left
 	}
 	for _, c := range rep.Categories[:min(groupCategories, len(rep.Categories))] {

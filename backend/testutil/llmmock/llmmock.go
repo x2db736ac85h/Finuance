@@ -361,8 +361,20 @@ func brain(req request, anthropic bool) Reply {
 	return r
 }
 
-// pick chooses the lookup for a question.
+// inCurrencyRe finds "in USD" in a question: the lookup then names that currency (ADR 0054).
+var inCurrencyRe = regexp.MustCompile(`\bin ([A-Z]{3})\b`)
+
+// pick chooses the lookup for a question. A question that says "in USD" asks a search or an
+// aggregate about the accounts of that currency.
 func pick(question string) Call {
+	call := pickCall(question)
+	if m := inCurrencyRe.FindStringSubmatch(question); m != nil && (call.Name == "search_transactions" || call.Name == "aggregate_transactions") {
+		call.Arguments = strings.TrimSuffix(call.Arguments, "}") + fmt.Sprintf(`,"currency":%q}`, m[1])
+	}
+	return call
+}
+
+func pickCall(question string) Call {
 	q := strings.ToLower(question)
 	if m := budgetRe.FindStringSubmatch(question); m != nil {
 		return Call{Name: "propose_action", Arguments: fmt.Sprintf(`{"action":"set_budget","to_category":%q,"amount":%q,"reason":"You asked for it"}`, m[1], m[2])}

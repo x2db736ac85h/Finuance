@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/x2db736ac85h/finuance/backend/internal/query"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")
@@ -67,6 +69,46 @@ func TestSystemPromptParity(t *testing.T) {
 	empty := SystemPrompt(UserTime(frozenNow, DefaultTimeZone), nil, sc, ToolsetFull, false)
 	if want := norm2(string(fixture(t, "oracle/assistant/system-prompt-no-data.txt"))); empty != want {
 		t.Errorf("no data:\n%s\nwant\n%s", empty, want)
+	}
+}
+
+// TestAnswerLanguage: the prompt asks for the language the person has the app in when the run
+// names one, and for the question's own otherwise (task 30.8).
+func TestAnswerLanguage(t *testing.T) {
+	for tag, want := range map[string]string{"": "", " ": "", "pl": "Polish", "pl-PL": "Polish", "DE": "German", "fr": "French", "uk": "Ukrainian",
+		"en": "English", "pt-BR": "the language pt-BR"} {
+		if got := LanguageName(tag); got != want {
+			t.Errorf("LanguageName(%q) = %q, want %q", tag, got, want)
+		}
+	}
+	f := &Facts{Rows: 3}
+	if p := SystemPrompt(frozenNow, f, Scope{}, ToolsetFull, false); !strings.Contains(p, "\n- Answer in the user's language, briefly. State the date range you used.") {
+		t.Errorf("no language chosen:\n%s", p)
+	}
+	p := SystemPrompt(frozenNow, f, Scope{Language: LanguageName("uk")}, ToolsetFull, false)
+	if !strings.Contains(p, "\n- Answer in Ukrainian, the language the user has the app in, briefly, whatever language the question or the data is in. State the date range you used.") ||
+		strings.Contains(p, "Answer in the user's language") {
+		t.Errorf("Ukrainian chosen:\n%s", p)
+	}
+}
+
+// TestCurrenciesBlock: nothing with one currency (the prompt is as it always was), and a long
+// list of accounts is cut.
+func TestCurrenciesBlock(t *testing.T) {
+	one := &Facts{Rows: 3, Currency: "EUR", Main: "EUR", Currencies: []query.CurrencyAccounts{{Currency: "EUR", Accounts: []string{"A"}}}}
+	if got := currenciesBlock(one); got != "" {
+		t.Errorf("one currency: %q", got)
+	}
+	var many []string
+	for i := range promptAccounts + 3 {
+		many = append(many, "Account "+string(rune('a'+i)))
+	}
+	two := &Facts{Rows: 3, Currency: "USD", Main: "EUR", Currencies: []query.CurrencyAccounts{{Currency: "USD", Accounts: many}, {Currency: "EUR"}}}
+	got := currenciesBlock(two)
+	if !strings.HasPrefix(got, "\nCURRENCIES: the user's accounts are in more than one currency: USD (Account a, ") ||
+		!strings.Contains(got, ", Account l and 3 more); EUR. Their main currency is EUR. The data described here and every tool result are about the USD accounts only") ||
+		strings.Contains(got, "Account m") {
+		t.Errorf("two currencies: %q", got)
 	}
 }
 

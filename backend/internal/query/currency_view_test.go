@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -350,5 +351,55 @@ func TestGroupViewInOneCurrency(t *testing.T) {
 	}
 	if got := w.figures(query.Context{GroupID: &empty.ID}); got.Currency != "EUR" || got.Count != 0 || got.Spent != 0 {
 		t.Errorf("an empty group's figures = %+v, want none, in EUR", got)
+	}
+}
+
+// TestViewCurrencies: an Insight names the currencies of its accounts, its own first, then by the
+// number of accounts, then by code, with the accounts in use; and the engine gives the main
+// currency (task 30.8: what the assistant tells the model exists beside the currency it answers in).
+func TestViewCurrencies(t *testing.T) {
+	w := newWallets(t)
+	list := func(c query.Context) string {
+		t.Helper()
+		var out string
+		if err := w.q.Insight(w.ctx, w.u, c, func(in *query.Insight) error {
+			for _, x := range in.Currencies() {
+				out += x.Currency + "(" + strings.Join(x.Accounts, ",") + ") "
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(out)
+	}
+	if got, want := list(query.Context{}), "EUR(Euro A,Euro B) JPY(Yen) USD(Dollar)"; got != want {
+		t.Errorf("all accounts: %q, want %q", got, want)
+	}
+	if got, want := list(query.Context{Currency: "USD"}), "USD(Dollar) EUR(Euro A,Euro B) JPY(Yen)"; got != want {
+		t.Errorf("the dollar view: %q, want %q", got, want)
+	}
+	// a currency no account has is not in the list, and nothing is first for it
+	if got, want := list(query.Context{Currency: "CHF"}), "EUR(Euro A,Euro B) JPY(Yen) USD(Dollar)"; got != want {
+		t.Errorf("a currency without an account: %q, want %q", got, want)
+	}
+	if got, want := list(query.Context{AccountIDs: []uuid.UUID{w.yen.ID}}), "JPY(Yen)"; got != want {
+		t.Errorf("one account: %q, want %q", got, want)
+	}
+	// an archived account still counts for its currency (its rows are in the view) and is not named
+	if _, err := w.l.UpdateAccount(w.ctx, w.u, w.eurB.ID, ledger.AccountInput{Name: "Euro B", Currency: "EUR", OpeningBalanceMinor: 100_00, Archived: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := list(query.Context{}), "EUR(Euro A) JPY(Yen) USD(Dollar)"; got != want {
+		t.Errorf("with an archived account: %q, want %q", got, want)
+	}
+	if got, err := w.q.MainCurrency(w.ctx, w.u); err != nil || got != "EUR" {
+		t.Errorf("main currency = %q, %v; want EUR (the oldest of three in use)", got, err)
+	}
+	w.mainCurrency("JPY")
+	if got, err := w.q.MainCurrency(w.ctx, w.u); err != nil || got != "JPY" {
+		t.Errorf("main currency = %q, %v; want the chosen JPY", got, err)
+	}
+	if got, want := list(query.Context{}), "JPY(Yen) EUR(Euro A) USD(Dollar)"; got != want {
+		t.Errorf("with yen chosen: %q, want %q", got, want)
 	}
 }

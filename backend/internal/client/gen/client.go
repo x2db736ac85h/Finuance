@@ -3379,8 +3379,11 @@ type AssistantStatusChoice string
 // AssistantStep defines model for AssistantStep.
 type AssistantStep struct {
 	// Args The arguments as the model sent them.
-	Args    map[string]interface{} `json:"args"`
-	Matched *int                   `json:"matched,omitempty"`
+	Args map[string]interface{} `json:"args"`
+
+	// Currency The one currency the lookup was about (ADR 0054): the view's own, or another one the call named. Its rows are in the accounts of this currency, so "Show in table" from a question about all accounts opens this currency's "All accounts". Missing on a step stored before 0.10 and for a tool that is about no currency.
+	Currency *string `json:"currency,omitempty"`
+	Matched  *int    `json:"matched,omitempty"`
 
 	// Proposal A change propose_action suggests (PLAN 15.7, ADR 0019). The server never applies it; the panel shows it with the affected rows and applies it through the normal endpoints when the user confirms. A missing categoryId / groupId means the category or group is created first.
 	Proposal *ActionProposal `json:"proposal,omitempty"`
@@ -3398,9 +3401,12 @@ type AssistantStep struct {
 // AssistantStepEvent defines model for AssistantStepEvent.
 type AssistantStepEvent struct {
 	// Args The arguments as the model sent them.
-	Args    map[string]interface{} `json:"args"`
-	Index   int                    `json:"index"`
-	Matched *int                   `json:"matched,omitempty"`
+	Args map[string]interface{} `json:"args"`
+
+	// Currency The one currency the lookup was about (ADR 0054): the view's own, or another one the call named. Its rows are in the accounts of this currency, so "Show in table" from a question about all accounts opens this currency's "All accounts". Missing on a step stored before 0.10 and for a tool that is about no currency.
+	Currency *string `json:"currency,omitempty"`
+	Index    int     `json:"index"`
+	Matched  *int    `json:"matched,omitempty"`
 
 	// Proposal A change propose_action suggests (PLAN 15.7, ADR 0019). The server never applies it; the panel shows it with the affected rows and applies it through the normal endpoints when the user confirms. A missing categoryId / groupId means the category or group is created first.
 	Proposal *ActionProposal `json:"proposal,omitempty"`
