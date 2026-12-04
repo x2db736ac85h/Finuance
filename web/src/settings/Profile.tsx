@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useChangePassword, useMe, useMeta, useUpdateMe } from '../api/hooks/me';
 import { pictureUrl, useDeletePicture, usePictures, useSetPicture } from '../api/hooks/pictures';
 import { MIN_PASSWORD } from '../auth/Signup';
+import { t } from '../i18n/core';
 import { squareAvatar } from '../lib/avatar';
 import { errorMessage } from '../lib/errors';
 import { Avatar } from '../ui/Avatar';
@@ -45,19 +46,19 @@ function PictureForm() {
       jpeg = await squareAvatar(file);
     } catch (e) {
       // the browser couldn't read or draw the file: lib/avatar says what to choose instead
-      setError(e instanceof Error ? e.message : 'That file could not be read as a picture.');
+      setError(e instanceof Error ? e.message : t('That file could not be read as a picture.'));
       return;
     }
     try {
       await set.mutateAsync(jpeg);
-      toast('Saved your picture');
+      toast(t('Saved your picture'));
     } catch (e) {
       setError(errorMessage(e));
     }
   };
   return (
     <div className="set-card" id="picture">
-      <div className="lbl">Picture</div>
+      <div className="lbl">{t('Picture')}</div>
       <div className="pic-row">
         <Avatar name={name} src={version === undefined ? undefined : pictureUrl(id, version)} className="face" />
         <div className="pic-actions">
@@ -67,7 +68,7 @@ function PictureForm() {
               input.current?.click();
             }}
           >
-            {version === undefined ? 'Choose a picture' : 'Change picture'}
+            {version === undefined ? t('Choose a picture') : t('Change picture')}
           </Button>
           {version !== undefined && (
             <Button
@@ -77,7 +78,7 @@ function PictureForm() {
                 setError('');
                 remove.mutate(undefined, {
                   onSuccess: () => {
-                    toast('Removed your picture');
+                    toast(t('Removed your picture'));
                   },
                   onError: (e) => {
                     setError(errorMessage(e));
@@ -85,7 +86,7 @@ function PictureForm() {
                 });
               }}
             >
-              Remove picture
+              {t('Remove picture')}
             </Button>
           )}
           <input
@@ -93,7 +94,7 @@ function PictureForm() {
             type="file"
             accept="image/jpeg,image/png,image/webp"
             className="sr-only"
-            aria-label="Picture file"
+            aria-label={t('Picture file')}
             tabIndex={-1}
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -103,7 +104,7 @@ function PictureForm() {
           />
         </div>
       </div>
-      <p className="hint">Seen by your friends and shared-group members.</p>
+      <p className="hint">{t('Seen by your friends and shared-group members.')}</p>
       {error && (
         <p className="set-err" role="alert">
           {error}
@@ -129,7 +130,7 @@ function NameForm() {
           { displayName: name.trim() },
           {
             onSuccess: () => {
-              toast('Saved your name');
+              toast(t('Saved your name'));
             },
             onError: (err) => {
               setError(errorMessage(err));
@@ -138,27 +139,27 @@ function NameForm() {
         );
       }}
     >
-      <div className="lbl">Profile</div>
+      <div className="lbl">{t('Profile')}</div>
       {/* the fields and their button on one line (Phase 28); they wrap in a narrow window */}
       <div className="set-fields">
         <label className="st-col">
-          Email
+          {t('Email')}
           <TextInput value={me.data?.email ?? ''} readOnly disabled />
         </label>
         <label className="st-col">
-          Name
+          {t('Name')}
           <TextInput
             value={name}
             maxLength={80}
             autoComplete="name"
-            placeholder="How Finuance greets you"
+            placeholder={t('How Finuance greets you')}
             onChange={(e) => {
               setName(e.target.value);
             }}
           />
         </label>
         <Button type="submit" variant="primary" disabled={unchanged || update.isPending}>
-          Save name
+          {t('Save name')}
         </Button>
       </div>
       <span className="set-err" role="alert">
@@ -176,11 +177,11 @@ function PasswordForm() {
   const [error, setError] = useState('');
   const submit = () => {
     if (next.length < MIN_PASSWORD) {
-      setError(`Use a new password of at least ${MIN_PASSWORD} characters.`);
+      setError(t('Use a new password of at least {min} characters.', { min: MIN_PASSWORD }));
       return;
     }
     if (next !== repeat) {
-      setError("The new passwords don't match. Type the same password twice.");
+      setError(t("The new passwords don't match. Type the same password twice."));
       return;
     }
     setError('');
@@ -191,7 +192,7 @@ function PasswordForm() {
           setCurrent('');
           setNext('');
           setRepeat('');
-          toast('Changed your password. Your other sessions are signed out.');
+          toast(t('Changed your password. Your other sessions are signed out.'));
         },
         onError: (err) => {
           setError(errorMessage(err));
@@ -207,12 +208,12 @@ function PasswordForm() {
         submit();
       }}
     >
-      <div className="lbl">Password</div>
+      <div className="lbl">{t('Password')}</div>
       {/* lets password managers pair the new password with the account */}
       <input type="text" autoComplete="username" hidden readOnly />
       <div className="set-fields">
         <label className="st-col">
-          Current password
+          {t('Current password')}
           <TextInput
             type="password"
             autoComplete="current-password"
@@ -223,11 +224,11 @@ function PasswordForm() {
           />
         </label>
         <label className="st-col">
-          New password
+          {t('New password')}
           <TextInput
             type="password"
             autoComplete="new-password"
-            placeholder={`${MIN_PASSWORD}+ characters`}
+            placeholder={t('{min}+ characters', { min: MIN_PASSWORD })}
             value={next}
             onChange={(e) => {
               setNext(e.target.value);
@@ -235,7 +236,7 @@ function PasswordForm() {
           />
         </label>
         <label className="st-col">
-          Repeat the new password
+          {t('Repeat the new password')}
           <TextInput
             type="password"
             autoComplete="new-password"
@@ -246,13 +247,13 @@ function PasswordForm() {
           />
         </label>
         <Button type="submit" variant="primary" disabled={!current || !next || change.isPending}>
-          Change password
+          {t('Change password')}
         </Button>
       </div>
       <span className="set-err" role="alert">
         {error}
       </span>
-      <p className="hint">Changing the password signs out every other browser and device.</p>
+      <p className="hint">{t('Changing the password signs out every other browser and device.')}</p>
     </form>
   );
 }

@@ -9,6 +9,7 @@ import {
   useSaveAssistantSettings,
   type Proposal,
 } from '../api/hooks/assistant';
+import { t, tn } from '../i18n/core';
 import { errorMessage } from '../lib/errors';
 import { toast } from '../ui/toastStore';
 
@@ -30,15 +31,17 @@ const AUTO_KINDS: readonly string[] = [
 ];
 
 /**
- * Why a proposal waits for a click even in AUTO; undefined when AUTO applies it. A line to remember
- * is not decided here: it has its own switch (automatic memories).
+ * Why a proposal waits for a click even in AUTO, as the end of the card's sentence "Waits for your
+ * click although you are in auto mode: …"; undefined when AUTO applies it. A line to remember is
+ * not decided here: it has its own switch (automatic memories).
  */
 export function waitsBecause(p: Proposal): string | undefined {
   if (p.action === 'add_to_shared_group' || p.action === 'split_expense')
-    return 'it changes what other people in a shared group see';
-  if (p.removeGroup || p.clearCategory) return 'it takes something away';
-  if (p.matched > AUTO_APPLY_MAX_ROWS) return `it touches more than ${String(AUTO_APPLY_MAX_ROWS)} transactions`;
-  if (!AUTO_KINDS.includes(p.action)) return 'this kind of change always waits';
+    return t('it changes what other people in a shared group see');
+  if (p.removeGroup || p.clearCategory) return t('it takes something away');
+  if (p.matched > AUTO_APPLY_MAX_ROWS)
+    return tn(AUTO_APPLY_MAX_ROWS, 'it touches more than {n} transaction', 'it touches more than {n} transactions');
+  if (!AUTO_KINDS.includes(p.action)) return t('this kind of change always waits');
   return undefined;
 }
 

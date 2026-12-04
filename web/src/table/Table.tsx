@@ -8,6 +8,7 @@ import { groupColor } from '../groups/colors';
 import { QuickBar } from '../groups/QuickBar';
 import { InsightsPane } from '../insights/InsightsPane';
 import { searchTokens } from '../lib/text';
+import { periodLabel } from '../lib/periods';
 import { useSelection } from '../stores/selectionStore';
 import { useViews, viewOf } from '../stores/viewStore';
 import { availableColumns, hasBalance, type ColumnDef, type Row } from './columns';
@@ -35,6 +36,7 @@ export function Table({ viewId, title, icon, add }: Props) {
   const hidden = useViews((s) => viewOf(s.views, viewId).hidden);
   const search = useViews((s) => viewOf(s.views, viewId).search);
   const selectedId = useViews((s) => viewOf(s.views, viewId).selectedId);
+  const period = useViews((s) => viewOf(s.views, viewId).period);
   const patch = useViews((s) => s.patch);
   const head = useHead(q, statColumn);
   const groups = useGroups().data;
@@ -89,7 +91,7 @@ export function Table({ viewId, title, icon, add }: Props) {
         icon={icon}
         q={q}
         total={head.data?.total}
-        periodLabel={head.data?.period?.label}
+        periodLabel={head.data?.period ? periodLabel(head.data.period, period) : undefined}
         columns={columns}
         visible={visible}
         add={add}

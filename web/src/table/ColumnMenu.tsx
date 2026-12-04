@@ -204,7 +204,13 @@ export function ColumnMenu({ viewId, q, col, anchor, onClose }: Props) {
                 }}
               />
               <span className="vt" title={v.value || undefined}>
-                {v.value === '' ? <span className="nil">{t('(empty)')}</span> : v.value}
+                {v.value === '' ? (
+                  <span className="nil">{t('(empty)')}</span>
+                ) : col.shown ? (
+                  col.shown(v.value)
+                ) : (
+                  v.value
+                )}
               </span>
               <span className="vc">{fmtInt(v.count)}</span>
             </label>

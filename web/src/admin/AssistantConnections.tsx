@@ -24,6 +24,8 @@ import {
   type ModelServer,
   type ModelTuning,
 } from '../api/hooks/admin';
+import { t, tm, tn, tx } from '../i18n/core';
+import { T } from '../i18n/T';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { fmtBytes, fmtInt } from '../lib/format';
@@ -42,6 +44,7 @@ import {
   googleBaseUrl,
   mayOffer,
   providerById,
+  providerLabel,
   providerOf,
   PROVIDERS,
   providerTag,
@@ -53,10 +56,20 @@ const fail = (e: unknown) => {
   toast(errorMessage(e), { kind: 'error' });
 };
 
+/** Examples in the form's fields: an address, names and an id, the same in every language. */
+const EXAMPLE_ADDRESS = 'http://192.168.1.20:11434/v1';
+const EXAMPLE_NAME = 'gpu-box';
+const EXAMPLE_PROJECT = 'my-project-123';
+const EXAMPLE_MODEL = 'qwen3:4b-thinking-2507';
+
 function keyState(c: AdminConnection): string {
-  if (c.auth === 'google') return `Google credentials, no key · ${c.project ?? ''} · ${c.location ?? ''}`;
-  if (c.keyUnreadable) return 'API key unreadable (another instance key): enter it again';
-  return c.hasKey ? 'API key stored' : 'no API key';
+  if (c.auth === 'google')
+    return t('Google credentials, no key · {project} · {location}', {
+      project: c.project ?? '',
+      location: c.location ?? '',
+    });
+  if (c.keyUnreadable) return t('API key unreadable (another instance key): enter it again');
+  return c.hasKey ? t('API key stored') : t('no API key');
 }
 
 /** What is open under or over the list: one connection's models, or the dialog for one connection. */
@@ -69,13 +82,14 @@ export function Connections() {
   const named = open && open.kind !== 'add' ? list.data?.find((c) => c.name === open.name) : undefined;
   return (
     <div className="set-card">
-      <div className="lbl">Connections</div>
+      <div className="lbl">{t('Connections')}</div>
       <p className="hint">
-        The model servers people pick from. The configuration file's are shown here but changed only in the file. Local
-        servers must be on a private address; a cloud service needs each person's agreement before it gets data.
+        {t(
+          "The model servers people pick from. The configuration file's are shown here but changed only in the file. Local servers must be on a private address; a cloud service needs each person's agreement before it gets data.",
+        )}
       </p>
       {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
-      <ul className="set-list" aria-label="Connections">
+      <ul className="set-list" aria-label={t('Connections')}>
         {list.data?.map((c) => (
           <li
             key={c.name}
@@ -90,12 +104,16 @@ export function Connections() {
             <div className="set-li-main">
               <b>{c.label}</b>
               <span className="tag">{providerTag(c)}</span>
-              {c.cloud && <span className="tag">cloud</span>}
-              <span className="tag src">{c.source === 'file' ? 'configuration file' : 'added here'}</span>
-              {!c.controls.enabled && <span className="tag off">off</span>}
+              {c.cloud && <span className="tag">{t('cloud')}</span>}
+              <span className="tag src">{c.source === 'file' ? t('configuration file') : t('added here')}</span>
+              {!c.controls.enabled && <span className="tag off">{tx('a connection nobody can use now', 'off')}</span>}
               <span className="hint">
-                {c.name} · {c.baseUrl} · {keyState(c)}
-                {c.defaultModel ? ` · default ${c.defaultModel}` : ''}
+                {[
+                  c.name,
+                  c.baseUrl,
+                  keyState(c),
+                  ...(c.defaultModel ? [t('default {model}', { model: c.defaultModel })] : []),
+                ].join(' · ')}
               </span>
             </div>
             <Button
@@ -105,7 +123,7 @@ export function Connections() {
                 setOpen(open?.kind === 'models' && open.name === c.name ? null : { kind: 'models', name: c.name });
               }}
             >
-              Models
+              {t('Models')}
             </Button>
             {c.source === 'panel' && (
               <>
@@ -115,7 +133,7 @@ export function Connections() {
                     setOpen({ kind: 'edit', name: c.name });
                   }}
                 >
-                  Edit
+                  {t('Edit')}
                 </Button>
                 <Button
                   size="sm"
@@ -124,14 +142,14 @@ export function Connections() {
                   onClick={() => {
                     del.mutate(c.name, {
                       onSuccess: () => {
-                        toast(`Deleted the connection ${c.label}`);
+                        toast(t('Deleted the connection {name}', { name: c.label }));
                         if (open && open.kind !== 'add' && open.name === c.name) setOpen(null);
                       },
                       onError: fail,
                     });
                   }}
                 >
-                  Delete
+                  {t('Delete')}
                 </Button>
               </>
             )}
@@ -160,7 +178,7 @@ export function Connections() {
             setOpen({ kind: 'add' });
           }}
         >
-          Add a connection
+          {t('Add a connection')}
         </Button>
       </div>
       {(open?.kind === 'add' || (open?.kind === 'edit' && named)) && (
@@ -180,31 +198,41 @@ export function Connections() {
   );
 }
 
-const UNLOAD: Option<string>[] = [
-  { value: '', label: "The server's own setting" },
-  ...[10, 15, 30, 45].map((m) => ({ value: String(m), label: `${String(m)} minutes idle` })),
-  { value: '60', label: '1 hour idle' },
-  { value: '120', label: '2 hours idle' },
-  { value: '240', label: '4 hours idle' },
-];
+/** How long a local server keeps a model after its last question, in the language in force. */
+function unloadOptions(): Option<string>[] {
+  return [
+    { value: '', label: t("The server's own setting") },
+    ...[10, 15, 30, 45].map((m) => ({ value: String(m), label: tn(m, '{n} minute idle', '{n} minutes idle') })),
+    ...[1, 2, 4].map((h) => ({ value: String(h * 60), label: tn(h, '{n} hour idle', '{n} hours idle') })),
+  ];
+}
 
-const SERVER: Record<ModelServer['server'], string> = {
-  ollama: 'Ollama',
-  lmstudio: 'LM Studio',
-  other: 'OpenAI-compatible server',
-};
+/** A kind of model server as the check names it: two names, and words for any other. */
+function serverName(kind: ModelServer['server']): string {
+  if (kind === 'ollama') return 'Ollama';
+  if (kind === 'lmstudio') return 'LM Studio';
+  return t('OpenAI-compatible server');
+}
 
 /** What the last check of a connection's server found. */
 /** `service` names a provider's own endpoint (Anthropic, OpenAI, Vertex AI), which is not a server somebody runs. */
 export function serverLine(s: ModelServer, service?: string): { ok: boolean; text: string } {
-  if (!s.reachable)
-    return { ok: false, text: `Can't reach ${service ?? 'the server'}: ${s.error?.message ?? 'no answer'}` };
+  if (!s.reachable) {
+    // the server's own words, as it sent them
+    const error = s.error?.message ?? t('no answer');
+    return {
+      ok: false,
+      text: service
+        ? t("Can't reach {service}: {error}", { service, error })
+        : t("Can't reach the server: {error}", { error }),
+    };
+  }
   const offered = s.models.filter((m) => m.offered).length;
   const parts = [
-    `Connected to ${service ?? SERVER[s.server]}`,
-    `${String(offered)} ${offered === 1 ? 'model' : 'models'}`,
+    t('Connected to {server}', { server: service ?? serverName(s.server) }),
+    tn(offered, '{n} model', '{n} models'),
   ];
-  if (s.latencyMs !== undefined) parts.push(`${String(s.latencyMs)} ms`);
+  if (s.latencyMs !== undefined) parts.push(t('{n} ms', { n: s.latencyMs }));
   return { ok: true, text: parts.join(' · ') };
 }
 
@@ -239,7 +267,7 @@ function ConnectionControls({ connection, onDone }: { connection: AdminConnectio
     provider === 'google'
       ? 'Vertex AI'
       : provider === 'anthropic' || provider === 'openai'
-        ? providerById(provider).label
+        ? providerLabel(provider)
         : undefined;
   const line = s ? serverLine(s, service) : undefined;
   const save = () => {
@@ -255,7 +283,11 @@ function ConnectionControls({ connection, onDone }: { connection: AdminConnectio
       },
       {
         onSuccess: () => {
-          toast(`Saved ${connection.label}${enabled ? '' : ': switched off, its models unloaded'}`);
+          toast(
+            enabled
+              ? t('Saved {name}', { name: connection.label })
+              : t('Saved {name}: switched off, its models unloaded', { name: connection.label }),
+          );
         },
         onError: fail,
       },
@@ -264,19 +296,24 @@ function ConnectionControls({ connection, onDone }: { connection: AdminConnectio
   return (
     <form
       className="adm-form"
-      aria-label={`Models and use of ${connection.label}`}
+      aria-label={t('Models and use of {name}', { name: connection.label })}
       onSubmit={(e) => {
         e.preventDefault();
         save();
       }}
     >
-      <div className="lbl">{connection.label}: models and use</div>
-      <Switch label="On" hint="People can use this connection" checked={enabled} onChange={setEnabled} />
+      <div className="lbl">{t('{name}: models and use', { name: connection.label })}</div>
+      <Switch
+        label={tx('a connection people can use', 'On')}
+        hint={t('People can use this connection')}
+        checked={enabled}
+        onChange={setEnabled}
+      />
       <div className="conn-test" role="status">
         {server.isLoading || test.isPending ? (
-          <span className="hint">Checking…</span>
+          <span className="hint">{t('Checking…')}</span>
         ) : server.isError ? (
-          <span className="conn-bad">Couldn't check: {errorMessage(server.error)}</span>
+          <span className="conn-bad">{t("Couldn't check: {error}", { error: errorMessage(server.error) })}</span>
         ) : line ? (
           <span className={line.ok ? 'conn-ok' : 'conn-bad'}>
             {line.ok ? '✓ ' : '✕ '}
@@ -286,43 +323,45 @@ function ConnectionControls({ connection, onDone }: { connection: AdminConnectio
       </div>
       <div className="form-row">
         <label className="st-col">
-          Default model
+          {t('Default model')}
           <Select
             value={model}
             options={options(
               offered.map((m) => m.id),
               model,
-              connection.defaultModel ? `The connection's own (${connection.defaultModel})` : "The server's first",
+              connection.defaultModel
+                ? t("The connection's own ({model})", { model: connection.defaultModel })
+                : t("The server's first"),
             )}
             onChange={setModel}
           />
         </label>
         <label className="st-col">
-          Model for photos
+          {t('Model for photos')}
           <Select
             value={photo}
             options={options(
               offered.filter((m) => m.vision).map((m) => m.id),
               photo,
-              'None',
+              tx('no model for photos', 'None'),
             )}
             onChange={setPhoto}
           />
         </label>
         {timed && (
           <label className="st-col">
-            Unload a model after
-            <Select value={unload} options={UNLOAD} onChange={setUnload} />
+            {t('Unload a model after')}
+            <Select value={unload} options={unloadOptions()} onChange={setUnload} />
           </label>
         )}
       </div>
       <label className="st-col">
-        Daily token budget <span className="hint">(for everyone together; empty: none)</span>
+        {t('Daily token budget')} <span className="hint">{t('(for everyone together; empty: none)')}</span>
         <TextInput
           autoComplete="off"
           inputMode="numeric"
           value={budget}
-          placeholder="e.g. 2,000,000"
+          placeholder={t('e.g. {n}', { n: fmtInt(2_000_000) })}
           aria-invalid={budgetBad || undefined}
           onChange={(e) => {
             setBudget(e.target.value);
@@ -330,30 +369,45 @@ function ConnectionControls({ connection, onDone }: { connection: AdminConnectio
         />
       </label>
       <p className="hint">
-        Used today (UTC): {fmtInt(ctl.tokensToday)} tokens
-        {ctl.dailyTokens ? ` of ${fmtInt(ctl.dailyTokens)}` : ''}. Once a budget is used up, questions on this
-        connection are refused until the next day; a cloud service bills whoever runs the instance. Each person also has
-        a daily token limit of their own, on every connection together: it is set under Defaults and features, or on an
-        account under Users, and raising this budget doesn't raise it.
-        {budgetBad && ' A budget is a whole number of at least 1,000 tokens.'}
+        {ctl.dailyTokens
+          ? tn(
+              ctl.tokensToday,
+              'Used today (UTC): {n} token of {budget}.',
+              'Used today (UTC): {n} tokens of {budget}.',
+              { budget: fmtInt(ctl.dailyTokens) },
+            )
+          : tn(ctl.tokensToday, 'Used today (UTC): {n} token.', 'Used today (UTC): {n} tokens.')}{' '}
+        {t(
+          "Once a budget is used up, questions on this connection are refused until the next day; a cloud service bills whoever runs the instance. Each person also has a daily token limit of their own, on every connection together: it is set under Defaults and features, or on an account under Users, and raising this budget doesn't raise it.",
+        )}
+        {budgetBad &&
+          ` ${tn(1000, 'A budget is a whole number of at least {n} token.', 'A budget is a whole number of at least {n} tokens.')}`}
       </p>
       <p className="hint">
-        Questions with photos go to the model for photos when the model in use can't read images.
+        {t("Questions with photos go to the model for photos when the model in use can't read images.")}
         {timed &&
-          ' The server unloads a model once nobody asked it anything for that long; the first answer after takes longer.'}
+          ` ${t('The server unloads a model once nobody asked it anything for that long; the first answer after takes longer.')}`}
       </p>
       {s && s.models.some((m) => m.loaded !== undefined) && (
-        <ul className="set-list" aria-label="Models on the server">
+        <ul className="set-list" aria-label={t('Models on the server')}>
           {s.models.map((m) => (
             <li key={m.id}>
               <div className="set-li-main">
                 <b>{m.id}</b>
-                <span className={m.loaded ? 'tag on' : 'tag'}>{m.loaded ? 'loaded' : 'not loaded'}</span>
-                {!m.offered && <span className="tag">not offered</span>}
+                <span className={m.loaded ? 'tag on' : 'tag'}>{m.loaded ? t('loaded') : t('not loaded')}</span>
+                {!m.offered && <span className="tag">{t('not offered')}</span>}
                 {m.loaded && (
                   <span className="hint">
-                    {m.vramBytes ? `${fmtBytes(m.vramBytes)} on the GPU` : m.sizeBytes ? fmtBytes(m.sizeBytes) : ''}
-                    {m.unloadsAt ? ` · unloads ${fmtDateTime(m.unloadsAt)} if unused` : ''}
+                    {[
+                      m.vramBytes
+                        ? t('{size} on the GPU', { size: fmtBytes(m.vramBytes) })
+                        : m.sizeBytes
+                          ? fmtBytes(m.sizeBytes)
+                          : '',
+                      m.unloadsAt ? t('unloads {time} if unused', { time: fmtDateTime(m.unloadsAt) }) : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </span>
                 )}
               </div>
@@ -366,14 +420,16 @@ function ConnectionControls({ connection, onDone }: { connection: AdminConnectio
                       { action: m.loaded ? 'unload' : 'load', model: m.id },
                       {
                         onSuccess: () => {
-                          toast(m.loaded ? `Unloaded ${m.id}` : `Loaded ${m.id}`);
+                          toast(
+                            m.loaded ? t('Unloaded {model}', { model: m.id }) : t('Loaded {model}', { model: m.id }),
+                          );
                         },
                         onError: fail,
                       },
                     );
                   }}
                 >
-                  {m.loaded ? 'Unload' : 'Load'}
+                  {m.loaded ? t('Unload') : t('Load')}
                 </Button>
               )}
             </li>
@@ -388,33 +444,40 @@ function ConnectionControls({ connection, onDone }: { connection: AdminConnectio
             test.mutate(undefined, { onError: fail });
           }}
         >
-          Test
+          {tx('a button: try the connection now', 'Test')}
         </Button>
-        <Button onClick={onDone}>Close</Button>
+        <Button onClick={onDone}>{t('Close')}</Button>
         <Button type="submit" variant="primary" disabled={put.isPending || budgetBad}>
-          Save
+          {t('Save')}
         </Button>
       </div>
     </form>
   );
 }
 
-const APIS: Option<'openai' | 'anthropic'>[] = [
-  { value: 'openai', label: 'OpenAI-compatible (LM Studio, Ollama, vLLM, OpenAI…)' },
-  { value: 'anthropic', label: 'Anthropic Messages' },
-];
+/** The wire formats, in the language in force ("Anthropic Messages" is the name of Anthropic's API). */
+function apis(): Option<'openai' | 'anthropic'>[] {
+  return [
+    { value: 'openai', label: t('OpenAI-compatible (LM Studio, Ollama, vLLM, OpenAI…)') },
+    { value: 'anthropic', label: 'Anthropic Messages' },
+  ];
+}
 
 /** What a Google connection talks to: each family has its own wire format on Vertex AI. */
-const GOOGLE_FAMILIES: Option<'openai' | 'anthropic'>[] = [
-  { value: 'openai', label: 'Gemini and open models' },
-  { value: 'anthropic', label: 'Claude (Anthropic on Vertex AI)' },
-];
+function googleFamilies(): Option<'openai' | 'anthropic'>[] {
+  return [
+    { value: 'openai', label: t('Gemini and open models') },
+    { value: 'anthropic', label: t('Claude (Anthropic on Vertex AI)') },
+  ];
+}
 
 /** Step one of adding a connection: whose models. Each card says what it is in a line. */
 function ProviderPicker({ onPick }: { onPick: (id: ProviderId) => void }) {
   return (
-    <div className="adm-form" role="radiogroup" aria-label="Provider">
-      <p className="hint">Whose models is this connection for? The choice fills in the address and the format.</p>
+    <div className="adm-form" role="radiogroup" aria-label={t('Provider')}>
+      <p className="hint">
+        {t('Whose models is this connection for? The choice fills in the address and the format.')}
+      </p>
       <div className="prov-cards">
         {PROVIDERS.map((p) => (
           <button
@@ -424,22 +487,25 @@ function ProviderPicker({ onPick }: { onPick: (id: ProviderId) => void }) {
             aria-checked={false}
             aria-disabled={p.later ? true : undefined}
             className={p.later ? 'prov-card later' : 'prov-card'}
-            title={p.later}
+            title={p.later && tm(p.later)}
             onClick={() => {
               if (!p.later) onPick(p.id);
             }}
           >
-            <b>{p.label}</b>
-            <span className="hint">{p.about}</span>
-            {p.later && <span className="tag">soon</span>}
+            <b>{providerLabel(p.id)}</b>
+            <span className="hint">{tm(p.about)}</span>
+            {p.later && <span className="tag">{t('soon')}</span>}
           </button>
         ))}
       </div>
-      {PROVIDERS.filter((p) => p.later).map((p) => (
-        <p key={p.id} className="hint">
-          {p.label}: {p.later}
-        </p>
-      ))}
+      {PROVIDERS.map(
+        (p) =>
+          p.later && (
+            <p key={p.id} className="hint">
+              {t('{provider}: {reason}', { provider: providerLabel(p.id), reason: tm(p.later) })}
+            </p>
+          ),
+      )}
     </div>
   );
 }
@@ -455,13 +521,13 @@ type DialogProps = {
 /** The dialog that adds a connection (provider first) or changes one. */
 function ConnectionDialog({ connection, taken, onClose, onSaved }: DialogProps) {
   const [provider, setProvider] = useState<ProviderId | null>(connection ? providerOf(connection) : null);
-  const title = connection ? `Change ${connection.label}` : 'Add a connection';
+  const title = connection ? t('Change {name}', { name: connection.label }) : t('Add a connection');
   return (
     <Modal
       open
       onClose={onClose}
       title={title}
-      sub={provider && !connection ? providerById(provider).label : undefined}
+      sub={provider && !connection ? providerLabel(provider) : undefined}
       size="sm"
       dismissOnBackdrop={false}
     >
@@ -559,7 +625,7 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
         },
         {
           onSuccess: () => {
-            toast(`Saved the connection ${body.label}`);
+            toast(t('Saved the connection {name}', { name: body.label }));
             onSaved(connection.name, false);
           },
           onError: fail,
@@ -571,7 +637,7 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
         { name, ...body, ...(apiKey && !google ? { apiKey } : {}) },
         {
           onSuccess: () => {
-            toast(`Added the connection ${body.label || name}. Now choose its model.`);
+            toast(t('Added the connection {name}. Now choose its model.', { name: body.label || name }));
             onSaved(name, true);
           },
           onError: fail,
@@ -581,14 +647,14 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
   };
   const nameField = (
     <label className="st-col">
-      Name
+      {t('Name')}
       <TextInput
         autoComplete="off"
         mono
         value={c.name}
         disabled={!!connection}
         maxLength={40}
-        placeholder="gpu-box"
+        placeholder={EXAMPLE_NAME}
         onChange={(e) => {
           setC({ ...c, name: e.target.value });
         }}
@@ -597,7 +663,7 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
   );
   const labelField = (
     <label className="st-col">
-      Label
+      {t('Label')}
       <TextInput
         autoComplete="off"
         value={c.label}
@@ -610,13 +676,13 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
   );
   const addressField = (
     <label className="st-col">
-      Address
+      {t('Address')}
       <TextInput
         autoComplete="off"
         mono
         value={c.baseUrl}
         maxLength={500}
-        placeholder="http://192.168.1.20:11434/v1"
+        placeholder={EXAMPLE_ADDRESS}
         onChange={(e) => {
           setC({ ...c, baseUrl: e.target.value });
         }}
@@ -627,13 +693,13 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
     <>
       {connection && (
         <label className="st-col">
-          API key <span className="hint">({keyState(connection)})</span>
+          {t('API key')} <span className="hint">({keyState(connection)})</span>
           <Select
             value={keyAction}
             options={[
-              { value: 'keep', label: 'Keep it (a new address drops it)' },
-              { value: 'replace', label: 'Enter a new one' },
-              { value: 'remove', label: 'Remove it' },
+              { value: 'keep', label: t('Keep it (a new address drops it)') },
+              { value: 'replace', label: t('Enter a new one') },
+              { value: 'remove', label: t('Remove it') },
             ]}
             onChange={setKeyAction}
           />
@@ -641,7 +707,8 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
       )}
       {keyAction === 'replace' && (
         <label className="st-col">
-          {connection ? 'New API key' : 'API key'} <span className="hint">(stored sealed, never shown again)</span>
+          {connection ? t('New API key') : t('API key')}{' '}
+          <span className="hint">{t('(stored sealed, never shown again)')}</span>
           {/* new-password and the password managers' own flags: "off" is ignored on password fields,
               and the browser then fills a saved password here and the account e-mail into the field before */}
           <TextInput
@@ -660,9 +727,10 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
       )}
     </>
   );
+  const contextHint = t("(empty: the server's or {n})", { n: fmtInt(8192) });
   const contextField = (
     <label className="st-col">
-      Context tokens <span className="hint">(empty: the server's or 8,192)</span>
+      {t('Context tokens')} <span className="hint">{contextHint}</span>
       <TextInput
         autoComplete="off"
         inputMode="numeric"
@@ -677,7 +745,7 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
     <>
       <div className="form-row">
         <label className="st-col">
-          Default model
+          {t('Default model')}
           <TextInput
             autoComplete="off"
             value={c.defaultModel}
@@ -689,7 +757,7 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
           />
         </label>
         <label className="st-col">
-          Context tokens <span className="hint">(empty: the server's or 8,192)</span>
+          {t('Context tokens')} <span className="hint">{contextHint}</span>
           <TextInput
             autoComplete="off"
             inputMode="numeric"
@@ -701,7 +769,10 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
         </label>
       </div>
       <label className="st-col">
-        Models offered <span className="hint">(comma-separated patterns such as qwen3*; empty: every chat model)</span>
+        {t('Models offered')}{' '}
+        <span className="hint">
+          {t('(comma-separated patterns such as {example}; empty: every chat model)', { example: 'qwen3*' })}
+        </span>
         <TextInput
           autoComplete="off"
           value={c.models}
@@ -712,8 +783,10 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
       </label>
       {defaultLeftOut && (
         <p className="set-err" role="alert">
-          The default model “{c.defaultModel.trim()}” fits none of the models offered. Add a pattern for it, or leave
-          one of the two empty.
+          {t(
+            'The default model “{model}” fits none of the models offered. Add a pattern for it, or leave one of the two empty.',
+            { model: c.defaultModel.trim() },
+          )}
         </p>
       )}
     </>
@@ -721,7 +794,7 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
   return (
     <form
       className="adm-form"
-      aria-label="Connection"
+      aria-label={t('Connection')}
       autoComplete="off"
       onSubmit={(e) => {
         e.preventDefault();
@@ -734,10 +807,10 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
           <div className="form-row">
             {labelField}
             <label className="st-col">
-              Models
+              {t('Models')}
               <Select
                 value={c.api}
-                options={GOOGLE_FAMILIES}
+                options={googleFamilies()}
                 onChange={(api) => {
                   // each family has its own models: the other family's are of no use here
                   setC({
@@ -754,13 +827,13 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
           </div>
           <div className="form-row">
             <label className="st-col">
-              Google Cloud project
+              {t('Google Cloud project')}
               <TextInput
                 autoComplete="off"
                 mono
                 value={c.project}
                 maxLength={30}
-                placeholder="my-project-123"
+                placeholder={EXAMPLE_PROJECT}
                 aria-invalid={(c.project.trim() !== '' && !projectOk) || undefined}
                 onChange={(e) => {
                   setC({ ...c, project: e.target.value });
@@ -768,14 +841,14 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
               />
             </label>
             <label className="st-col">
-              Location
+              {t('Location')}
               <TextInput
                 autoComplete="off"
                 mono
                 list="google-locations"
                 value={c.location}
                 maxLength={40}
-                placeholder="choose one: europe-west4, eu, …"
+                placeholder={t('choose one: {examples}', { examples: 'europe-west4, eu, …' })}
                 aria-invalid={(c.location.trim() !== '' && !locationOk) || undefined}
                 onChange={(e) => {
                   setC({ ...c, location: e.target.value });
@@ -787,18 +860,24 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
           <datalist id="google-locations">
             {GOOGLE_LOCATIONS.map((l) => (
               <option key={l.value} value={l.value}>
-                {l.label}
+                {t('{id} — {place}', { id: l.value, place: tm(l.place) })}
               </option>
             ))}
           </datalist>
           <p className="hint">
-            The location decides where questions are processed; there is no default. Inside the EU: <code>eu</code> or a
-            region such as <code>europe-west4</code>. <code>global</code> gives no say over where.
+            <T
+              text="The location decides where questions are processed; there is no default. Inside the EU: <c>{eu}</c> or a region such as <c>{region}</c>. <c>{global}</c> gives no say over where."
+              params={{ eu: 'eu', region: 'europe-west4', global: 'global' }}
+              c={<code />}
+            />
           </p>
           {c.location.trim() === 'global' && (
             <p className="set-err" role="status">
-              With “global” Google chooses where each request is processed. Pick a region or <code>eu</code> to keep it
-              in one place.
+              <T
+                text="With “{global}” Google chooses where each request is processed. Pick a region or <c>{eu}</c> to keep it in one place."
+                params={{ global: 'global', eu: 'eu' }}
+                c={<code />}
+              />
             </p>
           )}
           <ModelPicker
@@ -806,23 +885,29 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
             patterns={false}
             models={c.models}
             defaultModel={c.defaultModel}
-            emptyHint="Tick at least one, or type its id: Vertex AI has no list to read them from."
+            emptyHint={t('Tick at least one, or type its id: Vertex AI has no list to read them from.')}
             onChange={(next) => {
               setC({ ...c, ...next });
             }}
           />
           <p className="hint">
-            No key is stored: this instance asks Google for a short-lived token with its own credentials (workload
-            identity on Google Cloud, or the credentials file its environment names), which need the role{' '}
-            <code>roles/aiplatform.user</code> on the project. Each person agrees before their data is sent.
+            <T
+              text="No key is stored: this instance asks Google for a short-lived token with its own credentials (workload identity on Google Cloud, or the credentials file its environment names), which need the role <c>{role}</c> on the project. Each person agrees before their data is sent."
+              params={{ role: 'roles/aiplatform.user' }}
+              c={<code />}
+            />
           </p>
           {projectOk && locationOk && (
             <p className="hint conn-addr">
-              Address: <code>{googleBaseUrl(c.project.trim(), c.location.trim(), c.api)}</code>
+              <T
+                text="Address: <c>{address}</c>"
+                params={{ address: googleBaseUrl(c.project.trim(), c.location.trim(), c.api) }}
+                c={<code />}
+              />
             </p>
           )}
           <details className="conn-more">
-            <summary>More options</summary>
+            <summary>{t('More options')}</summary>
             {!connection && nameField}
             {contextField}
           </details>
@@ -835,10 +920,10 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
             {labelField}
           </div>
           <label className="st-col">
-            API
+            {t('API')}
             <Select
               value={c.api}
-              options={APIS}
+              options={apis()}
               onChange={(api) => {
                 setC({ ...c, api });
               }}
@@ -846,8 +931,8 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
           </label>
           {addressField}
           <Switch
-            label="A cloud service"
-            hint="A public address over https; people agree before their data is sent"
+            label={t('A cloud service')}
+            hint={t('A public address over https; people agree before their data is sent')}
             checked={c.cloud}
             onChange={(cloud) => {
               setC({ ...c, cloud });
@@ -864,11 +949,14 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
           </div>
           {addressField}
           <p className="hint">
-            A private address on your network. Ollama answers at <code>http://&lt;host&gt;:11434/v1</code>, LM Studio at{' '}
-            <code>http://&lt;host&gt;:1234/v1</code>.
+            <T
+              text="A private address on your network. Ollama answers at <c>{ollama}</c>, LM Studio at <c>{lmstudio}</c>."
+              params={{ ollama: 'http://<host>:11434/v1', lmstudio: 'http://<host>:1234/v1' }}
+              c={<code />}
+            />
           </p>
           <details className="conn-more">
-            <summary>More options</summary>
+            <summary>{t('More options')}</summary>
             {modelFields}
             {keyField}
           </details>
@@ -883,17 +971,21 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
             patterns
             models={c.models}
             defaultModel={c.defaultModel}
-            emptyHint={`With none chosen, every chat model ${prov.label} lists is offered.`}
+            emptyHint={t('With none chosen, every chat model {provider} lists is offered.', {
+              provider: providerLabel(provider),
+            })}
             onChange={(next) => {
               setC({ ...c, ...next });
             }}
           />
           <p className="hint">
-            {prov.label} is a cloud service: each person agrees before their data is sent there, and long numbers are
-            shortened first.
+            {t(
+              '{provider} is a cloud service: each person agrees before their data is sent there, and long numbers are shortened first.',
+              { provider: providerLabel(provider) },
+            )}
           </p>
           <details className="conn-more">
-            <summary>More options</summary>
+            <summary>{t('More options')}</summary>
             {!connection && nameField}
             {addressField}
             {contextField}
@@ -903,10 +995,10 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
       <div className="set-actions">
         {onBack && (
           <Button variant="ghost" icon="left" onClick={onBack}>
-            Provider
+            {t('Provider')}
           </Button>
         )}
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button onClick={onCancel}>{t('Cancel')}</Button>
         <Button
           type="submit"
           variant="primary"
@@ -919,34 +1011,61 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
             googleMissing
           }
         >
-          Save
+          {t('Save')}
         </Button>
       </div>
     </form>
   );
 }
 
-const THINK: Option<string>[] = [
-  { value: '', label: "The question's" },
-  { value: 'off', label: 'Off' },
-  { value: 'auto', label: 'Model default' },
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
-];
-const TOOLSETS: Option<string>[] = [
-  { value: '', label: "The question's" },
-  { value: 'full', label: 'Full' },
-  { value: 'compact', label: 'Compact (three tools)' },
-];
+/** How hard a tuned model thinks, in the language in force. */
+function thinkOptions(): Option<string>[] {
+  return [
+    { value: '', label: t("The question's") },
+    { value: 'off', label: tx('how hard the model thinks', 'Off') },
+    { value: 'auto', label: t('Model default') },
+    { value: 'low', label: tx('how hard the model thinks', 'Low') },
+    { value: 'medium', label: tx('how hard the model thinks', 'Medium') },
+    { value: 'high', label: tx('how hard the model thinks', 'High') },
+  ];
+}
 
-function describe(t: ModelTuning): string {
+/** The tools a tuned model gets, in the language in force. */
+function toolsetOptions(): Option<string>[] {
+  return [
+    { value: '', label: t("The question's") },
+    { value: 'full', label: tx('the set of tools a model gets', 'Full') },
+    { value: 'compact', label: t('Compact (three tools)') },
+  ];
+}
+
+/** A tuning's thinking level in words; a level this app doesn't know is shown as the server sent it. */
+function thinking(level: string): string {
+  switch (level) {
+    case 'off':
+      return t('thinking off');
+    case 'auto':
+      return t('thinking auto');
+    case 'low':
+      return t('thinking low');
+    case 'medium':
+      return t('thinking medium');
+    case 'high':
+      return t('thinking high');
+    default:
+      return t('thinking {level}', { level });
+  }
+}
+
+/** A tuning in a line. */
+function describe(tuning: ModelTuning): string {
   const parts: string[] = [];
-  if (t.temperature !== undefined) parts.push(`temperature ${String(t.temperature)}`);
-  if (t.contextTokens !== undefined) parts.push(`${t.contextTokens.toLocaleString()} tokens of context`);
-  if (t.think) parts.push(`thinking ${t.think}`);
-  if (t.toolset) parts.push(`${t.toolset} tools`);
-  if (t.extraPrompt) parts.push('a note');
+  if (tuning.temperature !== undefined) parts.push(t('temperature {value}', { value: String(tuning.temperature) }));
+  if (tuning.contextTokens !== undefined)
+    parts.push(tn(tuning.contextTokens, '{n} token of context', '{n} tokens of context'));
+  if (tuning.think) parts.push(thinking(tuning.think));
+  if (tuning.toolset) parts.push(tuning.toolset === 'compact' ? t('compact tools') : t('full tools'));
+  if (tuning.extraPrompt) parts.push(t('a note'));
   return parts.join(' · ');
 }
 
@@ -956,27 +1075,28 @@ export function Tuning() {
   const [editing, setEditing] = useState<ModelTuning | null>(null);
   return (
     <div className="set-card">
-      <div className="lbl">Tuning per model</div>
+      <div className="lbl">{t('Tuning per model')}</div>
       <p className="hint">
-        Defaults for one model when a question doesn't set them, the context size to plan with, and a short note added
-        after the instructions. No model is trained: these are settings.
+        {t(
+          "Defaults for one model when a question doesn't set them, the context size to plan with, and a short note added after the instructions. No model is trained: these are settings.",
+        )}
       </p>
       {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
       <ul className="set-list">
-        {list.data?.map((t) => (
-          <li key={`${t.connection}/${t.model}`}>
+        {list.data?.map((tuning) => (
+          <li key={`${tuning.connection}/${tuning.model}`}>
             <div className="set-li-main">
-              <b>{t.model}</b>
-              <span className="tag">{t.connection}</span>
-              <span className="hint">{describe(t)}</span>
+              <b>{tuning.model}</b>
+              <span className="tag">{tuning.connection}</span>
+              <span className="hint">{describe(tuning)}</span>
             </div>
             <Button
               size="sm"
               onClick={() => {
-                setEditing(t);
+                setEditing(tuning);
               }}
             >
-              Edit
+              {t('Edit')}
             </Button>
           </li>
         ))}
@@ -998,7 +1118,7 @@ export function Tuning() {
               setEditing({ connection: conns.data?.[0]?.name ?? '', model: '', extraPrompt: '' });
             }}
           >
-            Tune a model
+            {t('Tune a model')}
           </Button>
         </div>
       )}
@@ -1016,7 +1136,7 @@ function TuningForm({
   onDone: () => void;
 }) {
   const put = usePutTuning();
-  const [t, setT] = useState({
+  const [form, setForm] = useState({
     connection: tuning.connection,
     model: tuning.model,
     temperature: tuning.temperature === undefined ? '' : String(tuning.temperature),
@@ -1035,17 +1155,17 @@ function TuningForm({
     });
   };
   const save = () => {
-    const body: ModelTuning = { connection: t.connection, model: t.model.trim(), extraPrompt: t.extraPrompt };
-    if (t.temperature.trim()) body.temperature = Number(t.temperature.replace(',', '.'));
-    if (t.contextTokens.trim()) body.contextTokens = Number(t.contextTokens);
-    if (t.think) body.think = t.think as NonNullable<ModelTuning['think']>;
-    if (t.toolset) body.toolset = t.toolset as NonNullable<ModelTuning['toolset']>;
-    send(body, `Saved the tuning of ${body.model}`);
+    const body: ModelTuning = { connection: form.connection, model: form.model.trim(), extraPrompt: form.extraPrompt };
+    if (form.temperature.trim()) body.temperature = Number(form.temperature.replace(',', '.'));
+    if (form.contextTokens.trim()) body.contextTokens = Number(form.contextTokens);
+    if (form.think) body.think = form.think as NonNullable<ModelTuning['think']>;
+    if (form.toolset) body.toolset = form.toolset as NonNullable<ModelTuning['toolset']>;
+    send(body, t('Saved the tuning of {model}', { model: body.model }));
   };
   return (
     <form
       className="adm-form"
-      aria-label="Tuning"
+      aria-label={t('Tuning')}
       autoComplete="off"
       onSubmit={(e) => {
         e.preventDefault();
@@ -1054,83 +1174,90 @@ function TuningForm({
     >
       <div className="form-row">
         <label className="st-col">
-          Connection
+          {t('Connection')}
           <Select
-            value={t.connection}
+            value={form.connection}
             options={connections.map((c) => ({ value: c, label: c }))}
             onChange={(connection) => {
-              setT({ ...t, connection });
+              setForm({ ...form, connection });
             }}
           />
         </label>
         <label className="st-col">
-          Model
+          {t('Model')}
           <TextInput
             autoComplete="off"
-            value={t.model}
+            value={form.model}
             maxLength={200}
-            placeholder="qwen3:4b-thinking-2507"
+            placeholder={EXAMPLE_MODEL}
             onChange={(e) => {
-              setT({ ...t, model: e.target.value });
+              setForm({ ...form, model: e.target.value });
             }}
           />
         </label>
       </div>
       <div className="form-row">
         <label className="st-col">
-          Temperature <span className="hint">(0–2; empty: 0.2)</span>
+          {t('Temperature')} <span className="hint">{t('(0–2; empty: 0.2)')}</span>
           <TextInput
             autoComplete="off"
             inputMode="decimal"
-            value={t.temperature}
+            value={form.temperature}
             onChange={(e) => {
-              setT({ ...t, temperature: e.target.value });
+              setForm({ ...form, temperature: e.target.value });
             }}
           />
         </label>
         <label className="st-col">
-          Context tokens
+          {t('Context tokens')}
           <TextInput
             autoComplete="off"
             inputMode="numeric"
-            value={t.contextTokens}
+            value={form.contextTokens}
             onChange={(e) => {
-              setT({ ...t, contextTokens: e.target.value });
+              setForm({ ...form, contextTokens: e.target.value });
             }}
           />
         </label>
       </div>
       <div className="form-row">
         <label className="st-col">
-          Thinking
+          {t('Thinking')}
           <Select
-            value={t.think}
-            options={THINK}
+            value={form.think}
+            options={thinkOptions()}
             onChange={(think) => {
-              setT({ ...t, think });
+              setForm({ ...form, think });
             }}
           />
         </label>
         <label className="st-col">
-          Tools
+          {t('Tools')}
           <Select
-            value={t.toolset}
-            options={TOOLSETS}
+            value={form.toolset}
+            options={toolsetOptions()}
             onChange={(toolset) => {
-              setT({ ...t, toolset });
+              setForm({ ...form, toolset });
             }}
           />
         </label>
       </div>
       <label className="st-col">
-        Note for this model <span className="hint">(after the instructions, at most 1,000 characters)</span>
+        {t('Note for this model')}{' '}
+        <span className="hint">
+          {tn(
+            1000,
+            '(after the instructions, at most {n} character)',
+            '(after the instructions, at most {n} characters)',
+          )}
+        </span>
         <textarea
           className="adm-text"
           rows={3}
           maxLength={1000}
-          value={t.extraPrompt}
+          value={form.extraPrompt}
           onChange={(e) => {
-            setT({ ...t, extraPrompt: e.target.value });
+            setForm({ ...form, extraPrompt: e.target.value });
           }}
         />
       </label>
@@ -1142,16 +1269,16 @@ function TuningForm({
             onClick={() => {
               send(
                 { connection: tuning.connection, model: tuning.model, extraPrompt: '' },
-                `Removed the tuning of ${tuning.model}`,
+                t('Removed the tuning of {model}', { model: tuning.model }),
               );
             }}
           >
-            Remove
+            {t('Remove')}
           </Button>
         )}
-        <Button onClick={onDone}>Cancel</Button>
-        <Button type="submit" variant="primary" disabled={put.isPending || !t.model.trim() || !t.connection}>
-          Save
+        <Button onClick={onDone}>{t('Cancel')}</Button>
+        <Button type="submit" variant="primary" disabled={put.isPending || !form.model.trim() || !form.connection}>
+          {t('Save')}
         </Button>
       </div>
     </form>

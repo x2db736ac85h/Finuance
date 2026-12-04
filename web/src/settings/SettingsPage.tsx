@@ -2,6 +2,7 @@
 
 import { Navigate, useOutletContext, useParams } from 'react-router';
 
+import { t, tm } from '../i18n/core';
 import { useScrollToHash } from '../lib/useScrollToHash';
 import type { ShellContext } from '../shell/AppShell';
 import { Icon } from '../ui/Icon';
@@ -24,17 +25,17 @@ const BODY: Record<SectionId, () => React.JSX.Element> = {
   security: () => (
     <>
       <SecuritySettings />
-      <section id="sessions" className="set-part" aria-label="Sessions">
+      <section id="sessions" className="set-part" aria-label={t('Sessions')}>
         <h2>
           <Icon name="devices" />
-          Sessions
+          {t('Sessions')}
         </h2>
         <SessionsSettings />
       </section>
-      <section id="tokens" className="set-part" aria-label="Access tokens">
+      <section id="tokens" className="set-part" aria-label={t('Access tokens')}>
         <h2>
           <Icon name="key" />
-          Access tokens
+          {t('Access tokens')}
         </h2>
         <TokensSettings />
       </section>
@@ -66,17 +67,17 @@ export function SettingsPage() {
   return (
     <div className="settings">
       <SectionNav
-        label="Settings"
+        label={t('Settings')}
         items={[
-          ...sections.map((s) => ({ to: `/settings/${s.id}`, icon: s.icon, label: s.label })),
+          ...sections.map((s) => ({ to: `/settings/${s.id}`, icon: s.icon, label: tm(s.label) })),
           // Administrators also reach the panel from here, not only from the account menu
-          ...(user.isAdmin ? [{ to: '/admin/users', icon: 'admin' as const, label: 'Administration' }] : []),
+          ...(user.isAdmin ? [{ to: '/admin/users', icon: 'admin' as const, label: t('Administration') }] : []),
         ]}
       />
       <div className="set-body">
         <h1>
           <Icon name={current.icon} />
-          {current.label}
+          {tm(current.label)}
         </h1>
         <Body />
       </div>

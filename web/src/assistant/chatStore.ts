@@ -4,6 +4,7 @@
 import { create } from 'zustand';
 
 import { ApiError } from '../api/client';
+import { t } from '../i18n/core';
 import { errorMessage } from '../lib/errors';
 import {
   createChat,
@@ -217,8 +218,10 @@ export const useChat = create<ChatStore>()((set, get) => ({
       );
       // a stream that ended without done or error (the connection dropped)
       set((s) => ({
-        turns: lastAi(s.turns, (t) =>
-          t.pending ? { ...t, pending: false, error: { code: 'interrupted', message: 'The answer was cut off.' } } : t,
+        turns: lastAi(s.turns, (turn) =>
+          turn.pending
+            ? { ...turn, pending: false, error: { code: 'interrupted', message: t('The answer was cut off.') } }
+            : turn,
         ),
       }));
       const last = get().turns.at(-1);
@@ -234,7 +237,7 @@ export const useChat = create<ChatStore>()((set, get) => ({
         };
         if (err.code === 'consent_required') hooks.onConsent?.();
       } else if (!aborted) {
-        error = { code: 'unreachable', message: 'The server could not be reached.' };
+        error = { code: 'unreachable', message: t('The server could not be reached.') };
       }
       set((s) => ({
         turns: lastAi(s.turns, (t) =>

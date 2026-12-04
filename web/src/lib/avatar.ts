@@ -3,6 +3,8 @@
 // metadata (location, device, time) never reaches the server. The server checks and re-encodes it
 // again.
 
+import { t, tn } from '../i18n/core';
+
 /** The side a profile picture is sent with, and the smallest the server takes. */
 export const AVATAR_SIDE = 256;
 export const AVATAR_MIN_SIDE = 32;
@@ -35,31 +37,37 @@ export function initialsOf(name: string): string {
 
 /** Crops and re-encodes a chosen image (any format the browser can show) to a square JPEG. */
 export async function squareAvatar(file: Blob): Promise<Blob> {
-  if (file.size > AVATAR_MAX_FILE) throw new Error('That file is larger than 15 MB. Choose a smaller picture.');
+  if (file.size > AVATAR_MAX_FILE) throw new Error(t('That file is larger than 15 MB. Choose a smaller picture.'));
   let bmp: ImageBitmap;
   try {
     // the EXIF orientation is applied when decoding, then dropped with the rest of the metadata
     bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
-    throw new Error('That file is not a picture this browser can read. Choose a JPEG or PNG.');
+    throw new Error(t('That file is not a picture this browser can read. Choose a JPEG or PNG.'));
   }
   const { sx, sy, side, out } = cropSquare(bmp.width, bmp.height);
   if (side < AVATAR_MIN_SIDE) {
     bmp.close();
-    throw new Error(`That picture is too small. Choose one of at least ${String(AVATAR_MIN_SIDE)} pixels a side.`);
+    throw new Error(
+      tn(
+        AVATAR_MIN_SIDE,
+        'That picture is too small. Choose one of at least {n} pixel a side.',
+        'That picture is too small. Choose one of at least {n} pixels a side.',
+      ),
+    );
   }
   const canvas = document.createElement('canvas');
   canvas.width = out;
   canvas.height = out;
   const g = canvas.getContext('2d');
-  if (!g) throw new Error('This browser cannot prepare pictures.');
+  if (!g) throw new Error(t('This browser cannot prepare pictures.'));
   g.drawImage(bmp, sx, sy, side, side, 0, 0, out, out);
   bmp.close();
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (b) => {
         if (b) resolve(b);
-        else reject(new Error('This browser cannot prepare pictures.'));
+        else reject(new Error(t('This browser cannot prepare pictures.')));
       },
       'image/jpeg',
       QUALITY,

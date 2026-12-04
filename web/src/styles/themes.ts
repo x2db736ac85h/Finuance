@@ -4,6 +4,7 @@
 // (backend/internal/instance/theme.go), so the editor's report and the server always agree.
 // The built-in values are also in tokens.css, as CSS (themes.test.ts keeps both equal).
 
+import { msg } from '../i18n/core';
 import contract from './theme-contract.json';
 
 export type Mode = 'dark' | 'light';
@@ -12,7 +13,9 @@ export type ThemeTokens = Record<Mode, ThemeColours>;
 
 export type BuiltinTheme = {
   id: string;
+  /** A proper name, the same in every language (it is also written into an exported theme). */
   name: string;
+  /** Written with msg(): Settings shows it in the language in force. */
   description: string;
   tokens: ThemeTokens;
 };
@@ -28,7 +31,7 @@ export const BUILTIN_THEMES: readonly BuiltinTheme[] = [
   {
     id: 'indigo',
     name: 'Indigo',
-    description: 'The default look: violet accents on deep blue-black.',
+    description: msg('The default look: violet accents on deep blue-black.'),
     tokens: {
       dark: {
         bg: '#13141a',
@@ -71,7 +74,7 @@ export const BUILTIN_THEMES: readonly BuiltinTheme[] = [
   {
     id: 'fjord',
     name: 'Fjord',
-    description: 'Cool frost blue on polar-night slate (after Nord).',
+    description: msg('Cool frost blue on polar-night slate (after Nord).'),
     tokens: {
       dark: {
         bg: '#2e3440',
@@ -114,7 +117,7 @@ export const BUILTIN_THEMES: readonly BuiltinTheme[] = [
   {
     id: 'grove',
     name: 'Grove',
-    description: 'Sage and aqua on warm forest tones (after Everforest).',
+    description: msg('Sage and aqua on warm forest tones (after Everforest).'),
     tokens: {
       dark: {
         bg: '#272e33',
@@ -157,7 +160,7 @@ export const BUILTIN_THEMES: readonly BuiltinTheme[] = [
   {
     id: 'ember',
     name: 'Ember',
-    description: 'Warm gold on charcoal and parchment (after Gruvbox).',
+    description: msg('Warm gold on charcoal and parchment (after Gruvbox).'),
     tokens: {
       dark: {
         bg: '#282828',

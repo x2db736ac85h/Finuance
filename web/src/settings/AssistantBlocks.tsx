@@ -18,7 +18,7 @@ import {
 import { useChat } from '../assistant/chatStore';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
-import { plural } from '../lib/format';
+import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { txPath } from '../lib/paths';
 import { useUi } from '../stores/uiStore';
 import { useViews } from '../stores/viewStore';
@@ -28,25 +28,54 @@ import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
 
-/** A kind of change as a count names it: "3 categories set". */
-const KIND: Record<string, [one: string, many: string]> = {
-  set_category: ['category change', 'category changes'],
-  set_group: ['group change', 'group changes'],
-  create_rule: ['rule', 'rules'],
-  set_budget: ['budget', 'budgets'],
-  add_expense: ['added transaction', 'added transactions'],
-  add_to_shared_group: ['shared expense', 'shared expenses'],
-  split_expense: ['changed split', 'changed splits'],
-  create_goal: ['new goal', 'new goals'],
-  update_goal: ['changed goal', 'changed goals'],
-  attach_receipt: ['receipt', 'receipts'],
+/** A kind of change by itself, for a change recorded before summaries were: "Category change". */
+const KIND: Record<string, Msg> = {
+  set_category: msg('Category change'),
+  set_group: msg('Group change'),
+  create_rule: msg('Rule'),
+  set_budget: msg('Budget'),
+  add_expense: msg('Added transaction'),
+  add_to_shared_group: msg('Shared expense'),
+  split_expense: msg('Changed split'),
+  create_goal: msg('New goal'),
+  update_goal: msg('Changed goal'),
+  attach_receipt: msg('Receipt'),
 };
+
+/** A kind of change as a count names it: "3 category changes". */
+function counted(action: string, n: number): string {
+  switch (action) {
+    case 'set_category':
+      return tn(n, '{n} category change', '{n} category changes');
+    case 'set_group':
+      return tn(n, '{n} group change', '{n} group changes');
+    case 'create_rule':
+      return tn(n, '{n} rule', '{n} rules');
+    case 'set_budget':
+      return tn(n, '{n} budget', '{n} budgets');
+    case 'add_expense':
+      return tn(n, '{n} added transaction', '{n} added transactions');
+    case 'add_to_shared_group':
+      return tn(n, '{n} shared expense', '{n} shared expenses');
+    case 'split_expense':
+      return tn(n, '{n} changed split', '{n} changed splits');
+    case 'create_goal':
+      return tn(n, '{n} new goal', '{n} new goals');
+    case 'update_goal':
+      return tn(n, '{n} changed goal', '{n} changed goals');
+    case 'attach_receipt':
+      return tn(n, '{n} receipt', '{n} receipts');
+    default:
+      return tn(n, '{n} change', '{n} changes');
+  }
+}
 
 /** One change in words: its own summary, or its kind for a change recorded before summaries were. */
 export function describeChange(c: AIChange): string {
+  // a summary is the server's own words
   if (c.summary) return c.summary;
-  const kind = KIND[c.action]?.[0] ?? 'change';
-  return `${kind.charAt(0).toUpperCase()}${kind.slice(1)} · ${plural(c.items, 'item')}`;
+  const kind = KIND[c.action];
+  return `${kind ? tm(kind) : t('Change')} · ${tn(c.items, '{n} item', '{n} items')}`;
 }
 
 /** What a block changed, in counts by kind: "20 added transactions, 3 category changes". */
@@ -55,15 +84,22 @@ export function blockCounts(changes: readonly AIChange[]): string {
   for (const c of changes) n.set(c.action, (n.get(c.action) ?? 0) + 1);
   return [...n]
     .sort((a, b) => b[1] - a[1])
-    .map(([action, count]) => {
-      const [one, many] = KIND[action] ?? ['change', 'changes'];
-      return `${String(count)} ${count === 1 ? one : many}`;
-    })
+    .map(([action, count]) => counted(action, count))
     .join(', ');
 }
 
 const left = (n: number) =>
-  `${plural(n, 'change')} left as ${n === 1 ? 'it is' : 'they are'}: something ${n === 1 ? 'it' : 'they'} touched was changed since, or ${n === 1 ? 'it is' : 'they are'} of a kind that isn’t put back from here.`;
+  tn(
+    n,
+    '{n} change left as it is: something it touched was changed since, or it is of a kind that isn’t put back from here.',
+    '{n} changes left as they are: something they touched was changed since, or they are of a kind that isn’t put back from here.',
+  );
+
+/** "Undone 3 changes", and what was left when something was. */
+const undoneSaid = (undone: number, leftOver: number) =>
+  leftOver
+    ? `${tn(undone, 'Undone {n} change.', 'Undone {n} changes.')} ${left(leftOver)}`
+    : tn(undone, 'Undone {n} change', 'Undone {n} changes');
 
 /** A message that says what was left stays long enough to be read; a plain confirmation doesn't queue up. */
 const long = (leftOver: number) => (leftOver ? { ms: 6000 } : {});
@@ -79,10 +115,7 @@ function Block({ block }: { block: AIChangeBlock }) {
   const undo = (changes: readonly AIChange[]) => {
     revert.mutate(changes, {
       onSuccess: (r) => {
-        toast(
-          r.left ? `Undone ${plural(r.undone, 'change')}. ${left(r.left)}` : `Undone ${plural(r.undone, 'change')}`,
-          long(r.left),
-        );
+        toast(undoneSaid(r.undone, r.left), long(r.left));
       },
       onError: (e) => {
         toast(errorMessage(e), { kind: 'error' });
@@ -94,8 +127,8 @@ function Block({ block }: { block: AIChangeBlock }) {
       onSuccess: (r) => {
         toast(
           r.left
-            ? `Reapplied ${plural(r.reapplied, 'change')}. ${left(r.left)}`
-            : `Reapplied ${plural(r.reapplied, 'change')}`,
+            ? `${tn(r.reapplied, 'Reapplied {n} change.', 'Reapplied {n} changes.')} ${left(r.left)}`
+            : tn(r.reapplied, 'Reapplied {n} change', 'Reapplied {n} changes'),
           long(r.left),
         );
       },
@@ -106,7 +139,7 @@ function Block({ block }: { block: AIChangeBlock }) {
   };
   const when = fmtDateTime(block.at);
   return (
-    <li className="ai-block" aria-label={`Changes of ${when}`}>
+    <li className="ai-block" aria-label={t('Changes of {when}', { when })}>
       <div className="ai-block-h">
         <button
           type="button"
@@ -120,23 +153,23 @@ function Block({ block }: { block: AIChangeBlock }) {
           <b>{when}</b>
           <span>{blockCounts(block.changes)}</span>
         </button>
-        {undone.length > 0 && <span className="tag">{undone.length} undone</span>}
+        {undone.length > 0 && <span className="tag">{tn(undone.length, '{n} undone', '{n} undone')}</span>}
         {block.chatExists ? (
           <button
             type="button"
             className="adm-link"
-            title={block.chatTitle ? `Open the chat “${block.chatTitle}”` : 'Open the chat'}
+            title={block.chatTitle ? t('Open the chat “{title}”', { title: block.chatTitle }) : t('Open the chat')}
             onClick={() => {
               void useChat.getState().open(block.chatId);
               useUi.getState().setAiOpen(true);
               void navigate(txPath());
             }}
           >
-            chat
+            {t('chat')}
           </button>
         ) : (
-          <span className="ai-block-gone" title="The chat was deleted or its time ran out; its changes stay here">
-            (removed)
+          <span className="ai-block-gone" title={t('The chat was deleted or its time ran out; its changes stay here')}>
+            {t('(removed)')}
           </span>
         )}
         <span className="spacer" />
@@ -148,7 +181,7 @@ function Block({ block }: { block: AIChangeBlock }) {
               undo(inEffect);
             }}
           >
-            Undo all{block.changes.length > 1 ? ` (${String(inEffect.length)})` : ''}
+            {block.changes.length > 1 ? t('Undo all ({count})', { count: inEffect.length }) : t('Undo all')}
           </Button>
         )}
         {undone.length > 0 && (
@@ -159,7 +192,7 @@ function Block({ block }: { block: AIChangeBlock }) {
               putBack(undone);
             }}
           >
-            Reapply{block.changes.length > 1 ? ` (${String(undone.length)})` : ''}
+            {block.changes.length > 1 ? t('Reapply ({count})', { count: undone.length }) : t('Reapply')}
           </Button>
         )}
       </div>
@@ -169,24 +202,28 @@ function Block({ block }: { block: AIChangeBlock }) {
             <li key={c.id}>
               <div className="set-li-main">
                 <span>{describeChange(c)}</span>
-                {c.auto && <span className="tag">applied automatically</span>}
-                {c.revertedAt && <span className="tag">undone</span>}
-                {!c.revertedAt && c.reappliedAt && <span className="tag">reapplied</span>}
+                {c.auto && <span className="tag">{t('applied automatically')}</span>}
+                {c.revertedAt && <span className="tag">{t('undone')}</span>}
+                {!c.revertedAt && c.reappliedAt && <span className="tag">{t('reapplied')}</span>}
                 <span className="hint">
                   {fmtDateTime(c.appliedAt)}
-                  {c.revertedAt ? ` · undone ${fmtDateTime(c.revertedAt)}` : ''}
+                  {c.revertedAt ? ` · ${t('undone {date}', { date: fmtDateTime(c.revertedAt) })}` : ''}
                 </span>
               </div>
               <Button
                 size="sm"
                 disabled={busy}
-                aria-label={`${c.revertedAt ? 'Reapply' : 'Undo'}: ${describeChange(c)}`}
+                aria-label={
+                  c.revertedAt
+                    ? t('Reapply: {change}', { change: describeChange(c) })
+                    : t('Undo: {change}', { change: describeChange(c) })
+                }
                 onClick={() => {
                   if (c.revertedAt) putBack([c]);
                   else undo([c]);
                 }}
               >
-                {c.revertedAt ? 'Reapply' : 'Undo'}
+                {c.revertedAt ? t('Reapply') : t('Undo')}
               </Button>
             </li>
           ))}
@@ -194,6 +231,25 @@ function Block({ block }: { block: AIChangeBlock }) {
       )}
     </li>
   );
+}
+
+/** "2 of 5 changes in effect in this period chosen." */
+function chosenSaid(chosen: number, inRange: number, period: boolean): string {
+  return period
+    ? tn(
+        inRange,
+        '{chosen} of {n} change in effect in this period chosen.',
+        '{chosen} of {n} changes in effect in this period chosen.',
+        { chosen },
+      )
+    : tn(
+        inRange,
+        '{chosen} of {n} change in effect in all chosen.',
+        '{chosen} of {n} changes in effect in all chosen.',
+        {
+          chosen,
+        },
+      );
 }
 
 /**
@@ -220,23 +276,18 @@ function MassUndo({ onClose }: { onClose: () => void }) {
     <Modal
       open
       size="sm"
-      title="Mass undo"
+      title={t('Mass undo')}
       onClose={onClose}
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="danger"
             disabled={revert.isPending || chosen.length === 0}
             onClick={() => {
               revert.mutate(chosen, {
                 onSuccess: (r) => {
-                  toast(
-                    r.left
-                      ? `Undone ${plural(r.undone, 'change')}. ${left(r.left)}`
-                      : `Undone ${plural(r.undone, 'change')}`,
-                    long(r.left),
-                  );
+                  toast(undoneSaid(r.undone, r.left), long(r.left));
                   onClose();
                 },
                 onError: (e) => {
@@ -245,20 +296,20 @@ function MassUndo({ onClose }: { onClose: () => void }) {
               });
             }}
           >
-            {revert.isPending ? 'Undoing…' : `Undo ${plural(chosen.length, 'change')}`}
+            {revert.isPending ? t('Undoing…') : tn(chosen.length, 'Undo {n} change', 'Undo {n} changes')}
           </Button>
         </>
       }
     >
       <div className="adm-form">
         <p className="hint">
-          Leave both days empty for everything the assistant ever changed, or give a period. Untick what should stay.
-          Each change is put back as Undo does it one by one, the newest first; a change is left alone when something it
-          touched was changed since.
+          {t(
+            'Leave both days empty for everything the assistant ever changed, or give a period. Untick what should stay. Each change is put back as Undo does it one by one, the newest first; a change is left alone when something it touched was changed since.',
+          )}
         </p>
         <div className="form-row">
           <label className="st-col">
-            From
+            {tx('the first day of a period', 'From')}
             <TextInput
               type="date"
               value={from}
@@ -269,7 +320,7 @@ function MassUndo({ onClose }: { onClose: () => void }) {
             />
           </label>
           <label className="st-col">
-            To
+            {tx('the last day of a period', 'To')}
             <TextInput
               type="date"
               value={to}
@@ -284,10 +335,12 @@ function MassUndo({ onClose }: { onClose: () => void }) {
           {all.isError
             ? errorMessage(all.error)
             : all.isLoading
-              ? 'Reading the changes…'
+              ? t('Reading the changes…')
               : inRange.length
-                ? `${String(chosen.length)} of ${plural(inRange.length, 'change')} in effect ${period ? 'in this period' : 'in all'} chosen.`
-                : `Nothing to undo ${period ? 'in this period' : ''}`.trim() + '.'}
+                ? chosenSaid(chosen.length, inRange.length, !!period)
+                : period
+                  ? t('Nothing to undo in this period.')
+                  : t('Nothing to undo.')}
         </p>
         {inRange.length > 0 && (
           <>
@@ -300,7 +353,7 @@ function MassUndo({ onClose }: { onClose: () => void }) {
                   setSkip(new Set());
                 }}
               >
-                Tick all
+                {t('Tick all')}
               </Button>
               <Button
                 size="sm"
@@ -310,11 +363,11 @@ function MassUndo({ onClose }: { onClose: () => void }) {
                   setSkip(new Set(inRange.map((c) => c.id)));
                 }}
               >
-                Untick all
+                {t('Untick all')}
               </Button>
             </div>
             {/* small and scrolling: a period can hold dozens */}
-            <ul className="mass-list" aria-label="Changes to undo" tabIndex={0}>
+            <ul className="mass-list" aria-label={t('Changes to undo')} tabIndex={0}>
               {inRange.map((c) => (
                 <li key={c.id}>
                   <label className="chk">
@@ -349,7 +402,7 @@ export function AssistantChanges() {
   return (
     <div className="set-card">
       <div className="set-head">
-        <div className="lbl">Assistant changes</div>
+        <div className="lbl">{t('Assistant changes')}</div>
         <div className="set-actions">
           <Button
             size="sm"
@@ -359,7 +412,7 @@ export function AssistantChanges() {
               void navigate(txPath());
             }}
           >
-            Show AI in Transactions
+            {t('Show AI in Transactions')}
           </Button>
           <Button
             size="sm"
@@ -368,17 +421,17 @@ export function AssistantChanges() {
               setBulk(true);
             }}
           >
-            Mass undo
+            {t('Mass undo')}
           </Button>
         </div>
       </div>
       <p className="hint">
-        What the assistant's proposals changed, one block for each question, the newest first. Undo puts back what was
-        there, as long as nothing was changed since; Reapply puts an undone change back the same way. A block stays when
-        its chat is gone.
+        {t(
+          "What the assistant's proposals changed, one block for each question, the newest first. Undo puts back what was there, as long as nothing was changed since; Reapply puts an undone change back the same way. A block stays when its chat is gone.",
+        )}
       </p>
       {q.isError && <p className="set-err">{errorMessage(q.error)}</p>}
-      <ul className="ai-blocks" aria-label="Assistant changes">
+      <ul className="ai-blocks" aria-label={t('Assistant changes')}>
         {blocks.map((b) => (
           <Block key={`${b.chatId}:${String(b.messageId ?? '')}`} block={b} />
         ))}
@@ -386,7 +439,7 @@ export function AssistantChanges() {
       {q.hasNextPage && (
         <div className="set-actions set-more">
           <Button size="sm" variant="ghost" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
-            {q.isFetchingNextPage ? 'Loading…' : 'Show more'}
+            {q.isFetchingNextPage ? t('Loading…') : t('Show more')}
           </Button>
         </div>
       )}

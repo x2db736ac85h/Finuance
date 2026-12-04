@@ -15,6 +15,7 @@ import { useDupDialog } from '../duplicates/store';
 import { t, tm, tn, tx } from '../i18n/core';
 import { fmtInt, fmtMoney } from '../lib/format';
 import { isAllView } from '../lib/views';
+import { periodLabel } from '../lib/periods';
 import { useViews, viewOf } from '../stores/viewStore';
 import { Icon } from '../ui/Icon';
 import { availableColumns, columnById, hasBalance } from './columns';
@@ -91,7 +92,7 @@ export function TableStatus({ viewId, all }: Props) {
         <span className="st">
           {tn(columns.length, '{visible} / {n} column', '{visible} / {n} columns', { visible })}
         </span>
-        {head?.period && v.period !== 'all' && <span className="st">{head.period.label}</span>}
+        {head?.period && v.period !== 'all' && <span className="st">{periodLabel(head.period, v.period)}</span>}
         {(dupes > 0 || reviewed) && (
           <span className="st">
             <button

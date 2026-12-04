@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { useLegacyImport, useLegacyImports } from '../api/hooks/legacy';
+import { useLegacyImport, useLegacyImports, type LegacyImport } from '../api/hooks/legacy';
 import { useDeleteMe } from '../api/hooks/me';
+import { t } from '../i18n/core';
 import { LegacyWizard, Running } from '../legacy/LegacyWizard';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
@@ -16,12 +17,19 @@ import { ImportSettings } from './ImportData';
 /** GET /me/export is a plain download: same-origin cookie, no CSRF header needed for GET. */
 export const EXPORT_URL = '/api/v1/me/export';
 
-const RUN_STATUS = {
-  queued: 'waiting to start',
-  running: 'running',
-  done: 'finished',
-  failed: 'stopped with an error',
-};
+/** Where the last migration is, as a sentence of its own for each state. */
+function lastRun(status: LegacyImport['status'], date: string): string {
+  switch (status) {
+    case 'queued':
+      return t('Last migration {date}: waiting to start.', { date });
+    case 'running':
+      return t('Last migration {date}: running.', { date });
+    case 'done':
+      return t('Last migration {date}: finished.', { date });
+    case 'failed':
+      return t('Last migration {date}: stopped with an error.', { date });
+  }
+}
 
 export function DataSettings() {
   const [confirming, setConfirming] = useState(false);
@@ -33,16 +41,18 @@ export function DataSettings() {
   return (
     <>
       <ImportSettings />
+      {/* the entry to the old app's migration: its wizard (src/legacy) stays English */}
       <div className="set-card">
-        <div className="lbl">Import from the single-file app</div>
+        <div className="lbl">{t('Import from the single-file app')}</div>
         <p className="hint">
-          Moves everything from a backup of the old single-file Finuance (finuance-backup-….json): the imported files,
-          groups and labels, budgets, the opening balance, duplicate decisions, investments and chats. A locked backup
-          is unlocked here in your browser; the passphrase is never sent.
+          {t(
+            'Moves everything from a backup of the old single-file Finuance ({file}): the imported files, groups and labels, budgets, the opening balance, duplicate decisions, investments and chats. A locked backup is unlocked here in your browser; the passphrase is never sent.',
+            { file: 'finuance-backup-….json' },
+          )}
         </p>
         {last && (
           <p className="st-line">
-            Last migration {fmtDateTime(last.createdAt)}: {RUN_STATUS[last.status]}.{' '}
+            {lastRun(last.status, fmtDateTime(last.createdAt))}{' '}
             <button
               type="button"
               className="link"
@@ -50,7 +60,7 @@ export function DataSettings() {
                 setShown(last.id);
               }}
             >
-              {last.status === 'done' || last.status === 'failed' ? 'View report' : 'Show progress'}
+              {last.status === 'done' || last.status === 'failed' ? t('View report') : t('Show progress')}
             </button>
           </p>
         )}
@@ -60,7 +70,7 @@ export function DataSettings() {
             type="file"
             accept=".json,application/json"
             hidden
-            aria-label="Backup file"
+            aria-label={t('Backup file')}
             onChange={(e) => {
               setBackup(e.target.files?.[0] ?? null);
               e.target.value = '';
@@ -72,7 +82,7 @@ export function DataSettings() {
               picker.current?.click();
             }}
           >
-            Choose backup…
+            {t('Choose backup…')}
           </Button>
         </div>
       </div>
@@ -89,21 +99,22 @@ export function DataSettings() {
         }}
       />
       <div className="set-card">
-        <div className="lbl">Download your data</div>
+        <div className="lbl">{t('Download your data')}</div>
         <p className="hint">
-          A zip file with every account, import, transaction, category and setting, plus the original CSV files.
+          {t('A zip file with every account, import, transaction, category and setting, plus the original CSV files.')}
         </p>
         <div className="set-actions">
           <a className="btn sm" href={EXPORT_URL} download>
-            Download export
+            {t('Download export')}
           </a>
         </div>
       </div>
       <div className="set-card">
-        <div className="lbl">Delete account</div>
+        <div className="lbl">{t('Delete account')}</div>
         <p className="hint">
-          Deletes your account and all of its data from this server. This can't be undone, so download an export first
-          if you may need the data again.
+          {t(
+            "Deletes your account and all of its data from this server. This can't be undone, so download an export first if you may need the data again.",
+          )}
         </p>
         <div className="set-actions">
           <Button
@@ -112,7 +123,7 @@ export function DataSettings() {
               setConfirming(true);
             }}
           >
-            Delete account…
+            {t('Delete account…')}
           </Button>
         </div>
       </div>
@@ -129,7 +140,7 @@ export function DataSettings() {
 function RunWindow({ id, onClose }: { id: string | null; onClose: () => void }) {
   const run = useLegacyImport(id);
   return (
-    <Modal open={id !== null} onClose={onClose} title="Migration from the single-file app" size="md">
+    <Modal open={id !== null} onClose={onClose} title={t('Migration from the single-file app')} size="md">
       <div className="legacy">
         <Running run={run.data} error={run.error} onClose={onClose} />
       </div>
@@ -148,7 +159,7 @@ function DeleteDialog({ open, onClose }: { open: boolean; onClose: () => void })
     onClose();
   };
   return (
-    <Modal open={open} onClose={close} title="Delete account" size="sm">
+    <Modal open={open} onClose={close} title={t('Delete account')} size="sm">
       <form
         className="modal-form"
         onSubmit={(e) => {
@@ -157,7 +168,7 @@ function DeleteDialog({ open, onClose }: { open: boolean; onClose: () => void })
           del.mutate(password, {
             onSuccess: () => {
               resetStores();
-              toast('Deleted your account and all of its data');
+              toast(t('Deleted your account and all of its data'));
               void navigate('/login', { replace: true });
             },
             onError: (err) => {
@@ -166,12 +177,12 @@ function DeleteDialog({ open, onClose }: { open: boolean; onClose: () => void })
           });
         }}
       >
-        <p>Enter your password to delete your account and all of its data. This can't be undone.</p>
+        <p>{t("Enter your password to delete your account and all of its data. This can't be undone.")}</p>
         <input type="text" autoComplete="username" hidden readOnly />
         <TextInput
           type="password"
-          aria-label="Password"
-          placeholder="Password"
+          aria-label={t('Password')}
+          placeholder={t('Password')}
           autoComplete="current-password"
           autoFocus
           value={password}
@@ -183,9 +194,9 @@ function DeleteDialog({ open, onClose }: { open: boolean; onClose: () => void })
           <span className="set-err" role="alert">
             {error}
           </span>
-          <Button onClick={close}>Cancel</Button>
+          <Button onClick={close}>{t('Cancel')}</Button>
           <Button type="submit" variant="danger" disabled={!password || del.isPending}>
-            Delete account
+            {t('Delete account')}
           </Button>
         </div>
       </form>

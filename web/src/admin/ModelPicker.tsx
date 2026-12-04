@@ -3,6 +3,7 @@
 // comma-separated list and a default, so nothing about saving changes.
 import { useId, useState } from 'react';
 
+import { t, tm } from '../i18n/core';
 import { Checkbox, Select, TextInput } from '../ui/inputs';
 
 import { isPattern, splitModels, type KnownModel } from './providers';
@@ -36,14 +37,14 @@ export function ModelPicker({ known, models, defaultModel, onChange, patterns, e
     onChange({ models: next.join(', '), defaultModel: stillThere ? defaultModel : '' });
   };
   const defaults = [
-    { value: '', label: 'Choose later' },
+    { value: '', label: t('Choose later') },
     ...ids.map((id) => ({ value: id, label: known.find((k) => k.id === id)?.label ?? id })),
     ...(defaultModel && !ids.includes(defaultModel) ? [{ value: defaultModel, label: defaultModel }] : []),
   ];
   return (
     <>
       <fieldset className="model-pick">
-        <legend>Models offered</legend>
+        <legend>{t('Models offered')}</legend>
         {known.map((k) => (
           <Checkbox
             key={k.id}
@@ -53,16 +54,16 @@ export function ModelPicker({ known, models, defaultModel, onChange, patterns, e
             }}
             label={
               <>
-                <b>{k.label}</b> <span className="hint">{k.about}</span>
+                <b>{k.label}</b> <span className="hint">{tm(k.about)}</span>
               </>
             }
           />
         ))}
         <label className="st-col" htmlFor={otherId}>
           <span>
-            Other models{' '}
+            {t('Other models')}{' '}
             <span className="hint">
-              {patterns ? '(ids or patterns such as name-*, comma-separated)' : '(their ids, comma-separated)'}
+              {patterns ? t('(ids or patterns such as name-*, comma-separated)') : t('(their ids, comma-separated)')}
             </span>
           </span>
           <TextInput
@@ -81,7 +82,7 @@ export function ModelPicker({ known, models, defaultModel, onChange, patterns, e
         {all.length === 0 && <p className="hint">{emptyHint}</p>}
       </fieldset>
       <label className="st-col">
-        Default model
+        {t('Default model')}
         <Select
           value={defaultModel}
           options={defaults}

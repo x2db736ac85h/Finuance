@@ -1,9 +1,9 @@
 import { useState } from 'react';
 
 import { useRevokeOtherSessions, useRevokeSession, useSessions, type Session } from '../api/hooks/sessions';
+import { t, tn } from '../i18n/core';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
-import { plural } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
@@ -23,7 +23,7 @@ export function SessionsSettings() {
   return (
     <div className="set-card">
       <div className="set-head">
-        <div className="lbl">Signed-in browsers</div>
+        <div className="lbl">{t('Signed-in browsers')}</div>
         {others > 0 && (
           <Button
             size="sm"
@@ -31,21 +31,31 @@ export function SessionsSettings() {
               setConfirming(true);
             }}
           >
-            Sign out all other browsers
+            {t('Sign out all other browsers')}
           </Button>
         )}
       </div>
-      <p className="hint">Sign out a browser you no longer use. Its next request goes back to the sign-in page.</p>
+      <p className="hint">
+        {t('Sign out a browser you no longer use. Its next request goes back to the sign-in page.')}
+      </p>
       {sessions.isError && <p className="set-err">{errorMessage(sessions.error)}</p>}
       <ul className="set-list">
         {all.slice(0, shown).map((s) => (
           <li key={s.id}>
             <div className="set-li-main">
               <b>{browserName(s.userAgent)}</b>
-              {s.current && <span className="tag src">this browser</span>}
+              {s.current && <span className="tag src">{t('this browser')}</span>}
               <span className="hint">
-                Last active {fmtDateTime(s.lastSeenAt)}
-                {s.ip ? ` · ${s.ip}` : ''} · signed in {fmtDateTime(s.createdAt)}
+                {s.ip
+                  ? t('Last active {date} · {ip} · signed in {since}', {
+                      date: fmtDateTime(s.lastSeenAt),
+                      ip: s.ip,
+                      since: fmtDateTime(s.createdAt),
+                    })
+                  : t('Last active {date} · signed in {since}', {
+                      date: fmtDateTime(s.lastSeenAt),
+                      since: fmtDateTime(s.createdAt),
+                    })}
               </span>
             </div>
             {!s.current && (
@@ -55,7 +65,7 @@ export function SessionsSettings() {
                 onClick={() => {
                   revoke.mutate(s.id, {
                     onSuccess: () => {
-                      toast(`Signed out ${browserName(s.userAgent)}`);
+                      toast(t('Signed out {browser}', { browser: browserName(s.userAgent) }));
                     },
                     onError: (e) => {
                       toast(errorMessage(e), { kind: 'error' });
@@ -63,7 +73,7 @@ export function SessionsSettings() {
                   });
                 }}
               >
-                Sign out
+                {t('Sign out')}
               </Button>
             )}
           </li>
@@ -78,7 +88,7 @@ export function SessionsSettings() {
               setShown((n) => n + SESSIONS_STEP);
             }}
           >
-            Show more ({rest})
+            {t('Show more ({count})', { count: rest })}
           </Button>
         </div>
       )}
@@ -97,21 +107,24 @@ export function SessionsSettings() {
 function SignOutOthers({ count, onClose }: { count: number; onClose: () => void }) {
   const revokeOthers = useRevokeOtherSessions();
   return (
-    <Modal open onClose={onClose} title="Sign out all other browsers" size="sm">
+    <Modal open onClose={onClose} title={t('Sign out all other browsers')} size="sm">
       <div className="modal-form">
         <p>
-          Sign out {plural(count, 'other browser')}? This browser stays signed in. Each of the others goes back to the
-          sign-in page with its next request. Access tokens keep working.
+          {tn(
+            count,
+            'Sign out {n} other browser? This browser stays signed in. Each of the others goes back to the sign-in page with its next request. Access tokens keep working.',
+            'Sign out {n} other browsers? This browser stays signed in. Each of the others goes back to the sign-in page with its next request. Access tokens keep working.',
+          )}
         </p>
         <div className="set-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="primary"
             disabled={revokeOthers.isPending}
             onClick={() => {
               revokeOthers.mutate(undefined, {
                 onSuccess: (n) => {
-                  toast(`Signed out ${plural(n, 'other browser')}`);
+                  toast(tn(n, 'Signed out {n} other browser', 'Signed out {n} other browsers'));
                   onClose();
                 },
                 onError: (e) => {
@@ -120,7 +133,7 @@ function SignOutOthers({ count, onClose }: { count: number; onClose: () => void 
               });
             }}
           >
-            Sign out the others
+            {t('Sign out the others')}
           </Button>
         </div>
       </div>
@@ -130,7 +143,7 @@ function SignOutOthers({ count, onClose }: { count: number; onClose: () => void 
 
 /** A short name for a user agent: "Firefox on macOS". Unknown agents show as given. */
 export function browserName(ua: Session['userAgent']): string {
-  if (!ua) return 'Unknown browser';
+  if (!ua) return t('Unknown browser');
   const browser = /Edg\//.test(ua)
     ? 'Edge'
     : /OPR\//.test(ua)
@@ -154,5 +167,6 @@ export function browserName(ua: Session['userAgent']): string {
             ? 'Linux'
             : null;
   if (!browser) return ua.length > 60 ? `${ua.slice(0, 57)}…` : ua;
-  return os ? `${browser} on ${os}` : browser;
+  // the browser's and the system's names are proper names
+  return os ? t('{browser} on {system}', { browser, system: os }) : browser;
 }

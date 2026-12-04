@@ -4,6 +4,7 @@
 // no button. The administrator can keep the level (Administration → Assistant): the button then
 // says so and offers nothing.
 
+import { msg, t, tm, type Msg } from '../i18n/core';
 import type { Thinking } from '../stores/prefs';
 import { IconButton } from '../ui/IconButton';
 import { Menu, MenuItem } from '../ui/Menu';
@@ -11,12 +12,13 @@ import { usePopover } from '../ui/Popover';
 
 export type Reasoning = 'none' | 'effort' | 'budget' | 'switch' | 'adaptive';
 
-const LABEL: Record<Thinking, [string, string]> = {
-  auto: ['Model default', ''],
-  off: ['Off', 'fastest'],
-  low: ['Low', ''],
-  medium: ['Medium', ''],
-  high: ['High', 'slowest, best on hard questions'],
+/** Each level's name and, for the ends, what it means. */
+const LABEL: Record<Thinking, [Msg, Msg | null]> = {
+  auto: [msg('Model default'), null],
+  off: [msg('Off'), msg('fastest')],
+  low: [msg('Low'), null],
+  medium: [msg('Medium'), null],
+  high: [msg('High'), msg('slowest, best on hard questions')],
 };
 
 /** The levels a kind of thinking control has, quickest first after the default. */
@@ -48,32 +50,35 @@ export function ThinkButton({ reasoning, value, locked, onChange }: Props) {
   // a level the model doesn't have (chosen for another model) runs as its default
   const shown = levels.includes(value) ? value : 'auto';
   if (locked)
-    return <IconButton icon="brain" className="think-btn" title="Thinking: set by the administrator" disabled />;
+    return <IconButton icon="brain" className="think-btn" title={t('Thinking: set by the administrator')} disabled />;
   return (
     <>
       <IconButton
         icon="brain"
         className="think-btn"
-        title={`Thinking: ${LABEL[shown][0]}`}
+        title={t('Thinking: {level}', { level: tm(LABEL[shown][0]) })}
         aria-haspopup="menu"
         aria-expanded={pop.open}
         on={shown !== 'auto'}
         onClick={pop.toggle}
       />
-      <Menu open={pop.open} onClose={pop.close} anchor={pop.anchor} label="Thinking" width={250}>
-        {levels.map((t) => (
-          <MenuItem
-            key={t}
-            on={t === shown}
-            hint={LABEL[t][1]}
-            onSelect={() => {
-              pop.close();
-              onChange(t);
-            }}
-          >
-            {LABEL[t][0]}
-          </MenuItem>
-        ))}
+      <Menu open={pop.open} onClose={pop.close} anchor={pop.anchor} label={t('Thinking')} width={250}>
+        {levels.map((level) => {
+          const [name, hint] = LABEL[level];
+          return (
+            <MenuItem
+              key={level}
+              on={level === shown}
+              hint={hint ? tm(hint) : ''}
+              onSelect={() => {
+                pop.close();
+                onChange(level);
+              }}
+            >
+              {tm(name)}
+            </MenuItem>
+          );
+        })}
       </Menu>
     </>
   );

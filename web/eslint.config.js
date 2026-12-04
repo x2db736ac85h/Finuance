@@ -22,7 +22,6 @@ const NO_HTML = [
  */
 const TRANSLATED = [
   'src/i18n/**/*.tsx',
-  'src/settings/Language.tsx',
   // (a) the shell, sign-in and the shared components
   'src/*.tsx',
   'src/shell/**/*.tsx',
@@ -40,6 +39,18 @@ const TRANSLATED = [
   // (e) the charts
   'src/charts/**/*.tsx',
   'src/insights/**/*.tsx',
+  // (f) settings: every section, the quick appearance controls, the theme file's and the picture's messages
+  'src/settings/**/*.tsx',
+  'src/settings/**/*.ts',
+  'src/styles/themeFile.ts',
+  'src/lib/avatar.ts',
+  // (g) administration (its .ts files hold the providers' words)
+  'src/admin/**/*.tsx',
+  'src/admin/**/*.ts',
+  // (h) the assistant: the panel, its settings and proposals, and the toasts of its .ts files
+  'src/assistant/**/*.tsx',
+  'src/assistant/**/*.ts',
+  'src/api/hooks/assistant.ts',
   // (i) shared groups and friends (its .ts files hold the hints' sentences)
   'src/shared/**/*.tsx',
   'src/shared/**/*.ts',
