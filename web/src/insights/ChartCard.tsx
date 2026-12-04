@@ -2,6 +2,7 @@
 // expand button over a body the chart fills at its measured logical size.
 
 import type { ChartDef } from '../charts/types';
+import { t, tm } from '../i18n/core';
 import type { ViewQuery } from '../table/context';
 import { IconButton } from '../ui/IconButton';
 import { useChartEnv } from './useChartEnv';
@@ -13,14 +14,20 @@ export function ChartCard({ def, viewId, q, ready, onExpand }: Props) {
   const [body, size] = useSize();
   const env = useChartEnv(viewId, size.w, size.h, false, ready);
   const parts = def.use(q, env);
+  const title = tm(def.title);
   return (
-    <section className={`card c-${def.key}`} aria-label={def.title} aria-busy={parts.loading}>
+    <section className={`card c-${def.key}`} aria-label={title} aria-busy={parts.loading}>
       <div className="card-h">
-        <span>{def.title}</span>
+        <span>{title}</span>
         <span className="sub">{parts.sub}</span>
         <span className="spacer" />
         <span className="ch-x">{parts.legend}</span>
-        <IconButton icon="expand" size="sm" title="Open larger — chart, table and range settings" onClick={onExpand} />
+        <IconButton
+          icon="expand"
+          size="sm"
+          title={t('Open larger — chart, table and range settings')}
+          onClick={onExpand}
+        />
       </div>
       <div className="card-b" ref={body}>
         {drawable(size) && parts.body}

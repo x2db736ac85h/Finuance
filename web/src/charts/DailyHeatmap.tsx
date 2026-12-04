@@ -3,6 +3,7 @@
 // wide the most recent weeks show. Clicking a day shows that day in the list.
 
 import { useDaily, type InsightDaily } from '../api/hooks/insights';
+import { msg, t, tn, tx } from '../i18n/core';
 import { addDays, daysBetween, fmtDayLong, fmtMonthShort, fmtWeekday, weekdayMon } from '../lib/dates';
 import type { ViewQuery } from '../table/context';
 import { useTip } from '../ui/Tooltip';
@@ -54,10 +55,10 @@ function Cell(props: {
     <TipContent
       title={fmtDayLong(d)}
       rows={[
-        ['', 'Spent', money(v, cur)],
-        ['', 'Operations', String(n)],
+        ['', t('Spent'), money(v, cur)],
+        ['', t('Operations'), String(n)],
       ]}
-      hint="Click to show this day"
+      hint={t('Click to show this day')}
     />,
   );
   return (
@@ -121,7 +122,7 @@ function Calendar({ d, from, to, env }: { d: InsightDaily; from: string; to: str
     }
   }
   return (
-    <Svg w={w} h={h} label="Daily spending calendar">
+    <Svg w={w} h={h} label={t('Daily spending calendar')}>
       {[0, 2, 4].map((r) => (
         <text key={r} className="ax" x={PAD.l - 6} y={oy + PAD.t + r * st + cs - 1} textAnchor="end">
           {fmtWeekday(addDays('2026-01-05', r))}
@@ -133,29 +134,46 @@ function Calendar({ d, from, to, env }: { d: InsightDaily; from: string; to: str
   );
 }
 
-const legend = (
-  <>
-    <span style={{ fontSize: '.65rem', color: 'var(--muted)' }}>Less</span>
-    {[0, 1, 2, 3, 4, 5].map((k) => (
-      <i key={k} className="sw" style={{ background: heatColor(k) }} />
-    ))}
-    <span style={{ fontSize: '.65rem', color: 'var(--muted)' }}>More</span>
-  </>
-);
+/** A component, not a constant: its words are read in the language of each drawing. */
+function Legend() {
+  return (
+    <>
+      <span style={{ fontSize: '.65rem', color: 'var(--muted)' }}>
+        {tx('the lightest colour of the calendar', 'Less')}
+      </span>
+      {[0, 1, 2, 3, 4, 5].map((k) => (
+        <i key={k} className="sw" style={{ background: heatColor(k) }} />
+      ))}
+      <span style={{ fontSize: '.65rem', color: 'var(--muted)' }}>
+        {tx('the darkest colour of the calendar', 'More')}
+      </span>
+    </>
+  );
+}
 
 export function dailyParts(d: InsightDaily, env: ChartEnv): ChartParts {
+  const legend = <Legend />;
   const { from, to } = d;
   if (!from || !to)
-    return { loading: false, error: false, sub: '', legend, body: <Empty>No dated operations</Empty>, table: null };
+    return {
+      loading: false,
+      error: false,
+      sub: '',
+      legend,
+      body: <Empty>{t('No dated operations')}</Empty>,
+      table: null,
+    };
   const { weeks } = heatLayout(from, to, env.w, env.h, env.big);
   const hr = env.cfg.heatRange;
+  const span = tn(weeks, '{n} week', '{n} weeks');
+  const range = hr === 'period' ? '' : hr === 'all' ? t('all data') : tn(hr, 'last {n} mo', 'last {n} mo');
   return {
     loading: false,
     error: false,
-    sub: `${weeks} weeks${hr === 'period' ? '' : ` · ${hr === 'all' ? 'all data' : `last ${hr} mo`}`}`,
+    sub: range ? `${span} · ${range}` : span,
     legend,
     table: {
-      cols: ['Day', 'Spent', 'Operations'],
+      cols: [t('Day'), t('Spent'), t('Operations')],
       num: [false, true, true],
       rows: [...d.days].reverse().map((x) => [fmtDayLong(x.date), money(x.spentMinor, d.currency), String(x.count)]),
     },
@@ -166,20 +184,20 @@ export function dailyParts(d: InsightDaily, env: ChartEnv): ChartParts {
 export const heatControls: readonly CfgControl[] = [
   {
     key: 'heatRange',
-    label: 'Range',
+    label: msg('Range'),
     options: [
-      ['period', 'Follow selected period'],
-      [3, 'Last 3 months'],
-      [6, 'Last 6 months'],
-      [12, 'Last 12 months'],
-      ['all', 'All data'],
+      ['period', msg('Follow selected period')],
+      [3, msg('Last 3 months')],
+      [6, msg('Last 6 months')],
+      [12, msg('Last 12 months')],
+      ['all', msg('All data')],
     ],
   },
 ];
 
 export const dailyChart: ChartDef = {
   key: 'heat',
-  title: 'Daily spending',
+  title: msg('Daily spending'),
   cfgControls: heatControls,
   use: (q: ViewQuery, env: ChartEnv) =>
     partsOf(useDaily(q.context, q.ctxKey, env.cfg.heatRange, env.ready), (d) => dailyParts(d, env)),

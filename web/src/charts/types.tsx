@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react';
 
 import type { Schemas } from '../api/client';
+import { t, type Msg } from '../i18n/core';
 import type { CatMode, ChartCfg, CustomRange, PeriodPref } from '../stores/prefs';
 import type { FilterState } from '../stores/viewStore';
 import type { ViewQuery } from '../table/context';
@@ -78,16 +79,17 @@ export type ChartParts = {
   table: Twin | null;
 };
 
-/** A range setting shown in the modal (legacy cfgCtl). */
+/** A range setting shown in the modal (legacy cfgCtl); its label and the options' are shown with tm(). */
 export type CfgControl = {
   key: keyof ChartCfg;
-  label: string;
-  options: readonly (readonly [value: string | number, label: string])[];
+  label: Msg;
+  options: readonly (readonly [value: string | number, label: Msg])[];
 };
 
 export type ChartDef = {
   key: ChartKey;
-  title: string;
+  /** Shown with tm(). */
+  title: Msg;
   cfgControls?: readonly CfgControl[];
   /** False: the card has no larger view (the overview's highlights). */
   expandable?: false;
@@ -102,7 +104,8 @@ export function partsOf<D>(
   render: (d: D) => ChartParts,
 ): ChartParts {
   if (r.data !== undefined) return render(r.data);
-  if (r.isError) return { ...PENDING, loading: false, error: true, body: <Empty>Could not draw this chart</Empty> };
+  if (r.isError)
+    return { ...PENDING, loading: false, error: true, body: <Empty>{t('Could not draw this chart')}</Empty> };
   return PENDING;
 }
 

@@ -7,6 +7,8 @@ import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 
 import { chartOf } from '../charts/registry';
 import { Empty } from '../charts/types';
+import { t } from '../i18n/core';
+import { T } from '../i18n/T';
 import { cardOrder } from '../stores/prefs';
 import { useUi } from '../stores/uiStore';
 import type { ViewQuery } from '../table/context';
@@ -76,24 +78,24 @@ export function InsightsPane({ viewId, q, resolved, dataRange, ready }: Props) {
       <div className="viz-h">
         <span className="ttl">
           <Icon name="chart" />
-          <span>Insights</span>
+          <span>{t('Insights')}</span>
         </span>
         <PeriodPicker viewId={viewId} resolved={resolved} dataRange={dataRange} />
         <span className="spacer" />
         <Button
           size="sm"
           icon="chart"
-          title="Show / hide charts"
+          title={t('Show / hide charts')}
           aria-expanded={!!menu}
           onClick={(e) => {
             setMenu(menu ? null : e.currentTarget);
           }}
         >
-          <span className="bl">Charts</span>
+          <span className="bl">{t('Charts')}</span>
         </Button>
         <IconButton
           icon="chevup"
-          title="Hide insights"
+          title={t('Hide insights')}
           onClick={() => {
             useUi.getState().toggleViz();
           }}
@@ -122,17 +124,17 @@ export function InsightsPane({ viewId, q, resolved, dataRange, ready }: Props) {
         ) : (
           <Empty>
             <span>
-              All charts are hidden — turn some on in <b>Charts</b>.
+              <T text="All charts are hidden — turn some on in <b>Charts</b>." b={<b />} />
             </span>
           </Empty>
         )}
       </div>
       <div
         className={`viz-rz${resizing ? ' on' : ''}`}
-        title="Drag to resize · double-click to reset"
+        title={t('Drag to resize · double-click to reset')}
         role="separator"
         aria-orientation="horizontal"
-        aria-label="Resize insights"
+        aria-label={t('Resize insights')}
         onPointerDown={startResize}
         onDoubleClick={() => {
           pane.current?.style.removeProperty('--viz-h');

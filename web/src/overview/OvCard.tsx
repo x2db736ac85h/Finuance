@@ -2,7 +2,7 @@
 // class; the body has an explicit height (app.css), so the chart measures a stable size.
 
 import type { ChartDef } from '../charts/types';
-import { t, tm, type Msg } from '../i18n/core';
+import { t, tm } from '../i18n/core';
 import { useChartEnv } from '../insights/useChartEnv';
 import { drawable, useSize } from '../insights/useSize';
 import type { ViewQuery } from '../table/context';
@@ -14,8 +14,7 @@ export function OvCard({ def, viewId, q, onExpand }: Props) {
   const [body, size] = useSize();
   const env = useChartEnv(viewId, size.w, size.h, false);
   const parts = def.use(q, env);
-  // every card's title is marked with msg() in its module: until ChartDef.title is Msg (30.15 e)
-  const title = tm(def.title as Msg);
+  const title = tm(def.title);
   return (
     <section className={`card ov-card ${def.key}`} aria-label={title} aria-busy={parts.loading}>
       <div className="card-h">

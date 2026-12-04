@@ -37,6 +37,9 @@ const TRANSLATED = [
   // (d) the overview and goals
   'src/overview/**/*.tsx',
   'src/api/hooks/overview.ts',
+  // (e) the charts
+  'src/charts/**/*.tsx',
+  'src/insights/**/*.tsx',
 ];
 
 export default defineConfig(

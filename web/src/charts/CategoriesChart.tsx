@@ -3,6 +3,7 @@
 // the list to it (=Name); clicking it again clears the filter.
 
 import { useCategorySpend, type InsightCategories } from '../api/hooks/insights';
+import { msg, t, tm, tn, tx } from '../i18n/core';
 import { fmtCompact, fmtShare } from '../lib/format';
 import type { ViewQuery } from '../table/context';
 import { slotColor } from './lib/colors';
@@ -13,23 +14,23 @@ import { TipContent } from './lib/Tip';
 import { useTip } from '../ui/Tooltip';
 import { Empty, partsOf, type ChartDef, type ChartEnv, type ChartParts } from './types';
 
-/** The legacy label of uncategorised spending. */
-export const UNCATEGORIZED = '(uncategorized)';
+/** The legacy label of uncategorised spending: shown with tm(), the entry's name in every chart. */
+export const UNCATEGORIZED = msg('(uncategorized)');
 
 type Entry = { name: string; v: number; share: number; color: string; cond: string | null; other?: boolean };
 
-const HINT = 'Click to filter the list';
+const HINT = msg('Click to filter the list');
 
 /** The category filter condition shown as a highlighted entry (legacy: an "=Name" condition). */
 export function activeCategory(env: Pick<ChartEnv, 'filters'>): string | null {
   const c = env.filters['category']?.cond;
   if (!c?.startsWith('=')) return null;
-  return c === '=' ? UNCATEGORIZED : c.slice(1);
+  return c === '=' ? tm(UNCATEGORIZED) : c.slice(1);
 }
 
 function entriesOf(d: InsightCategories): Entry[] {
   return d.categories.map((c) => ({
-    name: c.category?.name ?? UNCATEGORIZED,
+    name: c.category?.name ?? tm(UNCATEGORIZED),
     v: c.spentMinor,
     share: c.share,
     color: slotColor(c.colorSlot),
@@ -43,10 +44,10 @@ function Bar({ e, max, cur, on, env }: { e: Entry; max: number; cur: string; on:
     <TipContent
       title={e.name}
       rows={[
-        [e.color, 'Spent', money(e.v, cur)],
-        ['', 'Share', fmtShare(e.share, 1)],
+        [e.color, t('Spent'), money(e.v, cur)],
+        ['', t('Share'), fmtShare(e.share, 1)],
       ]}
-      hint={HINT}
+      hint={tm(HINT)}
     />,
   );
   return (
@@ -87,10 +88,10 @@ function Segment({
     <TipContent
       title={s.name}
       rows={[
-        [s.color, 'Spent', money(s.v, cur)],
-        ['', 'Share', fmtShare(s.share, 1)],
+        [s.color, t('Spent'), money(s.v, cur)],
+        ['', t('Share'), fmtShare(s.share, 1)],
       ]}
-      hint={s.other ? undefined : HINT}
+      hint={s.other ? undefined : tm(HINT)}
     />,
   );
   const click = s.cond
@@ -131,10 +132,10 @@ function Ring({
     <TipContent
       title={s.name}
       rows={[
-        [s.color, 'Spent', money(s.v, cur)],
-        ['', 'Share', fmtShare(s.share, 1)],
+        [s.color, t('Spent'), money(s.v, cur)],
+        ['', t('Share'), fmtShare(s.share, 1)],
       ]}
-      hint={s.other ? undefined : HINT}
+      hint={s.other ? undefined : tm(HINT)}
     />,
   );
   return (
@@ -157,10 +158,10 @@ function LegendRow({ s, on, cur, env }: { s: Entry; on: boolean; cur: string; en
     <TipContent
       title={s.name}
       rows={[
-        [s.color, 'Spent', money(s.v, cur)],
-        ['', 'Share', fmtShare(s.share, 1)],
+        [s.color, t('Spent'), money(s.v, cur)],
+        ['', t('Share'), fmtShare(s.share, 1)],
       ]}
-      hint={s.other ? undefined : HINT}
+      hint={s.other ? undefined : tm(HINT)}
     />,
   );
   return (
@@ -197,7 +198,7 @@ function Donut({ d, env }: { d: InsightCategories; env: ChartEnv }) {
   }
   if (other)
     segs.push({
-      name: `Other (${otherN})`,
+      name: t('Other ({count})', { count: otherN }),
       v: other,
       share: other / all,
       color: slotColor(null),
@@ -219,7 +220,7 @@ function Donut({ d, env }: { d: InsightCategories; env: ChartEnv }) {
   const first = segs[0];
   return (
     <div className="donut">
-      <Svg w={size + 2} h={h} label="Spending by category">
+      <Svg w={size + 2} h={h} label={t('Spending by category')}>
         {segs.length === 1 && first ? (
           <Ring s={first} cx={cx} cy={cy} R={R} r={r} cur={cur} env={env} />
         ) : (
@@ -234,7 +235,7 @@ function Donut({ d, env }: { d: InsightCategories; env: ChartEnv }) {
           {fmtCompact({ amountMinor: all, currency: cur })}
         </text>
         <text x={cx} y={cy + 13} textAnchor="middle" className="ax">
-          spent
+          {tx('under the total in the middle of the donut', 'spent')}
         </text>
       </Svg>
       <div className="leg">
@@ -259,7 +260,7 @@ function CatMode({ env }: { env: ChartEnv }) {
             env.actions.setCatMode(m);
           }}
         >
-          {m === 'donut' ? 'Donut' : 'Bars'}
+          {m === 'donut' ? t('Donut') : t('Bars')}
         </button>
       ))}
     </span>
@@ -274,7 +275,7 @@ export function categoriesParts(d: InsightCategories, env: ChartEnv): ChartParts
       error: false,
       sub: '',
       legend,
-      body: <Empty>No spending in this selection</Empty>,
+      body: <Empty>{t('No spending in this selection')}</Empty>,
       table: null,
     };
   const ents = entriesOf(d);
@@ -284,16 +285,16 @@ export function categoriesParts(d: InsightCategories, env: ChartEnv): ChartParts
   return {
     loading: false,
     error: false,
-    sub: `${n} categor${n === 1 ? 'y' : 'ies'}`,
+    sub: tn(n, '{n} category', '{n} categories'),
     legend,
     table: {
-      cols: ['Category', 'Spent', 'Share'],
+      cols: [t('Category'), t('Spent'), t('Share')],
       num: [false, true, true],
       rows: ents.map((e) => [e.name, money(e.v, d.currency), fmtShare(e.share, 1)]),
     },
     body:
       env.catMode === 'bars' ? (
-        <div className="hbars" tabIndex={0} role="region" aria-label="Spending by category, list">
+        <div className="hbars" tabIndex={0} role="region" aria-label={t('Spending by category, list')}>
           {ents.map((e) => (
             <Bar key={e.name} e={e} max={max} cur={d.currency} on={active === e.name} env={env} />
           ))}
@@ -306,7 +307,7 @@ export function categoriesParts(d: InsightCategories, env: ChartEnv): ChartParts
 
 export const categoriesChart: ChartDef = {
   key: 'cat',
-  title: 'Spending by category',
+  title: msg('Spending by category'),
   use: (q: ViewQuery, env: ChartEnv) =>
     partsOf(useCategorySpend(q.context, q.ctxKey, env.ready), (d) => categoriesParts(d, env)),
 };
