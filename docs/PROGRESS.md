@@ -92,7 +92,7 @@ Batch C, neutral sample data
 - [x] 30.10 The demo data from region packs (pull request 192): a main account by the main currency's pack (Europe in EUR, the United States in USD) and a travel card in the other when the account limit has room; ADR 0055. Every pack's statements imported untouched in a test (twelve end dates, a trip for every day of a year), Go tests of the seeding, the rollback, the limit and demo mode, two E2E specs (the shell, demo mode).
 - [ ] 30.11 The simulator and the lab on neutral data (touches `deploy/`; also bumps the phase number in `deploy/environments/demo/README.md`, left out of 30.0 for that reason).
 - [x] 30.12 Ten sample bank statements in `samples/` (pull request 194), made by the demo generator from invented banks (`make samples`), three offered on the start screen, in the README and the Codespaces greeting; the importer learned Japanese column names. `TestSamples` checks the files and imports each untouched; a web test of the links; an E2E spec downloads one and imports it into a new account in pounds.
-- [ ] 30.13 The remaining Polish references; the assistant's time zone from the browser.
+- [x] 30.13 No real business or place as example data, defaults of no country (pull requests 195 to 197): the assistant falls back to UTC, migration 00045 (EUR and UTC as the schema's defaults), English examples in the interface and the documents, invented names in every test; `tools/check-names.sh` in `make check` and CI refuses the real ones outside `tools/check-names.allow` (frozen data, evals, history; the simulator until 30.11, the screenshots spec until 30.14). Go tests of the migration up and down and the fallback, its self-test (26 cases), 728 web tests, the E2E suite (91).
 - [ ] 30.14 Screenshots retaken; `make screenshots`.
 
 Batch D, the interface's text and the languages (`v0.10.0-rc.2`)
@@ -207,6 +207,8 @@ Still ideas
 ## Session log
 
 Older entries are in [the archive](archive/PROGRESS-phases-21-29.md).
+
+- 2026-12-04 (night) — 30.12 merged (194), 30.13 built as three pull requests (195 and 196 merged, 197). The maintainer chose: every real name replaced, with a check; the web mock's fallback follows the product, PLN stays a test currency; UTC and EUR with a migration. 195's CI failed once on the 00044 migration test, which went down one step assuming it was the last migration; run locally only for the new test, fixed in 195. Next: 30.14, the screenshots; 30.11 needs the maintainer's OK (`deploy/`).
 
 - 2026-12-04 (evening, later) — `v0.10.0-rc.1` released and on the homelab (191, 193; the maintainer approved the release and the deploy), 30.10 merged (192), 30.12 built: pull request 194. The maintainer chose on the way: the old demo kept for tests, the demo by the main currency's region with a travel card, the samples made in Go like the demo, served from the web image, in each bank's language. Next: 30.13, the remaining Polish references.
 
