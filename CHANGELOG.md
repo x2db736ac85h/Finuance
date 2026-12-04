@@ -51,6 +51,12 @@ notes of their version.
   transaction that an account still holds in another currency (from before an account had one
   currency) stays in the list and is left out of the totals; the status bar says how many. A
   selection of rows shows one sum per currency (ADR 0054).
+- **"All accounts" per currency.** With accounts in more than one currency, the accounts menu has
+  an *All accounts* line for each currency, your main one first, with its own table, charts,
+  overview and saved filters; every account in the menu names its currency, and a note says that
+  currencies stay separate. With one currency nothing changes.
+- **Main currency in Settings → General:** the currency *All accounts* opens in and a new account
+  starts in. *Automatic* is the currency most of your accounts have.
 - **A budget is per category and currency.** A category can have a monthly budget in each currency
   you use ("Food: 2,000 PLN and 300 EUR"); the overview's budgets card shows and changes the one
   of the view's currency, and the others stay. A budget you already have is in your main currency

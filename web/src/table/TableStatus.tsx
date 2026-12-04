@@ -7,13 +7,14 @@
 import { useEffect } from 'react';
 
 import { useAccounts } from '../api/hooks/accounts';
-import { useMainCurrency } from '../api/hooks/currency';
+import { useMainCurrency, useViewScope } from '../api/hooks/currency';
 import { useHasDuplicates } from '../api/hooks/duplicates';
 import { useGroups } from '../api/hooks/groups';
 import { useImports } from '../api/hooks/imports';
 import { useDupDialog } from '../duplicates/store';
 import { t, tn } from '../i18n/core';
 import { fmtInt, fmtMoney } from '../lib/format';
+import { isAllView } from '../lib/views';
 import { useViews, viewOf } from '../stores/viewStore';
 import { Icon } from '../ui/Icon';
 import { availableColumns, columnById, hasBalance } from './columns';
@@ -57,7 +58,7 @@ export function TableStatus({ viewId, all }: Props) {
   const accounts = useAccounts().data;
   const viewCurrency = head?.stats?.currency;
   const inView =
-    viewId === 'all' && viewCurrency && accounts
+    isAllView(viewId) && viewCurrency && accounts
       ? accounts.reduce((n, a) => (a.currency === viewCurrency ? n + a.txCount : n), 0)
       : all;
   const filtered = shown !== undefined && shown !== inView;
@@ -66,15 +67,18 @@ export function TableStatus({ viewId, all }: Props) {
   // With nothing skipped the link stays while decided groups exist (legacy "duplicates reviewed");
   // that needs two imports in the view, so other views never ask.
   const imports = useImports().data ?? [];
+  // the view's accounts: one, those of "All accounts" in one of several currencies, or every one
+  const ids = useViewScope(viewId).accountIds;
   const twoImports =
-    imports.filter((i) => i.status === 'committed' && (viewId === 'all' || i.accountId === viewId)).length > 1;
+    imports.filter(
+      (i) => i.status === 'committed' && (!ids || (i.accountId !== undefined && ids.includes(i.accountId))),
+    ).length > 1;
   // An open duplicates window shows the current count as decisions change it.
   useEffect(() => {
     const d = useDupDialog.getState();
     if (d.target && d.target.skipped !== dupes && head) d.open({ ...d.target, skipped: dupes });
   }, [dupes, head]);
-  const reviewed =
-    useHasDuplicates(viewId === 'all' ? undefined : [viewId], !!head && dupes === 0 && twoImports).data === true;
+  const reviewed = useHasDuplicates(ids, !!head && dupes === 0 && twoImports).data === true;
 
   return (
     <>
@@ -94,7 +98,7 @@ export function TableStatus({ viewId, all }: Props) {
               className="st-link"
               title="Review, compare and un-merge duplicates"
               onClick={() => {
-                useDupDialog.getState().open({ accountIds: viewId === 'all' ? undefined : [viewId], skipped: dupes });
+                useDupDialog.getState().open({ accountIds: ids, skipped: dupes });
               }}
             >
               {dupes > 0 ? `${fmtInt(dupes)} duplicate${dupes === 1 ? '' : 's'} skipped` : 'duplicates reviewed'}

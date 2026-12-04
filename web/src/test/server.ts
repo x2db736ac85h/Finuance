@@ -306,13 +306,13 @@ export const server = setupServer(
     const stats = xs.length
       ? {
           column,
-          currency: db.viewCurrency,
+          currency: q.context.currency ?? db.viewCurrency,
           sum,
           avg: Math.round(sum / xs.length),
           min: Math.min(...xs),
           max: Math.max(...xs),
         }
-      : { column, currency: db.viewCurrency };
+      : { column, currency: q.context.currency ?? db.viewCurrency };
     return HttpResponse.json({
       rows,
       offset,

@@ -4,6 +4,9 @@
 import { Navigate, useOutletContext, useParams } from 'react-router';
 
 import { useAccounts, type Account } from '../api/hooks/accounts';
+import { useMainCurrency } from '../api/hooks/currency';
+import { t } from '../i18n/core';
+import { allViewCurrency, allViewId, viewAccounts, viewCurrencies } from '../lib/views';
 import { useMeta } from '../api/hooks/me';
 import { Overview } from '../overview/Overview';
 import { Table } from '../table/Table';
@@ -23,13 +26,19 @@ function View({ mode }: { mode: 'table' | 'ov' }) {
   const { hasData } = useOutletContext<ShellContext>();
   const { viewId = 'all' } = useParams();
   const accounts = useAccounts();
+  const main = useMainCurrency();
   const overviewOn = useMeta().data?.features.overview ?? true;
   if (mode === 'ov' && !overviewOn) return <Navigate to={txPath(viewId)} replace />;
   if (!accounts.data) return null;
   if (!hasData) return <EmptyState />;
   const account = accounts.data.find((a) => a.id === viewId);
-  if (viewId !== 'all' && !account) return <Navigate to={viewPath(mode)} replace />;
-  const name = account?.name ?? 'All accounts';
+  // "All accounts" is of one currency (lib/views.ts): one that no account has, or the first one
+  // under its long name, goes to the view that exists
+  const currencies = viewCurrencies(accounts.data, main);
+  const currency = allViewCurrency(viewId, currencies);
+  const known = account ? viewId : currency && currencies.includes(currency) ? allViewId(currency, currencies) : 'all';
+  if (viewId !== known) return <Navigate to={viewPath(mode, known)} replace />;
+  const name = account?.name ?? allAccountsLabel(currency, currencies);
   if (mode === 'table')
     return (
       <Table
@@ -37,10 +46,15 @@ function View({ mode }: { mode: 'table' | 'ov' }) {
         viewId={viewId}
         title={name}
         icon={account ? 'folder' : 'layers'}
-        add={addTarget(accounts.data, account)}
+        add={addTarget(viewAccounts(viewId, accounts.data, main), account)}
       />
     );
   return <Overview key={viewId} viewId={viewId} />;
+}
+
+/** "All accounts", with its currency once the accounts have more than one: "All accounts · USD". */
+export function allAccountsLabel(currency: string | undefined, currencies: readonly string[]): string {
+  return currencies.length > 1 && currency ? t('All accounts · {currency}', { currency }) : t('All accounts');
 }
 
 /**

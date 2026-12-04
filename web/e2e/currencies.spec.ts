@@ -2,6 +2,7 @@
 // names, and nothing on the page adds amounts of two.
 import { expect, test, type Page } from '@playwright/test';
 
+import { check } from './axe';
 import { API_HEADERS as API, signUp } from './helpers';
 
 /** An account in a currency with one statement, through the API. */
@@ -56,6 +57,26 @@ test('accounts in two currencies: every total is in one of them', async ({ page 
   await expect(page.getByText('Grocer')).toHaveCount(0);
   await expect(totals).toContainText(/Σ\s*[-−]12\.00\s*USD/);
   await expect(totals).not.toContainText('EUR');
+
+  // the accounts menu: an "All accounts" line per currency, the main one first, each account with
+  // its currency, and the note that says why (task 30.7)
+  await page.getByRole('button', { name: 'Accounts' }).click();
+  const menu = page.getByRole('menu', { name: 'Accounts' });
+  const lines = menu.getByRole('menuitem');
+  await expect(lines.nth(0)).toHaveText(/All accounts · EUR\s*2/);
+  await expect(lines.nth(1)).toHaveText(/All accounts · USD\s*2/);
+  await expect(menu.getByRole('menuitem', { name: /Travel card/ })).toContainText('USD');
+  await expect(menu.getByRole('note')).toHaveText('Currencies stay separate');
+  await check(page, 'the accounts menu with two currencies', '[role=menu]');
+  await lines.nth(1).click();
+  await expect(page).toHaveURL(/\/transactions\/all-USD$/);
+  await expect(page.getByRole('cell', { name: 'Diner' })).toBeVisible();
+  await expect(page.getByText('Grocer')).toHaveCount(0);
+  await expect(totals).toContainText(/Σ\s*[-−]12\.00\s*USD/);
+  await expect(page.locator('#stL')).toContainText('2 of 2 rows');
+  // its overview is the dollar accounts' too
+  await page.goto('/overview/all-USD');
+  await expect(page.getByText('Projected spend · USD').or(page.getByText('Avg / day · USD'))).toBeVisible();
 
   // the same for the figures behind every chart and the overview
   for (const [context, currency, spent] of [

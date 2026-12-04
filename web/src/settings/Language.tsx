@@ -1,12 +1,19 @@
-// Settings → General: the interface's language and how dates and numbers are written (Phase 30,
-// ADR 0053). The language is the person's own on the server ('' follows the instance's default),
-// because the assistant answers in it; the two formats are preferences of the web app.
+// Settings → General: the interface's language, the person's main currency and how dates and
+// numbers are written (Phase 30, ADR 0053 and 0054). The language and the main currency are the
+// person's own on the server ('' follows the instance's default or the accounts), because the
+// assistant answers in the one and the server's views open in the other; the two formats are
+// preferences of the web app.
 
+import { useQueryClient } from '@tanstack/react-query';
+
+import { invalidateData, useAccounts } from '../api/hooks/accounts';
 import { useMe, useMeta, useUpdateMe } from '../api/hooks/me';
+import { keys } from '../api/keys';
 import { t } from '../i18n/core';
 import { LANGUAGES, type Language } from '../i18n/languages';
 import { DATE_STYLES, NUMBER_STYLES, type DateStyle, type NumberStyle } from '../i18n/locale';
 import { refocusAfterRedraw } from '../i18n/react';
+import { currencyLabel, currencyOptions, mainCurrencyOf } from '../lib/currencies';
 import { errorMessage } from '../lib/errors';
 import { useUi } from '../stores/uiStore';
 import { Select, type Option } from '../ui/inputs';
@@ -65,6 +72,16 @@ export function LanguageSettings() {
   const { setFormats } = useUi.getState();
   // fixed ids, not useId: the redraw after a change finds its control again by them
   const languageId = 'set-language';
+  const currencyId = 'set-main-currency';
+  const qc = useQueryClient();
+  const accounts = useAccounts().data ?? [];
+  // what "Automatic" gives today: the currency most accounts in use have, else the instance's
+  const automatic = mainCurrencyOf(undefined, accounts, meta?.defaults.currency);
+  const currencies = currencyOptions({
+    value: '',
+    label: t('Automatic ({example})', { example: currencyLabel(automatic) }),
+    words: 'automatic default',
+  });
   const dateId = 'set-date-format';
   const numberId = 'set-number-format';
   const device = deviceExamples();
@@ -110,6 +127,33 @@ export function LanguageSettings() {
         />
       </div>
       <div className="st-line">
+        <label htmlFor={currencyId}>{t('Main currency')}</label>
+        <SearchSelect
+          id={currencyId}
+          className="set-pick"
+          label={t('Main currency')}
+          empty={t('No currency matches')}
+          value={me?.mainCurrency ?? ''}
+          options={currencies}
+          disabled={update.isPending}
+          onChange={(mainCurrency) => {
+            update.mutate(
+              { mainCurrency },
+              {
+                onSuccess: () => {
+                  // "All accounts" opens in it and a group's first total is in it: ask again
+                  invalidateData(qc);
+                  void qc.invalidateQueries({ queryKey: keys.groups });
+                },
+                onError: (e) => {
+                  toast(errorMessage(e), { kind: 'error' });
+                },
+              },
+            );
+          }}
+        />
+      </div>
+      <div className="st-line">
         <label htmlFor={dateId}>{t('Date format')}</label>
         <Select
           id={dateId}
@@ -135,6 +179,11 @@ export function LanguageSettings() {
           }}
         />
       </div>
+      <p className="hint">
+        {t(
+          'The main currency is the one “All accounts” opens in and a new account starts in. Automatic is the currency most of your accounts have. Currencies are never added together.',
+        )}
+      </p>
       <p className="hint">
         {t(
           'Automatic formats follow the region your device is set to. Month names are always in the language of the interface.',

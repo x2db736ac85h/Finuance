@@ -1,14 +1,22 @@
 // The accounts, on the logo (Phase 28, 28.22; the maintainer, 2026-11-29): the left pane is gone,
 // and the logo with the app's name is the button that lists the accounts. It opens when the pointer
 // rests on it, on a click, and on Enter or Space; the menu is a bubble with an arrow to its button.
+//
+// Since Phase 30 (ADR 0054) no total crosses currencies: with accounts in more than one currency
+// the menu has an "All accounts" line per currency, the main one first, each account names its
+// currency, and a short note says why.
 
 import { useEffect, useRef, useState } from 'react';
 import { useMatch, useNavigate } from 'react-router';
 
 import type { Account } from '../api/hooks/accounts';
+import { useMainCurrency } from '../api/hooks/currency';
 import { useCashDialogs } from '../cash/store';
+import { t } from '../i18n/core';
 import { fmtInt } from '../lib/format';
 import { txPath } from '../lib/paths';
+import { allViewId, viewCurrencies } from '../lib/views';
+import { allAccountsLabel } from './Views';
 import { Icon } from '../ui/Icon';
 import { Logo } from '../ui/Logo';
 import { Menu, MenuItem } from '../ui/Menu';
@@ -24,8 +32,10 @@ export function AccountsMenu({ accounts, total }: Props) {
   const button = useRef<HTMLButtonElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const navigate = useNavigate();
-  const all = useMatch(txPath()) !== null;
   const open = anchor !== null;
+  const main = useMainCurrency();
+  const currencies = viewCurrencies(accounts, main);
+  const several = currencies.length > 1;
 
   const later = (ms: number, show: boolean) => {
     window.clearTimeout(timer.current);
@@ -86,20 +96,32 @@ export function AccountsMenu({ accounts, total }: Props) {
       >
         {accounts.length > 0 ? (
           <>
-            <MenuItem
-              icon="layers"
-              on={all}
-              hint={fmtInt(total)}
-              onSelect={() => {
-                go(txPath());
-              }}
-            >
-              All accounts
-            </MenuItem>
+            {several ? (
+              currencies.map((c) => (
+                <AllItem
+                  key={c}
+                  viewId={allViewId(c, currencies)}
+                  label={allAccountsLabel(c, currencies)}
+                  rows={accounts.reduce((n, a) => (a.currency === c ? n + a.txCount : n), 0)}
+                  onGo={go}
+                />
+              ))
+            ) : (
+              <AllItem viewId="all" label={allAccountsLabel(currencies[0], currencies)} rows={total} onGo={go} />
+            )}
             <div className="pop-sep" />
             {accounts.map((a) => (
               <AccountItem key={a.id} account={a} onGo={go} />
             ))}
+            {several && (
+              <div
+                className="acc-note"
+                role="note"
+                title={t('A total never adds two currencies: each currency has its own “All accounts”.')}
+              >
+                {t('Currencies stay separate')}
+              </div>
+            )}
           </>
         ) : (
           <div className="fi-empty">No accounts yet</div>
@@ -127,6 +149,33 @@ export function AccountsMenu({ accounts, total }: Props) {
   );
 }
 
+/** "All accounts" of one currency: its own view, with the rows of that currency's accounts. */
+function AllItem({
+  viewId,
+  label,
+  rows,
+  onGo,
+}: {
+  viewId: string;
+  label: string;
+  rows: number;
+  onGo: (to: string) => void;
+}) {
+  const on = useMatch(txPath(viewId)) !== null;
+  return (
+    <MenuItem
+      icon="layers"
+      on={on}
+      hint={fmtInt(rows)}
+      onSelect={() => {
+        onGo(txPath(viewId));
+      }}
+    >
+      {label}
+    </MenuItem>
+  );
+}
+
 function AccountItem({ account: a, onGo }: { account: Account; onGo: (to: string) => void }) {
   const on = useMatch(txPath(a.id)) !== null;
   const tag = a.kind === 'cash' ? 'cash' : a.isDemo ? 'demo' : '';
@@ -136,7 +185,7 @@ function AccountItem({ account: a, onGo }: { account: Account; onGo: (to: string
       on={on}
       hint={
         <>
-          {tag && <span className="tag">{tag}</span>} {fmtInt(a.txCount)}
+          {tag && <span className="tag">{tag}</span>} <span className="cur">{a.currency}</span> {fmtInt(a.txCount)}
         </>
       }
       onSelect={() => {

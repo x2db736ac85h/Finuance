@@ -7,6 +7,7 @@ import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 
 import { invalidateData, useAccounts } from '../api/hooks/accounts';
+import { useViewScope } from '../api/hooks/currency';
 import { watchAnswerNotes } from '../assistant/answerNotes';
 import { DuplicatesDialog } from '../duplicates/DuplicatesDialog';
 import { configureImports } from '../import/queue';
@@ -31,6 +32,7 @@ import { loadOverview } from '../overview/Overview';
 import { StatusBar } from './StatusBar';
 import { TitleBar } from './TitleBar';
 import { inSharedPath, isViewPath, modeOf, sharedPath, txPath, viewIdOf, viewPath } from '../lib/paths';
+import { isAllView } from '../lib/views';
 
 export type ShellContext = { hasData: boolean; user: User };
 
@@ -80,13 +82,15 @@ export function AppShell({ user }: { user: User }) {
   const viewCash = accounts.data?.find((a) => a.id === viewId && a.kind === 'cash');
   useEffect(() => {
     // files dropped while looking at a cash account don't go into it (ADR 0029)
-    viewAccount.current = viewId === 'all' || viewCash ? undefined : viewId;
+    viewAccount.current = isAllView(viewId) || viewCash ? undefined : viewId;
   }, [viewId, viewCash]);
   const list = accounts.data ?? [];
   const total = list.reduce((n, a) => n + a.txCount, 0);
   // a cash account is data even before its first transaction: its table is where they are added
   const hasData = total > 0 || list.some((a) => a.kind === 'cash');
-  const rows = viewId === 'all' ? total : (list.find((a) => a.id === viewId)?.txCount ?? 0);
+  // the rows of the view: an account's, or those of "All accounts" in its currency
+  const inView = useViewScope(viewId).accounts;
+  const rows = inView.reduce((n, a) => n + a.txCount, 0);
   // settings and the admin panel share the settings layout
   const inSettings = location.pathname.startsWith('/settings') || location.pathname.startsWith('/admin');
   // the Shared tab (Phase 19): a page of its own, like the overview, without the table's parts
@@ -107,8 +111,7 @@ export function AppShell({ user }: { user: User }) {
     if (!inSettings) beforeSettings.current = location.pathname + location.search;
   }, [inSettings, location.pathname, location.search]);
   // The table's inspector and status bar, for a view that exists (Views redirects the others).
-  const tableShown =
-    mode === 'table' && hasData && !inSettings && !inShared && (viewId === 'all' || list.some((a) => a.id === viewId));
+  const tableShown = mode === 'table' && hasData && !inSettings && !inShared && (viewId === 'all' || inView.length > 0);
   const selected = useViews((s) => viewOf(s.views, viewId).selectedId);
 
   const setMode = (m: 'table' | 'ov') => {
@@ -150,7 +153,7 @@ export function AppShell({ user }: { user: User }) {
     },
     addTransaction: () => {
       // in any account's table, and with all accounts in view (the form then asks which)
-      const target = addTarget(list, viewId === 'all' ? undefined : list.find((a) => a.id === viewId));
+      const target = addTarget(inView, isAllView(viewId) ? undefined : inView[0]);
       if (!target || inSettings || inShared || mode !== 'table') return false;
       useCashDialogs.getState().openTransaction(target);
       return true;
