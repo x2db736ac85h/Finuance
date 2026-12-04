@@ -66,7 +66,7 @@ test('accounts in two currencies: every total is in one of them', async ({ page 
   await expect(lines.nth(0)).toHaveText(/All accounts · EUR\s*2/);
   await expect(lines.nth(1)).toHaveText(/All accounts · USD\s*2/);
   await expect(menu.getByRole('menuitem', { name: /Travel card/ })).toContainText('USD');
-  await expect(menu.getByRole('note')).toHaveText('Currencies stay separate');
+  await expect(menu.getByText('Currencies stay separate')).toBeVisible();
   await check(page, 'the accounts menu with two currencies', '[role=menu]');
   await lines.nth(1).click();
   await expect(page).toHaveURL(/\/transactions\/all-USD$/);

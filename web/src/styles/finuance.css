@@ -2956,6 +2956,13 @@ textarea.inp.memory-text {
   letter-spacing: 0.02em;
   color: var(--muted);
 }
+/* on the entry in view the muted colour falls under the contrast floor (4.16:1 on the soft ground,
+   found by the E2E's axe check): it keeps the text colour like the rest of that line, and so does
+   the "cash" or "demo" tag */
+.pop.bubble .mi.on .hint .cur,
+.pop.bubble .mi.on .hint .tag {
+  color: var(--text);
+}
 .acc-note {
   padding: 0.25rem 0.625rem 0.375rem;
   font-size: 0.6875rem;

@@ -49,13 +49,22 @@ type ItemProps = {
   hint?: ReactNode;
   on?: boolean;
   disabled?: boolean;
+  /** The id of a text in the menu that explains this item (a menu holds items only, so a note is said with them). */
+  describedBy?: string;
   onSelect: () => void;
   children: ReactNode;
 };
 
-export function MenuItem({ icon, hint, on, disabled, onSelect, children }: ItemProps) {
+export function MenuItem({ icon, hint, on, disabled, describedBy, onSelect, children }: ItemProps) {
   return (
-    <button type="button" role="menuitem" className={on ? 'mi on' : 'mi'} disabled={disabled} onClick={onSelect}>
+    <button
+      type="button"
+      role="menuitem"
+      className={on ? 'mi on' : 'mi'}
+      disabled={disabled}
+      aria-describedby={describedBy}
+      onClick={onSelect}
+    >
       {icon && <Icon name={icon} />}
       <span>{children}</span>
       {hint !== undefined && <span className="hint">{hint}</span>}

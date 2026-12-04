@@ -288,7 +288,12 @@ describe('shell', () => {
       'Everyday EUR 5',
     ]);
     expect(within(menu).getByRole('menuitem', { name: /All accounts · EUR/ }).className).toBe('mi on');
-    expect(within(menu).getByRole('note').textContent).toBe('Currencies stay separate');
+    // the note is said with each "All accounts" line (a menu holds items only)
+    expect(within(menu).getByText('Currencies stay separate').id).toBe(
+      within(menu)
+        .getByRole('menuitem', { name: /All accounts · USD/ })
+        .getAttribute('aria-describedby'),
+    );
 
     // the dollar line is a view of its own: it names its currency to the server and counts its rows
     await user.click(within(menu).getByRole('menuitem', { name: /All accounts · USD/ }));
@@ -323,7 +328,7 @@ describe('shell', () => {
     await user.click(await screen.findByRole('button', { name: 'Accounts' }));
     const menu = await screen.findByRole('menu', { name: 'Accounts' });
     expect(within(menu).getAllByRole('menuitem')[0]?.textContent).toBe('All accounts3');
-    expect(within(menu).queryByRole('note')).toBeNull();
+    expect(within(menu).queryByText('Currencies stay separate')).toBeNull();
     expect(db.queries.at(-1)?.context.currency).toBeUndefined();
     await router.navigate('/transactions/all-PLN');
     await waitFor(() => {

@@ -27,6 +27,9 @@ const CLOSE_MS = 320;
 
 type Props = { accounts: readonly Account[]; total: number };
 
+/** The note under the accounts, which each "All accounts" line is described by. */
+const NOTE_ID = 'accounts-currencies-note';
+
 export function AccountsMenu({ accounts, total }: Props) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -103,6 +106,7 @@ export function AccountsMenu({ accounts, total }: Props) {
                   viewId={allViewId(c, currencies)}
                   label={allAccountsLabel(c, currencies)}
                   rows={accounts.reduce((n, a) => (a.currency === c ? n + a.txCount : n), 0)}
+                  describedBy={NOTE_ID}
                   onGo={go}
                 />
               ))
@@ -114,9 +118,10 @@ export function AccountsMenu({ accounts, total }: Props) {
               <AccountItem key={a.id} account={a} onGo={go} />
             ))}
             {several && (
+              // a menu holds items only (no "note" role inside it): the lines above point here
               <div
+                id={NOTE_ID}
                 className="acc-note"
-                role="note"
                 title={t('A total never adds two currencies: each currency has its own “All accounts”.')}
               >
                 {t('Currencies stay separate')}
@@ -154,11 +159,13 @@ function AllItem({
   viewId,
   label,
   rows,
+  describedBy,
   onGo,
 }: {
   viewId: string;
   label: string;
   rows: number;
+  describedBy?: string;
   onGo: (to: string) => void;
 }) {
   const on = useMatch(txPath(viewId)) !== null;
@@ -167,6 +174,7 @@ function AllItem({
       icon="layers"
       on={on}
       hint={fmtInt(rows)}
+      {...(describedBy ? { describedBy } : {})}
       onSelect={() => {
         onGo(txPath(viewId));
       }}
