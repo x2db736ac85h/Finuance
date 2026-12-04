@@ -9,10 +9,11 @@ import { money } from '../charts/lib/money';
 import { Svg } from '../charts/lib/Svg';
 import { TipContent } from '../charts/lib/Tip';
 import type { ChartDef, ChartEnv, ChartParts } from '../charts/types';
+import { msg, t, tn } from '../i18n/core';
 import { fmtMonthLong, fmtMonthShort } from '../lib/dates';
 import { fmtCompact } from '../lib/format';
 import { useTip } from '../ui/Tooltip';
-import { monthsControl, negMoney, rateOf, useOverviewParts, type OverviewData } from './data';
+import { moneyIn, moneyOut, monthsControl, negMoney, rateOf, useOverviewParts, type OverviewData } from './data';
 
 type Month = Schemas['MonthTotals'];
 
@@ -43,12 +44,12 @@ function MonthHit({
     <TipContent
       title={fmtMonthLong(m.month)}
       rows={[
-        [INCOME, 'In', money(m.incomeMinor, cur)],
-        [EXPENSE, 'Out', negMoney(m.expenseMinor, cur)],
-        ['', 'Net', money(net, cur)],
-        ['', 'Savings rate', rateText(m)],
+        [INCOME, moneyIn(), money(m.incomeMinor, cur)],
+        [EXPENSE, moneyOut(), negMoney(m.expenseMinor, cur)],
+        ['', t('Net'), money(net, cur)],
+        ['', t('Savings rate'), rateText(m)],
       ]}
-      hint="Click to open this month"
+      hint={t('Click to open this month')}
     />,
   );
   return (
@@ -85,7 +86,7 @@ function Bars({ d, cur, env }: { d: OverviewData; cur: string; env: ChartEnv }) 
   const bw = Math.max(4, Math.min(big ? 56 : 30, slot * 0.55));
   const every = Math.ceil(30 / slot);
   return (
-    <Svg w={w} h={h} label="Income, expenses and net by month">
+    <Svg w={w} h={h} label={t('Income, expenses and net by month')}>
       <line x1={padL} x2={w - padR} y1={padT} y2={padT} style={{ stroke: 'var(--gridl)' }} />
       <line x1={padL} x2={w - padR} y1={padT + ph} y2={padT + ph} style={{ stroke: 'var(--gridl)' }} />
       <text className="ax" x={padL - 6} y={padT + 4} textAnchor="end">
@@ -148,16 +149,16 @@ function Bars({ d, cur, env }: { d: OverviewData; cur: string; env: ChartEnv }) 
   );
 }
 
-const legend = (
+const legend = () => (
   <>
     <span>
-      <i className="sw" style={{ background: INCOME }} /> In
+      <i className="sw" style={{ background: INCOME }} /> {moneyIn()}
     </span>
     <span>
-      <i className="sw" style={{ background: EXPENSE }} /> Out
+      <i className="sw" style={{ background: EXPENSE }} /> {moneyOut()}
     </span>
     <span>
-      <i className="sw" style={{ background: 'var(--text)', borderRadius: '50%' }} /> Net
+      <i className="sw" style={{ background: 'var(--text)', borderRadius: '50%' }} /> {t('Net')}
     </span>
   </>
 );
@@ -166,10 +167,10 @@ export function cashFlowParts(d: OverviewData, cur: string, env: ChartEnv): Char
   return {
     loading: false,
     error: false,
-    sub: `last ${d.months.length} months`,
-    legend,
+    sub: tn(d.months.length, 'last {n} month', 'last {n} months'),
+    legend: legend(),
     table: {
-      cols: ['Month', 'In', 'Out', 'Net', 'Savings rate'],
+      cols: [t('Month'), moneyIn(), moneyOut(), t('Net'), t('Savings rate')],
       num: [false, true, true, true, true],
       rows: [...d.months]
         .reverse()
@@ -187,7 +188,7 @@ export function cashFlowParts(d: OverviewData, cur: string, env: ChartEnv): Char
 
 export const cashFlowChart: ChartDef = {
   key: 'o_flow',
-  title: 'Cash flow',
+  title: msg('Cash flow'),
   cfgControls: [monthsControl],
   use: (q, env) => useOverviewParts(q, env, cashFlowParts),
 };

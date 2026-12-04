@@ -6,6 +6,7 @@
 import type { Problem } from '../api/client';
 import { ApiError } from '../api/client';
 import type { ImportChanges, ImportOptions, ImportPreview, Mapping } from '../api/hooks/imports';
+import { t } from '../i18n/core';
 
 export type EditorState = {
   preview: ImportPreview | null;
@@ -134,7 +135,8 @@ function problemOf(e: unknown): Problem {
   if (e instanceof ApiError) return e.problem;
   return {
     type: '/problems/internal',
-    title: "Can't reach the Finuance server. Check your connection and try again.",
+    // the one problem written here rather than by the server
+    title: t("Can't reach the Finuance server. Check your connection and try again."),
     status: 0,
     code: 'internal',
   };

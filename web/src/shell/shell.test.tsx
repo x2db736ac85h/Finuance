@@ -129,18 +129,23 @@ describe('shell', () => {
     await waitFor(() => {
       expect(at()).toBe('/settings/general');
     });
+    // Settings is a chunk of its own: C is pressed again once its page is on the screen
+    await screen.findByRole('navigation', { name: 'Settings' });
     // moving inside Settings doesn't change where C leads back to
     await router.navigate('/settings/security');
+    await screen.findByRole('region', { name: 'Sessions' });
     await user.keyboard('c');
     await waitFor(() => {
       expect(at()).toBe('/overview/all');
     });
     // from the Shared page and back to it
     await router.navigate('/shared');
+    await screen.findByRole('heading', { level: 1, name: 'Shared' });
     await user.keyboard('c');
     await waitFor(() => {
       expect(at()).toBe('/settings/general');
     });
+    await screen.findByRole('navigation', { name: 'Settings' });
     await user.keyboard('c');
     await waitFor(() => {
       expect(at()).toBe('/shared');

@@ -4,8 +4,9 @@
 
 import type { FieldError } from '../api/client';
 import type { ImportOptions, ImportPreview, Mapping } from '../api/hooks/imports';
+import { t, tx } from '../i18n/core';
 import { Select } from '../ui/inputs';
-import { assignRole, ROLES, type Role } from './roles';
+import { assignRole, columnType, roles, type Role } from './roles';
 
 type Props = {
   preview: ImportPreview;
@@ -31,16 +32,16 @@ export function MappingEditor({ preview, mapping, options, live, disabled, error
   const headers = preview.import.headers;
   const types = preview.import.columnTypes;
   const debitCredit = options.amountMode === 'debit_credit';
-  const roles = ROLES.filter(
+  const shown = roles().filter(
     (r) => r.role !== 'ignore' && (debitCredit ? r.role !== 'amount' : r.role !== 'debit' && r.role !== 'credit'),
   );
   const columns = [
-    { value: '', label: '— not mapped —' },
-    ...headers.map((h, j) => ({ value: String(j), label: `${h} · ${types[j] ?? 'text'}` })),
+    { value: '', label: t('— not mapped —') },
+    ...headers.map((h, j) => ({ value: String(j), label: `${h} · ${columnType(types[j])}` })),
   ];
   return (
     <div className="map-ed">
-      {roles.map(({ role, label }) => {
+      {shown.map(({ role, label }) => {
         const col = columnOf(mapping, options, role);
         const detectedCol =
           role === 'debit' || role === 'credit'
@@ -50,9 +51,9 @@ export function MappingEditor({ preview, mapping, options, live, disabled, error
           col === undefined
             ? null
             : preview.import.mappingSource === 'profile'
-              ? 'profile'
+              ? tx('a tag: the column was set by a saved import profile', 'profile')
               : live && col === detectedCol
-                ? 'detected'
+                ? tx('a tag: the column was recognised from the file', 'detected')
                 : null;
         const field =
           role === 'debit' ? 'options.debitColumn' : role === 'credit' ? 'options.creditColumn' : `mapping.${role}`;
@@ -63,7 +64,7 @@ export function MappingEditor({ preview, mapping, options, live, disabled, error
             <span className="map-l">
               {label}
               {REQUIRED[role] && (
-                <b className="req" title="Required">
+                <b className="req" title={t('Required')}>
                   *
                 </b>
               )}

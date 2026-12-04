@@ -2,12 +2,13 @@
 // use() reads the same cached POST /overview document; the overview never applies the list's
 // period, so its query context leaves the period out (changing the period doesn't refetch).
 
-import { useMemo } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
 
 import { useOverview, type Overview, type OverviewData } from '../api/hooks/overview';
 import { slotColor } from '../charts/lib/colors';
 import { money } from '../charts/lib/money';
 import { Empty, partsOf, type ChartEnv, type ChartParts } from '../charts/types';
+import { msg, t, tm, tx } from '../i18n/core';
 import { contextOf, type ViewQuery } from '../table/context';
 import { useViews, viewOf } from '../stores/viewStore';
 
@@ -28,13 +29,14 @@ export function useOverviewData(q: ViewQuery, env: Pick<ChartEnv, 'ovMonth' | 'c
   return useOverview(q.context, q.ctxKey, env.ovMonth, env.cfg.ovMonths, env.ready);
 }
 
-const NO_DATA: ChartParts = {
+/** A card without dated rows (made when drawn: its words follow the language of that moment). */
+const noData = (): ChartParts => ({
   loading: false,
   error: false,
   sub: '',
-  body: <Empty>Not enough data for this chart</Empty>,
+  body: <Empty>{t('Not enough data for this chart')}</Empty>,
   table: null,
-};
+});
 
 /** A card's parts from the overview document (legacy: "Not enough data" without dated rows). */
 export function useOverviewParts(
@@ -42,7 +44,7 @@ export function useOverviewParts(
   env: ChartEnv,
   render: (d: OverviewData, currency: string, env: ChartEnv) => ChartParts,
 ): ChartParts {
-  return partsOf(useOverviewData(q, env), (o: Overview) => (o.data ? render(o.data, o.currency, env) : NO_DATA));
+  return partsOf(useOverviewData(q, env), (o: Overview) => (o.data ? render(o.data, o.currency, env) : noData()));
 }
 
 /** Category colours by name (legacy catColorMap): the 7 largest all-time spenders own a slot. */
@@ -52,8 +54,14 @@ export function colorsOf(d: OverviewData): (name: string) => string {
   return (name) => slotColor(m.get(name));
 }
 
-/** The legacy name of spending without a category. */
-export const UNCATEGORIZED = '(uncategorized)';
+/**
+ * The legacy name of spending without a category: the server's name for it (the key of its colour
+ * and its filter), shown in the language of the interface by categoryName().
+ */
+export const UNCATEGORIZED = msg('(uncategorized)');
+
+/** A category's name as the cards show it: the server's name of uncategorised spending translated. */
+export const categoryName = (name: string) => (name === UNCATEGORIZED ? tm(UNCATEGORIZED) : name);
 
 /** The filter condition for a category name: `=` alone matches the uncategorised rows (11.4). */
 export const categoryCond = (name: string) => (name === UNCATEGORIZED ? '=' : `=${name}`);
@@ -69,14 +77,29 @@ export const pctS = (x: number | undefined) =>
 /** The "Range" setting of the cash-flow, savings-rate and balance cards (legacy ovMonths). */
 export const monthsControl = {
   key: 'ovMonths',
-  label: 'Range',
+  label: msg('Range'),
   options: [
-    [6, 'Last 6 months'],
-    [12, 'Last 12 months'],
-    [24, 'Last 24 months'],
-    [36, 'Last 36 months'],
+    [6, msg('Last 6 months')],
+    [12, msg('Last 12 months')],
+    [24, msg('Last 24 months')],
+    [36, msg('Last 36 months')],
   ],
 } as const;
+
+/**
+ * A count's sentence from tn() with parts in `<b>`, as <T> has them for a sentence without a count:
+ * `<Bold text={tn(n, '<b>{n}</b> payment', '<b>{n}</b> payments')} />` draws them bold wherever the
+ * language put them. Only for values the app formats (numbers, amounts), never a name a person
+ * typed, which could hold such a tag itself.
+ */
+export function Bold({ text }: { text: string }): ReactNode {
+  // the parts are positional, so the index is their identity
+  return text.split(/<b>(.*?)<\/b>/).map((part, i) => <Fragment key={i}>{i % 2 ? <b>{part}</b> : part}</Fragment>);
+}
+
+/** A month's money in and out, as the cards' legends, tips and tables name them. */
+export const moneyIn = () => tx('money that came in', 'In');
+export const moneyOut = () => tx('money that went out', 'Out');
 
 /** The legacy money(-x) of a positive amount: always signed, "-0.00 PLN" for zero. */
 export const negMoney = (x: number, cur: string) => `-${money(x, cur)}`;

@@ -11,6 +11,7 @@ import { money, whole } from '../charts/lib/money';
 import { Svg } from '../charts/lib/Svg';
 import { TipContent } from '../charts/lib/Tip';
 import { Empty, type ChartDef, type ChartEnv, type ChartParts } from '../charts/types';
+import { msg, t } from '../i18n/core';
 import { addMonths, fmtDayLong, fmtDayMedium, fmtMonthShort, utc } from '../lib/dates';
 import { fmtCompact, parseMoneyInput } from '../lib/format';
 import { toast } from '../ui/toastStore';
@@ -26,20 +27,20 @@ export function Opening({ viewId, minor, cur }: { viewId: string; minor: number;
   const set = useSetOpening();
   if (!account)
     return (
-      <span className="ob" title="The accounts' opening balances added up; set them in each account's overview">
-        Opening {whole(minor, cur)}
+      <span className="ob" title={t("The accounts' opening balances added up; set them in each account's overview")}>
+        {t('Opening {amount}', { amount: whole(minor, cur) })}
       </span>
     );
   const text = inputText(minor, cur);
   return (
-    <label className="ob" title="Balance before the first imported operation">
-      Opening{' '}
+    <label className="ob" title={t('Balance before the first imported operation')}>
+      {t('Opening')}{' '}
       <input
         key={text}
         className="bud-in"
         defaultValue={text}
         inputMode="decimal"
-        aria-label="Opening balance"
+        aria-label={t('Opening balance')}
         onBlur={(e) => {
           const el = e.currentTarget;
           if (el.value === text) return;
@@ -52,7 +53,7 @@ export function Opening({ viewId, minor, cur }: { viewId: string; minor: number;
             { account, minor: v },
             {
               onError: () => {
-                toast('Could not save the opening balance — try again', { kind: 'error' });
+                toast(t('Could not save the opening balance — try again'), { kind: 'error' });
               },
             },
           );
@@ -69,7 +70,7 @@ const time = (iso: string) => utc(iso).getTime();
 
 function Hit({ p, x, y, w, h, cur }: { p: Point; x: number; y: number; w: number; h: number; cur: string }) {
   const tip = useTip(
-    <TipContent title={fmtDayLong(p.date)} rows={[[PRIMARY, 'Balance (end of day)', money(p.balanceMinor, cur)]]} />,
+    <TipContent title={fmtDayLong(p.date)} rows={[[PRIMARY, t('Balance (end of day)'), money(p.balanceMinor, cur)]]} />,
   );
   return <rect x={x} y={y} width={Math.max(1, w)} height={h} fill="transparent" {...tip} />;
 }
@@ -111,7 +112,7 @@ function Line({ pts, cur, env }: { pts: Point[]; cur: string; env: ChartEnv }) {
   }
   const c = (v: number) => fmtCompact({ amountMinor: v, currency: cur });
   return (
-    <Svg w={w} h={h} label="Account balance over time">
+    <Svg w={w} h={h} label={t('Account balance over time')}>
       {[hi, (hi + lo) / 2, lo].map((v, i) => (
         // the three grid lines are positional
         <g key={i}>
@@ -164,16 +165,16 @@ export function balanceParts(d: OverviewData, cur: string, env: ChartEnv): Chart
       error: false,
       sub: '',
       legend,
-      body: <Empty>Not enough data in this range</Empty>,
+      body: <Empty>{t('Not enough data in this range')}</Empty>,
       table: null,
     };
   return {
     loading: false,
     error: false,
-    sub: `now ${money(d.balance.nowMinor, cur)}`,
+    sub: t('now {amount}', { amount: money(d.balance.nowMinor, cur) }),
     legend,
     table: {
-      cols: ['Day', 'Balance (end of day)'],
+      cols: [t('Day'), t('Balance (end of day)')],
       num: [false, true],
       rows: [...pts].reverse().map((p) => [fmtDayMedium(p.date), money(p.balanceMinor, cur)]),
     },
@@ -183,7 +184,7 @@ export function balanceParts(d: OverviewData, cur: string, env: ChartEnv): Chart
 
 export const balanceChart: ChartDef = {
   key: 'o_balance',
-  title: 'Account balance',
+  title: msg('Account balance'),
   cfgControls: [monthsControl],
   use: (q, env) => useOverviewParts(q, env, balanceParts),
 };

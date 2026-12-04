@@ -2,6 +2,7 @@
 // class; the body has an explicit height (app.css), so the chart measures a stable size.
 
 import type { ChartDef } from '../charts/types';
+import { t, tm, type Msg } from '../i18n/core';
 import { useChartEnv } from '../insights/useChartEnv';
 import { drawable, useSize } from '../insights/useSize';
 import type { ViewQuery } from '../table/context';
@@ -13,10 +14,12 @@ export function OvCard({ def, viewId, q, onExpand }: Props) {
   const [body, size] = useSize();
   const env = useChartEnv(viewId, size.w, size.h, false);
   const parts = def.use(q, env);
+  // every card's title is marked with msg() in its module: until ChartDef.title is Msg (30.15 e)
+  const title = tm(def.title as Msg);
   return (
-    <section className={`card ov-card ${def.key}`} aria-label={def.title} aria-busy={parts.loading}>
+    <section className={`card ov-card ${def.key}`} aria-label={title} aria-busy={parts.loading}>
       <div className="card-h">
-        <span>{def.title}</span>
+        <span>{title}</span>
         <span className="sub">{parts.sub}</span>
         <span className="spacer" />
         <span className="ch-x">{parts.legend}</span>
@@ -24,7 +27,7 @@ export function OvCard({ def, viewId, q, onExpand }: Props) {
           <IconButton
             icon="expand"
             size="sm"
-            title="Open larger — chart, table and range settings"
+            title={t('Open larger — chart, table and range settings')}
             onClick={onExpand}
           />
         )}

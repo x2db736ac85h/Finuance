@@ -6,6 +6,7 @@ import type { Schemas } from '../api/client';
 import { money, plain, whole } from '../charts/lib/money';
 import { TipContent } from '../charts/lib/Tip';
 import { Empty, type ChartDef, type ChartEnv, type ChartParts } from '../charts/types';
+import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { fmtDay, fmtDayMedium, fmtMonthLong, fmtMonthShort } from '../lib/dates';
 import { useTip } from '../ui/Tooltip';
 import { colorsOf, negMoney, useOverviewParts, type OverviewData } from './data';
@@ -14,10 +15,17 @@ type Recurring = Schemas['RecurringPayment'];
 
 const dayOf = (iso: string) => Number(iso.slice(8, 10));
 
-const EVERY: Record<Recurring['cadence'], string> = {
-  weekly: 'every week',
-  monthly: 'every month',
-  yearly: 'every year',
+const EVERY: Record<Recurring['cadence'], Msg> = {
+  weekly: msg('every week'),
+  monthly: msg('every month'),
+  yearly: msg('every year'),
+};
+
+/** A cadence as its tag and the table name it. */
+const CADENCE: Record<Recurring['cadence'], Msg> = {
+  weekly: msg('weekly'),
+  monthly: msg('monthly'),
+  yearly: msg('yearly'),
 };
 
 function RecurringRow({ r, cur, color }: { r: Recurring; cur: string; color: (n: string) => string }) {
@@ -25,11 +33,11 @@ function RecurringRow({ r, cur, color }: { r: Recurring; cur: string; color: (n:
     <TipContent
       title={r.payee}
       rows={[
-        ['', 'Typical amount', negMoney(r.medianMinor, cur)],
-        ['', 'Charged', EVERY[r.cadence]],
-        ['', 'Payments seen', String(r.count)],
-        ['', 'Last charged', fmtDayMedium(r.last)],
-        ['', 'Next expected', r.active ? fmtDayMedium(r.next) : 'not seen recently'],
+        ['', t('Typical amount'), negMoney(r.medianMinor, cur)],
+        ['', t('Charged'), tm(EVERY[r.cadence])],
+        ['', t('Payments seen'), String(r.count)],
+        ['', t('Last charged'), fmtDayMedium(r.last)],
+        ['', t('Next expected'), r.active ? fmtDayMedium(r.next) : t('not seen recently')],
       ]}
     />,
   );
@@ -37,7 +45,7 @@ function RecurringRow({ r, cur, color }: { r: Recurring; cur: string; color: (n:
     <tr className={r.active ? undefined : 'off'} {...tip}>
       <td>
         {r.payee}
-        {r.cadence !== 'monthly' && <span className="tag cad">{r.cadence}</span>}
+        {r.cadence !== 'monthly' && <span className="tag cad">{tm(CADENCE[r.cadence])}</span>}
       </td>
       <td>
         {r.category && (
@@ -47,7 +55,7 @@ function RecurringRow({ r, cur, color }: { r: Recurring; cur: string; color: (n:
         )}
       </td>
       <td className="r">{plain(r.medianMinor, cur)}</td>
-      <td>{r.active ? `${fmtMonthShort(r.next)} ${dayOf(r.next)}` : <span className="muted">stopped?</span>}</td>
+      <td>{r.active ? `${fmtMonthShort(r.next)} ${dayOf(r.next)}` : <span className="muted">{t('stopped?')}</span>}</td>
       <td className="r">{whole(r.yearlyMinor, cur)}</td>
     </tr>
   );
@@ -60,7 +68,7 @@ export function recurringParts(d: OverviewData, cur: string): ChartParts {
       loading: false,
       error: false,
       sub: '',
-      body: <Empty>No repeating payments detected yet (needs 3+ months, 6+ weeks or 2+ years of data).</Empty>,
+      body: <Empty>{t('No repeating payments detected yet (needs 3+ months, 6+ weeks or 2+ years of data).')}</Empty>,
       table: null,
     };
   const active = rec.filter((r) => r.active);
@@ -72,32 +80,34 @@ export function recurringParts(d: OverviewData, cur: string): ChartParts {
   return {
     loading: false,
     error: false,
-    sub: `${active.length} active · ≈ ${money(perMonth, cur)}/mo`,
+    sub: tn(active.length, '{n} active · ≈ {amount}/mo', '{n} active · ≈ {amount}/mo', {
+      amount: money(perMonth, cur),
+    }),
     table: {
       cols: [
-        'Payee',
-        'Category',
-        ...(mixed ? ['Cadence'] : []),
-        'Typical',
-        'Last',
-        'Next expected',
-        'Per year',
-        'Status',
+        t('Payee'),
+        t('Category'),
+        ...(mixed ? [t('Cadence')] : []),
+        t('Typical'),
+        tx('the last time it was charged', 'Last'),
+        t('Next expected'),
+        t('Per year'),
+        t('Status'),
       ],
       num: [false, false, ...(mixed ? [false] : []), true, false, false, true, false],
       rows: rec.map((r) => [
         r.payee,
         r.category ?? '',
-        ...(mixed ? [r.cadence] : []),
+        ...(mixed ? [tm(CADENCE[r.cadence])] : []),
         negMoney(r.medianMinor, cur),
         fmtDayMedium(r.last),
         r.active ? fmtDayMedium(r.next) : '–',
         negMoney(r.yearlyMinor, cur),
-        r.active ? 'active' : 'stopped?',
+        r.active ? t('active') : t('stopped?'),
       ]),
     },
     body: (
-      <div className="oscroll" tabIndex={0} role="region" aria-label="Recurring payments, list">
+      <div className="oscroll" tabIndex={0} role="region" aria-label={t('Recurring payments, list')}>
         <table className="otab">
           <colgroup>
             <col style={{ width: '34%' }} />
@@ -108,11 +118,11 @@ export function recurringParts(d: OverviewData, cur: string): ChartParts {
           </colgroup>
           <thead>
             <tr>
-              <th>Payee</th>
-              <th>Category</th>
-              <th className="r">Typical</th>
-              <th>Next</th>
-              <th className="r">Per year</th>
+              <th>{t('Payee')}</th>
+              <th>{t('Category')}</th>
+              <th className="r">{t('Typical')}</th>
+              <th>{tx('the next time it is expected', 'Next')}</th>
+              <th className="r">{t('Per year')}</th>
             </tr>
           </thead>
           <tbody>
@@ -128,26 +138,26 @@ export function recurringParts(d: OverviewData, cur: string): ChartParts {
 
 export const recurringChart: ChartDef = {
   key: 'o_recur',
-  title: 'Recurring payments',
+  title: msg('Recurring payments'),
   use: (q, env) => useOverviewParts(q, env, recurringParts),
 };
 
 export function largestParts(d: OverviewData, cur: string, env: ChartEnv): ChartParts {
   const list = d.largest.slice(0, env.big ? 40 : 12);
   if (!list.length)
-    return { loading: false, error: false, sub: '', body: <Empty>No expenses this month</Empty>, table: null };
+    return { loading: false, error: false, sub: '', body: <Empty>{t('No expenses this month')}</Empty>, table: null };
   const color = colorsOf(d);
   return {
     loading: false,
     error: false,
     sub: fmtMonthLong(d.month),
     table: {
-      cols: ['Date', 'Payee', 'Category', 'Amount'],
+      cols: [t('Date'), t('Payee'), t('Category'), t('Amount')],
       num: [false, false, false, true],
       rows: list.map((x) => [fmtDay(x.bookedOn), x.payee, x.category?.name ?? '', money(x.amountMinor, cur)]),
     },
     body: (
-      <div className="oscroll" tabIndex={0} role="region" aria-label="Largest expenses, list">
+      <div className="oscroll" tabIndex={0} role="region" aria-label={t('Largest expenses, list')}>
         <table className="otab">
           <colgroup>
             <col style={{ width: '17%' }} />
@@ -157,10 +167,10 @@ export function largestParts(d: OverviewData, cur: string, env: ChartEnv): Chart
           </colgroup>
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Payee</th>
-              <th>Category</th>
-              <th className="r">Amount</th>
+              <th>{t('Date')}</th>
+              <th>{t('Payee')}</th>
+              <th>{t('Category')}</th>
+              <th className="r">{t('Amount')}</th>
             </tr>
           </thead>
           <tbody>
@@ -168,7 +178,7 @@ export function largestParts(d: OverviewData, cur: string, env: ChartEnv): Chart
               <tr
                 key={x.id}
                 data-a=""
-                title="Show in the list"
+                title={t('Show in the list')}
                 onClick={() => {
                   env.actions.locate(x.id);
                   env.actions.showTable();
@@ -195,6 +205,6 @@ export function largestParts(d: OverviewData, cur: string, env: ChartEnv): Chart
 
 export const largestChart: ChartDef = {
   key: 'o_top',
-  title: 'Largest expenses',
+  title: msg('Largest expenses'),
   use: (q, env) => useOverviewParts(q, env, largestParts),
 };

@@ -1,11 +1,12 @@
 // The columns menu (legacy openColsMenu): show/hide each column, one toggle (Hide all when every
 // column is visible, otherwise Show all) and Reset widths; plus whether the list shows transfers.
 
+import { t, tm, tn } from '../i18n/core';
 import { useViews, viewOf } from '../stores/viewStore';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Popover } from '../ui/Popover';
-import type { ColumnDef } from './columns';
+import { textMark, type ColumnDef } from './columns';
 
 type Props = { viewId: string; columns: readonly ColumnDef[]; anchor: HTMLElement; onClose: () => void };
 
@@ -20,14 +21,14 @@ export function ColumnsMenu({ viewId, columns, anchor, onClose }: Props) {
     patch(viewId, { hidden: on ? hidden.filter((h) => h !== id) : [...hidden, id] });
   };
   return (
-    <Popover open anchor={anchor} onClose={onClose} label="Columns" width={280}>
+    <Popover open anchor={anchor} onClose={onClose} label={t('Columns')} width={280}>
       <div className="pop-h">
         <Icon name="columns" />
-        <b>Columns</b>
-        <span className="muted">{visible} visible</span>
+        <b>{t('Columns')}</b>
+        <span className="muted">{tn(visible, '{n} visible', '{n} visible')}</span>
       </div>
       <div className="pop-s grow">
-        <div className="vlist cols-list" role="group" aria-label="Visible columns">
+        <div className="vlist cols-list" role="group" aria-label={t('Visible columns')}>
           {columns.map((c) => (
             <label key={c.id} className="vi">
               <input
@@ -38,9 +39,9 @@ export function ColumnsMenu({ viewId, columns, anchor, onClose }: Props) {
                 }}
               />
               <span className={`tt ${c.type}`}>
-                {c.type === 'number' ? '#' : c.type === 'date' ? <Icon name="cal" /> : 'Aa'}
+                {c.type === 'number' ? '#' : c.type === 'date' ? <Icon name="cal" /> : textMark()}
               </span>
-              <span className="vt">{c.label}</span>
+              <span className="vt">{tm(c.label)}</span>
             </label>
           ))}
         </div>
@@ -52,7 +53,7 @@ export function ColumnsMenu({ viewId, columns, anchor, onClose }: Props) {
               patch(viewId, { hideTransfers: !e.target.checked });
             }}
           />
-          <span className="vt">Show transfers between my accounts</span>
+          <span className="vt">{t('Show transfers between my accounts')}</span>
         </label>
         <label className="vi rows-opt">
           <input
@@ -62,7 +63,7 @@ export function ColumnsMenu({ viewId, columns, anchor, onClose }: Props) {
               patch(viewId, { aiOnly: e.target.checked });
             }}
           />
-          <span className="vt">Only what the assistant changed</span>
+          <span className="vt">{t('Only what the assistant changed')}</span>
         </label>
       </div>
       <div className="pop-f">
@@ -72,7 +73,7 @@ export function ColumnsMenu({ viewId, columns, anchor, onClose }: Props) {
             patch(viewId, { widths: {} });
           }}
         >
-          Reset widths
+          {t('Reset widths')}
         </Button>
         <Button
           onClick={() => {
@@ -82,7 +83,7 @@ export function ColumnsMenu({ viewId, columns, anchor, onClose }: Props) {
             });
           }}
         >
-          {allOn ? 'Hide all' : 'Show all'}
+          {allOn ? t('Hide all') : t('Show all')}
         </Button>
       </div>
     </Popover>

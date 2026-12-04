@@ -17,13 +17,14 @@ import {
   type ReactNode,
 } from 'react';
 
+import { t, tm } from '../i18n/core';
 import { without } from '../lib/objects';
 import { uiScale } from '../styles/scale';
 import { selectedIn, useSelection } from '../stores/selectionStore';
 import { useViews, viewOf } from '../stores/viewStore';
 import { Icon } from '../ui/Icon';
 import { toast } from '../ui/toastStore';
-import { gutterWidth, type ColumnDef, type Row } from './columns';
+import { gutterWidth, textMark, type ColumnDef, type Row } from './columns';
 import { useRows, type Page, type RowSource } from './data';
 import type { ViewQuery } from './context';
 import { hl } from './highlight';
@@ -150,7 +151,7 @@ export function Grid(props: Props) {
   const ncol = columns.length + 1;
 
   return (
-    <div className="grid-wrap" ref={wrap} role="region" aria-label="Transactions" data-drop="files">
+    <div className="grid-wrap" ref={wrap} role="region" aria-label={t('Transactions')} data-drop="files">
       <table className="grid" style={{ width: tableWidth }} aria-rowcount={total}>
         <colgroup>
           <col style={{ width: gw }} />
@@ -181,9 +182,9 @@ export function Grid(props: Props) {
             <tr>
               <td className="none" colSpan={ncol}>
                 <div className="none-in">
-                  No rows match the current search and filters.{' '}
+                  {t('No rows match the current search and filters.')}{' '}
                   <button type="button" className="link" onClick={onClearAll}>
-                    Clear all
+                    {t('Clear all')}
                   </button>
                 </div>
               </td>
@@ -306,7 +307,7 @@ function cell(
     return (
       <>
         {ai && (
-          <span className="tag ai" title="Changed by the assistant (Settings → Activity lists it, with Revert)">
+          <span className="tag ai" title={t('Changed by the assistant (Settings → Activity lists it, with Revert)')}>
             ✦
           </span>
         )}
@@ -314,14 +315,17 @@ function cell(
         {/* typed by hand (Phase 27): a green plus, as the sparkle marks the assistant's; a row the
             assistant changed shows the sparkle alone */}
         {manual && !ai && (
-          <span className="tag manual" title="Added by hand">
+          <span className="tag manual" title={t('Added by hand')}>
             +
           </span>
         )}
         {manual && !ai && ' '}
         {transfer && (
-          <span className="tag xfer" title="A transfer between your own accounts: left out of charts and the overview">
-            Transfer
+          <span
+            className="tag xfer"
+            title={t('A transfer between your own accounts: left out of charts and the overview')}
+          >
+            {t('Transfer')}
           </span>
         )}
         {transfer && ' '}
@@ -344,9 +348,10 @@ function cell(
 export async function copyText(text: string, done?: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text);
-    toast(done ?? (text ? `Copied “${text.length > 40 ? `${text.slice(0, 40)}…` : text}”` : 'Copied an empty value'));
+    const shown = text.length > 40 ? `${text.slice(0, 40)}…` : text;
+    toast(done ?? (text ? t('Copied “{text}”', { text: shown }) : t('Copied an empty value')));
   } catch {
-    toast("Couldn't copy: the browser blocked the clipboard.", { kind: 'error' });
+    toast(t("Couldn't copy: the browser blocked the clipboard."), { kind: 'error' });
   }
 }
 
@@ -401,7 +406,7 @@ function HeaderCell({
       scope="col"
       className={[filtered && 'filtered', sorted && 'sorted'].filter(Boolean).join(' ') || undefined}
       aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}
-      title={`${col.label} — click to sort, right-click for options`}
+      title={t('{column} — click to sort, right-click for options', { column: tm(col.label) })}
       onClick={cycle}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -417,10 +422,10 @@ function HeaderCell({
           ) : col.type === 'date' ? (
             <Icon name="cal" />
           ) : (
-            'Aa'
+            textMark()
           )}
         </span>
-        <span className="tn">{col.label}</span>
+        <span className="tn">{tm(col.label)}</span>
         {sorted && (
           <span className="si">
             <Icon name={sorted === 'asc' ? 'up' : 'down'} />
@@ -430,8 +435,8 @@ function HeaderCell({
           ref={funnel}
           type="button"
           className={filtered ? 'tb on' : 'tb'}
-          title="Filter & sort"
-          aria-label={`Filter and sort ${col.label}`}
+          title={t('Filter & sort')}
+          aria-label={t('Filter and sort {column}', { column: tm(col.label) })}
           aria-haspopup="menu"
           onClick={(e) => {
             e.stopPropagation();
@@ -443,7 +448,7 @@ function HeaderCell({
       </div>
       <span
         className={resizing ? 'rz on' : 'rz'}
-        title="Drag to resize · double-click to reset"
+        title={t('Drag to resize · double-click to reset')}
         onPointerDown={startResize}
         onClick={(e) => {
           e.stopPropagation();

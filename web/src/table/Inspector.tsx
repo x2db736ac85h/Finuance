@@ -17,6 +17,7 @@ import {
 import { useAssignGroup, useGroups, type Group } from '../api/hooks/groups';
 import { GroupDots } from '../groups/GroupDots';
 import { GroupForm } from '../groups/GroupForm';
+import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { fmtDateTime, fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { fmtInt, fmtMoney } from '../lib/format';
@@ -28,52 +29,55 @@ import { IconButton } from '../ui/IconButton';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
 import { useCashDialogs } from '../cash/store';
-import { COLUMNS, type ColumnDef } from './columns';
+import { COLUMNS, textMark, type ColumnDef } from './columns';
 import { useQueryContext } from './context';
 import { escapeSelection, moveSelection } from './controller';
 import { useHead } from './data';
 import { copyText } from './Grid';
 import { hl } from './highlight';
 
-const SOURCE_LABEL: Record<TransactionDetail['categorySource'], string> = {
-  none: '',
-  bank: 'from the bank',
-  rule: 'by a rule',
-  manual: 'set by you',
+/** Where a category came from, beside the field (a rule's says which rule). */
+const SOURCE_LABEL: Partial<Record<TransactionDetail['categorySource'], Msg>> = {
+  bank: msg('from the bank'),
+  rule: msg('by a rule'),
+  manual: msg('set by you'),
 };
+
+/** A field or a cell of the original row without a value. */
+const empty = () => tx('a field of a transaction without a value', 'empty');
 
 export function Inspector({ viewId }: { viewId: string }) {
   const v = useViews((s) => viewOf(s.views, viewId));
   const q = useQueryContext(viewId);
   const total = useHead(q, v.statColumn).data?.total;
-  const tx = useTransaction(v.selectedId);
+  const detail = useTransaction(v.selectedId);
   if (!v.selectedId) return null;
-  const d = tx.data?.id === v.selectedId ? tx.data : undefined;
+  const d = detail.data?.id === v.selectedId ? detail.data : undefined;
   const tokens = searchTokens(v.search);
 
   return (
-    <aside className="inspector" aria-label="Transaction details">
+    <aside className="inspector" aria-label={t('Transaction details')}>
       <div className="ins-h">
-        <span className="ins-t">Transaction</span>
+        <span className="ins-t">{t('Transaction')}</span>
         <span className="muted">
           {v.selectedIndex !== null && total !== undefined ? `${fmtInt(v.selectedIndex + 1)} / ${fmtInt(total)}` : ''}
         </span>
         <span className="spacer" />
-        <IconButton icon="up" title="Previous row (↑)" onClick={() => moveSelection(-1)} />
-        <IconButton icon="down" title="Next row (↓)" onClick={() => moveSelection(1)} />
-        <IconButton icon="x" title="Close (Esc)" onClick={() => escapeSelection()} />
+        <IconButton icon="up" title={t('Previous row (↑)')} onClick={() => moveSelection(-1)} />
+        <IconButton icon="down" title={t('Next row (↓)')} onClick={() => moveSelection(1)} />
+        <IconButton icon="x" title={t('Close (Esc)')} onClick={() => escapeSelection()} />
       </div>
       {d && <GroupRow d={d} />}
       <div className="ins-b">
         {d ? (
           <Details d={d} tokens={tokens} />
-        ) : tx.isError ? (
+        ) : detail.isError ? (
           <div className="fld">
-            <span className="nil">Couldn't load this transaction. Select it again to retry.</span>
+            <span className="nil">{t("Couldn't load this transaction. Select it again to retry.")}</span>
           </div>
         ) : (
           <div className="fld">
-            <span className="nil">Loading…</span>
+            <span className="nil">{t('Loading…')}</span>
           </div>
         )}
       </div>
@@ -83,10 +87,10 @@ export function Inspector({ viewId }: { viewId: string }) {
           icon="copy"
           disabled={!d}
           onClick={() => {
-            if (d) void copyText(JSON.stringify(asJson(d), null, 2), 'Copied the transaction as JSON');
+            if (d) void copyText(JSON.stringify(asJson(d), null, 2), t('Copied the transaction as JSON'));
           }}
         >
-          Copy as JSON
+          {t('Copy as JSON')}
         </Button>
       </div>
     </aside>
@@ -107,7 +111,7 @@ function ManualActions({ d, viewId }: { d: TransactionDetail; viewId: string }) 
             .openTransaction({ accountId: d.accountId, currency: d.amount.currency, editId: d.id });
         }}
       >
-        Edit
+        {t('Edit')}
       </Button>
       <Button
         icon="x"
@@ -115,14 +119,14 @@ function ManualActions({ d, viewId }: { d: TransactionDetail; viewId: string }) 
           setConfirm(true);
         }}
       >
-        Delete
+        {t('Delete')}
       </Button>
       <Modal
         open={confirm}
         onClose={() => {
           setConfirm(false);
         }}
-        title="Delete this transaction?"
+        title={t('Delete this transaction?')}
         size="sm"
         actions={
           <>
@@ -131,7 +135,7 @@ function ManualActions({ d, viewId }: { d: TransactionDetail; viewId: string }) 
                 setConfirm(false);
               }}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button
               variant="primary"
@@ -141,7 +145,7 @@ function ManualActions({ d, viewId }: { d: TransactionDetail; viewId: string }) 
                   onSuccess: () => {
                     setConfirm(false);
                     useViews.getState().patch(viewId, { selectedId: null, selectedIndex: null });
-                    toast(`Deleted ${d.payee}`);
+                    toast(t('Deleted {payee}', { payee: d.payee }));
                   },
                   onError: (e) => {
                     toast(errorMessage(e), { kind: 'error' });
@@ -149,20 +153,27 @@ function ManualActions({ d, viewId }: { d: TransactionDetail; viewId: string }) 
                 });
               }}
             >
-              Delete
+              {t('Delete')}
             </Button>
           </>
         }
       >
         <p>
-          {d.payee}, {fmtMoney(d.amount)} on {fmtDay(d.bookedOn)}. It was added by hand, so nothing brings it back.
+          {t('{payee}, {amount} on {date}. It was added by hand, so nothing brings it back.', {
+            payee: d.payee,
+            amount: fmtMoney(d.amount),
+            date: fmtDay(d.bookedOn),
+          })}
         </p>
       </Modal>
     </>
   );
 }
 
-/** Copy as JSON (legacy "Copy row as JSON"): the fields by their names, then the original row. */
+/**
+ * Copy as JSON (legacy "Copy row as JSON"): the fields by their names, then the original row. The
+ * names stay English in every language, as the export's headers do (ADR 0014): it is for scripts.
+ */
 export function asJson(d: TransactionDetail): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const c of COLUMNS) {
@@ -187,6 +198,7 @@ function Details({ d, tokens }: { d: TransactionDetail; tokens: readonly string[
   };
   // The group has its own row above; Balance after only when the transaction has one.
   const fields = COLUMNS.filter((c) => c.id !== 'group' && (c.id !== 'balanceAfter' || d.balanceAfter));
+  const source = SOURCE_LABEL[d.categorySource];
   return (
     <>
       <TransferRow d={d} busy={patch.isPending} save={save} />
@@ -199,9 +211,9 @@ function Details({ d, tokens }: { d: TransactionDetail; tokens: readonly string[
               text={c.text(d)}
               hint={
                 d.categorySource === 'rule' && d.categoryRule
-                  ? `by the rule “${d.categoryRule.name}”`
-                  : d.category
-                    ? SOURCE_LABEL[d.categorySource]
+                  ? t('by the rule “{name}”', { name: d.categoryRule.name })
+                  : d.category && source
+                    ? tm(source)
                     : ''
               }
             >
@@ -222,7 +234,9 @@ function Details({ d, tokens }: { d: TransactionDetail; tokens: readonly string[
         const sign = (minor ?? 0) < 0 ? ' neg' : (minor ?? 0) > 0 ? ' pos' : '';
         return (
           <Field key={c.id} col={c} text={text}>
-            <div className={`fv ${c.type}${sign}`}>{text ? hl(text, tokens) : <span className="nil">empty</span>}</div>
+            <div className={`fv ${c.type}${sign}`}>
+              {text ? hl(text, tokens) : <span className="nil">{empty()}</span>}
+            </div>
           </Field>
         );
       })}
@@ -230,13 +244,13 @@ function Details({ d, tokens }: { d: TransactionDetail; tokens: readonly string[
         <div className="fld">
           <div className="fk">
             <Icon name="file" />
-            Original row
+            {t('Original row')}
           </div>
           <dl className="ins-raw">
             {d.raw.map((f, i) => (
               <div key={i}>
-                <dt>{f.header || `Column ${String(i + 1)}`}</dt>
-                <dd>{f.value ? hl(f.value, tokens) : <span className="nil">empty</span>}</dd>
+                <dt>{f.header || t('Column {n}', { n: i + 1 })}</dt>
+                <dd>{f.value ? hl(f.value, tokens) : <span className="nil">{empty()}</span>}</dd>
               </div>
             ))}
           </dl>
@@ -245,21 +259,23 @@ function Details({ d, tokens }: { d: TransactionDetail; tokens: readonly string[
       <div className="fld">
         <div className="fk">
           <Icon name="upload" />
-          {d.sources.length > 1 ? `Sources (${String(d.sources.length)} imports)` : 'Source'}
+          {d.sources.length > 1
+            ? tn(d.sources.length, 'Sources ({n} imports)', 'Sources ({n} imports)')
+            : tx('the import a transaction came from', 'Source')}
         </div>
         {d.sources.length === 0 ? (
           <div className="fv">
-            <span className="nil">{d.origin === 'manual' ? 'Added by hand' : 'No import'}</span>
+            <span className="nil">{d.origin === 'manual' ? t('Added by hand') : t('No import')}</span>
           </div>
         ) : (
           <ul className="ins-src">
             {d.sources.map((s) => (
               <li key={`${s.importId}:${String(s.rowIndex)}`}>
-                <Link to={`/imports/${s.importId}`} title="Open the import">
+                <Link to={`/imports/${s.importId}`} title={t('Open the import')}>
                   {s.filename}
                 </Link>
                 <span className="muted">
-                  row {fmtInt(s.rowIndex + 1)}
+                  {t('row {n}', { n: fmtInt(s.rowIndex + 1) })}
                   {s.committedAt && ` · ${fmtDateTime(s.committedAt)}`}
                 </span>
               </li>
@@ -289,22 +305,26 @@ function TransferRow({
   const peer = d.transferPeer;
   const status = d.isTransfer
     ? src === 'pair' && peer
-      ? `Transfer · paired with ${peer.accountName}, ${fmtDay(peer.bookedOn)} (${fmtMoney(peer.amount)})`
+      ? t('Transfer · paired with {account}, {date} ({amount})', {
+          account: peer.accountName,
+          date: fmtDay(peer.bookedOn),
+          amount: fmtMoney(peer.amount),
+        })
       : src === 'rule'
-        ? 'Transfer · marked by a rule'
-        : 'Transfer · marked by you'
+        ? t('Transfer · marked by a rule')
+        : t('Transfer · marked by you')
     : src === 'manual'
-      ? 'Not a transfer · decided by you'
-      : 'Not a transfer';
+      ? t('Not a transfer · decided by you')
+      : t('Not a transfer');
   const no = d.isTransfer && (
     <Button
       size="sm"
       disabled={busy}
       onClick={() => {
-        save({ transfer: 'no' }, peer ? 'Unpaired: not a transfer' : 'Not a transfer');
+        save({ transfer: 'no' }, peer ? t('Unpaired: not a transfer') : t('Not a transfer'));
       }}
     >
-      Not a transfer
+      {t('Not a transfer')}
     </Button>
   );
   const yes = !d.isTransfer && src !== 'manual' && (
@@ -312,10 +332,10 @@ function TransferRow({
       size="sm"
       disabled={busy}
       onClick={() => {
-        save({ transfer: 'yes' }, 'Marked as a transfer');
+        save({ transfer: 'yes' }, t('Marked as a transfer'));
       }}
     >
-      Mark as transfer
+      {t('Mark as transfer')}
     </Button>
   );
   const auto = src === 'manual' && (
@@ -324,17 +344,17 @@ function TransferRow({
       variant="ghost"
       disabled={busy}
       onClick={() => {
-        save({ transfer: 'auto' }, 'Back to automatic');
+        save({ transfer: 'auto' }, t('Back to automatic'));
       }}
     >
-      Automatic
+      {tx('hands the transfer decision back to the rules and the detection', 'Automatic')}
     </Button>
   );
   return (
-    <div className="fld ins-xfer" role="group" aria-label="Transfer">
+    <div className="fld ins-xfer" role="group" aria-label={t('Transfer')}>
       <div className="fk">
         <Icon name="right" />
-        Transfer
+        {t('Transfer')}
       </div>
       <div className="fv">
         <span className={d.isTransfer ? 'tag xfer' : 'muted'}>{status}</span>
@@ -356,7 +376,7 @@ function GroupRow({ d }: { d: TransactionDetail }) {
       { ids: [d.id], groupId: g?.id ?? null },
       {
         onSuccess: () => {
-          toast(g ? `Added to “${g.name}”` : 'Removed from its group');
+          toast(g ? t('Added to “{group}”', { group: g.name }) : t('Removed from its group'));
         },
         onError: (e) => {
           toast(errorMessage(e), { kind: 'error' });
@@ -368,9 +388,9 @@ function GroupRow({ d }: { d: TransactionDetail }) {
     <div className="ins-grp">
       <div className="fk">
         <Icon name="tag" />
-        Group
+        {t('Group')}
       </div>
-      <div className="gdots" role="group" aria-label="Group">
+      <div className="gdots" role="group" aria-label={t('Group')}>
         <GroupDots
           groups={groups}
           current={d.group?.id}
@@ -416,15 +436,15 @@ function Field({
           ) : col.type === 'date' ? (
             <Icon name="cal" />
           ) : (
-            'Aa'
+            textMark()
           )}
         </span>
-        {col.label}
+        {tm(col.label)}
         {hint && <span className="ins-hint">{hint}</span>}
         <IconButton
           icon="copy"
           size="sm"
-          title={`Copy ${col.label}`}
+          title={t('Copy {column}', { column: tm(col.label) })}
           onClick={() => {
             void copyText(text);
           }}
@@ -468,9 +488,10 @@ function CategoryPicker({
 
   const choose = (c: Choice) => {
     setOpen(false);
-    if (c.kind === 'reset') save({ resetCategory: true }, "Category set back to the bank's");
-    else if (c.kind === 'create') save({ categoryName: c.name }, `Category “${c.name}” created and set`);
-    else if (c.id !== d.category?.id) save({ categoryId: c.id }, `Category set to “${c.name}”`);
+    if (c.kind === 'reset') save({ resetCategory: true }, t("Category set back to the bank's"));
+    else if (c.kind === 'create')
+      save({ categoryName: c.name }, t('Category “{name}” created and set', { name: c.name }));
+    else if (c.id !== d.category?.id) save({ categoryId: c.id }, t('Category set to “{name}”', { name: c.name }));
     else setText(current);
   };
   const close = () => {
@@ -483,12 +504,12 @@ function CategoryPicker({
       <input
         className="inp"
         role="combobox"
-        aria-label="Category"
+        aria-label={t('Category')}
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={open && choices.length ? `${listId}-${String(at)}` : undefined}
-        placeholder="No category"
+        placeholder={t('No category')}
         maxLength={80}
         value={text}
         disabled={busy}
@@ -524,7 +545,7 @@ function CategoryPicker({
         }}
       />
       {open && choices.length > 0 && (
-        <ul className="combo-list" role="listbox" id={listId} aria-label="Categories">
+        <ul className="combo-list" role="listbox" id={listId} aria-label={t('Categories')}>
           {choices.map((c, i) => (
             <li
               key={c.kind === 'pick' ? c.id : c.kind}
@@ -546,13 +567,15 @@ function CategoryPicker({
               {c.kind === 'create' && (
                 <>
                   <Icon name="plus" />
-                  Create “{c.name}”
+                  {t('Create “{name}”', { name: c.name })}
                 </>
               )}
               {c.kind === 'reset' && (
                 <>
                   <Icon name="left" />
-                  Use the bank's category{d.bankCategory ? ` (${d.bankCategory})` : ''}
+                  {d.bankCategory
+                    ? t("Use the bank's category ({category})", { category: d.bankCategory })
+                    : t("Use the bank's category")}
                 </>
               )}
             </li>
@@ -567,13 +590,13 @@ function CategoryPicker({
 function NoteEditor({ d, save }: { d: TransactionDetail; save: (body: TransactionPatch, done: string) => void }) {
   const [text, setText] = useState(d.note);
   const commit = () => {
-    if (text !== d.note) save({ note: text }, text ? 'Note saved' : 'Note removed');
+    if (text !== d.note) save({ note: text }, text ? t('Note saved') : t('Note removed'));
   };
   return (
     <textarea
       className="inp ins-note"
-      aria-label="Note"
-      placeholder="Add a note…"
+      aria-label={t('Note')}
+      placeholder={t('Add a note…')}
       rows={2}
       maxLength={2000}
       value={text}

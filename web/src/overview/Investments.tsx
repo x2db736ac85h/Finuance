@@ -9,18 +9,23 @@ import { PRIMARY } from '../charts/lib/colors';
 import { money, whole } from '../charts/lib/money';
 import { TipContent } from '../charts/lib/Tip';
 import { Empty, type ChartDef, type ChartEnv, type ChartParts } from '../charts/types';
+import { msg, t, tn } from '../i18n/core';
+import { T } from '../i18n/T';
 import { parseMoneyInput } from '../lib/format';
 import { toast } from '../ui/toastStore';
 import { Icon } from '../ui/Icon';
 import { useTip } from '../ui/Tooltip';
 import { inputText } from './Budgets';
-import { pctS, useOverviewParts, type OverviewData } from './data';
+import { Bold, pctS, useOverviewParts, type OverviewData } from './data';
 
 type Row = Schemas['InvestmentRow'];
 type Position = Investments['positions'][number];
 
 /** Investment amounts are entered in PLN (legacy). */
 const PLN = 'PLN';
+
+/** The Polish product's own name: data, the same in every language. */
+export const PPK_NAME = 'PPK — Pracownicze Plany Kapitałowe';
 
 const gainCls = (g: number) => (g < 0 ? 'neg' : g > 0 ? 'pos' : undefined);
 
@@ -115,8 +120,8 @@ function AllocPart({ r, j }: { r: Row; j: number }) {
     <TipContent
       title={r.name}
       rows={[
-        ['', 'Value', money(r.valueMinor, PLN)],
-        ['', 'Share', `${(r.allocationShare * 100).toFixed(1)}%`],
+        ['', t('Value'), money(r.valueMinor, PLN)],
+        ['', t('Share'), `${(r.allocationShare * 100).toFixed(1)}%`],
       ]}
     />,
   );
@@ -137,10 +142,10 @@ function Editor({ s }: { s: Schemas['InvestmentSummary'] }) {
   const remove = (p: Position) => {
     const at = doc.positions.findIndex((x) => x.id === p.id);
     edit((d) => ({ ...d, positions: d.positions.filter((x) => x.id !== p.id) }));
-    toast(`Removed “${p.name}”`, {
+    toast(t('Removed “{name}”', { name: p.name }), {
       actions: [
         {
-          label: 'Undo',
+          label: t('Undo'),
           run: () => {
             edit((d) => ({ ...d, positions: [...d.positions.slice(0, at), p, ...d.positions.slice(at)] }));
           },
@@ -154,33 +159,37 @@ function Editor({ s }: { s: Schemas['InvestmentSummary'] }) {
   return (
     <>
       <div className="inv-sec">
-        <div className="lbl">PPK — Pracownicze Plany Kapitałowe</div>
+        <div className="lbl">{PPK_NAME}</div>
         <div className="inv-grid">
           <label>
-            Your contributions
-            <NumIn value={P.employeeMinor} label="Your contributions" min={0} onSave={ppk('employeeMinor')} />
+            {t('Your contributions')}
+            <NumIn value={P.employeeMinor} label={t('Your contributions')} min={0} onSave={ppk('employeeMinor')} />
           </label>
           <label>
-            Employer contributions
-            <NumIn value={P.employerMinor} label="Employer contributions" min={0} onSave={ppk('employerMinor')} />
+            {t('Employer contributions')}
+            <NumIn value={P.employerMinor} label={t('Employer contributions')} min={0} onSave={ppk('employerMinor')} />
           </label>
           <label>
-            State top-ups (dopłaty)
-            <NumIn value={P.stateMinor} label="State top-ups" min={0} onSave={ppk('stateMinor')} />
+            {t('State top-ups (dopłaty)')}
+            <NumIn value={P.stateMinor} label={t('State top-ups')} min={0} onSave={ppk('stateMinor')} />
           </label>
           <label>
-            Current value
-            <NumIn value={P.valueMinor} label="Current value" min={0} onSave={ppk('valueMinor')} />
+            {t('Current value')}
+            <NumIn value={P.valueMinor} label={t('Current value')} min={0} onSave={ppk('valueMinor')} />
           </label>
         </div>
         <div className="hint">
-          Paid in {money(paidIn, PLN)} · gain {money(s.ppkGainMinor, PLN)} (
-          {paidIn ? pctS(s.ppkGainMinor / paidIn) : '–'}) · return on your own money {pctS(s.ppkReturnOnOwn)}
+          {t('Paid in {paid} · gain {gain} ({pct}) · return on your own money {own}', {
+            paid: money(paidIn, PLN),
+            gain: money(s.ppkGainMinor, PLN),
+            pct: paidIn ? pctS(s.ppkGainMinor / paidIn) : '–',
+            own: pctS(s.ppkReturnOnOwn),
+          })}
         </div>
       </div>
       <div className="inv-sec">
         <div className="lbl">
-          Other investments
+          {t('Other investments')}
           <span className="spacer" />
           <button
             type="button"
@@ -192,7 +201,7 @@ function Editor({ s }: { s: Schemas['InvestmentSummary'] }) {
                   ...d.positions,
                   {
                     id: crypto.randomUUID(),
-                    name: 'New position',
+                    name: t('New position'),
                     type: '',
                     investedMinor: 0,
                     valueMinor: 0,
@@ -203,7 +212,7 @@ function Editor({ s }: { s: Schemas['InvestmentSummary'] }) {
             }}
           >
             <Icon name="plus" />
-            Add position
+            {t('Add position')}
           </button>
         </div>
         {doc.positions.length ? (
@@ -219,12 +228,12 @@ function Editor({ s }: { s: Schemas['InvestmentSummary'] }) {
             </colgroup>
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Type</th>
-                <th className="r">Invested (cost)</th>
-                <th className="r">Current value</th>
-                <th className="r">Annual income</th>
-                <th className="r">Gain</th>
+                <th>{t('Name')}</th>
+                <th>{t('Type')}</th>
+                <th className="r">{t('Invested (cost)')}</th>
+                <th className="r">{t('Current value')}</th>
+                <th className="r">{t('Annual income')}</th>
+                <th className="r">{t('Gain')}</th>
                 <th />
               </tr>
             </thead>
@@ -236,7 +245,7 @@ function Editor({ s }: { s: Schemas['InvestmentSummary'] }) {
                     <td>
                       <TextIn
                         value={p.name}
-                        label="Name"
+                        label={t('Name')}
                         max={80}
                         required
                         onSave={(name) => {
@@ -247,7 +256,7 @@ function Editor({ s }: { s: Schemas['InvestmentSummary'] }) {
                     <td>
                       <TextIn
                         value={p.type}
-                        label="Type"
+                        label={t('Type')}
                         max={30}
                         onSave={(type) => {
                           pos(p.id, { type });
@@ -257,7 +266,7 @@ function Editor({ s }: { s: Schemas['InvestmentSummary'] }) {
                     <td className="r">
                       <NumIn
                         value={p.investedMinor}
-                        label={`${p.name} invested`}
+                        label={t('{name} invested', { name: p.name })}
                         min={0}
                         onSave={(v) => {
                           pos(p.id, { investedMinor: v });
@@ -267,7 +276,7 @@ function Editor({ s }: { s: Schemas['InvestmentSummary'] }) {
                     <td className="r">
                       <NumIn
                         value={p.valueMinor}
-                        label={`${p.name} value`}
+                        label={t('{name} value', { name: p.name })}
                         min={0}
                         onSave={(v) => {
                           pos(p.id, { valueMinor: v });
@@ -277,7 +286,7 @@ function Editor({ s }: { s: Schemas['InvestmentSummary'] }) {
                     <td className="r">
                       <NumIn
                         value={p.annualIncomeMinor}
-                        label={`${p.name} annual income`}
+                        label={t('{name} annual income', { name: p.name })}
                         min={0}
                         onSave={(v) => {
                           pos(p.id, { annualIncomeMinor: v });
@@ -289,8 +298,8 @@ function Editor({ s }: { s: Schemas['InvestmentSummary'] }) {
                       <button
                         type="button"
                         className="ib sm"
-                        title="Remove position"
-                        aria-label={`Remove ${p.name}`}
+                        title={t('Remove position')}
+                        aria-label={t('Remove {name}', { name: p.name })}
                         onClick={() => {
                           remove(p);
                         }}
@@ -305,26 +314,28 @@ function Editor({ s }: { s: Schemas['InvestmentSummary'] }) {
           </table>
         ) : (
           <div className="hint">
-            Add ETFs, stocks, bonds, IKE/IKZE, deposits… Annual income = dividends or interest per year (used for yield
-            on cost).
+            {t(
+              'Add ETFs, stocks, bonds, IKE/IKZE, deposits… Annual income = dividends or interest per year (used for yield on cost).',
+            )}
           </div>
         )}
       </div>
       <div className="inv-tot">
         <span>
-          Invested <b>{money(s.investedMinor, PLN)}</b>
+          <T text="Invested <b>{amount}</b>" params={{ amount: money(s.investedMinor, PLN) }} b={<b />} />
         </span>
         <span>
-          Value <b>{money(s.valueMinor, PLN)}</b>
+          <T text="Value <b>{amount}</b>" params={{ amount: money(s.valueMinor, PLN) }} b={<b />} />
         </span>
         <span>
-          Gain{' '}
-          <b className={gainCls(gain)}>
-            {money(gain, PLN)} ({pctS(s.gainPercent)})
-          </b>
+          <T
+            text="Gain <b>{amount} ({pct})</b>"
+            params={{ amount: money(gain, PLN), pct: pctS(s.gainPercent) }}
+            b={<b className={gainCls(gain)} />}
+          />
         </span>
         <span>
-          Annual income <b>{money(s.incomeMinor, PLN)}</b>
+          <T text="Annual income <b>{amount}</b>" params={{ amount: money(s.incomeMinor, PLN) }} b={<b />} />
         </span>
       </div>
     </>
@@ -335,7 +346,7 @@ export function investmentParts(d: OverviewData, _cur: string, env: ChartEnv): C
   const s = d.investment;
   const gain = s.valueMinor - s.investedMinor;
   const table = {
-    cols: ['Position', 'Invested', 'Value', 'Annual income', 'Gain', 'Gain %'],
+    cols: [t('Position'), t('Invested'), t('Value'), t('Annual income'), t('Gain'), t('Gain %')],
     num: [false, true, true, true, true, true],
     rows: s.rows.map((r) => [
       r.name,
@@ -346,7 +357,7 @@ export function investmentParts(d: OverviewData, _cur: string, env: ChartEnv): C
       pctS(r.gainPercent),
     ]),
   };
-  const sub = s.valueMinor ? `value ${money(s.valueMinor, PLN)}` : 'enter your values';
+  const sub = s.valueMinor ? t('value {amount}', { amount: money(s.valueMinor, PLN) }) : t('enter your values');
   if (env.big)
     return {
       loading: false,
@@ -377,10 +388,10 @@ export function investmentParts(d: OverviewData, _cur: string, env: ChartEnv): C
           </colgroup>
           <thead>
             <tr>
-              <th>Position</th>
-              <th className="r">Invested</th>
-              <th className="r">Value</th>
-              <th className="r">Gain</th>
+              <th>{t('Position')}</th>
+              <th className="r">{t('Invested')}</th>
+              <th className="r">{t('Value')}</th>
+              <th className="r">{t('Gain')}</th>
             </tr>
           </thead>
           <tbody>
@@ -399,14 +410,16 @@ export function investmentParts(d: OverviewData, _cur: string, env: ChartEnv): C
               );
             })}
             <tr className="tot">
-              <td>Total</td>
+              <td>{t('Total')}</td>
               <td className="r">{whole(s.investedMinor, PLN)}</td>
               <td className="r">{whole(s.valueMinor, PLN)}</td>
               <td className={`r ${gainCls(gain) ?? ''}`}>{pctS(s.gainPercent)}</td>
             </tr>
           </tbody>
         </table>
-        <div className="hint inv-hint">Values are entered by hand — open larger ↗ to edit ({PLN}).</div>
+        <div className="hint inv-hint">
+          {t('Values are entered by hand — open larger ↗ to edit ({currency}).', { currency: PLN })}
+        </div>
       </div>
     ),
   };
@@ -419,23 +432,27 @@ function PpkSplit() {
   const P = doc.ppk;
   return (
     <div className="sub2">
-      yours {whole(P.employeeMinor, PLN)} · employer {whole(P.employerMinor, PLN)} · state {whole(P.stateMinor, PLN)}
+      {t('yours {own} · employer {employer} · state {state}', {
+        own: whole(P.employeeMinor, PLN),
+        employer: whole(P.employerMinor, PLN),
+        state: whole(P.stateMinor, PLN),
+      })}
     </div>
   );
 }
 
 export const investmentChart: ChartDef = {
   key: 'o_inv',
-  title: 'Investment',
+  title: msg('Investment'),
   use: (q, env) => useOverviewParts(q, env, investmentParts),
 };
 
 function YieldBar({ k, y, tot, mx }: { k: string; y: number; tot: boolean; mx: number }) {
-  const tip = useTip(<TipContent title={k} rows={[['', 'Yield on cost', `${y.toFixed(2)}%`]]} />);
+  const tip = useTip(<TipContent title={k} rows={[['', t('Yield on cost'), `${y.toFixed(2)}%`]]} />);
   return (
     <div className={tot ? 'hb on' : 'hb'} {...tip}>
       <span className="hb-l">
-        <span>{tot ? <b>Total</b> : k}</span>
+        <span>{tot ? <b>{k}</b> : k}</span>
       </span>
       <span className="hb-t">
         <span
@@ -454,12 +471,23 @@ export function yieldParts(d: OverviewData): ChartParts {
   const detLine =
     y.detectedMinor > 0 ? (
       <div className="hint">
-        Dividends &amp; interest found in your transactions (12 months): <b>{money(y.detectedMinor, PLN)}</b>
-        {y.usesDetected ? ' — used as income' : ''}
+        {y.usesDetected ? (
+          <T
+            text="Dividends & interest found in your transactions (12 months): <b>{amount}</b> — used as income"
+            params={{ amount: money(y.detectedMinor, PLN) }}
+            b={<b />}
+          />
+        ) : (
+          <T
+            text="Dividends & interest found in your transactions (12 months): <b>{amount}</b>"
+            params={{ amount: money(y.detectedMinor, PLN) }}
+            b={<b />}
+          />
+        )}
       </div>
     ) : null;
   const table = {
-    cols: ['Position', 'Invested', 'Annual income', 'Yield on cost'],
+    cols: [t('Position'), t('Invested'), t('Annual income'), t('Yield on cost')],
     num: [false, true, true, true],
     rows: [
       ...y.positions.map((p) => [
@@ -469,7 +497,7 @@ export function yieldParts(d: OverviewData): ChartParts {
         `${(p.yield * 100).toFixed(2)}%`,
       ]),
       [
-        'Total',
+        t('Total'),
         money(y.investedMinor, PLN),
         money(y.incomeMinor, PLN),
         y.total === undefined ? '–' : `${(total * 100).toFixed(2)}%`,
@@ -488,9 +516,9 @@ export function yieldParts(d: OverviewData): ChartParts {
         <>
           <Empty>
             <span>
-              <b>Yield on cost</b> = yearly dividends &amp; interest ÷ money you invested.
+              <T text="<b>Yield on cost</b> = yearly dividends & interest ÷ money you invested." b={<b />} />
               <br />
-              Add positions with their cost in <b>Investment</b> (open it larger ↗).
+              <T text="Add positions with their cost in <b>Investment</b> (open it larger ↗)." b={<b />} />
             </span>
           </Empty>
           {detLine}
@@ -499,17 +527,17 @@ export function yieldParts(d: OverviewData): ChartParts {
     };
   const items = [
     ...y.positions.map((p) => ({ k: p.name, y: p.yield * 100, tot: false })),
-    { k: 'Total', y: total * 100, tot: true },
+    { k: t('Total'), y: total * 100, tot: true },
   ];
   const mx = Math.max(...items.map((i) => i.y), 0.01);
   return {
     loading: false,
     error: false,
-    sub: `${(total * 100).toFixed(2)}% total`,
+    sub: t('{pct}% total', { pct: (total * 100).toFixed(2) }),
     legend,
     table,
     body: (
-      <div className="hbars" tabIndex={0} role="region" aria-label="Yield on cost, list">
+      <div className="hbars" tabIndex={0} role="region" aria-label={t('Yield on cost, list')}>
         {items.map((i) => (
           <YieldBar key={i.tot ? '\u0000total' : i.k} k={i.k} y={i.y} tot={i.tot} mx={mx} />
         ))}
@@ -521,7 +549,7 @@ export function yieldParts(d: OverviewData): ChartParts {
 
 export const yieldChart: ChartDef = {
   key: 'o_yoc',
-  title: 'Yield on cost (PLN)',
+  title: msg('Yield on cost (PLN)'),
   use: (q, env) => useOverviewParts(q, env, yieldParts),
 };
 
@@ -533,20 +561,20 @@ function FireSettings() {
   return (
     <div className="inv-grid sm">
       <label>
-        Safe withdrawal rate %
+        {t('Safe withdrawal rate %')}
         <NumIn
           value={doc.swrBp}
-          label="Safe withdrawal rate %"
+          label={t('Safe withdrawal rate %')}
           onSave={(v) => {
             edit((d) => ({ ...d, swrBp: Math.max(50, Math.min(1000, v)) }));
           }}
         />
       </label>
       <label>
-        Expected real return %
+        {t('Expected real return %')}
         <NumIn
           value={doc.realReturnBp}
-          label="Expected real return %"
+          label={t('Expected real return %')}
           onSave={(v) => {
             edit((d) => ({ ...d, realReturnBp: Math.max(-1000, Math.min(2000, v)) }));
           }}
@@ -565,61 +593,71 @@ export function fireParts(d: OverviewData, _cur: string, env: ChartEnv): ChartPa
     f.fiNumberMinor <= 0
       ? ''
       : f.assetsMinor >= f.fiNumberMinor
-        ? 'You have reached your FI number.'
+        ? t('You have reached your FI number.')
         : !f.reachable
-          ? 'Not reachable at the current savings rate.'
+          ? t('Not reachable at the current savings rate.')
           : null;
   const mult = (1 / swr).toFixed(0);
   return {
     loading: false,
     error: false,
-    sub: `${mult} × annual expenses`,
+    sub: t('{times} × annual expenses', { times: mult }),
     table: {
-      cols: ['Item', 'Value'],
+      cols: [t('Item'), t('Value')],
       num: [false, true],
       rows: [
-        ['Annual expenses', money(f.annualExpensesMinor, PLN)],
-        ['Safe withdrawal rate', `${(swr * 100).toFixed(1)}%`],
-        ['FI number', money(f.fiNumberMinor, PLN)],
-        ['Invested assets', money(f.assetsMinor, PLN)],
-        ['Progress', `${(f.progress * 100).toFixed(1)}%`],
-        ['Yearly savings', money(save, PLN)],
-        ['Years to FI', f.reachable ? String(f.years) : '–'],
+        [t('Annual expenses'), money(f.annualExpensesMinor, PLN)],
+        [t('Safe withdrawal rate'), `${(swr * 100).toFixed(1)}%`],
+        [t('FI number'), money(f.fiNumberMinor, PLN)],
+        [t('Invested assets'), money(f.assetsMinor, PLN)],
+        [t('Progress'), `${(f.progress * 100).toFixed(1)}%`],
+        [t('Yearly savings'), money(save, PLN)],
+        [t('Years to FI'), f.reachable ? String(f.years) : '–'],
       ],
     },
     body: (
       <div className="fire">
         <div className="fire-n">{money(f.fiNumberMinor, PLN)}</div>
         <div className="hint">
-          {mult} × annual expenses of {money(f.annualExpensesMinor, PLN)} (
-          {f.months < 12 ? `annualised from ${f.months} month${f.months === 1 ? '' : 's'}` : 'last 12 months'}) ·{' '}
-          {(swr * 100).toFixed(1)}% safe withdrawal rate
+          {f.months < 12
+            ? tn(
+                f.months,
+                '{times} × annual expenses of {amount} (annualised from {n} month) · {rate}% safe withdrawal rate',
+                '{times} × annual expenses of {amount} (annualised from {n} months) · {rate}% safe withdrawal rate',
+                { times: mult, amount: money(f.annualExpensesMinor, PLN), rate: (swr * 100).toFixed(1) },
+              )
+            : t('{times} × annual expenses of {amount} (last 12 months) · {rate}% safe withdrawal rate', {
+                times: mult,
+                amount: money(f.annualExpensesMinor, PLN),
+                rate: (swr * 100).toFixed(1),
+              })}
         </div>
         <div className="meter">
           <i style={{ width: `${Math.min(100, f.progress * 100).toFixed(1)}%` }} />
         </div>
         <div className="fire-p">
           <span>
-            <b>{(f.progress * 100).toFixed(1)}%</b> reached
+            <T text="<b>{pct}%</b> reached" params={{ pct: (f.progress * 100).toFixed(1) }} b={<b />} />
           </span>
-          <span className="muted">{money(f.assetsMinor, PLN)} invested</span>
+          <span className="muted">{t('{amount} invested', { amount: money(f.assetsMinor, PLN) })}</span>
         </div>
         <div className="hint">
           {years ?? (
-            <>
-              ≈{' '}
-              <b>
-                {f.years} year{f.years === 1 ? '' : 's'}
-              </b>{' '}
-              to FI saving {money(Math.max(0, save), PLN)}/year at {r.toFixed(1)}% real return.
-            </>
+            <Bold
+              text={tn(
+                f.years,
+                '≈ <b>{n} year</b> to FI saving {amount}/year at {rate}% real return.',
+                '≈ <b>{n} years</b> to FI saving {amount}/year at {rate}% real return.',
+                { amount: money(Math.max(0, save), PLN), rate: r.toFixed(1) },
+              )}
+            />
           )}
           {f.assetsMinor ? (
             ''
           ) : (
             <>
               {' '}
-              Enter your investments in <b>Investment</b> to track progress.
+              <T text="Enter your investments in <b>Investment</b> to track progress." b={<b />} />
             </>
           )}
         </div>
@@ -631,6 +669,6 @@ export function fireParts(d: OverviewData, _cur: string, env: ChartEnv): ChartPa
 
 export const fireChart: ChartDef = {
   key: 'o_fire',
-  title: 'FI/RE number',
+  title: msg('FI/RE number'),
   use: (q, env) => useOverviewParts(q, env, fireParts),
 };
