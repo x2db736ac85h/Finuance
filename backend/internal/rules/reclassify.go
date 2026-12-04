@@ -8,6 +8,7 @@ import (
 
 	"github.com/x2db736ac85h/finuance/backend/internal/ledger"
 	"github.com/x2db736ac85h/finuance/backend/internal/query"
+	"github.com/x2db736ac85h/finuance/backend/internal/store"
 	"github.com/x2db736ac85h/finuance/backend/internal/store/db"
 )
 
@@ -84,8 +85,15 @@ func (s *Service) Reclassify(ctx context.Context, userID uuid.UUID) (Result, err
 // outgoing amount with the same incoming amount in another account, booked at most 3 days apart.
 // The candidates come smallest date gap first (then the older rows), and each transaction joins
 // at most one pair: a greedy match that gives the same pairs on every run.
+//
+// The candidates are a join of the person's transactions with themselves: without nested loops,
+// also for a person the statistics don't know yet (store.WithoutNestedLoops).
 func detectTransfers(ctx context.Context, q *db.Queries, userID uuid.UUID) (int, error) {
-	cands, err := q.TransferCandidates(ctx, userID)
+	var cands []db.TransferCandidatesRow
+	err := store.WithoutNestedLoops(ctx, q, func() (err error) {
+		cands, err = q.TransferCandidates(ctx, userID)
+		return err
+	})
 	if err != nil {
 		return 0, err
 	}

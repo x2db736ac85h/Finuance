@@ -111,6 +111,12 @@ notes of their version.
 
 ### Fixed
 
+- **The overview and transfer detection were slow right after a large first import** on an
+  instance with other people: until PostgreSQL refreshed its statistics (minutes on a small
+  instance, much longer on a busy one), it planned for a person with one row, and the overview's
+  recurring payments and the transfer detection after each import read every row once per row.
+  With 5,000 rows the overview took 5 seconds and the detection 17; both now take tens of
+  milliseconds either way.
 - **`1,234` was imported as 1.23** when a statement groups thousands with commas (and `1.234` as
   1.23 where a point groups them). The decimal mark is now decided for the whole amount column.
   Rows already imported keep their amount; *Reprocess* on the import in Settings → Data reads the
