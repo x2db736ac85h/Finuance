@@ -10,26 +10,27 @@ import { useUi } from '../stores/uiStore';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Popover } from '../ui/Popover';
+import { t } from '../i18n/core';
 
 type Props = { open: boolean; anchor: Element | null; onClose: () => void };
 
 export function SettingsPopover({ open, anchor, onClose }: Props) {
   const navigate = useNavigate();
   return (
-    <Popover open={open} anchor={anchor} onClose={onClose} label="Quick settings" width={320}>
+    <Popover open={open} anchor={anchor} onClose={onClose} label={t('Quick settings')} width={320}>
       <div className="pop-h">
         <Icon name="cog" />
-        <b>Quick settings</b>
+        <b>{t('Quick settings')}</b>
         <Button
           size="sm"
           variant="outline"
-          title="All settings (C)"
+          title={t('All settings ({key})', { key: 'C' })}
           onClick={() => {
             onClose();
             void navigate('/settings/general');
           }}
         >
-          All settings
+          {t('All settings')}
         </Button>
       </div>
       <div className="pop-scroll">
@@ -47,7 +48,8 @@ export function SettingsPopover({ open, anchor, onClose }: Props) {
             useUi.getState().setKeysOpen(true);
           }}
         >
-          Keyboard shortcuts<kbd>?</kbd>
+          {t('Keyboard shortcuts')}
+          <kbd>?</kbd>
         </Button>
       </div>
     </Popover>

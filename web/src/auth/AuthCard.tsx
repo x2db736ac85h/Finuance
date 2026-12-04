@@ -6,6 +6,7 @@ import { useEffect, type ReactNode, type SyntheticEvent } from 'react';
 import { useMeta } from '../api/hooks/me';
 import { useInterfaceLanguage } from '../i18n/useInterfaceLanguage';
 import { useAppearance } from '../shell/effects';
+import { PRODUCT } from '../lib/product';
 import { Logo } from '../ui/Logo';
 import { Toaster } from '../ui/Toast';
 
@@ -17,9 +18,9 @@ export function AuthCard({ title, lead, onSubmit, children }: Props) {
   const meta = useMeta();
   useInterfaceLanguage(meta.isSuccess ? (meta.data.defaults.language ?? 'en') : meta.isError ? 'en' : undefined);
   useEffect(() => {
-    document.title = `${title} · Finuance`;
+    document.title = `${title} · ${PRODUCT}`;
     return () => {
-      document.title = 'Finuance';
+      document.title = PRODUCT;
     };
   }, [title]);
   const submit = (e: SyntheticEvent<HTMLFormElement>) => {
@@ -31,7 +32,7 @@ export function AuthCard({ title, lead, onSubmit, children }: Props) {
       <form className="dz lockcard" onSubmit={submit} noValidate>
         <div className="auth-brand">
           <Logo />
-          <span>Finuance</span>
+          <span>{PRODUCT}</span>
         </div>
         <h2>{title}</h2>
         <p>{lead}</p>

@@ -9,7 +9,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { dragKind, dropKind, useChatDrops } from '../assistant/drops';
-import { plural } from '../lib/format';
+import { t, tn } from '../i18n/core';
 import { useUi } from '../stores/uiStore';
 import { Icon } from '../ui/Icon';
 import { toast } from '../ui/toastStore';
@@ -31,10 +31,10 @@ export function dropWords(
   assistant: boolean,
 ): [string, string] {
   if (zone === 'chat' || (dragged === 'chat' && assistant))
-    return ['Drop for the assistant', 'A picture or a PDF of a receipt — 10 MB a file at most'];
+    return [t('Drop for the assistant'), t('A picture or a PDF of a receipt — 10 MB a file at most')];
   if (dragged === 'mixed' && assistant)
-    return ['Drop to open', 'Statements are imported; pictures and PDFs go to the assistant'];
-  return ['Drop to import', 'CSV, TSV or TXT — multiple files at once'];
+    return [t('Drop to open'), t('Statements are imported; pictures and PDFs go to the assistant')];
+  return [t('Drop to import'), t('CSV, TSV or TXT — multiple files at once')];
 }
 
 type Props = {
@@ -45,19 +45,27 @@ type Props = {
 
 export function DropOverlay({ onFiles, assistant }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  const [words, setWords] = useState<[string, string]>(['Drop to import', '']);
+  const [words, setWords] = useState<[string, string]>(() => [t('Drop to import'), '']);
   const sort = useEffectEvent((zone: Zone['kind'], files: readonly File[]) => {
     const statements = files.filter((f) => dropKind(f) === 'import');
     const forChat = files.filter((f) => ['photo', 'pdf'].includes(dropKind(f)));
     const neither = files.length - statements.length - forChat.length;
-    if (neither) toast(`Skipped ${plural(neither, 'file')} that is no statement, picture or PDF.`, { kind: 'error' });
+    if (neither)
+      toast(
+        tn(
+          neither,
+          'Skipped {n} file that is no statement, picture or PDF.',
+          'Skipped {n} files that are no statement, picture or PDF.',
+        ),
+        { kind: 'error' },
+      );
     if (statements.length) {
-      if (zone === 'chat') toast('Drop statements on the transactions list to import them.', { kind: 'error' });
+      if (zone === 'chat') toast(t('Drop statements on the transactions list to import them.'), { kind: 'error' });
       else onFiles(statements);
     }
     if (!forChat.length) return;
     if (!assistant) {
-      toast('Pictures and PDFs are read by the assistant, which is switched off here.', { kind: 'error' });
+      toast(t('Pictures and PDFs are read by the assistant, which is switched off here.'), { kind: 'error' });
       return;
     }
     useChatDrops.getState().give(forChat);

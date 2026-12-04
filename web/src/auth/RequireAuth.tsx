@@ -14,6 +14,7 @@ import { useAppearance } from '../shell/effects';
 import { Button } from '../ui/Button';
 import { toast } from '../ui/toastStore';
 import { ChoosePassword } from './ChoosePassword';
+import { t } from '../i18n/core';
 
 export function RequireAuth({ children }: { children: (user: User) => ReactNode }) {
   const me = useMe();
@@ -40,7 +41,7 @@ export function RequireAuth({ children }: { children: (user: User) => ReactNode 
       userId,
       doc,
       () => {
-        toast("Your settings couldn't be saved. They'll be saved with your next change.", { kind: 'error' });
+        toast(t("Your settings couldn't be saved. They'll be saved with your next change."), { kind: 'error' });
       },
       viewDefaults,
     );
@@ -63,7 +64,7 @@ function BootError({ error }: { error: Error }) {
   return (
     <main className="auth">
       <div className="dz lockcard" role="alert">
-        <h2>Finuance couldn't start</h2>
+        <h2>{t("Finuance couldn't start")}</h2>
         <p>{errorMessage(error)}</p>
         <Button
           variant="primary"
@@ -71,7 +72,7 @@ function BootError({ error }: { error: Error }) {
             window.location.reload();
           }}
         >
-          Try again
+          {t('Try again')}
         </Button>
       </div>
     </main>

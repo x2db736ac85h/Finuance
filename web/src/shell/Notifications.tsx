@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router';
 import { useMarkNotificationsRead, useNotifications, type Notification } from '../api/hooks/friends';
 import { useAnswerNotes, type AnswerNote } from '../assistant/answerNotes';
 import { useChat } from '../assistant/chatStore';
+import { t, tn } from '../i18n/core';
 import { fmtAgo } from '../lib/dates';
 import { useUi } from '../stores/uiStore';
 import { Icon } from '../ui/Icon';
@@ -20,24 +21,51 @@ import { sharedPath } from '../lib/paths';
 
 /** A digest's notification: which one, and how many proposals wait in it (ADR 0033). */
 function sayDigest(d: Record<string, string>): string {
-  const which = d['schedule'] === 'weekly' ? 'weekly' : 'daily';
-  if (d['failed']) return `Your ${which} digest couldn't be written. Open the assistant to see why.`;
+  const weekly = d['schedule'] === 'weekly';
+  if (d['failed'])
+    return weekly
+      ? t("Your weekly digest couldn't be written. Open the assistant to see why.")
+      : t("Your daily digest couldn't be written. Open the assistant to see why.");
   const n = Number(d['proposals'] || 0);
-  const waiting = n === 1 ? ' · 1 proposal waiting' : n > 1 ? ` · ${String(n)} proposals waiting` : '';
-  return `Your ${which} digest is ready${waiting}`;
+  const ready = weekly ? t('Your weekly digest is ready') : t('Your daily digest is ready');
+  return n > 0 ? `${ready} · ${tn(n, '{n} proposal waiting', '{n} proposals waiting')}` : ready;
 }
 
-/** What a notification says. Every kind of the API has an entry (the compiler checks). */
+/** Who did it: their display name, or a word for them when the server has none. */
+const friend = (d: Record<string, string>) => d['name'] || t('A friend');
+const member = (d: Record<string, string>) => d['name'] || t('A member');
+
+/**
+ * What a notification says. Every kind of the API has an entry (the compiler checks). A sentence
+ * without the group's name is a sentence of its own, so that a language can decline its words.
+ */
 const SAY: Record<Notification['kind'], (d: Record<string, string>) => string> = {
-  'friend.added': (d) => `${d['name'] || 'Someone'} entered your code: you are friends now`,
-  'friend.removed': (d) => `${d['name'] || 'A friend'} removed you as a friend`,
-  'shared.invited': (d) => `${d['name'] || 'A friend'} invited you to ${d['group'] || 'a shared group'}`,
-  'shared.joined': (d) => `${d['name'] || 'A friend'} joined ${d['group'] || 'your shared group'}`,
-  'shared.left': (d) => `${d['name'] || 'A member'} left ${d['group'] || 'your shared group'}`,
-  'shared.expense_added': (d) => `${d['name'] || 'A member'} added an expense to ${d['group'] || 'a shared group'}`,
-  'shared.settled': (d) => `${d['name'] || 'A member'} recorded a payment in ${d['group'] || 'a shared group'}`,
+  'friend.added': (d) => t('{name} entered your code: you are friends now', { name: d['name'] || t('Someone') }),
+  'friend.removed': (d) => t('{name} removed you as a friend', { name: friend(d) }),
+  'shared.invited': (d) =>
+    d['group']
+      ? t('{name} invited you to {group}', { name: friend(d), group: d['group'] })
+      : t('{name} invited you to a shared group', { name: friend(d) }),
+  'shared.joined': (d) =>
+    d['group']
+      ? t('{name} joined {group}', { name: friend(d), group: d['group'] })
+      : t('{name} joined your shared group', { name: friend(d) }),
+  'shared.left': (d) =>
+    d['group']
+      ? t('{name} left {group}', { name: member(d), group: d['group'] })
+      : t('{name} left your shared group', { name: member(d) }),
+  'shared.expense_added': (d) =>
+    d['group']
+      ? t('{name} added an expense to {group}', { name: member(d), group: d['group'] })
+      : t('{name} added an expense to a shared group', { name: member(d) }),
+  'shared.settled': (d) =>
+    d['group']
+      ? t('{name} recorded a payment in {group}', { name: member(d), group: d['group'] })
+      : t('{name} recorded a payment in a shared group', { name: member(d) }),
   'shared.settlement_removed': (d) =>
-    `${d['name'] || 'A member'} removed a payment between you in ${d['group'] || 'a shared group'}`,
+    d['group']
+      ? t('{name} removed a payment between you in {group}', { name: member(d), group: d['group'] })
+      : t('{name} removed a payment between you in a shared group', { name: member(d) }),
   'assistant.digest': sayDigest,
 };
 
@@ -63,7 +91,7 @@ function openDigest(n: Notification) {
       .getState()
       .open(id)
       .catch(() => {
-        toast('This digest is gone (expired or deleted)', { kind: 'error', icon: 'ai' });
+        toast(t('This digest is gone (expired or deleted)'), { kind: 'error', icon: 'ai' });
       });
 }
 
@@ -79,7 +107,9 @@ export function describeNotification(n: Notification): string {
 
 /** What an answer's note says: the question tells the chats apart. */
 export function describeAnswer(n: AnswerNote): string {
-  return n.failed ? `The assistant couldn't answer “${n.question}”` : `The assistant answered “${n.question}”`;
+  return n.failed
+    ? t("The assistant couldn't answer “{question}”", { question: n.question })
+    : t('The assistant answered “{question}”', { question: n.question });
 }
 
 /** An answer's note opens its chat in the assistant panel, which also takes the note away. */
@@ -93,7 +123,7 @@ function openAnswer(n: AnswerNote) {
     })
     .catch(() => {
       useAnswerNotes.getState().drop(n.chatId);
-      toast('This chat is gone (expired or deleted)', { kind: 'error', icon: 'ai' });
+      toast(t('This chat is gone (expired or deleted)'), { kind: 'error', icon: 'ai' });
     });
 }
 
@@ -112,7 +142,7 @@ export function NotificationsButton() {
     useAnswerNotes.getState().markSeen();
     pop.close();
   };
-  const label = unread ? `Notifications, ${String(unread)} unread` : 'Notifications';
+  const label = unread ? tn(unread, 'Notifications, {n} unread', 'Notifications, {n} unread') : t('Notifications');
   return (
     <>
       <span className="bell">
@@ -133,11 +163,11 @@ export function NotificationsButton() {
           </span>
         )}
       </span>
-      <Popover open={pop.open} anchor={pop.anchor} onClose={closeList} label="Notifications" width={320}>
+      <Popover open={pop.open} anchor={pop.anchor} onClose={closeList} label={t('Notifications')} width={320}>
         <div className="nt">
-          <div className="nt-h">Notifications</div>
+          <div className="nt-h">{t('Notifications')}</div>
           {items.length + answers.length === 0 ? (
-            <p className="hint nt-empty">Nothing yet</p>
+            <p className="hint nt-empty">{t('Nothing yet')}</p>
           ) : (
             <ul className="nt-list">
               {answers.map((a) => (

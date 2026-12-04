@@ -7,6 +7,7 @@ import { useRouteError } from 'react-router';
 import { reportClientEvent } from '../lib/clientEvents';
 import { Button } from '../ui/Button';
 import { useAppearance } from './effects';
+import { t } from '../i18n/core';
 
 export function ScreenError() {
   useAppearance();
@@ -17,10 +18,11 @@ export function ScreenError() {
   return (
     <main className="auth">
       <div className="dz lockcard" role="alert">
-        <h2>This screen couldn't be shown</h2>
+        <h2>{t("This screen couldn't be shown")}</h2>
         <p>
-          Something went wrong while drawing it. Your data is not affected. The error has been reported to this
-          instance's log.
+          {t(
+            "Something went wrong while drawing it. Your data is not affected. The error has been reported to this instance's log.",
+          )}
         </p>
         <Button
           variant="primary"
@@ -28,7 +30,7 @@ export function ScreenError() {
             window.location.assign('/');
           }}
         >
-          Back to the start
+          {t('Back to the start')}
         </Button>
       </div>
     </main>
