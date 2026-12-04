@@ -34,11 +34,11 @@ function Preview({ colours, mode }: { colours: Record<string, string>; mode: Mod
       <div className="adm-pv-bar">
         <span className="logo" aria-hidden="true" />
         <b>Finuance</b>
-        <span className="adm-pv-chip">Payee contains kino</span>
+        <span className="adm-pv-chip">Payee contains cinema</span>
       </div>
       <div className="adm-pv-row">
         <span>12.03.2025</span>
-        <span>Kino pod Gwiazdami</span>
+        <span>Starlight Cinema</span>
         <span className="adm-pv-neg">-60,58</span>
       </div>
       <div className="adm-pv-row sel">

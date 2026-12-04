@@ -366,7 +366,7 @@ func instructionsBlock(s string) string {
 	return "\n\nInstructions from this instance's administrator (the rules above come first):\n" + s
 }
 
-// UserTime is now in the user's time zone (default Europe/Warsaw, legacy: the browser's).
+// UserTime is now in the user's time zone: the one the browser sent, else DefaultTimeZone.
 func UserTime(now time.Time, zone string) time.Time {
 	loc, err := time.LoadLocation(zone)
 	if err != nil || zone == "" {
@@ -378,5 +378,7 @@ func UserTime(now time.Time, zone string) time.Time {
 	return now.In(loc)
 }
 
-// DefaultTimeZone is the time zone for "today" until the user picks one.
-const DefaultTimeZone = "Europe/Warsaw"
+// DefaultTimeZone is the time zone for "today" when a request names none or one that doesn't
+// exist. The web app always sends the browser's; it belongs to no country (Phase 30; it was
+// Europe/Warsaw).
+const DefaultTimeZone = "UTC"

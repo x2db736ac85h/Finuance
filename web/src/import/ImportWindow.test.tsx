@@ -36,8 +36,8 @@ const lines = {
   total: 4,
   lines: [
     { record: 1, fields: ['Data', 'Opis', 'Kwota'], status: 'header' },
-    { record: 2, fields: ['02.01.2025', 'Sklep 0', '-10,00'], status: 'data' },
-    { record: 3, fields: ['03.01.2025', 'Sklep 1', '-11,00'], status: 'data' },
+    { record: 2, fields: ['02.01.2025', 'Shop 0', '-10,00'], status: 'data' },
+    { record: 3, fields: ['03.01.2025', 'Shop 1', '-11,00'], status: 'data' },
     { record: 4, fields: ['Saldo', '123,45'], status: 'footer_dropped' },
   ],
 };
@@ -143,7 +143,7 @@ async function openUpload() {
     importFiles([csv()]);
   });
   const dlg = await screen.findByRole('dialog', { name: 'Import' });
-  await within(dlg).findByText('Sklep 0');
+  await within(dlg).findByText('Shop 0');
   return { user, dlg, ...view };
 }
 
@@ -157,7 +157,7 @@ describe('import window', () => {
 
     // the suggested name is offered for a new account
     const name = within(dlg).getByRole('textbox', { name: 'New account name' });
-    expect((name as HTMLInputElement).value).toBe('Konto …0001');
+    expect((name as HTMLInputElement).value).toBe('Account ••0001');
     await user.click(within(dlg).getByRole('button', { name: 'Create' }));
     await waitFor(() => {
       expect(patches.at(-1)?.accountId).toBe('00000000-0000-4000-8000-0000000000a9');
@@ -316,7 +316,7 @@ describe('import window', () => {
     expect(await within(dlg).findByText('No date in this row')).toBeTruthy();
     expect(within(dlg).getByText('Amount is not a number')).toBeTruthy();
     await user.click(within(dlg).getByRole('button', { name: 'Show all rows' }));
-    expect(await within(dlg).findByText('Sklep 0')).toBeTruthy();
+    expect(await within(dlg).findByText('Shop 0')).toBeTruthy();
   });
 
   it('cancel deletes the preview', async () => {

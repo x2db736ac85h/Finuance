@@ -36,16 +36,16 @@ func probeFacts() *Facts {
 		c, _ := query.Lookup(name)
 		return query.ColumnSample{Column: c, Sample: sample}
 	}
-	return &Facts{Rows: 917, Min: &from, Max: &to, Currency: "PLN", Accounts: 1,
-		Columns: []query.ColumnSample{col("bookedOn", "17.03.2025"), col("payee", "PIEKARNIA ZIARNO WARSZAWA"),
-			col("description", "DEMO 83…"), col("amount", "-98,07"), col("category", "Artykuły spożywcze")},
-		Categories: []query.Counted{{Value: "Artykuły spożywcze", Count: 403}, {Value: "Transport", Count: 123}},
-		Payees:     []query.Counted{{Value: "MARKET NA ROGU", Count: 136}, {Value: "TAXI MIEJSKIE", Count: 40}}}
+	return &Facts{Rows: 923, Min: &from, Max: &to, Currency: "EUR", Accounts: 1,
+		Columns: []query.ColumnSample{col("bookedOn", "17.03.2025"), col("payee", "Daily Bread Bakery"),
+			col("description", "Card payment"), col("amount", "-24,07"), col("category", "Groceries")},
+		Categories: []query.Counted{{Value: "Groceries", Count: 403}, {Value: "Transport", Count: 123}},
+		Payees:     []query.Counted{{Value: "Corner Market", Count: 136}, {Value: "City Transit", Count: 40}}}
 }
 
 // probeResult is a made-up tool result for the second round.
-const probeResult = `{"currency":"PLN","group_by":"category","matched":58,"total_spent":1095.12,"total_income":0,"net":-1095.12,` +
-	`"groups":[{"key":"Artykuły spożywcze","count":58,"spent":1095.12,"income":0,"net":-1095.12}],"omitted_groups":0}`
+const probeResult = `{"currency":"EUR","group_by":"category","matched":58,"total_spent":1095.12,"total_income":0,"net":-1095.12,` +
+	`"groups":[{"key":"Groceries","count":58,"spent":1095.12,"income":0,"net":-1095.12}],"omitted_groups":0}`
 
 // Probe sends a fixed set of requests to a model and reports how each was understood: plain text,
 // a tool call with the full tool set, the answer after a tool result, plan mode and, when the model

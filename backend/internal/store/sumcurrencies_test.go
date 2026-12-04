@@ -247,9 +247,19 @@ func TestSumCurrenciesMigration(t *testing.T) {
 		return nil
 	})
 
-	// down again: one budget per category, the one set last (the euro one here)
-	if _, err := mig.Down(ctx); err != nil {
-		t.Fatalf("down: %v", err)
+	// down again, to before 00044 (later migrations first): one budget per category, the one set
+	// last (the euro one here)
+	for {
+		v, err := mig.Version(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v < 44 {
+			break
+		}
+		if _, err := mig.Down(ctx); err != nil {
+			t.Fatalf("down from %d: %v", v, err)
+		}
 	}
 	var n int
 	var amount int64

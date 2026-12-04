@@ -6,6 +6,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { api, data, type Schemas } from '../client';
 import { keys } from '../keys';
+import { browserTimeZone } from '../../lib/dates';
 
 export type ActivityEvent = Schemas['ActivityEvent'];
 export type ActivityAction = ActivityEvent['action'];
@@ -15,15 +16,6 @@ export type ActivityDay = ActivityKind['days'][number];
 export type ActivitySpan = 7 | 30 | 90;
 
 export const ACTIVITY_PAGE = 50;
-
-/** The browser's time zone: days are counted where the person is. */
-export const browserTimeZone = (): string => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
-};
 
 /** Every event, or with `only` the events of one kind on one day. */
 export function useActivity(only?: { action: string; day: string }, enabled = true) {

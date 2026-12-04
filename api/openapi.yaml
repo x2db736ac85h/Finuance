@@ -5691,7 +5691,7 @@ components:
         currency:
           type: string
           pattern: "^[A-Z]{3}$"
-          description: Create only (default PLN, or the linked group's currency).
+          description: Create only (default the owner's main currency).
         kind:
           $ref: "#/components/schemas/SharedGroupKind"
         startsOn:
@@ -7940,7 +7940,7 @@ components:
           type: string
           minLength: 1
           maxLength: 64
-          description: An IANA time zone such as Europe/Warsaw.
+          description: An IANA time zone such as Europe/Berlin or America/New_York; the web app sends the browser's.
         connection:
           type: string
           maxLength: 40
@@ -8282,8 +8282,8 @@ components:
         timeZone:
           type: string
           maxLength: 64
-          description: The browser's IANA time zone, for "today" (default Europe/Warsaw).
-          example: Europe/Warsaw
+          description: The browser's IANA time zone, for "today" (UTC when missing or unknown).
+          example: Europe/Berlin
         settings:
           $ref: "#/components/schemas/AssistantRunSettings"
         replaceFrom:
@@ -8429,13 +8429,13 @@ components:
         amountMinor:
           type: integer
           format: int64
-          description: Signed amount in minor units (grosze for PLN). Negative = money out.
+          description: Signed amount in minor units (cents for EUR, none for JPY; `Meta.currencies` has each one's exponent). Negative = money out.
           example: -4498
         currency:
           type: string
           pattern: "^[A-Z]{3}$"
           description: ISO 4217 code.
-          example: PLN
+          example: EUR
     LegacyImport:
       type: object
       additionalProperties: false

@@ -170,11 +170,14 @@ export const problem = (status: number, code: string, detail?: string, extra?: o
     { status },
   );
 
+/** A person's main currency as the server works it out, short of counting their accounts: their choice, else EUR. */
+const mainCurrency = (): string => db.user.mainCurrency || 'EUR';
+
 const authed = <T>(fn: () => T) => (db.signedIn ? fn() : problem(401, 'unauthenticated', 'Sign in first.'));
 
 export const account = (over: Partial<Schemas['Account']> = {}): Schemas['Account'] => ({
   id: '00000000-0000-4000-8000-0000000000a1',
-  name: 'Konto',
+  name: 'Main account',
   kind: 'bank',
   currency: 'PLN',
   openingBalance: { amountMinor: 0, currency: 'PLN' },
@@ -427,7 +430,7 @@ export const server = setupServer(
     const g: Schemas['Goal'] = {
       ...body,
       id: `goal-${String(db.goals.length + 1)}`,
-      currency: body.currency ?? 'PLN',
+      currency: body.currency ?? mainCurrency(),
       startsOn: body.startsOn ?? '2025-03-17',
       status: 'active',
       version: 1,
@@ -499,7 +502,7 @@ function groupOf(g: Db['groups'][number]): Schemas['Group'] {
     e.income.amountMinor += Math.max(0, t.amount.amountMinor);
     by.set(currency, e);
   }
-  const empty = g.budgetCurrency ?? 'PLN';
+  const empty = g.budgetCurrency ?? mainCurrency();
   const totals = by.size
     ? [...by.values()].sort((a, b) => b.count - a.count || a.spent.currency.localeCompare(b.spent.currency))
     : [{ count: 0, spent: { amountMinor: 0, currency: empty }, income: { amountMinor: 0, currency: empty } }];
@@ -563,14 +566,14 @@ function groupReportOf(g: Db['groups'][number], asked?: string): Schemas['GroupR
 export const txRow = (i: number, over: Partial<Schemas['TransactionRow']> = {}): Schemas['TransactionRow'] => ({
   id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
   accountId: '00000000-0000-4000-8000-0000000000a1',
-  accountName: 'Konto',
+  accountName: 'Main account',
   bookedOn: `2025-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`,
   amount: { amountMinor: -(1000 + i), currency: 'PLN' },
-  payee: `Sklep ${String(i)}`,
-  description: `Zakup ${String(i)}`,
+  payee: `Shop ${String(i)}`,
+  description: `Purchase ${String(i)}`,
   categorySource: 'bank',
-  bankCategory: 'Zakupy',
-  txType: 'Karta',
+  bankCategory: 'Shopping',
+  txType: 'Card',
   reference: '',
   counterpartyAccount: '',
   note: '',

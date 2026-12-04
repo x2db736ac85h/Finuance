@@ -17,7 +17,7 @@ import {
 import { useMe, useMeta } from '../api/hooks/me';
 import type { Schemas } from '../api/client';
 import { errorMessage } from '../lib/errors';
-import { fmtDateTime } from '../lib/dates';
+import { browserTimeZone, fmtDateTime } from '../lib/dates';
 import { aiToast as toast } from '../ui/toastStore';
 import { THINKING, type AiPrefs, type Thinking } from '../stores/prefs';
 import { useUi } from '../stores/uiStore';
@@ -140,14 +140,14 @@ function DigestSettings({
     schedule: 'off',
     hour: 7,
     weekday: 1,
-    timeZone: 'Europe/Warsaw',
+    timeZone: browserTimeZone(),
     connection: '',
     model: '',
   };
   const save = (change: Partial<Digest>) => {
     onSave({
       ...settings,
-      digest: { ...d, ...change, connection, model, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      digest: { ...d, ...change, connection, model, timeZone: browserTimeZone() },
     });
   };
   const limit = me.data?.limits.assistantTokensPerDay ?? 0;
