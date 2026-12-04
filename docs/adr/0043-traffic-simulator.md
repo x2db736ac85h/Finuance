@@ -135,9 +135,9 @@ sample banks' layouts (`internal/demo`), and "Statements on demand" above reads 
   old mBank-like layout) and the credit union's for USD (the only one in dollars). Neither writes a
   balance: a running balance depends on where a statement starts, so two overlapping statements
   would disagree. The German bank has no balance column and its footer of balances is left out;
-  the credit union's balance column is left out, and so is its dollar sign, because the importer's
-  header search takes a row with `-$17.46` and a date it can't read day first for a header (in the
-  bank's own statement its positive balance prevents that). Every other pair of personas swaps the
+  the credit union's balance column is left out, and its amounts keep their dollar sign (the
+  importer's header search reads `-$17.46` and month-first dates since pull request 203). Every
+  other pair of personas swaps the
   layouts between its accounts, so each layout is used on both. `internal/demo` exports what this
   needs: `demo.Row` and `Layout.Write`, its own output unchanged. The dollar layouts write the month
   first; a statement whose days are all the 12th or earlier reads both ways, so the simulator

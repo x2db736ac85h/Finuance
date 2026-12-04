@@ -37,7 +37,7 @@ bills, and the simulator's own payday, saving transfer, interest and four of six
 subscriptions. Two accounts each, `Current account · EUR` and `Savings · EUR` (or `· USD`), in
 two layouts of their currency: the pack's own and a sample bank's from [`samples/`](../samples)
 (euros: the German bank's, with debit and credit columns; dollars: the credit union's, without its
-balance column and its dollar sign), every other pair of animals the other way round. Each animal
+balance column), every other pair of animals the other way round. Each animal
 makes its currency its main one. Samples of what they upload: [`testdata/fixtures/sim/`](../testdata/fixtures/sim/).
 
 **A lab of before 0.10** has the animals' accounts under their old names (`Current account`,

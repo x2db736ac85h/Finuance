@@ -235,30 +235,34 @@ func TestMonthFirstShortStatement(t *testing.T) {
 }
 
 // TestTheAccountTakesTheStatementsCurrency: an account without payments takes the currency its
-// first statement names (ADR 0054): the two euro layouts have a currency column, so a euro
-// statement makes a euro account of one made in another currency. Neither dollar layout names its
-// currency (the United States pack's has no column, the credit union's is written without its
-// dollar sign: statements.sampleBanks), which is why the simulator makes its accounts in the
-// persona's currency (sim.Actor.MakeAccount): those statements are read in the account's.
+// first statement names (ADR 0054): the two euro layouts have a currency column and the credit
+// union writes a dollar sign before its amounts, so their statements make a euro or a dollar
+// account of one made in another currency. The United States pack's layout names no currency,
+// which is why the simulator makes its accounts in the persona's currency (sim.Actor.MakeAccount):
+// those statements are read in the account's.
 func TestTheAccountTakesTheStatementsCurrency(t *testing.T) {
 	im := newImporter(t)
 	from, to := platform.MustDate(2026, time.January, 1), platform.MustDate(2026, time.January, 31)
-	for _, c := range []struct {
-		persona, account int
-		want             string
-	}{
-		{0, statements.Current, "EUR"}, {0, statements.Savings, "EUR"},
-		{1, statements.Current, "GBP"}, {1, statements.Savings, "GBP"}, // nothing says dollars: the account's own currency stays
+	for _, c := range []struct{ persona, account int }{
+		{0, statements.Current}, {0, statements.Savings}, {1, statements.Current}, {1, statements.Savings},
 	} {
 		p := identity.Nth(c.persona)
-		t.Run(string(statements.LayoutOf(p, c.account)), func(t *testing.T) {
+		layout := statements.LayoutOf(p, c.account)
+		want := map[statements.Layout]string{"united-states-cedar-ridge-credit-union": "USD"}[layout]
+		switch {
+		case c.persona%2 == 0:
+			want = "EUR"
+		case want == "":
+			want = "GBP" // nothing says dollars: the account's own currency stays
+		}
+		t.Run(string(layout), func(t *testing.T) {
 			im.t = t
 			u := im.user()
 			acc := im.account(u, statements.AccountName(p, c.account), "GBP") // a currency no statement names
 			name, body := statements.File(p, c.account, from, to, "")
 			im.upload(u, acc, name, body, false)
-			if a, err := im.l.GetAccount(im.ctx, u, acc); err != nil || a.Currency != c.want {
-				t.Errorf("the account is in %s (%v), want %s", a.Currency, err, c.want)
+			if a, err := im.l.GetAccount(im.ctx, u, acc); err != nil || a.Currency != want {
+				t.Errorf("the account is in %s (%v), want %s", a.Currency, err, want)
 			}
 		})
 	}

@@ -68,11 +68,8 @@ type Layout string
 // column, and its footer of opening and closing balances is left out (in a statement of a row or
 // two, its two lines would also outnumber the rows, and the importer would take the comma in
 // their amounts for the delimiter). The one sample bank in USD has a balance column; its
-// statements are written without it, and without the dollar sign before its amounts: the
-// importer's search for the header takes a row whose amount is "-$17.46" and whose date it can't
-// read day first (11/30/2026) for a header, and without a balance column every row of money out
-// after the 12th is one (in the sample bank's own statement its balance, "$5,593.48", is the
-// number that tells it a row of data).
+// statements are written without it, with the dollar sign before their amounts as the bank writes
+// them.
 var sampleBanks = map[string]string{"EUR": "germany-lindenbank", "USD": "united-states-cedar-ridge-credit-union"}
 
 // layout is a named layout of internal/demo.
@@ -106,7 +103,7 @@ func loadLayouts() (map[string][2]layout, error) {
 		}
 		bank := samples[i].Layout
 		bank.Columns = slices.DeleteFunc(slices.Clone(bank.Columns), func(c demo.Column) bool { return c.Field == "balance" })
-		bank.Footer, bank.Prefix, bank.Suffix = nil, "", ""
+		bank.Footer = nil
 		both := [2]layout{{Layout(pk.ID), pk.Layout}, {Layout(sampleBanks[pk.Currency]), bank}}
 		for j := range both {
 			l := &both[j]
