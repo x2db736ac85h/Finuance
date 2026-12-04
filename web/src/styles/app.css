@@ -1367,6 +1367,15 @@ body.dragging .overlay {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+.toast-sub {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--muted);
+}
+/* an error said in a translated sentence keeps the server's English words on a line of their own */
+[role='alert'] {
+  white-space: pre-line;
+}
 
 /* toggles */
 
