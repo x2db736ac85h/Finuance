@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { ApiError, type Problem } from '../api/client';
+import { setCatalog } from '../i18n/core';
 import { errorMessage } from './errors';
 
 const problem = (p: Partial<Problem>): Problem => ({
@@ -60,6 +61,65 @@ describe('errorMessage', () => {
     // the person's own daily tokens: a different limit, changed in a different place (Phase 28)
     expect(limit('assistantTokensPerDay', 200000)).toBe(
       'You have used your assistant tokens for today (your limit is 200,000 a day, on every connection together). It starts again tomorrow (UTC). An administrator can raise it under Administration → Users, on your account, or for everyone under Defaults and features.',
+    );
+  });
+});
+
+describe('errorMessage in a translated interface (task 30.16)', () => {
+  const pl = {
+    'This clashes with something that already exists.': 'To koliduje z czymś, co już istnieje.',
+    'Something went wrong on the server.': 'Coś poszło nie tak na serwerze.',
+    'Wrong email or password.': 'Zły e-mail lub hasło.',
+    '{message} (Reference: {id})': '{message} (numer: {id})',
+    'Your account allows {n} account. Ask an administrator if you need more.': {
+      one: 'Twoje konto pozwala na {n} konto.',
+      few: 'Twoje konto pozwala na {n} konta.',
+      many: 'Twoje konto pozwala na {n} kont.',
+      other: 'Twoje konto pozwala na {n} konta.',
+    },
+  };
+  afterEach(() => {
+    setCatalog('en', {});
+  });
+
+  it("says the code's sentence, with the server's English words on a second line", () => {
+    setCatalog('pl', pl);
+    const conflict = new ApiError(
+      problem({ status: 409, code: 'conflict', title: 'Conflict', detail: 'an account named Travel already exists' }),
+    );
+    expect(errorMessage(conflict)).toBe(
+      'To koliduje z czymś, co już istnieje.\nan account named Travel already exists',
+    );
+  });
+
+  it('gives the details people meet most a sentence of their own', () => {
+    setCatalog('pl', pl);
+    const login = new ApiError(
+      problem({ status: 401, code: 'unauthenticated', detail: 'invalid email or password: authentication required' }),
+    );
+    expect(errorMessage(login)).toBe('Zły e-mail lub hasło.');
+  });
+
+  it("leaves out the server's title, which says no more than the code, and keeps the reference", () => {
+    setCatalog('pl', pl);
+    expect(errorMessage(new ApiError(problem({ requestId: 'abc' })))).toBe(
+      'Coś poszło nie tak na serwerze. (numer: abc)',
+    );
+  });
+
+  it("says a limit in the language, with the language's plural forms", () => {
+    setCatalog('pl', pl);
+    const limit = new ApiError(
+      problem({ status: 422, code: 'limit_reached', title: 'A limit', limit: { name: 'maxAccounts', value: 5 } }),
+    );
+    expect(errorMessage(limit)).toBe('Twoje konto pozwala na 5 kont.');
+  });
+
+  it('falls back to English for a sentence the language file lacks', () => {
+    setCatalog('pl', {});
+    const busy = new ApiError(problem({ status: 409, code: 'account_busy', detail: 'another change is running' }));
+    expect(errorMessage(busy)).toBe(
+      'Another change to this account is still running, such as an import. Try again in a moment.\nanother change is running',
     );
   });
 });
