@@ -5,7 +5,9 @@ import { afterEach } from 'vitest';
 
 import { setCatalog } from '../i18n/core';
 import { pinAutoDates, setLocale } from '../i18n/locale';
+import { setCurrencies } from '../lib/format';
 import { useToasts } from '../ui/toastStore';
+import { CURRENCIES } from './currencies';
 
 // How long findBy… and waitFor look before they give up. Testing Library's default is one second,
 // which a first render of the whole app doesn't always make on a busy machine (the lab rebuilding,
@@ -13,6 +15,10 @@ import { useToasts } from '../ui/toastStore';
 // delay: a wait still returns the moment its element is there, so passing tests take no longer.
 // vite.config.ts gives a test 20 s in all, so a wait that runs out is still reported as that wait.
 configure({ asyncUtilTimeout: 5000 });
+
+// The currencies come from the server (GET /meta); a test that formats money without asking for
+// them has the same list.
+setCurrencies(CURRENCIES);
 
 // Dates in digits follow the device's region; the tests read them as 31.12.2026 wherever they run.
 pinAutoDates('de-DE');

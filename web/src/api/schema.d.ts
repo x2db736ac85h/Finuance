@@ -2930,6 +2930,11 @@ export interface components {
         };
         Meta: {
             features: components["schemas"]["Features"];
+            /**
+             * @description The currencies this server knows, by code (ADR 0054). An account takes one of them; a client formats and reads
+             *     amounts by `exponent` and does not use a table of its own.
+             */
+            currencies: components["schemas"]["Currency"][];
             defaults: components["schemas"]["ViewDefaults"];
             /** @description Themes an administrator approved, offered next to the built-in ones. */
             themes: components["schemas"]["PublicTheme"][];
@@ -2953,7 +2958,25 @@ export interface components {
              */
             simulation: boolean;
         };
+        Currency: {
+            /**
+             * @description ISO 4217 code.
+             * @example EUR
+             */
+            code: string;
+            /**
+             * @description Digits of the minor unit, as in ISO 4217; `amountMinor` counts these units (2 for EUR, 0 for JPY).
+             * @example 2
+             */
+            exponent: number;
+        };
         User: {
+            /**
+             * @description The currency this person chose as their main one (a code from `Meta.currencies`): the one "All accounts"
+             *     opens in and a new account takes. Empty when they chose none: then it is the currency most of their accounts
+             *     use, and for a person without accounts the instance's (`Meta.defaults.currency`, EUR when that is missing).
+             */
+            mainCurrency: string;
             /**
              * @description The interface language this person chose, a tag such as `pl`; empty when they follow the
              *     instance's default (`Meta.defaults.language`, English when that is missing). Which
@@ -3032,6 +3055,8 @@ export interface components {
             displayName?: string;
             /** @description The interface language, a tag such as `pl`; empty to follow the instance's default again. */
             language?: string;
+            /** @description A code from `Meta.currencies`; empty to follow the accounts and the instance's default again. */
+            mainCurrency?: string;
         };
         ChangePasswordRequest: {
             currentPassword: string;
@@ -5324,6 +5349,11 @@ export interface components {
              *     English when missing. Not a preference key: a person's own choice is `User.language`.
              */
             language?: string;
+            /**
+             * @description The currency of a new account of a person who has no account yet and chose no main currency
+             *     (a code from `Meta.currencies`); EUR when missing. Not a preference key.
+             */
+            currency?: string;
         };
         /** @description Limits; a missing value means the next level decides (user → instance → the server's bound or none). */
         LimitOverrides: {

@@ -1,11 +1,14 @@
 {
   "Automatic ({example})": "Автоматично ({example})",
   "Automatic formats follow the region your device is set to. Month names are always in the language of the interface.": "Автоматичні формати відповідають регіону, встановленому на вашому пристрої. Назви місяців завжди подаються мовою інтерфейсу.",
+  "Currency": "Валюта",
   "Date format": "Формат дати",
+  "For a new account of someone who has no account yet and has not chosen a main currency.": "Для нового рахунку людини, яка ще не має жодного рахунку і не вибрала основну валюту.",
   "For everyone who has not chosen a language themselves, and for the sign-in pages.": "Для всіх, хто не вибрав мову самостійно, і для сторінок входу.",
   "Language": "Мова",
   "Language and formats": "Мова і формати",
   "Languages marked beta were translated by a machine and not yet read through by a speaker. A text without a translation shows in English.": "Мови з позначкою «бета» перекладено машинно, і їх ще не перевірив носій мови. Текст без перекладу показується англійською.",
+  "No currency matches": "Немає відповідної валюти",
   "No language matches": "Немає відповідної мови",
   "Number format": "Формат чисел",
   "beta": "бета"

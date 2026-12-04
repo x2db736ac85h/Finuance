@@ -50,8 +50,8 @@ type Column struct {
 // and demo files.
 func dateText(expr string) string { return "to_char(" + expr + ", 'DD.MM.YYYY')" }
 
-// scale is 10^exponent of the row's currency as a SQL expression. Every known currency has two
-// decimals today, so it is the constant 100; a currency with another exponent turns it into a CASE.
+// scale is 10^exponent of the row's currency as a SQL expression: 100 for most currencies, and a
+// CASE for the ones without decimals (JPY, KRW).
 func scale(currency string) string {
 	other := money.NonDefaultExponents()
 	pow := func(e int) string { return "1" + strings.Repeat("0", e) }

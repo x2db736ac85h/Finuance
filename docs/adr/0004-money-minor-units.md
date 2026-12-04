@@ -30,3 +30,7 @@ The legacy app stored amounts as JavaScript `number` (float64). Sums over thousa
 - **float64:** the legacy approach, which has the rounding problems above.
 - **`shopspring/decimal` / `numeric` everywhere:** exact, but slower, allocation-heavy in Go, and awkward in JSON and TS. Minor units are the industry norm.
 - **Strings in the API:** exact, but every client must parse them. Integers are simpler and type-safe.
+
+## Addendum (Phase 30, 2026-12-04): the list of currencies and their decimals
+
+[ADR 0054](0054-currencies.md) replaces the second point of the decision. The table has 22 currencies with ISO 4217's decimals (none for JPY and KRW), the API gives it to the clients, and an unknown currency is no longer stored with two decimals and a warning: an account takes a currency of the list, and a file's rows in another currency are left out. "Aggregates are per currency" becomes a rule of the whole app: no total crosses currencies.

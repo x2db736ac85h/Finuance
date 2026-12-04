@@ -16,7 +16,7 @@ const createUser = `-- name: CreateUser :one
 
 INSERT INTO users (id, email, password_hash, display_name, is_demo)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, email, password_hash, display_name, is_demo, created_at, last_login_at, is_admin, disabled_at, must_change_password, limits, digest_due_at, kind, language
+RETURNING id, email, password_hash, display_name, is_demo, created_at, last_login_at, is_admin, disabled_at, must_change_password, limits, digest_due_at, kind, language, main_currency
 `
 
 type CreateUserParams struct {
@@ -53,6 +53,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.DigestDueAt,
 		&i.Kind,
 		&i.Language,
+		&i.MainCurrency,
 	)
 	return i, err
 }
@@ -97,7 +98,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) (int64, error) {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, email, password_hash, display_name, is_demo, created_at, last_login_at, is_admin, disabled_at, must_change_password, limits, digest_due_at, kind, language FROM users WHERE id = $1
+SELECT id, email, password_hash, display_name, is_demo, created_at, last_login_at, is_admin, disabled_at, must_change_password, limits, digest_due_at, kind, language, main_currency FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -118,12 +119,13 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.DigestDueAt,
 		&i.Kind,
 		&i.Language,
+		&i.MainCurrency,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, display_name, is_demo, created_at, last_login_at, is_admin, disabled_at, must_change_password, limits, digest_due_at, kind, language FROM users WHERE email = $1
+SELECT id, email, password_hash, display_name, is_demo, created_at, last_login_at, is_admin, disabled_at, must_change_password, limits, digest_due_at, kind, language, main_currency FROM users WHERE email = $1
 `
 
 // email is citext, so the lookup ignores case.
@@ -145,6 +147,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.DigestDueAt,
 		&i.Kind,
 		&i.Language,
+		&i.MainCurrency,
 	)
 	return i, err
 }
@@ -189,6 +192,21 @@ type SetUserLastLoginParams struct {
 
 func (q *Queries) SetUserLastLogin(ctx context.Context, arg SetUserLastLoginParams) error {
 	_, err := q.db.Exec(ctx, setUserLastLogin, arg.At, arg.ID)
+	return err
+}
+
+const setUserMainCurrency = `-- name: SetUserMainCurrency :exec
+UPDATE users SET main_currency = $1 WHERE id = $2
+`
+
+type SetUserMainCurrencyParams struct {
+	MainCurrency string
+	ID           uuid.UUID
+}
+
+// ” means "the currency most of my accounts use, then the instance's default" (migration 00043).
+func (q *Queries) SetUserMainCurrency(ctx context.Context, arg SetUserMainCurrencyParams) error {
+	_, err := q.db.Exec(ctx, setUserMainCurrency, arg.MainCurrency, arg.ID)
 	return err
 }
 

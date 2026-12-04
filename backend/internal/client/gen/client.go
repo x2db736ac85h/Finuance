@@ -3628,6 +3628,19 @@ type ContrastFailure struct {
 	Ratio float64 `json:"ratio"`
 }
 
+// Currency defines model for Currency.
+type Currency struct {
+	// Code ISO 4217 code.
+	//
+	// Example: EUR
+	Code string `json:"code"`
+
+	// Exponent Digits of the minor unit, as in ISO 4217; `amountMinor` counts these units (2 for EUR, 0 for JPY).
+	//
+	// Example: 2
+	Exponent int `json:"exponent"`
+}
+
 // DailyRequest defines model for DailyRequest.
 type DailyRequest struct {
 	Context QueryContext      `json:"context"`
@@ -4650,6 +4663,10 @@ type Meta struct {
 
 	// ConfirmPassword Whether creating an access token and changing an administrator's role ask for the current password (`FINUANCE_CONFIRM_PASSWORD`, on by default).
 	ConfirmPassword bool `json:"confirmPassword"`
+
+	// Currencies The currencies this server knows, by code (ADR 0054). An account takes one of them; a client formats and reads
+	// amounts by `exponent` and does not use a table of its own.
+	Currencies []Currency `json:"currencies"`
 
 	// Defaults The preferences a view starts from; the web app applies them under the user's own saved
 	// preferences, so only keys the user never saved take them (names as in `Preferences.prefs`).
@@ -5838,6 +5855,9 @@ type UpdateMeRequest struct {
 
 	// Language The interface language, a tag such as `pl`; empty to follow the instance's default again.
 	Language *string `json:"language,omitempty"`
+
+	// MainCurrency A code from `Meta.currencies`; empty to follow the accounts and the instance's default again.
+	MainCurrency *string `json:"mainCurrency,omitempty"`
 }
 
 // UsageHistoryDay The instance on one UTC day, in counts.
@@ -5884,6 +5904,11 @@ type User struct {
 
 	// Limits The limits that apply to the signed-in user; 0 means no limit.
 	Limits EffectiveLimits `json:"limits"`
+
+	// MainCurrency The currency this person chose as their main one (a code from `Meta.currencies`): the one "All accounts"
+	// opens in and a new account takes. Empty when they chose none: then it is the currency most of their accounts
+	// use, and for a person without accounts the instance's (`Meta.defaults.currency`, EUR when that is missing).
+	MainCurrency string `json:"mainCurrency"`
 
 	// MustChangePassword Signed in with a one-time password; every route but `/me`, `/me/password` and sign-out answers `403 password_change_required` until it is changed.
 	MustChangePassword bool `json:"mustChangePassword"`
@@ -5932,9 +5957,13 @@ type UserUsage struct {
 // ViewDefaults The preferences a view starts from; the web app applies them under the user's own saved
 // preferences, so only keys the user never saved take them (names as in `Preferences.prefs`).
 type ViewDefaults struct {
-	CardOrder      *[]ViewDefaultsCardOrder `json:"cardOrder,omitempty"`
-	Cards          *[]ViewDefaultsCards     `json:"cards,omitempty"`
-	ImportFastPath *bool                    `json:"importFastPath,omitempty"`
+	CardOrder *[]ViewDefaultsCardOrder `json:"cardOrder,omitempty"`
+	Cards     *[]ViewDefaultsCards     `json:"cards,omitempty"`
+
+	// Currency The currency of a new account of a person who has no account yet and chose no main currency
+	// (a code from `Meta.currencies`); EUR when missing. Not a preference key.
+	Currency       *string `json:"currency,omitempty"`
+	ImportFastPath *bool   `json:"importFastPath,omitempty"`
 
 	// Language The interface language of everyone who has not chosen one, and of the sign-in pages;
 	// English when missing. Not a preference key: a person's own choice is `User.language`.

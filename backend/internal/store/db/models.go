@@ -665,6 +665,7 @@ type User struct {
 	DigestDueAt        *time.Time
 	Kind               string
 	Language           string
+	MainCurrency       string
 }
 
 type UserPicture struct {

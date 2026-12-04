@@ -242,6 +242,18 @@ func TestInstanceSettingsHTTP(t *testing.T) {
 	if got := e.browser().do("GET", "/meta", nil).body["defaults"].(map[string]any)["language"]; got != "de" {
 		t.Errorf("meta says language = %v", got)
 	}
+	// the instance's default currency (30.4): one of the server's list
+	for _, bad := range []string{"BTC", "usd", "Dollar"} {
+		doc["defaults"] = map[string]any{"themeId": "grove", "currency": bad}
+		expect(t, boss.do("PUT", "/admin/settings", doc), 422, "validation_failed")
+	}
+	doc["defaults"] = map[string]any{"themeId": "grove", "currency": "USD"}
+	r = boss.do("PUT", "/admin/settings", doc)
+	expect(t, r, 200, "")
+	doc["version"] = r.body["version"]
+	if got := e.browser().do("GET", "/meta", nil).body["defaults"].(map[string]any)["currency"]; got != "USD" {
+		t.Errorf("meta says currency = %v", got)
+	}
 	// people may make their own themes once an administrator says so (28.33)
 	doc["defaults"] = map[string]any{"themeId": "grove"}
 	doc["features"] = map[string]any{"overview": false, "personalThemes": true}

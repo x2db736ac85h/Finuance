@@ -56,7 +56,7 @@ let current: PrefsSync | null = null;
  * over would put the cached document back and lose what was changed a moment ago, the format itself
  * first of all.
  */
-let paused: { sync: PrefsSync; userId: string; doc: Preferences; defaults: unknown } | null = null;
+let paused: { sync: PrefsSync; userId: string; doc: Preferences; defaults: string } | null = null;
 /** Whose data the in-memory stores hold (null: nobody's). */
 let sessionUser: string | null = null;
 
@@ -73,8 +73,11 @@ export function startPrefsSync(
   onError?: (e: unknown) => void,
   defaults?: Record<string, unknown>,
 ): () => void {
+  // the document by identity (the fetched one, kept by the query cache); the defaults by content,
+  // because the gate builds them anew each time it is drawn
+  const defaultsKey = JSON.stringify(defaults ?? null);
   const again =
-    paused && paused.userId === userId && paused.doc === doc && paused.defaults === defaults ? paused.sync : null;
+    paused && paused.userId === userId && paused.doc === doc && paused.defaults === defaultsKey ? paused.sync : null;
   let sync: PrefsSync;
   if (again) {
     paused = null;
@@ -116,7 +119,7 @@ export function startPrefsSync(
     sync.stop();
     if (current === sync) {
       current = null;
-      paused = { sync, userId, doc, defaults };
+      paused = { sync, userId, doc, defaults: defaultsKey };
       usePrefsReady.setState({ userId: null });
     }
   };

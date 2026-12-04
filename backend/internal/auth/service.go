@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/instance"
+	"github.com/x2db736ac85h/finuance/backend/internal/money"
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/secret"
 	"github.com/x2db736ac85h/finuance/backend/internal/store"
@@ -64,9 +65,12 @@ type User struct {
 	DisplayName string
 	// Language: the interface language the person chose ("pl"); "" follows the instance's default
 	// (ADR 0053). The assistant answers in it.
-	Language  string
-	IsDemo    bool
-	CreatedAt time.Time
+	Language string
+	// MainCurrency: the currency the person chose as their main one; "" follows their accounts
+	// and then the instance's default (ADR 0054).
+	MainCurrency string
+	IsDemo       bool
+	CreatedAt    time.Time
 	// Phase 19 (ADR 0025): the administrator flag, a pending forced password change (after a
 	// one-time password) and the per-user limit overrides.
 	IsAdmin            bool
@@ -83,7 +87,7 @@ type User struct {
 
 func userOf(u db.User) User {
 	limits, _ := instance.ParseLimits(u.Limits) // the admin service validated them when it stored them
-	return User{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Language: u.Language, IsDemo: u.IsDemo, CreatedAt: u.CreatedAt,
+	return User{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Language: u.Language, MainCurrency: u.MainCurrency, IsDemo: u.IsDemo, CreatedAt: u.CreatedAt,
 		IsAdmin: u.IsAdmin, MustChangePassword: u.MustChangePassword, Limits: limits, Disabled: u.DisabledAt != nil,
 		Synthetic: u.Kind == KindSynthetic}
 }
@@ -441,6 +445,9 @@ type Profile struct {
 	DisplayName *string
 	// Language: a language tag, or "" to follow the instance's default again.
 	Language *string
+	// MainCurrency: one of money.Currencies, or "" to follow the person's accounts and then the
+	// instance's default again.
+	MainCurrency *string
 }
 
 // MaxLanguage bounds a language tag ("pl", "pt-BR", "zh-Hant-TW").
@@ -454,7 +461,7 @@ func ValidLanguage(s string) bool {
 	return len(s) <= MaxLanguage && languageTag.MatchString(s)
 }
 
-// UpdateProfile changes the signed-in user's display name, language, or both.
+// UpdateProfile changes the signed-in user's display name, language and main currency.
 func (s *Service) UpdateProfile(ctx context.Context, id Identity, in Profile) (User, error) {
 	ve := &platform.ValidationError{}
 	var name string
@@ -463,6 +470,9 @@ func (s *Service) UpdateProfile(ctx context.Context, id Identity, in Profile) (U
 	}
 	if in.Language != nil && *in.Language != "" && !ValidLanguage(*in.Language) {
 		ve.Add("language", "must be a language tag such as \"pl\", or empty to follow the instance's default")
+	}
+	if in.MainCurrency != nil && *in.MainCurrency != "" && !money.Known(*in.MainCurrency) {
+		ve.Add("mainCurrency", "must be a currency this server knows, such as \"EUR\", or empty")
 	}
 	if err := ve.Err(); err != nil {
 		return User{}, err
@@ -476,6 +486,11 @@ func (s *Service) UpdateProfile(ctx context.Context, id Identity, in Profile) (U
 		}
 		if in.Language != nil {
 			if err := q.SetUserLanguage(ctx, db.SetUserLanguageParams{ID: id.User.ID, Language: *in.Language}); err != nil {
+				return err
+			}
+		}
+		if in.MainCurrency != nil {
+			if err := q.SetUserMainCurrency(ctx, db.SetUserMainCurrencyParams{ID: id.User.ID, MainCurrency: *in.MainCurrency}); err != nil {
 				return err
 			}
 		}

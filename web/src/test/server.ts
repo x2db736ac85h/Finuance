@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
 import type { Schemas } from '../api/client';
+import { CURRENCIES } from './currencies';
 
 export const API = `${window.location.origin}/api/v1`;
 
@@ -103,6 +104,7 @@ export const freshDb = (): Db => ({
     email: 'alex@example.com',
     displayName: 'Alex',
     language: '',
+    mainCurrency: '',
     isDemo: false,
     createdAt: '2026-10-01T10:00:00Z',
     isAdmin: false,
@@ -194,6 +196,7 @@ export const server = setupServer(
       assistantEnabled: false,
       features: db.features,
       defaults: db.defaults,
+      currencies: [...CURRENCIES],
       themes: db.themes,
     } satisfies Schemas['Meta']),
   ),

@@ -8,6 +8,7 @@ import { useId, useState } from 'react';
 import { usePutInstanceSettings, useInstanceSettings, type InstanceSettings as Doc } from '../api/hooks/admin';
 import { useMeta } from '../api/hooks/me';
 import { t } from '../i18n/core';
+import { currencyLabel, currencyOptions } from '../lib/currencies';
 import { errorMessage } from '../lib/errors';
 import { languageName, languageOptions } from '../settings/Language';
 import { CARD_KEYS } from '../stores/prefs';
@@ -66,6 +67,11 @@ function SettingsForm({ doc }: { doc: Doc }) {
   });
   const cards = d.cards ?? [...CARD_KEYS];
   const languageId = useId();
+  const currencyId = useId();
+  // no default currency means the euro: the list's first line, and not listed twice
+  const currencies = currencyOptions({ value: '', label: currencyLabel('EUR'), words: 'default' }).filter(
+    (o) => o.value !== 'EUR',
+  );
   // no default language means English, so English is the list's first line and not listed twice
   const languages = languageOptions({ value: '', label: languageName('en'), words: 'en' }).filter(
     (o) => o.value !== 'en',
@@ -128,6 +134,22 @@ function SettingsForm({ doc }: { doc: Doc }) {
           />
           <span className="hint">
             {t('For everyone who has not chosen a language themselves, and for the sign-in pages.')}
+          </span>
+        </div>
+        <div className="st-col">
+          <label htmlFor={currencyId}>{t('Currency')}</label>
+          <SearchSelect
+            id={currencyId}
+            label={t('Currency')}
+            empty={t('No currency matches')}
+            value={d.currency ?? ''}
+            options={currencies}
+            onChange={(v) => {
+              setD(v ? { ...d, currency: v } : without(d, 'currency'));
+            }}
+          />
+          <span className="hint">
+            {t('For a new account of someone who has no account yet and has not chosen a main currency.')}
           </span>
         </div>
         <Segmented

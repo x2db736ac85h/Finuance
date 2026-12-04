@@ -57,3 +57,4 @@ One file per decision, numbered in the order they were taken. A record is not re
 | [0051](0051-legacy-parity-retired.md) | Parity with the single-file app is no longer a requirement; the app, its oracle and the parity checks are removed, the recorded results stay as frozen test data | accepted | 2026-11-29 |
 | [0052](0052-compose-install-with-caddy.md) | The Compose install ships Caddy for HTTPS: certificates by themselves, one address, the template does the rest | accepted | 2026-12-01 |
 | [0053](0053-interface-languages.md) | Interface languages: English text as the key, a helper of our own, one file per language | accepted | 2026-12-04 |
+| [0054](0054-currencies.md) | Currencies: one list with ISO 4217's decimals in the server, the account owns its currency, no total across currencies | accepted | 2026-12-04 |

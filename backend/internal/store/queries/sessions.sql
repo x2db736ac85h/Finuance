@@ -10,7 +10,7 @@ VALUES (@token_hash, @user_id, @now, @now, @expires_at, @user_agent, sqlc.narg(i
 -- A live session and its user: not past the absolute expiry, seen after idle_cutoff, and the
 -- account not disabled (disabling also deletes the sessions; this covers a race with a request).
 SELECT s.token_hash, s.user_id, s.created_at, s.last_seen_at, s.expires_at,
-       u.email, u.display_name, u.language, u.is_demo, u.created_at AS user_created_at,
+       u.email, u.display_name, u.language, u.main_currency, u.is_demo, u.created_at AS user_created_at,
        u.is_admin, u.must_change_password, u.limits, u.kind,
        EXISTS (SELECT 1 FROM user_second_factors f WHERE f.user_id = u.id AND f.confirmed_at IS NOT NULL) AS second_factor
 FROM sessions s

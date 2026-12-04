@@ -38,12 +38,12 @@ func TestCompileConditions(t *testing.T) {
 		want      string // the predicate with placeholders
 		args      []any
 	}{
-		{"amount", ">0", "((t.amount_minor::numeric / 100) > $2::numeric)", []any{"0"}},
-		{"amount", "  >  1 000", "((t.amount_minor::numeric / 100) > $2::numeric)", []any{"1000"}},
-		{"amount", "=-2 850,00", "((t.amount_minor::numeric / 100) = $2::numeric)", []any{"-2850.00"}},
-		{"amount", "<-1.000,00", "((t.amount_minor::numeric / 100) < $2::numeric)", []any{"-1000.00"}},
-		{"amount", "-50 .. -100", "((t.amount_minor::numeric / 100) BETWEEN LEAST($2::numeric, $3::numeric) AND GREATEST($2::numeric, $3::numeric))", []any{"-50", "-100"}},
-		{"amount", "!>100", "NOT coalesce(((t.amount_minor::numeric / 100) > $2::numeric), false)", []any{"100"}},
+		{"amount", ">0", "(" + amountMajor + " > $2::numeric)", []any{"0"}},
+		{"amount", "  >  1 000", "(" + amountMajor + " > $2::numeric)", []any{"1000"}},
+		{"amount", "=-2 850,00", "(" + amountMajor + " = $2::numeric)", []any{"-2850.00"}},
+		{"amount", "<-1.000,00", "(" + amountMajor + " < $2::numeric)", []any{"-1000.00"}},
+		{"amount", "-50 .. -100", "(" + amountMajor + " BETWEEN LEAST($2::numeric, $3::numeric) AND GREATEST($2::numeric, $3::numeric))", []any{"-50", "-100"}},
+		{"amount", "!>100", "NOT coalesce((" + amountMajor + " > $2::numeric), false)", []any{"100"}},
 		// Bare numbers, empty operators and unparsable operands fall back to text.
 		{"amount", "79", "(coalesce(" + columns["amount"].Norm + ", '') LIKE $2)", []any{"%79%"}},
 		{"amount", ">abc", "(coalesce(" + columns["amount"].Norm + ", '') LIKE $2)", []any{"%>abc%"}},
@@ -122,7 +122,7 @@ func TestToolFilter(t *testing.T) {
 		Group: "Wakacje", DateFrom: &from, DateTo: &to, Type: "expense", MinAmount: &minA, MaxAmount: &maxA}})
 	got := strings.Join(out.Where[2:], " AND ")
 	for _, want := range []string{"t.search_text LIKE $2", "t.search_text LIKE $3", "t.booked_on >= $4::date", "t.booked_on < $5::date",
-		"t.amount_minor < 0", "abs((t.amount_minor::numeric / 100)) >= abs($6::numeric)", "abs((t.amount_minor::numeric / 100)) <= abs($7::numeric)",
+		"t.amount_minor < 0", "abs(" + amountMajor + ") >= abs($6::numeric)", "abs(" + amountMajor + ") <= abs($7::numeric)",
 		"t.payee_n LIKE $8", "coalesce(c.name_n, '') LIKE $9", "coalesce(g.name_n, '') LIKE $10"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in %s", want, got)
@@ -213,12 +213,18 @@ func FuzzCompile(f *testing.F) {
 	})
 }
 
+// amountMajor is the amount in major units: divided by 100, and by 1 for the currencies without
+// decimals (money.Currencies).
+const amountMajor = "(t.amount_minor::numeric / CASE t.currency WHEN 'JPY' THEN 1 WHEN 'KRW' THEN 1 ELSE 100 END)"
+
 var (
 	placeholderRe = regexp.MustCompile(`\$(\d+)`)
 	// The only string literals the compiler writes.
 	ourLiterals = strings.NewReplacer("''", "", "'-'", "", "','", "", "'0'", "", "'DD.MM.YYYY'", "",
 		// the source column (columns.go sourceText): constants of ours, never user input
-		"'import'", "", "'Bank'", "", "'Assistant'", "", "'Manual'", "", "'transaction'", "")
+		"'import'", "", "'Bank'", "", "'Assistant'", "", "'Manual'", "", "'transaction'", "",
+		// the currencies without decimals (columns.go scale): codes from money.Currencies
+		"'JPY'", "", "'KRW'", "")
 )
 
 func checkSQL(t *testing.T, c *Compiled) {

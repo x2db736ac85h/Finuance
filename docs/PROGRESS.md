@@ -21,7 +21,7 @@ How we work (the maintainer, 2026-12-03, after a review of the agent's rules)
 Project
 - Name **Finuance**, MIT license, Go module path `github.com/x2db736ac85h/finuance/backend`.
 - Changes reach `main` only through pull requests with every CI job green, merged with a merge commit. A pull request's head commit never carries `[skip ci]`. CI runs on pull requests and on `main` (not on pushes to `phase/**` since 2026-12-03): a branch gets its CI by opening a pull request, a draft is enough.
-- Conventional Commits. New architectural decisions get an ADR (`docs/adr/`, 0001–0053 so far).
+- Conventional Commits. New architectural decisions get an ADR (`docs/adr/`, 0001–0054 so far).
 - No new dependencies without the maintainer's approval. The official `caddy` image in `compose.prod.yaml` was approved on 2026-12-01 (ADR 0052). Every accepted vulnerability needs a reason and an expiry. **Findings are fixed, not ignored** (the maintainer, 2026-11-18): an entry in `.trivyignore` is only for a finding that cannot be fixed yet, it is revisited in every phase, and an expiry is never extended without trying the fix first. The file is empty since 2026-11-19 (its one entry, `picomatch`, was withdrawn by the advisory).
 
 Order of work (the maintainer, 2026-11-16)
@@ -64,6 +64,7 @@ Phase 30 (the maintainer, 2026-12-04; the full table is in PLAN §9)
 - **Sample data a visitor meets belongs to no country** (English, invented names, EUR and USD); the frozen Polish fixtures and oracle stay as importer test data.
 - **"Show error details"** is a switch in Defaults and features; a provider's raw message is for administrators only.
 - **Cloud Run is a trial first** (data lost when idle); its design options are shown to the maintainer before building.
+- **Answered on 2026-12-04 while building:** "Automatic" date and number formats follow the device's region; translations are filled as the texts move; without a default set by the administrator a first account starts in **EUR** (it was PLN); payments already in an account of another currency **stay, marked and left out of every total**, nothing moves at the upgrade (ADR 0054).
 
 ## Current phase tasks
 
@@ -78,7 +79,7 @@ Batch A, the base for languages
 - [x] 30.3 Guards (pull request 181): `web/scripts/i18n.mjs` collects the texts into `web/src/i18n/messages.json` and checks every language file (`make check-i18n`, in `make check`); ESLint selectors against plain text in a screen (`web/eslint.i18n.js`), on per folder as 30.15 moves each area. 22 selector tests and the script's self-test.
 
 Batch B, currencies (`v0.10.0-rc.1`)
-- [ ] 30.4 One list of 22 currencies with exponents from the server; constraints; ADR 0054.
+- [x] 30.4 One list of 22 currencies with ISO 4217's decimals in the server, given to the web through `/meta` (this pull request): migration 00043 (JPY and KRW rows rescaled, a form check on currency columns, `users.main_currency`), `PATCH /me {mainCurrency}`, the instance's `defaults.currency` with its control, ADR 0054. Go tests of the table, the migration up and down on real rows, a yen account from the file to the filters; 5 new web tests.
 - [ ] 30.5 The account owns the currency (import settings, cash account, the update bug).
 - [ ] 30.6 No total across currencies (every sum, budgets, groups).
 - [ ] 30.7 The accounts menu: "All accounts" per currency, the note, main currency.
@@ -119,7 +120,7 @@ In `docs/PLAN.md` §9, each with its findings, decisions, tasks, acceptance crit
 
 The deviations of Phases 21–29 are in [the archive](archive/PROGRESS-phases-21-29.md) under the same heading.
 
-- **30.2 has no `users.main_currency` and no default currency of the instance:** both move to batch B (30.4 and 30.7), where the list of currencies they must be checked against is made and where they are first used.
+- **30.2 has no `users.main_currency` and no default currency of the instance:** both were built in 30.4 (the column, the API and the administrator's control); "Main currency" in General settings comes with 30.7 and the default of a new account with 30.5.
 - **30.3 was built before 30.2**, so that the settings' new texts were collected and checked from the start.
 
 ## Follow-ups (must be done in a later phase)

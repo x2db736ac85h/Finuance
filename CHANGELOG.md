@@ -28,8 +28,23 @@ notes of their version.
 - **Dates in digits follow the region your device is set to** until you choose a pattern: a browser
   set to the United States now shows `12/31/2026` where it showed `31.12.2026`; most of Europe sees
   no change. Numbers already did.
-- `PATCH /me` takes `language` besides `displayName`, each optional; `GET /me` returns `language`
-  (empty: the instance's default), and the instance's defaults have `language`.
+- `PATCH /me` takes `language` and `mainCurrency` besides `displayName`, each optional; `GET /me`
+  returns both (empty: follow the defaults), and the instance's defaults have `language` and
+  `currency`. `GET /meta` lists the currencies the server knows, with their decimals.
+- **Twelve more currencies**, 22 in all: UAH, RON, TRY, JPY, CNY, AUD, CAD, HKD, SGD, KRW, INR and
+  MXN join EUR, GBP, PLN, SEK, CZK, HUF, CHF, USD, NOK and DKK (ADR 0054). The cash-account window
+  offers all of them; the import settings follow in this release.
+- **An administrator can set the instance's default currency** in Defaults and features. Without
+  one, a new account of someone who has no account yet starts in EUR; it was PLN. If your instance
+  relied on that, set PLN there once.
+
+### Fixed
+
+- **Forint amounts showed a hundred times too large.** The server counted HUF with two decimals
+  and the browser wrote it with none. The app now takes every currency's decimals from the server
+  (ISO 4217: none for JPY and KRW, two for the rest).
+- **Amounts in yen and won were stored a hundred times too large** when they came in a file with a
+  currency column. The upgrade puts existing rows right.
 
 ## [0.9.1] - 2026-12-02
 

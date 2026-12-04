@@ -90,6 +90,9 @@ reload (`409`).
   **Language** (Phase 30, ADR 0053) is the instance's language: the sign-in pages use it, and so does
   everyone who left *Language* in their own Settings → General on *Automatic*. Unlike the other
   defaults it is read each time, so changing it later still reaches those people. English when unset.
+  **Currency** (ADR 0054) is the currency of a new account of someone who has no account yet and
+  chose no main currency; the euro when unset. People with accounts follow the currency most of their
+  accounts use. An instance that relied on PLN as the silent default sets it here once.
 - **Features**: switching Overview or the Assistant off hides it for everyone and its API answers
   `404`. Switching **Assistant digests** off (or the Assistant) stops every digest and hides the
   setting (ADR 0033). Switching **Friends** off hides Friends on the Shared page and its routes (ADR 0027); switching

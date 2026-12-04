@@ -290,6 +290,53 @@ func TestProfileLanguage(t *testing.T) {
 	expect(t, b.do("PATCH", "/me", map[string]any{}), 200, "")
 }
 
+// TestProfileMainCurrency: a person's main currency is one of the server's list or empty (follow
+// the accounts, then the instance); the list itself is public, with ISO 4217's decimals (ADR 0054).
+func TestProfileMainCurrency(t *testing.T) {
+	e := newAuthEnv(t, config.EnvTest, false)
+	b := e.browser()
+	r := b.do("POST", "/auth/signup", map[string]any{"email": testEmail(t), "password": password, "displayName": "Alex"})
+	expect(t, r, 201, "")
+	if r.body["mainCurrency"] != "" {
+		t.Errorf("a new account's main currency = %v, want empty", r.body["mainCurrency"])
+	}
+	r = b.do("PATCH", "/me", map[string]any{"mainCurrency": "JPY", "language": "pl"})
+	expect(t, r, 200, "")
+	if r.body["mainCurrency"] != "JPY" || r.body["language"] != "pl" || r.body["displayName"] != "Alex" {
+		t.Errorf("after choosing yen and Polish: %v", r.body)
+	}
+	if got := b.do("GET", "/me", nil).body["mainCurrency"]; got != "JPY" {
+		t.Errorf("the session says mainCurrency = %v", got)
+	}
+	// a code outside the list, small letters, a sign, a name
+	for _, bad := range []string{"BTC", "eur", "€", "Euro", "EU"} {
+		expect(t, b.do("PATCH", "/me", map[string]any{"mainCurrency": bad}), 422, "validation_failed")
+	}
+	r = b.do("PATCH", "/me", map[string]any{"displayName": "Alex K."})
+	expect(t, r, 200, "")
+	if r.body["mainCurrency"] != "JPY" {
+		t.Errorf("a new name alone changed the main currency: %v", r.body)
+	}
+	r = b.do("PATCH", "/me", map[string]any{"mainCurrency": ""})
+	expect(t, r, 200, "")
+	if r.body["mainCurrency"] != "" || r.body["language"] != "pl" {
+		t.Errorf("after following the accounts again: %v", r.body)
+	}
+
+	list, _ := e.browser().do("GET", "/meta", nil).body["currencies"].([]any)
+	if len(list) != 22 {
+		t.Fatalf("meta lists %d currencies, want 22", len(list))
+	}
+	exp := map[string]any{}
+	for _, c := range list {
+		m := c.(map[string]any)
+		exp[m["code"].(string)] = m["exponent"]
+	}
+	if exp["EUR"] != float64(2) || exp["HUF"] != float64(2) || exp["JPY"] != float64(0) || exp["KRW"] != float64(0) || exp["UAH"] != float64(2) {
+		t.Errorf("exponents: %v", exp)
+	}
+}
+
 func TestAuthFlow(t *testing.T) {
 	e := newAuthEnv(t, config.EnvTest, false)
 	b := e.browser()
