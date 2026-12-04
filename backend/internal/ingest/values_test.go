@@ -29,7 +29,7 @@ func TestParseNumberCorpus(t *testing.T) {
 }
 
 // dateDiffReason explains an intentional difference between ParseDate and the legacy parseDate
-// (ALLOWED_DIFFS.md rows 1, 9–11) — or returns "" when the difference is a bug. It is strict:
+// (ALLOWED_DIFFS.md rows 1, 9–11 and 15) — or returns "" when the difference is a bug. It is strict:
 // it re-derives the date fields from the input and checks that our result is exactly what the
 // rule predicts, so it cannot hide an unrelated mismatch.
 //
@@ -38,7 +38,20 @@ func TestParseNumberCorpus(t *testing.T) {
 //   - "year below 100": Date.UTC maps years 0–99 to 1900–1999; we reject them.
 //   - "time rolls the date": a time such as 24:00 or 12:60 moved the legacy date forward; times
 //     are ignored here, so we return the written date.
+//   - "two-digit year": d.m.yy was no date for the legacy; we read it with the POSIX rule
+//     (69–99 → 1969–1999, 00–68 → 2000–2068).
 func dateDiffReason(in, got string) string {
+	if g := shortYearDate.FindStringSubmatch(jsTrim(in)); g != nil {
+		atoi := func(v string) int { n, _ := strconv.Atoi(v); return n }
+		y := 2000 + atoi(g[3])
+		if y >= 2069 {
+			y -= 100
+		}
+		if written, err := platform.NewDate(y, time.Month(atoi(g[2])), atoi(g[1])); err == nil && got == written.String() {
+			return "two-digit year"
+		}
+		return ""
+	}
 	y, m, d, hh, mi, ss, ok := dateFields(in)
 	if !ok {
 		return ""
@@ -58,7 +71,9 @@ func dateDiffReason(in, got string) string {
 // The legacy regexes, kept here as the reference for the hand-written scanners and dateFields.
 var (
 	isoDate = regexp.MustCompile(`^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?`)
-	dmyDate = regexp.MustCompile(`^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$`)
+	// d.m.yy, which only the rebuild reads (ALLOWED_DIFFS.md row 15)
+	shortYearDate = regexp.MustCompile(`^(\d{1,2})[./-](\d{1,2})[./-](\d{2})(?:[ T,]+\d{1,2}:\d{2}(?::\d{2})?)?$`)
+	dmyDate       = regexp.MustCompile(`^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$`)
 )
 
 // dateFields extracts the numeric fields with the legacy regexes.
@@ -109,7 +124,7 @@ func looseDiffReason(in, got string, legacy []string) string {
 	if !ok && got != "" {
 		return ""
 	}
-	if r := dateDiffReason(in, from); r != "" && (got == "" || r == "time rolls the date") {
+	if r := dateDiffReason(in, from); r != "" && (got == "" || r == "time rolls the date" || r == "two-digit year") {
 		return r
 	}
 	for _, re := range []*regexp.Regexp{looseYear, looseYearMonth, looseMonthYear} {
@@ -172,10 +187,76 @@ func TestDateOrderMDY(t *testing.T) {
 	if _, ok := ParseDateOrdered("10/31/2025", DateOrderDMY); ok {
 		t.Error("dmy must reject month 31")
 	}
+	// a two-digit year follows the order too; a month's name needs none
+	for in, want := range map[string]string{"12/31/26": "2026-12-31", "3/4/26 10:00": "2026-03-04", "Dec 31, 2026": "2026-12-31", "31 Dec 2026": "2026-12-31"} {
+		if d, ok := ParseDateOrdered(in, DateOrderMDY); !ok || d.String() != want {
+			t.Errorf("mdy %q = %v %v, want %s", in, d, ok, want)
+		}
+	}
 	if d, _ := ParseDate("31.12.2024"); d != platform.MustDate(2024, 12, 31) {
 		t.Error("dmy")
 	}
 	if !strings.HasPrefix(platform.MustDate(2025, 3, 4).String(), "2025") {
 		t.Error("format")
+	}
+}
+
+// TestParseDateMoreForms: two-digit years and months written as names (task 30.9).
+func TestParseDateMoreForms(t *testing.T) {
+	for in, want := range map[string]string{
+		"03.12.26": "2026-12-03", "3.12.26": "2026-12-03", "3/12/26": "2026-12-03", "03-12-26 14:05": "2026-12-03",
+		"01.01.00": "2000-01-01", "31.12.68": "2068-12-31", "01.01.69": "1969-01-01", "31.12.99": "1999-12-31",
+		"03 Dec 2026": "2026-12-03", "3 Dec 2026": "2026-12-03", "03-Dec-2026": "2026-12-03", "03-Dec-26": "2026-12-03",
+		"03/Dec/2026": "2026-12-03", "3 December 2026": "2026-12-03", "3. december 2026": "2026-12-03", "03 DEC 2026": "2026-12-03",
+		"3 Sept 2026": "2026-09-03", "3 Sep. 2026": "2026-09-03", "03 Dec 2026 14:05": "2026-12-03", "3 Dec, 2026": "2026-12-03",
+		"Dec 3, 2026": "2026-12-03", "Dec 03 2026": "2026-12-03", "December 3, 2026": "2026-12-03", "dec. 3, 2026": "2026-12-03",
+		"Dec-3-2026": "2026-12-03", "May 1, 2026 09:30:00": "2026-05-01", " 29 Feb 2028 ": "2028-02-29",
+	} {
+		if d, ok := ParseDate(in); !ok || d.String() != want {
+			t.Errorf("ParseDate(%q) = %v, %v; want %s", in, d, ok, want)
+		}
+	}
+	for _, in := range []string{
+		"03.12.026", "3.12.2", "03.12.26x", "03.12.26123", "32.12.26", "29.02.27", // no year of three digits, nothing after it, real dates only
+		"03 Dcm 2026", "3 De 2026", "03 Decemberr 2026", "Dec 2026", "Dec 32, 2026", "30 Feb 2026", "03Dec2026", "Dec3,2026",
+		"3 Dec 2026 25", "March", "Marching 3, 2026", "3 Dec 126", "Decimal 3, 2026",
+	} {
+		if d, ok := ParseDate(in); ok {
+			t.Errorf("ParseDate(%q) = %v, want no date", in, d)
+		}
+	}
+}
+
+// TestDetectDateOrder: day first unless the file's date columns prove month first.
+func TestDetectDateOrder(t *testing.T) {
+	table := func(dates ...string) *Table {
+		t := &Table{Headers: []string{"Date", "Text", "Amount"}}
+		for i, d := range dates {
+			t.Rows = append(t.Rows, []string{d, "paid on 1/13/2025", strconv.Itoa(i) + ".234,56"})
+		}
+		return t
+	}
+	for _, c := range []struct {
+		name  string
+		dates []string
+		want  DateOrder
+	}{
+		{"a day above 12 in second place", []string{"01/02/2026", "12/31/2026", "03/04/2026"}, DateOrderMDY},
+		{"two-digit years", []string{"1/2/26", "12/31/26"}, DateOrderMDY},
+		{"nothing proves it", []string{"01/02/2026", "03/04/2026", "12/12/2026"}, DateOrderDMY},
+		{"a day above 12 in first place", []string{"31/12/2026", "01/02/2026"}, DateOrderDMY},
+		{"both: the file contradicts itself", []string{"31/12/2026", "12/31/2026"}, DateOrderDMY},
+		{"ISO dates", []string{"2026-12-31", "2026-01-02"}, DateOrderDMY},
+		{"names", []string{"Dec 31, 2026", "31 Dec 2026"}, DateOrderDMY},
+		{"no rows", nil, DateOrderDMY},
+	} {
+		if got := DetectDateOrder(table(c.dates...)); got != c.want {
+			t.Errorf("%s: order %d, want %d", c.name, got, c.want)
+		}
+	}
+	// a column that is mostly something else proves nothing
+	mixed := &Table{Headers: []string{"Note"}, Rows: [][]string{{"12/31/2026"}, {"rent"}, {"food"}, {"fuel"}}}
+	if got := DetectDateOrder(mixed); got != DateOrderDMY {
+		t.Errorf("a text column with one date in it: order %d, want day first", got)
 	}
 }

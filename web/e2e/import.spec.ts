@@ -98,6 +98,13 @@ test('debit and credit columns commit with the right signs', async ({ page }) =>
   await signUp(page);
   await openFiles(page, 'synthetic/28-debit-credit.csv');
   await expect(win(page)).toBeVisible();
+  // proposed from the columns' names (task 30.9): nothing to map by hand
+  await expect(win(page).getByRole('combobox', { name: 'Amount', exact: true })).toHaveValue('debit_credit');
+  await expect(win(page).getByRole('button', { name: /Obciążenia/ })).toContainText('→ Debit');
+  await expect(win(page).getByRole('button', { name: /Uznania/ })).toContainText('→ Credit');
+  // and still the person's to change: one signed column, then the two columns again by hand
+  await win(page).getByRole('combobox', { name: 'Amount', exact: true }).selectOption('single');
+  await expect(win(page).getByRole('button', { name: /Uznania/ })).not.toContainText('→ Credit');
   await mapColumn(page, 'Obciążenia', 'Amount — outflow / debit');
   await mapColumn(page, 'Uznania', 'Amount — inflow / credit');
   await expect(win(page).getByRole('button', { name: /Uznania/ })).toContainText('→ Credit');
@@ -146,8 +153,15 @@ test('month-first dates', async ({ page }) => {
   await openFiles(page, 'synthetic/39-month-first-dates.csv');
   const w = win(page);
   await expect(w).toBeVisible();
-  await w.getByRole('combobox', { name: 'Dates' }).selectOption('mdy');
-  await mapColumn(page, 'Date', 'Date');
+  // worked out from the file (task 30.9): a 31 in second place can only be a day
+  const dates = w.getByRole('combobox', { name: 'Dates' });
+  await expect(dates).toHaveValue('auto');
+  await expect(dates.locator('option:checked')).toHaveText('Automatic — month first');
+  await expect(w.getByRole('cell', { name: /^31\.10\.2025/ })).toBeVisible();
+  // day first, chosen: the same rows are no dates any more; month first, chosen, reads them again
+  await dates.selectOption('dmy');
+  await expect(w.getByRole('cell', { name: /^31\.10\.2025/ })).toHaveCount(0);
+  await dates.selectOption('mdy');
   await expect(w.getByRole('cell', { name: /^31\.10\.2025/ })).toBeVisible();
   await newAccount(page, 'US card');
   await w.getByRole('button', { name: /^Import \d+ transactions$/ }).click();
@@ -234,4 +248,33 @@ test('a statement in two currencies: one is imported, the other is left out and 
   await w.getByRole('combobox', { name: 'Account', exact: true }).selectOption({ label: 'Travel card' });
   await expect(currency).toHaveValue(/^USD · /);
   await expect(currency).toBeDisabled();
+});
+
+test('a statement of another country is read as it is written', async ({ page }) => {
+  await signUp(page);
+  // a British layout: a month's name, money out and money in as two columns, pounds beside the amounts
+  const statement =
+    [
+      'Date,Description,Paid out,Paid in,Balance',
+      '03 Dec 2026,CORNER SHOP,£12.50,,"£1,987.50"',
+      '04 Dec 2026,SALARY,,"£2,100","£4,087.50"',
+      '05 Dec 2026,ENERGY CO,"£1,088",,"£2,999.50"',
+    ].join('\n') + '\n';
+  await page
+    .locator('input[type=file][accept*=".csv"]')
+    .setInputFiles({ name: 'uk.csv', mimeType: 'text/csv', buffer: Buffer.from(statement, 'utf8') });
+  const w = win(page);
+  await expect(w).toBeVisible();
+  await expect(w.getByRole('combobox', { name: 'Currency' })).toHaveValue(/^GBP/);
+  await expect(w.getByRole('combobox', { name: 'Amount', exact: true })).toHaveValue('debit_credit');
+  await expect(w.getByRole('combobox', { name: 'Decimal mark' }).locator('option:checked')).toHaveText(
+    'Automatic — 1,234.56',
+  );
+  await expect(w.getByRole('cell', { name: /^03\.12\.2026/ })).toBeVisible();
+  await newAccount(page, 'Current account');
+  await w.getByRole('button', { name: /^Import \d+ transactions$/ }).click();
+  await expect(page.getByRole('status')).toContainText('Imported 3 transactions');
+  const byPayee = Object.fromEntries((await transactions(page)).map((r) => [r.payee, r.amount.amountMinor]));
+  // "£2,100" and "£1,088" cannot say what their comma is; the column's other cells do
+  expect(byPayee).toEqual({ 'CORNER SHOP': -1250, SALARY: 210000, 'ENERGY CO': -108800 });
 });

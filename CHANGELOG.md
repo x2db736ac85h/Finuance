@@ -18,6 +18,17 @@ notes of their version.
   shows in English until the rest follows in this release. An administrator sets the language of
   the instance in Administration → Defaults and features: the sign-in pages and everyone who has
   not chosen one follow it, and a person's own choice wins. English stays the default (ADR 0053).
+- **Statements of more countries import as they are.** The import now works out what it used to
+  ask for or get wrong: whether a file writes month first (`12/31/2026`), which mark is the decimal
+  one in each amount column (`1,234` is 1234 in a file that writes `1,234.56`), and whether money
+  out and money in are two columns (Debit / Credit, Paid out / Paid in, Soll / Haben, Débit /
+  Crédit …). Amounts may carry any of the 22 currencies' codes or signs on either side, a trailing
+  or a real minus sign, or brackets (`¥1,234`, `1 234,56 грн.`, `125,00 kr.`, `(12.50)`). Dates
+  may have a two-digit year or a month's English name (`03.12.26`, `03 Dec 2026`, `Dec 3, 2026`).
+  Column names are recognised in German, French, Spanish, Italian, Dutch, Swedish, Turkish,
+  Ukrainian and Russian too. Files in Windows-1251 (Cyrillic) and Windows-1254 (Turkish) are
+  read, and recognised without a setting. The import's settings gained *Decimal mark* and
+  "Automatic" for *Dates*; each says what it read the file with (ADR 0054).
 - **The assistant and currencies.** With accounts in more than one currency the assistant knows
   which currencies you have and answers about one at a time: your main currency (or the view's)
   unless you ask about another ("in dollars", "in each currency"), and it says which accounts an
@@ -81,6 +92,13 @@ notes of their version.
   currency); `Group` has `totals` and `budgetCurrency`, `GroupInput` takes `budgetCurrency`, and
   `GET /groups/{id}/report` takes `currency`. The personal export's `budgets.json` names each
   budget's currency.
+- The API: `ImportOptions.dateOrder` takes `auto`, which is the default of a new import (it was
+  `dmy`); `ImportOptions.decimalMark` (`auto`, `comma`, `dot`) is new, and `encoding` takes
+  `windows-1251` and `windows-1254`. `ImportPreview` has `dateOrder` and, when the file says,
+  `decimalMark`: what the rows were read with. A preview of a file with debit and credit columns
+  comes with `amountMode: debit_credit` and both columns set.
+- **Changing the header row of an import detects its columns again** whenever the column names
+  changed. Before, a preview that had mapped nothing kept mapping nothing.
 - The API's `QueryContext` has `currency`, the one currency of the view; `ColumnStats` says which
   currency its figures are in, `TransactionPage.otherCurrencies` counts the rows that are in none,
   `IdAmount` has `currency`, and `GET /categories` takes `currency`. An `AssistantStep` has
@@ -93,6 +111,10 @@ notes of their version.
 
 ### Fixed
 
+- **`1,234` was imported as 1.23** when a statement groups thousands with commas (and `1.234` as
+  1.23 where a point groups them). The decimal mark is now decided for the whole amount column.
+  Rows already imported keep their amount; *Reprocess* on the import in Settings → Data reads the
+  file again.
 - **A goal the assistant proposed was in the currency of the account made first**, whatever your
   main currency was. It is now in the currency of the view you ask from, or your main one.
 - **Changing an account through the API reset its currency to PLN** when the request named none

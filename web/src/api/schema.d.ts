@@ -3211,15 +3211,26 @@ export interface components {
         };
         /** @description How the file is read and staged (PLAN §4.3). headerRow is "auto", "none" or a 1-based record number. */
         ImportOptions: {
-            /** @enum {string} */
-            encoding?: "auto" | "utf-8" | "windows-1250" | "iso-8859-2" | "windows-1252";
+            /**
+             * @description `auto` reads UTF-8, else Windows-1251 for Cyrillic text, Windows-1254 for Turkish text and Windows-1250 for everything else; `ImportDetail.encoding` says which.
+             * @enum {string}
+             */
+            encoding?: "auto" | "utf-8" | "windows-1250" | "iso-8859-2" | "windows-1252" | "windows-1251" | "windows-1254";
             /** @enum {string} */
             delimiter?: "auto" | ";" | "," | "\\t" | "|";
             headerRow?: ("auto" | "none") | number;
             skipRows?: number;
             dropShort?: boolean;
-            /** @enum {string} */
-            dateOrder?: "dmy" | "mdy";
+            /**
+             * @description How a date like 03/04/2026 is read. `auto` (the default) reads day first unless the file's date columns prove month first: a number above 12 in second place and never in first. `ImportPreview.dateOrder` says what was used.
+             * @enum {string}
+             */
+            dateOrder?: "auto" | "dmy" | "mdy";
+            /**
+             * @description The decimal mark of the amounts. It only reads the cells that cannot say it themselves (`1,234`: one mark followed by exactly three digits); every other cell is read as it is written. `auto` (the default) decides per amount column from the cells that can. `ImportPreview.decimalMark` says what was used.
+             * @enum {string}
+             */
+            decimalMark?: "auto" | "comma" | "dot";
             stripQuote?: boolean;
             invertSign?: boolean;
             /** @enum {string} */
@@ -3291,7 +3302,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             committedAt?: string;
-            /** @description {rows, errors, headerAt, dropped, dateFrom, dateTo, otherCurrencies} and, once committed, {new, duplicates}. */
+            /** @description {rows, errors, headerAt, dropped, dateFrom, dateTo, otherCurrencies, dateOrder, decimalMark} and, once committed, {new, duplicates}. */
             stats: {
                 [key: string]: unknown;
             };
@@ -3309,6 +3320,16 @@ export interface components {
         };
         ImportPreview: {
             import: components["schemas"]["ImportDetail"];
+            /**
+             * @description The order the dates were read in, chosen in the settings or worked out from the file.
+             * @enum {string}
+             */
+            dateOrder: "dmy" | "mdy";
+            /**
+             * @description The decimal mark the amounts were read with, chosen in the settings or worked out from the amount column. Absent when nothing in the file says (no amount with a mark).
+             * @enum {string}
+             */
+            decimalMark?: "comma" | "dot";
             /** @description The one currency the rows were read in (ADR 0054): the account's when it has payments; else the one chosen in the settings (`options.currencyFallback`); else what the file's currency column says; else the account's; else the person's main currency. An account without payments takes it when the import is committed. */
             currency: string;
             /** @description The account has payments, so the import's settings can't choose another currency. */

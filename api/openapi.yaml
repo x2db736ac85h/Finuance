@@ -4715,7 +4715,10 @@ components:
       properties:
         encoding:
           type: string
-          enum: [auto, utf-8, windows-1250, iso-8859-2, windows-1252]
+          enum: [auto, utf-8, windows-1250, iso-8859-2, windows-1252, windows-1251, windows-1254]
+          description: >-
+            `auto` reads UTF-8, else Windows-1251 for Cyrillic text, Windows-1254 for Turkish text and
+            Windows-1250 for everything else; `ImportDetail.encoding` says which.
         delimiter:
           type: string
           enum: [auto, ";", ",", "\\t", "|"]
@@ -4732,7 +4735,19 @@ components:
           type: boolean
         dateOrder:
           type: string
-          enum: [dmy, mdy]
+          enum: [auto, dmy, mdy]
+          description: >-
+            How a date like 03/04/2026 is read. `auto` (the default) reads day first unless the
+            file's date columns prove month first: a number above 12 in second place and never in
+            first. `ImportPreview.dateOrder` says what was used.
+        decimalMark:
+          type: string
+          enum: [auto, comma, dot]
+          description: >-
+            The decimal mark of the amounts. It only reads the cells that cannot say it themselves
+            (`1,234`: one mark followed by exactly three digits); every other cell is read as it is
+            written. `auto` (the default) decides per amount column from the cells that can.
+            `ImportPreview.decimalMark` says what was used.
         stripQuote:
           type: boolean
         invertSign:
@@ -4869,7 +4884,7 @@ components:
         stats:
           type: object
           additionalProperties: true
-          description: "{rows, errors, headerAt, dropped, dateFrom, dateTo, otherCurrencies} and, once committed, {new, duplicates}."
+          description: "{rows, errors, headerAt, dropped, dateFrom, dateTo, otherCurrencies, dateOrder, decimalMark} and, once committed, {new, duplicates}."
         profileLabel:
           type: string
           description: Source label (b1, b2, …) of the file layout, when the user has more than one layout.
@@ -4901,10 +4916,20 @@ components:
     ImportPreview:
       type: object
       additionalProperties: false
-      required: [import, stats, suggestedAccount, sampleRows, tailRows, missing, warnings, detected, currency, currencyFixed]
+      required: [import, stats, suggestedAccount, sampleRows, tailRows, missing, warnings, detected, currency, currencyFixed, dateOrder]
       properties:
         import:
           $ref: "#/components/schemas/ImportDetail"
+        dateOrder:
+          type: string
+          enum: [dmy, mdy]
+          description: The order the dates were read in, chosen in the settings or worked out from the file.
+        decimalMark:
+          type: string
+          enum: [comma, dot]
+          description: >-
+            The decimal mark the amounts were read with, chosen in the settings or worked out from
+            the amount column. Absent when nothing in the file says (no amount with a mark).
         currency:
           type: string
           description: >-

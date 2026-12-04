@@ -4,6 +4,7 @@ import (
 	"math"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/money"
@@ -18,6 +19,10 @@ func ParseNumber(s string) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
+	return partsNumber(p)
+}
+
+func partsNumber(p money.Parts) (float64, bool) {
 	t := p.Int
 	if p.Frac != "" {
 		t += "." + p.Frac
@@ -41,31 +46,57 @@ var mdyCandidate = regexp.MustCompile(`^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(.*)$
 // DateOrder says how to read ambiguous dd/mm/yyyy-shaped values.
 type DateOrder int
 
-// Date orders. DMY (day first) is the default for European exports.
+// Date orders. DMY (day first) is the zero value and what an ambiguous date is read as. With
+// DateOrderAuto, Parse and Stage work the order out from the file (DetectDateOrder); a single value
+// read with it is read day first.
 const (
 	DateOrderDMY DateOrder = iota
 	DateOrderMDY
+	DateOrderAuto
 )
+
+// mdyShort is mdyCandidate's shape with a two-digit year ("12/31/26").
+var mdyShort = regexp.MustCompile(`^\d{1,2}[./-]\d{1,2}[./-]\d{2}(\D|$)`)
 
 // ParseDate parses a booking date (legacy `parseDate`):
 //
 //   - ISO-like yyyy-m-d with "-", "." or "/" separators, optionally followed by " hh:mm[:ss]" or
 //     "Thh:mm[:ss]" (anything after the date is accepted, as in the legacy regex);
-//   - day-first d.m.yyyy, d/m/yyyy or d-m-yyyy, optionally with a time.
+//   - day-first d.m.yyyy, d/m/yyyy or d-m-yyyy, optionally with a time;
+//   - the same with a two-digit year, d.m.yy: 00–68 are 2000–2068 and 69–99 are 1969–1999 (the
+//     POSIX rule);
+//   - a month written as an English name or its three letters, the day before or after it:
+//     "03 Dec 2026", "3-Dec-26", "3 December 2026", "Dec 3, 2026", "December 3 2026".
 //
 // Times are ignored: booking dates are calendar dates (ADR 0005). [CHANGE] Impossible dates such as
-// 31.02.2025 are rejected instead of rolling over to March. See ALLOWED_DIFFS.md.
-func ParseDate(s string) (platform.Date, bool) {
+// 31.02.2025 are rejected instead of rolling over to March, and the last two forms are dates the
+// legacy app did not read. See ALLOWED_DIFFS.md.
+func ParseDate(s string) (platform.Date, bool) { return parseDate(s, false) }
+
+// parseDate is ParseDate; with monthFirst a d/m/y-shaped value is read m/d/y.
+func parseDate(s string, monthFirst bool) (platform.Date, bool) {
 	s = jsTrim(s)
-	// Every accepted form starts with a digit and has at least 8 characters ("1.2.2025"); most text
-	// cells fail here.
-	if len(s) < 8 || !isDigit(s[0]) {
+	// Every accepted form has at least 6 characters ("1.2.25") and starts with a digit or, for
+	// "Dec 3, 2026", a letter; most text cells fail here or at their first word.
+	if len(s) < 6 {
+		return platform.Date{}, false
+	}
+	if !isDigit(s[0]) {
+		if y, m, d, ok := scanMonthDayYear(s); ok {
+			return mkDate(y, m, d)
+		}
 		return platform.Date{}, false
 	}
 	if y, m, d, ok := scanISODate(s); ok {
 		return mkDate(y, m, d)
 	}
 	if y, m, d, ok := scanDMYDate(s); ok {
+		if monthFirst {
+			m, d = d, m
+		}
+		return mkDate(y, m, d)
+	}
+	if y, m, d, ok := scanDayMonthYear(s); ok {
 		return mkDate(y, m, d)
 	}
 	return platform.Date{}, false
@@ -86,8 +117,8 @@ func scanISODate(s string) (y, m, d int, ok bool) {
 	return y, m, d, ok
 }
 
-// scanDMYDate is ^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$ — day first,
-// anchored at both ends, with an optional time that must then be well formed.
+// scanDMYDate is ^(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$ — day
+// first, anchored at both ends, with an optional time that must then be well formed.
 func scanDMYDate(s string) (y, m, d int, ok bool) {
 	i := 0
 	if d, i, ok = digits(s, i, 1, 2); !ok || !dateSep(s, i) {
@@ -96,34 +127,133 @@ func scanDMYDate(s string) (y, m, d int, ok bool) {
 	if m, i, ok = digits(s, i+1, 1, 2); !ok || !dateSep(s, i) {
 		return 0, 0, 0, false
 	}
-	if y, i, ok = digits(s, i+1, 4, 4); !ok {
+	if y, i, ok = year(s, i+1); !ok {
 		return 0, 0, 0, false
 	}
+	return y, m, d, timeOrEnd(s, i)
+}
+
+// year reads a year of four digits, or of two by the POSIX rule (69–99 → 1969–1999, 00–68 →
+// 2000–2068), at s[i:] and returns the index after it.
+func year(s string, i int) (int, int, bool) {
+	y, j, _ := digits(s, i, 1, 4)
+	switch j - i {
+	case 4:
+		return y, j, true
+	case 2:
+		if y >= 69 {
+			return 1900 + y, j, true
+		}
+		return 2000 + y, j, true
+	}
+	return 0, j, false
+}
+
+// timeOrEnd reports whether s ends at i or goes on with a well-formed time: [ T,]+h:mm[:ss].
+func timeOrEnd(s string, i int) bool {
 	if i == len(s) {
-		return y, m, d, true
+		return true
 	}
-	if i < len(s) && isDigit(s[i]) {
-		return 0, 0, 0, false
+	if isDigit(s[i]) {
+		return false
 	}
 	j := i
 	for j < len(s) && (s[j] == ' ' || s[j] == 'T' || s[j] == ',') {
 		j++
 	}
 	if j == i {
-		return 0, 0, 0, false
+		return false
 	}
+	var ok bool
 	if _, j, ok = digits(s, j, 1, 2); !ok || j >= len(s) || s[j] != ':' {
-		return 0, 0, 0, false
+		return false
 	}
 	if _, j, ok = digits(s, j+1, 2, 2); !ok {
-		return 0, 0, 0, false
+		return false
 	}
 	if j < len(s) && s[j] == ':' {
 		if _, j, ok = digits(s, j+1, 2, 2); !ok {
-			return 0, 0, 0, false
+			return false
 		}
 	}
-	return y, m, d, j == len(s)
+	return j == len(s)
+}
+
+// months are the English month names; a statement writes one in full or as its first three
+// letters ("Sept" too), in any case, with or without a full stop.
+var months = [...]string{"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"}
+
+// month reads a month name at s[i:] and returns its number and the index after it (and after a
+// full stop that ends an abbreviation).
+func month(s string, i int) (int, int, bool) {
+	j := i
+	for j < len(s) && (s[j]|0x20) >= 'a' && (s[j]|0x20) <= 'z' {
+		j++
+	}
+	word := s[i:j]
+	if len(word) < 3 {
+		return 0, j, false
+	}
+	for k, name := range months {
+		if strings.EqualFold(word, name) || strings.EqualFold(word, name[:3]) || (k == 8 && strings.EqualFold(word, "sept")) {
+			if j < len(s) && s[j] == '.' {
+				j++
+			}
+			return k + 1, j, true
+		}
+	}
+	return 0, j, false
+}
+
+// skip returns the index after the bytes of set at s[i:], and whether there was at least one.
+func skip(s string, i int, set string) (int, bool) {
+	j := i
+	for j < len(s) && strings.IndexByte(set, s[j]) >= 0 {
+		j++
+	}
+	return j, j > i
+}
+
+// scanDayMonthYear reads "03 Dec 2026", "3-Dec-26", "3. December 2026", optionally with a time.
+func scanDayMonthYear(s string) (y, m, d int, ok bool) {
+	i := 0
+	if d, i, ok = digits(s, i, 1, 2); !ok {
+		return 0, 0, 0, false
+	}
+	if i, ok = skip(s, i, " .-/"); !ok {
+		return 0, 0, 0, false
+	}
+	if m, i, ok = month(s, i); !ok {
+		return 0, 0, 0, false
+	}
+	if i, ok = skip(s, i, " -/,"); !ok {
+		return 0, 0, 0, false
+	}
+	if y, i, ok = year(s, i); !ok {
+		return 0, 0, 0, false
+	}
+	return y, m, d, timeOrEnd(s, i)
+}
+
+// scanMonthDayYear reads "Dec 3, 2026", "December 03 2026", "Dec-3-2026", optionally with a time.
+func scanMonthDayYear(s string) (y, m, d int, ok bool) {
+	i := 0
+	if m, i, ok = month(s, i); !ok {
+		return 0, 0, 0, false
+	}
+	if i, ok = skip(s, i, " -/"); !ok {
+		return 0, 0, 0, false
+	}
+	if d, i, ok = digits(s, i, 1, 2); !ok {
+		return 0, 0, 0, false
+	}
+	if i, ok = skip(s, i, " -/,"); !ok {
+		return 0, 0, 0, false
+	}
+	if y, i, ok = year(s, i); !ok {
+		return 0, 0, 0, false
+	}
+	return y, m, d, timeOrEnd(s, i)
 }
 
 // digits reads between lo and hi ASCII digits at s[i:] (greedy, like \d{lo,hi}) and returns the
@@ -144,13 +274,57 @@ func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 // ParseDateOrdered is ParseDate, except that with DateOrderMDY a dd/mm/yyyy-shaped value is read
 // month first (10/31/2025). The legacy app rewrote such values to ISO before parsing; this is the
 // same rule without touching the stored raw value.
+//
+// A two-digit year follows the same order ("12/31/26"); a month written as a name needs none.
 func ParseDateOrdered(s string, order DateOrder) (platform.Date, bool) {
 	if order == DateOrderMDY {
 		if m := mdyCandidate.FindStringSubmatch(jsTrim(s)); m != nil {
 			return ParseDate(m[3] + "-" + pad2(m[1]) + "-" + pad2(m[2]) + m[4])
 		}
+		return parseDate(s, true)
 	}
 	return ParseDate(s)
+}
+
+// dayMonthShaped reports whether v starts like d/m/y with a year of four or two digits, whichever
+// of the first two numbers is the day.
+func dayMonthShaped(v string) bool { return mdyCandidate.MatchString(v) || mdyShort.MatchString(v) }
+
+// DetectDateOrder works out whether the dates of t are written month first. Day first is the
+// answer unless the file proves otherwise: among its columns of d/m/y-shaped values (at least 80 %
+// of a column's cells), some value has a number above 12 in second place ("12/31/2026") and none
+// has one in first place. A file whose dates all read day first stays day first.
+func DetectDateOrder(t *Table) DateOrder {
+	dayFirst, monthFirst := 0, 0
+	for k := range t.Headers {
+		cells, shaped, a, b := 0, 0, 0, 0
+		for _, row := range t.Rows {
+			v := row[k]
+			if v == "" {
+				continue
+			}
+			cells++
+			if !isDigit(v[0]) || !dayMonthShaped(v) {
+				continue
+			}
+			shaped++
+			x, i, _ := digits(v, 0, 1, 2)
+			y, _, _ := digits(v, i+1, 1, 2)
+			switch {
+			case x > 12 && x <= 31 && y >= 1 && y <= 12:
+				a++
+			case y > 12 && y <= 31 && x >= 1 && x <= 12:
+				b++
+			}
+		}
+		if cells > 0 && shaped*10 >= cells*8 {
+			dayFirst, monthFirst = dayFirst+a, monthFirst+b
+		}
+	}
+	if monthFirst > 0 && dayFirst == 0 {
+		return DateOrderMDY
+	}
+	return DateOrderDMY
 }
 
 func pad2(s string) string {

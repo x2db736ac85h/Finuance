@@ -297,6 +297,7 @@ func importOptions(cfg *FileCfg, g ParseOpts) ledger.OptionsDoc {
 		o.HeaderRow = ledger.HeaderRowOpt{Mode: ingest.HeaderRow, Row: *fo.header}
 	}
 	o.DropShort, o.InvertSign = fo.dropShort, fo.invert
+	o.DateOrder = "dmy" // what the old app read without its month-first setting: never worked out
 	if fo.mdy {
 		o.DateOrder = "mdy"
 	}

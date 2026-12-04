@@ -8,6 +8,7 @@ import { IMPORT_ID, preview, stagedRow } from '../test/importFixtures';
 import { renderApp, warmUpApp } from '../test/render';
 import { account, API, db, problem, resetDb, server } from '../test/server';
 import { importFiles, resetQueue } from './queue';
+import { dateOrders, decimalMarks } from './ImportBar';
 
 /** An in-memory import endpoint set around one preview. */
 let cur: ImportPreview;
@@ -231,6 +232,30 @@ describe('import window', () => {
       encoding: 'auto',
       amountMode: 'single',
     });
+  });
+
+  it('names what "Automatic" read the dates and amounts with, and sends a choice', async () => {
+    cur = preview({ dateOrder: 'mdy', decimalMark: 'dot' });
+    const { user, dlg } = await openUpload();
+    const dates = within(dlg).getByRole<HTMLSelectElement>('combobox', { name: 'Dates' });
+    const marks = within(dlg).getByRole<HTMLSelectElement>('combobox', { name: 'Decimal mark' });
+    expect(dates.selectedOptions[0]?.textContent).toBe('Automatic — month first');
+    expect(marks.selectedOptions[0]?.textContent).toBe('Automatic — 1,234.56');
+    const encodings = within(dlg).getByRole<HTMLSelectElement>('combobox', { name: 'Encoding' });
+    expect([...encodings.options].map((o) => o.value)).toEqual(
+      expect.arrayContaining(['auto', 'windows-1251', 'windows-1254']),
+    );
+    await user.selectOptions(marks, 'comma');
+    await waitFor(() => {
+      expect(patches).toHaveLength(1);
+    });
+    expect(patches[0]?.options).toMatchObject({ decimalMark: 'comma', dateOrder: 'auto', encoding: 'auto' });
+  });
+
+  it('says nothing about a decimal mark the file does not show', () => {
+    expect(decimalMarks(undefined)[0]?.label).toBe('Automatic');
+    expect(decimalMarks('comma')[0]?.label).toBe('Automatic — 1.234,56');
+    expect(dateOrders('dmy')[0]?.label).toBe('Automatic — day first');
   });
 
   it("shows the file's currency and sends another one the person chooses", async () => {

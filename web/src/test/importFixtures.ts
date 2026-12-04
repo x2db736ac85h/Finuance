@@ -51,7 +51,7 @@ export function preview(over: Partial<ImportPreview> = {}, rows = 3): ImportPrev
         headerRow: 'auto',
         skipRows: 0,
         dropShort: true,
-        dateOrder: 'dmy',
+        dateOrder: 'auto',
         stripQuote: true,
         invertSign: false,
         amountMode: 'single',
@@ -76,6 +76,8 @@ export function preview(over: Partial<ImportPreview> = {}, rows = 3): ImportPrev
     detected: mapping,
     currency: 'PLN',
     currencyFixed: false,
+    dateOrder: 'dmy',
+    decimalMark: 'comma',
     ...over,
   };
 }
