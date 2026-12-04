@@ -79,7 +79,7 @@ Batch A, the base for languages
 - [x] 30.3 Guards (pull request 181): `web/scripts/i18n.mjs` collects the texts into `web/src/i18n/messages.json` and checks every language file (`make check-i18n`, in `make check`); ESLint selectors against plain text in a screen (`web/eslint.i18n.js`), on per folder as 30.15 moves each area. 22 selector tests and the script's self-test.
 
 Batch B, currencies (`v0.10.0-rc.1`)
-- [x] 30.4 One list of 22 currencies with ISO 4217's decimals in the server, given to the web through `/meta` (this pull request): migration 00043 (JPY and KRW rows rescaled, a form check on currency columns, `users.main_currency`), `PATCH /me {mainCurrency}`, the instance's `defaults.currency` with its control, ADR 0054. Go tests of the table, the migration up and down on real rows, a yen account from the file to the filters; 5 new web tests.
+- [x] 30.4 One list of 22 currencies with ISO 4217's decimals in the server, given to the web through `/meta` (pull request 183): migration 00043 (JPY and KRW rows rescaled, a form check on currency columns, `users.main_currency`), `PATCH /me {mainCurrency}`, the instance's `defaults.currency` with its control, ADR 0054. Go tests of the table, the migration up and down on real rows, a yen account from the file to the filters; 5 new web tests.
 - [ ] 30.5 The account owns the currency (import settings, cash account, the update bug).
 - [ ] 30.6 No total across currencies (every sum, budgets, groups).
 - [ ] 30.7 The accounts menu: "All accounts" per currency, the note, main currency.
