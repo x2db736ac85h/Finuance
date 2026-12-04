@@ -5,8 +5,8 @@
 import { useEffect, useEffectEvent } from 'react';
 
 import { chartOf } from '../charts/registry';
-import { Empty, shownText, type CfgControl, type ChartDef, type Twin } from '../charts/types';
-import { t, tx } from '../i18n/core';
+import { Empty, type CfgControl, type ChartDef, type Twin } from '../charts/types';
+import { t, tm, tx } from '../i18n/core';
 import { useUi } from '../stores/uiStore';
 import type { ViewQuery } from '../table/context';
 import { IconButton } from '../ui/IconButton';
@@ -64,7 +64,7 @@ function CfgSelect({ c }: { c: CfgControl }) {
   const value = useUi((s) => s.cfg[c.key]);
   return (
     <label className="cfg">
-      {shownText(c.label)}
+      {tm(c.label)}
       <select
         className="sel"
         value={String(value)}
@@ -75,7 +75,7 @@ function CfgSelect({ c }: { c: CfgControl }) {
       >
         {c.options.map(([v, label]) => (
           <option key={String(v)} value={String(v)}>
-            {shownText(label)}
+            {tm(label)}
           </option>
         ))}
       </select>
@@ -148,7 +148,7 @@ function Window({ def, viewId, q, state, onChange, step }: Props & { def: ChartD
     <Modal
       open
       onClose={close}
-      title={shownText(def.title)}
+      title={tm(def.title)}
       sub={sub}
       actions={
         <>

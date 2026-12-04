@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 
 import type { Schemas } from '../api/client';
-import { t, tm, type Msg } from '../i18n/core';
+import { t, type Msg } from '../i18n/core';
 import type { CatMode, ChartCfg, CustomRange, PeriodPref } from '../stores/prefs';
 import type { FilterState } from '../stores/viewStore';
 import type { ViewQuery } from '../table/context';
@@ -79,31 +79,22 @@ export type ChartParts = {
   table: Twin | null;
 };
 
-/**
- * A range setting shown in the modal (legacy cfgCtl). Its label and the options' labels are texts
- * marked with msg(), shown with shownText().
- */
+/** A range setting shown in the modal (legacy cfgCtl); its label and the options' are shown with tm(). */
 export type CfgControl = {
   key: keyof ChartCfg;
-  label: string;
-  options: readonly (readonly [value: string | number, label: string])[];
+  label: Msg;
+  options: readonly (readonly [value: string | number, label: Msg])[];
 };
 
 export type ChartDef = {
   key: ChartKey;
-  /** Marked with msg() where the chart is defined, shown with shownText(). */
-  title: string;
+  /** Shown with tm(). */
+  title: Msg;
   cfgControls?: readonly CfgControl[];
   /** False: the card has no larger view (the overview's highlights). */
   expandable?: false;
   use: (q: ViewQuery, env: ChartEnv) => ChartParts;
 };
-
-/**
- * A chart's title or a range setting's label in the language in force. The registries mark them
- * with msg(); the type stays `string` until every registry does (the overview's cards, task 30.15 d).
- */
-export const shownText = (text: string): string => tm(text as Msg);
 
 export const PENDING: ChartParts = { loading: true, error: false, sub: '', body: null, table: null };
 

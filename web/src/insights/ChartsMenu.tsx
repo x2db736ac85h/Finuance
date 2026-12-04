@@ -5,8 +5,7 @@
 import { useState, type DragEvent } from 'react';
 
 import { CHARTS } from '../charts/registry';
-import { shownText } from '../charts/types';
-import { t } from '../i18n/core';
+import { t, tm } from '../i18n/core';
 import { cardOrder } from '../stores/prefs';
 import { useUi } from '../stores/uiStore';
 import { Icon } from '../ui/Icon';
@@ -16,7 +15,7 @@ import { Popover } from '../ui/Popover';
 /** A card's title in the language in force; the key when the registry no longer has it. */
 const titleOf = (k: string) => {
   const def = CHARTS.find((c) => c.key === k);
-  return def ? shownText(def.title) : k;
+  return def ? tm(def.title) : k;
 };
 
 /** Moves key to index `to` of order (clamped). */

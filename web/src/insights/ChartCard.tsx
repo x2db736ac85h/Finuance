@@ -1,8 +1,8 @@
 // One card of the insights pane (legacy renderVizCards): title, subtitle, legend/controls and the
 // expand button over a body the chart fills at its measured logical size.
 
-import { shownText, type ChartDef } from '../charts/types';
-import { t } from '../i18n/core';
+import type { ChartDef } from '../charts/types';
+import { t, tm } from '../i18n/core';
 import type { ViewQuery } from '../table/context';
 import { IconButton } from '../ui/IconButton';
 import { useChartEnv } from './useChartEnv';
@@ -14,7 +14,7 @@ export function ChartCard({ def, viewId, q, ready, onExpand }: Props) {
   const [body, size] = useSize();
   const env = useChartEnv(viewId, size.w, size.h, false, ready);
   const parts = def.use(q, env);
-  const title = shownText(def.title);
+  const title = tm(def.title);
   return (
     <section className={`card c-${def.key}`} aria-label={title} aria-busy={parts.loading}>
       <div className="card-h">

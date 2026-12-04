@@ -318,8 +318,8 @@ function words(p: ChartParts): Element {
 }
 
 describe("the charts' registry", () => {
-  // The chart window shows any title or label through tm(), so the drawings above can't tell a text
-  // marked with msg() from a plain one; scripts/i18n.mjs only collects the marked ones.
+  // Titles and range labels are of type Msg, so they are written with msg(); this checks that
+  // scripts/i18n.mjs collects every one of them for the translators.
   it('every title and range setting is a text the translators get', () => {
     const known = new Set(Object.keys(messages));
     const texts = CHARTS.flatMap((c) => [
