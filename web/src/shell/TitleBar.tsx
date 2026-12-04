@@ -13,7 +13,7 @@ import { Icon } from '../ui/Icon';
 import type { Account } from '../api/hooks/accounts';
 import { IconButton } from '../ui/IconButton';
 import { AccountsMenu } from './AccountsMenu';
-import { t } from '../i18n/core';
+import { t, tx } from '../i18n/core';
 import { modKey } from '../ui/Kbd';
 import { Menu, MenuItem } from '../ui/Menu';
 import { usePopover } from '../ui/Popover';
@@ -140,7 +140,13 @@ export function TitleBar({
         {mine === undefined ? initial(user) : <img src={pictureUrl(user.id, mine)} alt="" draggable={false} />}
       </button>
       <SettingsPopover open={settings.open} anchor={settings.anchor} onClose={settings.close} />
-      <Menu open={account.open} anchor={account.anchor} onClose={account.close} label={t('Account')} width={240}>
+      <Menu
+        open={account.open}
+        anchor={account.anchor}
+        onClose={account.close}
+        label={tx("the person's own account, to sign in with", 'Account')}
+        width={240}
+      >
         {/* who is signed in, their profile and signing out; everything else is under Settings */}
         <div className="who">
           <span className="avatar" aria-hidden="true">

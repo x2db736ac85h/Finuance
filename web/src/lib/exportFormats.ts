@@ -2,12 +2,15 @@
 // UTF-8 with BOM, `;`, CRLF, amounts as text like "-79,99"); the two others are made from it here,
 // so all three hold exactly the same rows, columns and values.
 
+import { msg, type Msg } from '../i18n/core';
+
 export type ExportFormat = 'csv' | 'txt' | 'json';
 
-export const EXPORT_FORMATS: readonly { id: ExportFormat; label: string; about: string }[] = [
-  { id: 'csv', label: 'CSV', about: 'for spreadsheets' },
-  { id: 'txt', label: 'TXT', about: 'an aligned table to read' },
-  { id: 'json', label: 'JSON', about: 'for scripts' },
+/** The formats of the table's Export menu: the format's name, and what it is for (shown with tm()). */
+export const EXPORT_FORMATS: readonly { id: ExportFormat; label: string; about: Msg }[] = [
+  { id: 'csv', label: 'CSV', about: msg('for spreadsheets') },
+  { id: 'txt', label: 'TXT', about: msg('an aligned table to read') },
+  { id: 'json', label: 'JSON', about: msg('for scripts') },
 ];
 
 /** Reads delimited text with quoted fields ("a;b", "" for a quote, line breaks inside quotes). */

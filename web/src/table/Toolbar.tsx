@@ -4,9 +4,10 @@
 import { useState } from 'react';
 
 import { exportCsv } from '../api/hooks/transactions';
+import { t, tm, tn } from '../i18n/core';
 import { errorMessage } from '../lib/errors';
 import { convertExport, EXPORT_FORMATS, type ExportFormat } from '../lib/exportFormats';
-import { fmtInt, plural } from '../lib/format';
+import { fmtInt } from '../lib/format';
 import { useViews, viewOf, type ViewState } from '../stores/viewStore';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
@@ -74,7 +75,11 @@ export function Toolbar({ viewId, title, icon, q, total, periodLabel, columns, v
       // the server writes CSV; the other two are the same rows in another shape
       const { blob, filename } = await convertExport(csv.blob, csv.filename, format);
       saveBlob(blob, filename);
-      toast(`Exported ${plural(total ?? 0, 'row')} as ${format.toUpperCase()}`);
+      toast(
+        tn(total ?? 0, 'Exported {n} row as {format}', 'Exported {n} rows as {format}', {
+          format: format.toUpperCase(),
+        }),
+      );
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });
     } finally {
@@ -97,8 +102,12 @@ export function Toolbar({ viewId, title, icon, q, total, periodLabel, columns, v
             <b>{c.value}</b>
             <IconButton
               icon="x"
-              title="Remove"
-              aria-label={`Remove ${c.label ? `${c.label} ` : ''}${c.value}`}
+              title={t('Remove')}
+              aria-label={
+                c.label
+                  ? t('Remove {label} {value}', { label: c.label, value: c.value })
+                  : t('Remove {value}', { value: c.value })
+              }
               onClick={() => {
                 patch(viewId, withoutChip(viewId, v, c.key));
               }}
@@ -113,7 +122,7 @@ export function Toolbar({ viewId, title, icon, q, total, periodLabel, columns, v
               patch(viewId, cleared(viewId));
             }}
           >
-            Clear all
+            {t('Clear all')}
           </button>
         )}
       </div>
@@ -122,28 +131,28 @@ export function Toolbar({ viewId, title, icon, q, total, periodLabel, columns, v
           <Button
             variant="primary"
             icon="plus"
-            title="Add a transaction by hand (N)"
+            title={t('Add a transaction by hand (N)')}
             onClick={() => {
               useCashDialogs.getState().openTransaction(add);
             }}
           >
-            Add
+            {t('Add')}
           </Button>
         )}
         {draft && (
           <Button
             icon="sliders"
-            title="Turn this view's search and filters into a rule that sets a category"
+            title={t("Turn this view's search and filters into a rule that sets a category")}
             onClick={() => {
               setRuleDraft(draft);
             }}
           >
-            Save filters as rule…
+            {t('Save filters as rule…')}
           </Button>
         )}
         <GroupsButton viewId={viewId} />
         <Button icon="columns" onClick={cols.toggle} aria-expanded={cols.open}>
-          Columns
+          {t('Columns')}
         </Button>
         <Button
           icon="download"
@@ -151,16 +160,16 @@ export function Toolbar({ viewId, title, icon, q, total, periodLabel, columns, v
           aria-expanded={exp.open}
           aria-haspopup="menu"
           disabled={exporting || !visible.length || !total}
-          title="Export the rows shown (filters, sort and visible columns)"
+          title={t('Export the rows shown (filters, sort and visible columns)')}
         >
-          Export
+          {t('Export')}
         </Button>
       </div>
-      <Menu open={exp.open} onClose={exp.close} anchor={exp.anchor} label="Export as" width={220}>
+      <Menu open={exp.open} onClose={exp.close} anchor={exp.anchor} label={t('Export as')} width={220}>
         {EXPORT_FORMATS.map((f) => (
           <MenuItem
             key={f.id}
-            hint={f.about}
+            hint={tm(f.about)}
             onSelect={() => {
               exp.close();
               void doExport(f.id);
@@ -173,7 +182,7 @@ export function Toolbar({ viewId, title, icon, q, total, periodLabel, columns, v
       {cols.anchor && <ColumnsMenu viewId={viewId} columns={columns} anchor={cols.anchor} onClose={cols.close} />}
       {ruleDraft && (
         <RuleEditor
-          title="New rule from filters"
+          title={t('New rule from filters')}
           initial={ruleDraft}
           onClose={() => {
             setRuleDraft(null);
@@ -186,7 +195,9 @@ export function Toolbar({ viewId, title, icon, q, total, periodLabel, columns, v
 
 /**
  * A rule draft from the view's search and column filters (the period, sort and accounts don't go
- * into rules: a rule applies to every account, all time); null when there is nothing to match.
+ * into rules: a rule applies to every account, all time); null when there is nothing to match. Its
+ * name, which the person can change before saving, is the first condition with its column's name
+ * in the language in force.
  */
 export function ruleDraftOf(v: Pick<ViewState, 'search' | 'filters'>): RuleDraft | null {
   const filters = Object.entries(v.filters)
@@ -195,6 +206,7 @@ export function ruleDraftOf(v: Pick<ViewState, 'search' | 'filters'>): RuleDraft
   const search = v.search.trim();
   if (!search && !filters.length) return null;
   const first = filters.find((f) => f.cond);
-  const name = first ? `${columnById(first.column)?.label ?? first.column} ${first.cond}` : search;
+  const col = first && columnById(first.column);
+  const name = first ? `${col ? tm(col.label) : first.column} ${first.cond}` : search;
   return { name: name.slice(0, 80), enabled: true, search, filters, setCategoryId: '', markTransfer: false };
 }
