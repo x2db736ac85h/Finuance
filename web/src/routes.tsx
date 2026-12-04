@@ -9,7 +9,6 @@ import { ImportRoute } from './import/ImportWindow';
 import { overviewPath, sharedPath, txPath } from './lib/paths';
 import { RequireAuth } from './auth/RequireAuth';
 import { Signup } from './auth/Signup';
-import { SettingsPage } from './settings/SettingsPage';
 import { AppShell } from './shell/AppShell';
 import { ScreenError } from './shell/ScreenError';
 import { OverviewView, TableView } from './shell/Views';
@@ -55,7 +54,11 @@ export const routes: RouteObject[] = [
           { path: '/settings', element: <Navigate to="/settings/general" replace /> },
           // friends live on the Shared page since Phase 26 (U8)
           { path: '/settings/friends', element: <Moved to={sharedPath} hash="#friends" /> },
-          { path: '/settings/:section', element: <SettingsPage /> },
+          // Settings is its own chunk too (task 30.15: the initial bundle had reached its limit)
+          {
+            path: '/settings/:section',
+            lazy: async () => ({ Component: (await import('./settings/SettingsPage')).SettingsPage }),
+          },
           { path: '/admin', element: <Navigate to="/admin/users" replace /> },
           // the admin panel is its own chunk (Phase 19)
           { path: '/admin/:section', lazy: async () => ({ Component: (await import('./admin/AdminPage')).AdminPage }) },
