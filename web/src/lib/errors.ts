@@ -116,9 +116,11 @@ export function errorMessage(e: unknown): string {
     // a field's message, else the detail: what the server wrote, in English
     const detail = e.problem.errors?.[0]?.message ?? e.problem.detail;
     let message = detail ?? e.problem.title;
-    if (!english()) {
+    // a code this app has no sentence for (a newer server's) keeps the server's words
+    const sentence = CODE[e.problem.code] as Msg | undefined;
+    if (!english() && sentence) {
       const known = detail === undefined ? undefined : KNOWN.find(([start]) => detail.startsWith(start));
-      const code = tm(CODE[e.problem.code]);
+      const code = tm(sentence);
       // the code's sentence, and below it what the server wrote (a second line: Toast.tsx shows it
       // quieter); a bare title says no more than the code's sentence
       message = known ? tm(known[1]) : detail === undefined ? code : `${code}\n${detail}`;
