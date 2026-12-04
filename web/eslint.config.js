@@ -40,6 +40,9 @@ const TRANSLATED = [
   // (e) the charts
   'src/charts/**/*.tsx',
   'src/insights/**/*.tsx',
+  // (g) administration (its .ts files hold the providers' words)
+  'src/admin/**/*.tsx',
+  'src/admin/**/*.ts',
 ];
 
 export default defineConfig(
