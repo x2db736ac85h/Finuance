@@ -523,7 +523,7 @@ func TestProposeAction(t *testing.T) {
 func totalsOf(t *testing.T, e *env, u uuid.UUID) [3]int {
 	t.Helper()
 	var out [3]int
-	cats, err := e.q.Categories(e.ctx, u, nil)
+	cats, err := e.q.Categories(e.ctx, u, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

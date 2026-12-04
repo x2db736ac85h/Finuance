@@ -11,23 +11,17 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/x2db736ac85h/finuance/backend/internal/currency"
 	"github.com/x2db736ac85h/finuance/backend/internal/ingest"
-	"github.com/x2db736ac85h/finuance/backend/internal/instance"
-	"github.com/x2db736ac85h/finuance/backend/internal/money"
 	"github.com/x2db736ac85h/finuance/backend/internal/store/db"
 )
 
-// builtInCurrency is the currency of a person's first account when neither they nor the
-// administrator chose one (ADR 0054; it was PLN until Phase 30).
-const builtInCurrency = "EUR"
-
-// MainCurrency returns the person's main currency in force: the one they chose; else the currency
-// most of their accounts in use have; else the instance's default; else builtInCurrency. A new
+// MainCurrency returns the person's main currency in force (currency.Main has the rule): a new
 // account without a currency takes it, and "All accounts" opens in it.
 func (l *Ledger) MainCurrency(ctx context.Context, userID uuid.UUID) (string, error) {
 	var out string
 	err := l.st.WithUser(ctx, userID, func(q *db.Queries, _ pgx.Tx) (err error) {
-		out, err = mainCurrency(ctx, q, userID)
+		out, err = currency.Main(ctx, q, userID)
 		return err
 	})
 	return out, dbErr("main currency", err)
@@ -36,33 +30,11 @@ func (l *Ledger) MainCurrency(ctx context.Context, userID uuid.UUID) (string, er
 // MainCurrencyOf is MainCurrency inside the caller's transaction (a shared group or a goal made
 // without a currency takes it too).
 func MainCurrencyOf(ctx context.Context, q *db.Queries, userID uuid.UUID) (string, error) {
-	return mainCurrency(ctx, q, userID)
+	return currency.Main(ctx, q, userID)
 }
 
 func mainCurrency(ctx context.Context, q *db.Queries, userID uuid.UUID) (string, error) {
-	chosen, err := q.GetUserMainCurrency(ctx, userID)
-	if err != nil {
-		return "", err
-	}
-	if money.Known(chosen) {
-		return chosen, nil
-	}
-	used, err := q.MostUsedAccountCurrency(ctx, userID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return "", err
-	}
-	if money.Known(used) {
-		return used, nil
-	}
-	// the instance's default; a document that is missing or no longer parses has none
-	if row, err := q.GetInstanceSettings(ctx); err == nil {
-		if set, err := instance.ParseSettings(row.Doc); err == nil && set.Defaults.Currency != nil && money.Known(*set.Defaults.Currency) {
-			return *set.Defaults.Currency, nil
-		}
-	} else if !errors.Is(err, pgx.ErrNoRows) {
-		return "", err
-	}
-	return builtInCurrency, nil
+	return currency.Main(ctx, q, userID)
 }
 
 // accountCurrency is what an import knows of its account's currency.

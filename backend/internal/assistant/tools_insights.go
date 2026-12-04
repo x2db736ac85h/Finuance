@@ -196,7 +196,7 @@ func (t *Tools) group(ctx context.Context, userID uuid.UUID, sc Scope, a args) (
 		return outcome(map[string]any{"error": fmt.Sprintf("No single group named %q", name), "groups": candidates},
 			"group summary · no group "+name), nil
 	}
-	rep, err := t.ins.GroupReport(ctx, userID, g.ID)
+	rep, err := t.ins.GroupReport(ctx, userID, g.ID, "")
 	if err != nil {
 		return Outcome{}, err
 	}

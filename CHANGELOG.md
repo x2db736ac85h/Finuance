@@ -44,6 +44,16 @@ notes of their version.
   account of that currency to get them. A new account takes the currency of its first statement,
   and once it has transactions its currency no longer changes. Until now such rows went into the
   same account under their own currency; the ones already there stay.
+- **No total adds two currencies any more.** With accounts in more than one currency, *All
+  accounts* shows the accounts of your main currency: their transactions, totals, charts, overview
+  and export. Accounts in another currency keep their own views. Until now every sum added euros
+  and dollars together under one label, so these numbers change for anyone who had both. A
+  transaction that an account still holds in another currency (from before an account had one
+  currency) stays in the list and is left out of the totals; the status bar says how many. A
+  selection of rows shows one sum per currency (ADR 0054).
+- The API's `QueryContext` has `currency`, the one currency of the view; `ColumnStats` says which
+  currency its figures are in, `TransactionPage.otherCurrencies` counts the rows that are in none,
+  `IdAmount` has `currency`, and `GET /categories` takes `currency`.
 - **A new account, shared group or goal starts in your main currency** instead of PLN: the currency
   most of your accounts have; for someone without accounts the instance's default, else EUR.
 - **An administrator can set the instance's default currency** in Defaults and features. Without

@@ -916,7 +916,7 @@ export interface paths {
         };
         /**
          * Categories with counts and colour slots
-         * @description `txCount` counts the transactions of the given accounts (all when omitted). `colorSlot` ranks categories by all-time spending over those accounts: the top 7 get slots 1–7, the rest null (PLAN §4.6).
+         * @description `txCount` counts the transactions of the given accounts (all when omitted). `colorSlot` ranks categories by all-time spending over those accounts: the top 7 get slots 1–7, the rest null (PLAN §4.6). The accounts are those of the view's one currency, as in `QueryContext`, so a category has the same colour here and in the charts of the same view.
          */
         get: operations["listCategories"];
         put?: never;
@@ -1595,7 +1595,7 @@ export interface paths {
         };
         /**
          * A group's report (the group window)
-         * @description The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9).
+         * @description The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one most of the group's transactions are in.
          */
         get: operations["groupReport"];
         put?: never;
@@ -3411,6 +3411,8 @@ export interface components {
         QueryContext: {
             /** @description Empty or omitted = every account. */
             accountIds?: string[];
+            /** @description The one currency of the view (ADR 0054): only the accounts in it are looked at and only rows in it are summed; no figure ever adds two currencies. Omitted: the currency the accounts share; among accounts of several currencies the person's main currency when one of them has it, else the most common. Every response that carries sums says which currency it took. */
+            currency?: string;
             search?: string;
             filters?: components["schemas"]["ColumnFilter"][];
             period?: components["schemas"]["Period"];
@@ -3503,10 +3505,12 @@ export interface components {
             /** Format: date */
             max: string;
         };
-        /** @description Over the period-scoped rows, in minor units; absent when no row has a value. */
+        /** @description Over the period-scoped rows in the view's currency, in minor units; absent when no row has a value. Rows in another currency are in none of them (`TransactionPage.otherCurrencies`). */
         ColumnStats: {
             /** @enum {string} */
             column: "amount" | "balanceAfter";
+            /** @description The view's one currency, which the figures are in (empty without accounts). */
+            currency: string;
             /** Format: int64 */
             sum?: number;
             /**
@@ -3529,6 +3533,12 @@ export interface components {
             period?: components["schemas"]["ResolvedPeriod"];
             dataRange?: components["schemas"]["DateRange"];
             stats?: components["schemas"]["ColumnStats"];
+            /** @description Period-scoped rows of the view that are in another currency than it (rows from before an account owned its currency, ADR 0054): listed, and in no sum. The largest group first, at most five; absent when there are none. */
+            otherCurrencies?: {
+                currency: string;
+                /** Format: int64 */
+                rows: number;
+            }[];
             /** Format: int64 */
             duplicatesSkipped?: number;
             locatedOffset?: number;
@@ -3556,6 +3566,8 @@ export interface components {
             id: string;
             /** Format: int64 */
             amountMinor: number;
+            /** @description The row's own currency; a selection is summed per currency. */
+            currency: string;
             /** Format: uuid */
             groupId?: string;
         };
@@ -4253,7 +4265,7 @@ export interface components {
         };
         InsightSummary: {
             period?: components["schemas"]["ResolvedPeriod"];
-            /** @description The most common currency of the context's accounts (empty without accounts). */
+            /** @description The view's one currency, which every figure here is in (`QueryContext.currency`; empty without accounts). */
             currency: string;
             /** Format: int64 */
             count: number;
@@ -4383,7 +4395,7 @@ export interface components {
             months: 6 | 12 | 24 | 36;
         };
         Overview: {
-            /** @description The most common currency of the context's accounts. */
+            /** @description The view's one currency, which every figure here is in (`QueryContext.currency`; empty without accounts). */
             currency: string;
             data?: components["schemas"]["OverviewData"];
         };
@@ -7598,6 +7610,8 @@ export interface operations {
         parameters: {
             query?: {
                 accountIds?: string[];
+                /** @description The view's currency, as `QueryContext.currency`. */
+                currency?: string;
             };
             header?: never;
             path?: never;

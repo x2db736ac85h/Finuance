@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strconv"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -56,21 +55,10 @@ func (in *Insight) DataRange() (DateRange, error) {
 	return DateRange{dateOf(lo), dateOf(hi)}, err
 }
 
-// Currency is the most common currency among the context's accounts (amounts are summed in minor
-// units as they are; the legacy app had one currency per dataset). Empty when there are no accounts.
+// Currency is the one currency of the view, which every figure of this Insight is in (ADR 0054;
+// viewCurrency has the rule). Empty when the context has no accounts.
 func (in *Insight) Currency() (string, error) {
-	c, err := Compile(in.r.userID, in.r.ctx)
-	if err != nil {
-		return "", err
-	}
-	scope := strings.NewReplacer("t.user_id", "a.user_id", "t.account_id", "a.id").Replace(where(c.Scope))
-	var cur string
-	err = in.tx.QueryRow(in.ctx, "SELECT a.currency FROM accounts a WHERE "+scope+
-		" GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1", c.Args[:c.ScopeN]...).Scan(&cur)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", nil
-	}
-	return strings.TrimSpace(cur), err
+	return in.r.currency, nil
 }
 
 // Totals are counts and sums of a set of rows. Spent is the sum of −amount over expenses.
@@ -83,7 +71,7 @@ type Totals struct {
 
 // Totals sums the scoped rows (scoped) or the base rows.
 func (in *Insight) Totals(scoped bool) (Totals, error) {
-	c, w, err := in.r.fresh(scoped)
+	c, w, err := in.r.sums(scoped)
 	if err != nil {
 		return Totals{}, err
 	}
@@ -107,7 +95,7 @@ type Expense struct {
 // Largest is the largest expense of the scoped rows; ties go to the first row in the table's
 // default order (newest first). nil when there are no expenses.
 func (in *Insight) Largest() (*Expense, error) {
-	c, w, err := in.r.fresh(true)
+	c, w, err := in.r.sums(true)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +116,7 @@ func (in *Insight) Largest() (*Expense, error) {
 
 // SpentBetween is the spending of the base rows booked in [from, to).
 func (in *Insight) SpentBetween(from, to platform.Date) (int64, error) {
-	c, w, err := in.r.fresh(false)
+	c, w, err := in.r.sums(false)
 	if err != nil {
 		return 0, err
 	}
@@ -149,7 +137,7 @@ type MonthFlow struct {
 
 // Months aggregates the base rows per month, oldest first; months without rows are left out.
 func (in *Insight) Months() ([]MonthFlow, error) {
-	c, w, err := in.r.fresh(false)
+	c, w, err := in.r.sums(false)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +169,7 @@ type DaySpend struct {
 // DailySpend aggregates the expenses of the scoped (or base) rows booked in [from, to) per day,
 // oldest first; days without expenses are left out.
 func (in *Insight) DailySpend(scoped bool, from, to platform.Date) ([]DaySpend, error) {
-	c, w, err := in.r.fresh(scoped)
+	c, w, err := in.r.sums(scoped)
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +202,7 @@ type CategorySpend struct {
 
 // CategorySpend lists the scoped rows' spending per category, largest first (ties by name).
 func (in *Insight) CategorySpend() ([]CategorySpend, error) {
-	c, w, err := in.r.fresh(true)
+	c, w, err := in.r.sums(true)
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +244,7 @@ type PayeeSpend struct {
 // PayeeSpend lists spending per payee group (legacy payeeName) over the scoped (or base) rows,
 // largest first, at most top entries (0: all), and the number of payee groups in total.
 func (in *Insight) PayeeSpend(scoped bool, top int) ([]PayeeSpend, int, error) {
-	c, w, err := in.r.fresh(scoped)
+	c, w, err := in.r.sums(scoped)
 	if err != nil {
 		return nil, 0, err
 	}

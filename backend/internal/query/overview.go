@@ -25,7 +25,7 @@ type MonthCategory struct {
 
 // MonthCategorySpend is the base rows' spending per month and category for months in [from, to).
 func (in *Insight) MonthCategorySpend(from, to platform.Date) ([]MonthCategory, error) {
-	c, w, err := in.r.fresh(false)
+	c, w, err := in.r.sums(false)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +82,7 @@ SELECT category_id, name, r FROM ranked WHERE r <= `+strconv.Itoa(Slots)+` ORDER
 
 // IncomeSources is the base rows' income per payee group booked in [from, to), largest first.
 func (in *Insight) IncomeSources(from, to platform.Date) ([]PayeeSpend, error) {
-	c, w, err := in.r.fresh(false)
+	c, w, err := in.r.sums(false)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +118,7 @@ type NamedRef struct {
 // LargestExpenses lists the base rows' largest expenses booked in [from, to), at most limit; ties
 // go to the table's default order.
 func (in *Insight) LargestExpenses(from, to platform.Date, limit int) ([]ExpenseRow, error) {
-	c, w, err := in.r.fresh(false)
+	c, w, err := in.r.sums(false)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +160,7 @@ type Charge struct {
 // 2 distinct years, at most 1.5 per year; PLAN 15.4). A group can be in both. The interval and
 // amount rules need every amount and run in Go.
 func (in *Insight) RecurringCandidates() (monthly, others []Charge, err error) {
-	c, w, err := in.r.fresh(false)
+	c, w, err := in.r.sums(false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -210,7 +210,11 @@ type DayTotal struct {
 // Balance returns the opening balances of the context's accounts and every day's sum of their
 // transactions, oldest first, ignoring filters and search (legacy o_balance).
 func (in *Insight) Balance() (opening int64, days []DayTotal, err error) {
-	c, err := Compile(in.r.userID, in.r.ctx)
+	own := in.r.ctx
+	if in.r.own != nil {
+		own.AccountIDs = in.r.own
+	}
+	c, err := Compile(in.r.userID, own)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -220,8 +224,14 @@ func (in *Insight) Balance() (opening int64, days []DayTotal, err error) {
 		c.Args[:c.ScopeN]...).Scan(&opening); err != nil {
 		return 0, nil, err
 	}
-	rows, err := in.tx.Query(in.ctx, "SELECT t.booked_on, sum(t.amount_minor)::bigint FROM transactions t WHERE "+scope+
-		" GROUP BY 1 ORDER BY 1", c.Args[:c.ScopeN]...)
+	// the accounts are those of the view's currency already; a row they hold in another is not money of theirs
+	dayArgs, counted := c.Args[:c.ScopeN:c.ScopeN], scope
+	if cur := in.r.currency; cur != "" {
+		dayArgs = append(dayArgs, cur)
+		counted += " AND t.currency = $" + strconv.Itoa(len(dayArgs))
+	}
+	rows, err := in.tx.Query(in.ctx, "SELECT t.booked_on, sum(t.amount_minor)::bigint FROM transactions t WHERE "+counted+
+		" GROUP BY 1 ORDER BY 1", dayArgs...)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -267,7 +277,7 @@ const dividendPattern = "dywidend|dividend|odsetk|interest|kupon|coupon"
 // DividendIncome is the base rows' income booked in [from, to) whose text mentions dividends,
 // interest or coupons (the yield-on-cost fallback when no income is entered by hand).
 func (in *Insight) DividendIncome(from, to platform.Date) (int64, error) {
-	c, w, err := in.r.fresh(false)
+	c, w, err := in.r.sums(false)
 	if err != nil {
 		return 0, err
 	}

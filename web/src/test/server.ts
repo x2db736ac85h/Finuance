@@ -35,6 +35,10 @@ export type Db = {
   /** Rows the fake query endpoint pages through (no filtering). */
   transactions: Schemas['TransactionRow'][];
   duplicatesSkipped: number;
+  /** The one currency of the view, which the query endpoint's stats are in. */
+  viewCurrency: string;
+  /** Rows of the view in another currency than it, as the query endpoint reports them. */
+  otherCurrencies: { currency: string; rows: number }[];
   /** Groups; their stats are computed from `transactions`. */
   groups: { id: string; name: string; color: number; budgetMinor?: number }[];
   bulks: Schemas['BulkUpdate'][];
@@ -127,6 +131,8 @@ export const freshDb = (): Db => ({
   imports: [],
   transactions: [],
   duplicatesSkipped: 0,
+  viewCurrency: 'PLN',
+  otherCurrencies: [],
   groups: [],
   bulks: [],
   ruleSuggestions: [],
@@ -298,14 +304,22 @@ export const server = setupServer(
     });
     const sum = xs.reduce((n, x) => n + x, 0);
     const stats = xs.length
-      ? { column, sum, avg: Math.round(sum / xs.length), min: Math.min(...xs), max: Math.max(...xs) }
-      : { column };
+      ? {
+          column,
+          currency: db.viewCurrency,
+          sum,
+          avg: Math.round(sum / xs.length),
+          min: Math.min(...xs),
+          max: Math.max(...xs),
+        }
+      : { column, currency: db.viewCurrency };
     return HttpResponse.json({
       rows,
       offset,
       total: db.transactions.length,
       duplicatesSkipped: db.duplicatesSkipped,
       stats,
+      ...(db.otherCurrencies.length ? { otherCurrencies: db.otherCurrencies } : {}),
     });
   }),
   http.post(`${API}/insights/:name`, async ({ params, request }) => {
@@ -373,6 +387,7 @@ export const server = setupServer(
       db.transactions.slice(b.offset, b.offset + b.limit).map((t) => ({
         id: t.id,
         amountMinor: t.amount.amountMinor,
+        currency: t.amount.currency,
         ...(t.group ? { groupId: t.group.id } : {}),
       })),
     );

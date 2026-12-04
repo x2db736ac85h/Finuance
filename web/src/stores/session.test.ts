@@ -31,7 +31,7 @@ function leaveTraces() {
     .add({ chatId: 'chat-of-alex', question: 'What did I pay at the pharmacy?', at: '', failed: false });
   useSelection.setState({
     viewId: 'all',
-    rows: new Map([['tx-1', { amountMinor: -3013, grouped: false }]]),
+    rows: new Map([['tx-1', { amountMinor: -3013, currency: 'PLN', grouped: false }]]),
     anchor: 3,
   });
   useImportQueue.setState({ items: [{ key: 1, name: 'alex-bank-export.csv', status: 'preview', importId: 'imp-1' }] });

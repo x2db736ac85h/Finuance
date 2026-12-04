@@ -1321,7 +1321,8 @@ paths:
       description: >-
         `txCount` counts the transactions of the given accounts (all when omitted). `colorSlot` ranks
         categories by all-time spending over those accounts: the top 7 get slots 1–7, the rest null
-        (PLAN §4.6).
+        (PLAN §4.6). The accounts are those of the view's one currency, as in `QueryContext`, so a
+        category has the same colour here and in the charts of the same view.
       tags: [categories]
       parameters:
         - name: accountIds
@@ -1334,6 +1335,12 @@ paths:
             items:
               type: string
               format: uuid
+        - name: currency
+          in: query
+          description: The view's currency, as `QueryContext.currency`.
+          schema:
+            type: string
+            pattern: "^[A-Z]{3}$"
       responses:
         "200":
           description: Categories in natural order.
@@ -2199,7 +2206,8 @@ paths:
       description: >-
         The group's transactions over all accounts, ignoring filters and with transfers included
         (like its stats): the group with its totals and budget, the date span and money out per
-        day, money out per day, per category and for the top payees (PLAN 15.9).
+        day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in
+        one currency (`currency`): the one most of the group's transactions are in.
       tags: [groups]
       responses:
         "200":
@@ -5092,6 +5100,15 @@ components:
           items:
             type: string
             format: uuid
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          description: >-
+            The one currency of the view (ADR 0054): only the accounts in it are looked at and only
+            rows in it are summed; no figure ever adds two currencies. Omitted: the currency the
+            accounts share; among accounts of several currencies the person's main currency when
+            one of them has it, else the most common. Every response that carries sums says which
+            currency it took.
         search:
           type: string
           maxLength: 500
@@ -5248,12 +5265,17 @@ components:
     ColumnStats:
       type: object
       additionalProperties: false
-      required: [column]
-      description: Over the period-scoped rows, in minor units; absent when no row has a value.
+      required: [column, currency]
+      description: >-
+        Over the period-scoped rows in the view's currency, in minor units; absent when no row has
+        a value. Rows in another currency are in none of them (`TransactionPage.otherCurrencies`).
       properties:
         column:
           type: string
           enum: [amount, balanceAfter]
+        currency:
+          type: string
+          description: The view's one currency, which the figures are in (empty without accounts).
         sum:
           type: integer
           format: int64
@@ -5289,6 +5311,22 @@ components:
           $ref: "#/components/schemas/DateRange"
         stats:
           $ref: "#/components/schemas/ColumnStats"
+        otherCurrencies:
+          type: array
+          description: >-
+            Period-scoped rows of the view that are in another currency than it (rows from before an
+            account owned its currency, ADR 0054): listed, and in no sum. The largest group first, at
+            most five; absent when there are none.
+          items:
+            type: object
+            additionalProperties: false
+            required: [currency, rows]
+            properties:
+              currency:
+                type: string
+              rows:
+                type: integer
+                format: int64
         duplicatesSkipped:
           type: integer
           format: int64
@@ -5340,7 +5378,7 @@ components:
     IdAmount:
       type: object
       additionalProperties: false
-      required: [id, amountMinor]
+      required: [id, amountMinor, currency]
       properties:
         id:
           type: string
@@ -5348,6 +5386,9 @@ components:
         amountMinor:
           type: integer
           format: int64
+        currency:
+          type: string
+          description: The row's own currency; a selection is summed per currency.
         groupId:
           type: string
           format: uuid
@@ -6625,7 +6666,7 @@ components:
           $ref: "#/components/schemas/ResolvedPeriod"
         currency:
           type: string
-          description: The most common currency of the context's accounts (empty without accounts).
+          description: The view's one currency, which every figure here is in (`QueryContext.currency`; empty without accounts).
         count:
           type: integer
           format: int64
@@ -6852,7 +6893,7 @@ components:
       properties:
         currency:
           type: string
-          description: The most common currency of the context's accounts.
+          description: The view's one currency, which every figure here is in (`QueryContext.currency`; empty without accounts).
         data:
           $ref: "#/components/schemas/OverviewData"
     MonthTotals:

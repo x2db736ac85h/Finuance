@@ -85,6 +85,25 @@ describe('multi-selection and the quick bar', () => {
     expect(document.body.classList.contains('has-qbar')).toBe(false);
   });
 
+  it('adds a selection up per currency, never across (ADR 0054)', async () => {
+    db.transactions = [
+      txRow(1, { payee: 'Pizzeria', amount: { amountMinor: -1000, currency: 'EUR' } }),
+      txRow(2, { payee: 'Hotel', amount: { amountMinor: -700, currency: 'USD' } }),
+      txRow(3, { payee: 'Prom', amount: { amountMinor: -500, currency: 'EUR' } }),
+    ];
+    renderApp('/transactions/all');
+    await screen.findByText('Pizzeria');
+    for (const payee of ['Pizzeria', 'Hotel', 'Prom']) fireEvent.mouseDown(row(payee), { ctrlKey: true });
+    await screen.findByRole('toolbar', { name: 'Selected transactions' });
+    expect(within(qbar()).getByText('3')).toBeTruthy();
+    // each sum names its currency, and nothing shows the 22.00 of both
+    expect(
+      within(qbar()).getByText(fmtMoney({ amountMinor: -1500, currency: 'EUR' }, { currency: true })),
+    ).toBeTruthy();
+    expect(within(qbar()).getByText(fmtMoney({ amountMinor: -700, currency: 'USD' }, { currency: true }))).toBeTruthy();
+    expect(qbar().textContent).not.toContain(fmtMoney({ amountMinor: -2200, currency: 'EUR' }));
+  });
+
   it('Shift-click selects a range from the anchor; ranges past the loaded rows come from the server', async () => {
     db.transactions = [...db.transactions, ...Array.from({ length: 500 }, (_, i) => txRow(10 + i))];
     db.accounts = [account({ txCount: 504 })];

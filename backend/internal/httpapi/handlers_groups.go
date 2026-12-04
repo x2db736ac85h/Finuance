@@ -87,11 +87,15 @@ func (a *api) GroupReport(ctx context.Context, req gen.GroupReportRequestObject)
 	if err != nil {
 		return nil, err
 	}
-	r, err := a.insights.GroupReport(ctx, userID, req.Id)
+	r, err := a.insights.GroupReport(ctx, userID, req.Id, "")
 	if err != nil {
 		return nil, err
 	}
-	return gen.GroupReport200JSONResponse{Group: groupDTO(st), Currency: st.Currency, Days: r.Days, AvgPerDayMinor: r.AvgPerDayMinor,
+	currency := r.Currency
+	if currency == "" { // a person without accounts
+		currency = st.Currency
+	}
+	return gen.GroupReport200JSONResponse{Group: groupDTO(st), Currency: currency, Days: r.Days, AvgPerDayMinor: r.AvgPerDayMinor,
 		Daily: daySpendDTO(r.Daily), Categories: categorySpendDTO(r.Categories), Payees: payeeSpendDTO(r.Payees), PayeeCount: r.PayeeCount}, nil
 }
 

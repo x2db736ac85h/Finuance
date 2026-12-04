@@ -60,7 +60,7 @@ func (a *api) TransactionRange(ctx context.Context, req gen.TransactionRangeRequ
 	}
 	out := make(gen.TransactionRange200JSONResponse, len(ids))
 	for i, x := range ids {
-		out[i] = gen.IdAmount{Id: x.ID, AmountMinor: x.AmountMinor, GroupId: x.GroupID}
+		out[i] = gen.IdAmount{Id: x.ID, AmountMinor: x.AmountMinor, Currency: x.Currency, GroupId: x.GroupID}
 	}
 	return out, nil
 }
@@ -176,7 +176,7 @@ func (a *api) transactionDetail(ctx context.Context, userID, id uuid.UUID) (gen.
 
 // ListCategories returns the categories with counts and colour slots over the given accounts.
 func (a *api) ListCategories(ctx context.Context, req gen.ListCategoriesRequestObject) (gen.ListCategoriesResponseObject, error) {
-	cats, err := a.query.Categories(ctx, identity(ctx).User.ID, deref(req.Params.AccountIds))
+	cats, err := a.query.Categories(ctx, identity(ctx).User.ID, deref(req.Params.AccountIds), deref(req.Params.Currency))
 	if err != nil {
 		return nil, err
 	}

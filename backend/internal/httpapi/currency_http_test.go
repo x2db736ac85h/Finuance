@@ -95,3 +95,77 @@ func TestAccountCurrencyHTTP(t *testing.T) {
 		t.Errorf("the fast path ended %s", r.raw)
 	}
 }
+
+// TestViewCurrencyHTTP: a view has one currency and every response says which (ADR 0054, task
+// 30.6). Without one named it is the person's main currency; no figure adds two currencies.
+func TestViewCurrencyHTTP(t *testing.T) {
+	e := newTestEnv(t, nil, true)
+	b := signedIn(t, e, testEmail(t))
+	account := func(name, currency, rows string) string {
+		t.Helper()
+		acc := b.do("POST", "/accounts", map[string]any{"name": name, "currency": currency})
+		expect(t, acc, 201, "")
+		id := acc.body["id"].(string)
+		up := b.upload("", name+".csv", []byte("Date;Payee;Amount\n"+rows), id)
+		expect(t, up, 201, "")
+		b.commit(obj(t, up.body, "import")["id"].(string))
+		return id
+	}
+	eur := account("Euro", "EUR", "2026-10-01;Grocer;-10,00\n2026-10-02;Employer;30,00\n")
+	usd := account("Dollar", "USD", "2026-10-03;Diner;-7.00\n")
+
+	for name, tc := range map[string]struct {
+		context  map[string]any
+		currency string
+		rows     float64
+		sum      float64
+		spent    float64
+	}{
+		"every account: the main currency":  {map[string]any{}, "EUR", 2, 20_00, 10_00},
+		"every account, in dollars":         {map[string]any{"currency": "USD"}, "USD", 1, -7_00, 7_00},
+		"the dollar account":                {map[string]any{"accountIds": []string{usd}}, "USD", 1, -7_00, 7_00},
+		"both accounts: the main currency":  {map[string]any{"accountIds": []string{eur, usd}}, "EUR", 2, 20_00, 10_00},
+		"the euro account, in dollars: nil": {map[string]any{"accountIds": []string{eur}, "currency": "USD"}, "USD", 0, 0, 0},
+	} {
+		page := b.do("POST", "/transactions/query", map[string]any{"context": tc.context, "limit": 50})
+		expect(t, page, 200, "")
+		stats := obj(t, page.body, "stats")
+		sum, _ := stats["sum"].(float64)
+		if stats["currency"] != tc.currency || num(page.body["total"]) != int(tc.rows) || sum != tc.sum {
+			t.Errorf("%s: the table has %v rows and a sum of %v %v, want %v rows and %v %s",
+				name, page.body["total"], stats["sum"], stats["currency"], tc.rows, tc.sum, tc.currency)
+		}
+		if _, has := page.body["otherCurrencies"]; has {
+			t.Errorf("%s: otherCurrencies = %v, want none", name, page.body["otherCurrencies"])
+		}
+		sm := b.do("POST", "/insights/summary", map[string]any{"context": tc.context})
+		expect(t, sm, 200, "")
+		if sm.body["currency"] != tc.currency || sm.body["spentMinor"] != tc.spent {
+			t.Errorf("%s: the summary spent %v %v, want %v %s", name, sm.body["spentMinor"], sm.body["currency"], tc.spent, tc.currency)
+		}
+		ov := b.do("POST", "/overview", map[string]any{"context": tc.context, "months": 12})
+		expect(t, ov, 200, "")
+		if ov.body["currency"] != tc.currency {
+			t.Errorf("%s: the overview is in %v, want %s", name, ov.body["currency"], tc.currency)
+		}
+	}
+
+	// the person's choice moves "every account"
+	expect(t, b.do("PATCH", "/me", map[string]any{"mainCurrency": "USD"}), 200, "")
+	page := b.do("POST", "/transactions/query", map[string]any{"context": map[string]any{}, "limit": 50})
+	expect(t, page, 200, "")
+	if c := obj(t, page.body, "stats")["currency"]; c != "USD" {
+		t.Errorf("every account with dollars as the main currency: %v", c)
+	}
+
+	// a selection is added up in the browser: each amount comes with its currency
+	ids := b.do("POST", "/transactions/ids", map[string]any{"context": map[string]any{"currency": "EUR"}, "limit": 10})
+	expect(t, ids, 200, "")
+	if n := strings.Count(ids.raw, `"currency":"EUR"`); n != 2 || strings.Contains(ids.raw, "USD") {
+		t.Errorf("ids = %s", ids.raw)
+	}
+
+	expect(t, b.do("GET", "/categories?currency=USD", nil), 200, "")
+	expect(t, b.do("POST", "/transactions/query", map[string]any{"context": map[string]any{"currency": "XXX"}, "limit": 50}), 422, "validation_failed")
+	expect(t, b.do("POST", "/insights/summary", map[string]any{"context": map[string]any{"currency": "XXX"}}), 422, "validation_failed")
+}

@@ -43,6 +43,21 @@ An import is read in **one** currency, picked in this order:
 - **Reprocessing an import made before this rule** reads it again by this rule: rows that were stored in another currency than their account's are then left out, like any other row of another currency. Until someone reprocesses it, they stay (see above).
 - The importer's old fallback chain (the row's cell, the file's currency, the account's, PLN) is kept in `ingest.Stage` for the frozen expectations in `testdata/oracle`, which were recorded with it; the import pipeline never uses it.
 
+### How a view gets its currency (task 30.6)
+
+Every sum the server makes belongs to a **view**: the accounts, filters and period a person is looking at (`QueryContext`). A view has **one** currency, and the response that carries its sums says which (`currency` on the overview and every chart card, `stats.currency` on the table's page).
+
+1. the one the request names (`context.currency`; the accounts menu of task 30.7 sends it for "All accounts · USD");
+2. else the one the view's accounts share (one account, or several of one currency: nothing changes for them);
+3. else, among accounts of several currencies, the person's main currency when one of them has it, and the currency most of them have otherwise.
+
+- **A view of accounts looks only at the accounts of its currency.** "All accounts" of someone with euro and dollar accounts is the euro accounts: their rows, their totals, their period ("last 30 days" ends at their last day), their export. The dollar accounts are a view of their own. Nothing is hidden for good and nothing is mixed.
+- **A sum counts a row only when the row is in the view's currency.** A row an account still holds in another currency (from before the account owned its currency) is listed, with its own currency, and is in no sum. The table's page counts such rows per currency (`otherCurrencies`) and the status bar says "3 transactions in GBP are not counted".
+- **A view of one group lists the group's rows in every account**, so the group window and its export lose nothing. Its figures are in the currency most of the group's rows are in (a journey's group shows the journey's currency, whatever the main one is), or in the one the request names.
+- **What the browser adds up itself carries the currency of each amount:** a selection of rows shows one sum per currency (`IdAmount.currency`).
+- **One mechanism.** The currency and the accounts are found once, when the context is resolved (`viewCurrency` in `internal/query`), and every statement that adds amounts up is built through one function (`sums`) that puts the currency into its condition. A new aggregate gets the rule by using it; `TestNoSumAcrossCurrencies` runs every statement against accounts in three currencies.
+- The main-currency rule moved to `internal/currency` so that the query engine and the ledger share it.
+
 ## Consequences (positive, negative, follow-ups)
 
 - One place answers "how many decimals": the server's table, for SQL (`query` scales by it), the importer, the assistant's tools, the command line and the web app.
@@ -50,6 +65,8 @@ An import is read in **one** currency, picked in this order:
 - An instance that relied on PLN as the silent default must set it once in Administration → Defaults and features. People who have accounts are not affected: their main currency follows their accounts.
 - A file with several currencies (a multi-currency card) needs one import per currency, each into its own account. The preview says how many rows it left out and why.
 - The fingerprints of rescaled JPY and KRW rows no longer match what a new import of the same file would compute. Under the new rule those rows would be left out of that account anyway, so no duplicate can come of it.
+- Until the accounts menu has a line per currency (task 30.7), someone with accounts in two currencies reaches the second currency's totals through its accounts, one at a time. Until the assistant's tools take a currency (task 30.8), it answers about the main currency's accounts.
+- The numbers of "All accounts" change for an instance that mixed currencies: they were a sum of unlike amounts under one label.
 - A currency sign (`€`) instead of the code, a sort order of currency names, and exchange estimates are not part of this decision (Backlog).
 
 ## Alternatives considered

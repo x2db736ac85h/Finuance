@@ -115,7 +115,7 @@ export function extendSelection(d: number): boolean {
   for (let i = Math.min(anchor, head); i <= Math.max(anchor, head); i++) {
     const r = rows.rowAt(i);
     if (!r) return true;
-    picked.set(r.id, { amountMinor: r.amount.amountMinor, grouped: !!r.group });
+    picked.set(r.id, { amountMinor: r.amount.amountMinor, currency: r.amount.currency, grouped: !!r.group });
   }
   sel.setRange(st.viewId, anchor, head, picked);
   return true;

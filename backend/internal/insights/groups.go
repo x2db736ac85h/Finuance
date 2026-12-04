@@ -25,14 +25,21 @@ type GroupReport struct {
 	Categories     []CategoryShare
 	Payees         []query.PayeeSpend
 	PayeeCount     int
+	// Currency is the one currency of every figure here: the one asked for, else the one most of
+	// the group's rows are in. Rows in another are in none of them.
+	Currency string
 }
 
 // GroupReport breaks one group down. A group the user doesn't have reads as an empty one; the
 // caller checks the group first.
-func (s *Service) GroupReport(ctx context.Context, userID, groupID uuid.UUID) (GroupReport, error) {
+func (s *Service) GroupReport(ctx context.Context, userID, groupID uuid.UUID, currency string) (GroupReport, error) {
 	var out GroupReport
-	c := query.Context{GroupID: &groupID, IncludeTransfers: true}
+	c := query.Context{GroupID: &groupID, IncludeTransfers: true, Currency: currency}
 	err := s.eng.Insight(ctx, userID, c, func(in *query.Insight) error {
+		var err error
+		if out.Currency, err = in.Currency(); err != nil {
+			return err
+		}
 		t, err := in.Totals(true)
 		if err != nil {
 			return err

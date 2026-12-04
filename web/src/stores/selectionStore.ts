@@ -1,11 +1,11 @@
 // Multi-selection of the table (PLAN §7.7, legacy view().msel): transaction ids with their amounts
-// (for the quick bar's Σ) and whether they have a group (for Ungroup). It belongs to one view and
+// and currencies (for the quick bar's Σ, one per currency) and whether they have a group (for Ungroup). It belongs to one view and
 // is cleared when the result changes, on Esc, on a plain click and when the view closes. `anchor`
 // is the position Shift-click ranges start from; `head` is the moving end of a Shift+↑/↓ range.
 
 import { create } from 'zustand';
 
-export type Picked = { amountMinor: number; grouped: boolean };
+export type Picked = { amountMinor: number; currency: string; grouped: boolean };
 
 type SelectionStore = {
   viewId: string | null;

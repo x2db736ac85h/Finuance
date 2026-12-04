@@ -74,6 +74,32 @@ describe('table', () => {
     expect(lastQuery()?.context.accountIds).toBeUndefined();
   });
 
+  it('shows the totals in the currency the server names and says which rows are in none (ADR 0054)', async () => {
+    // a yen view whose first row is in pounds (kept from before an account owned its currency)
+    db.viewCurrency = 'JPY';
+    db.otherCurrencies = [{ currency: 'GBP', rows: 1 }];
+    db.transactions = [
+      txRow(1, { payee: 'Old shop', amount: { amountMinor: -9900, currency: 'GBP' } }),
+      txRow(2, { payee: 'Ramen', amount: { amountMinor: -1234, currency: 'JPY' } }),
+    ];
+    const first = renderApp('/transactions/all');
+    await screen.findByText('Ramen');
+    const status = document.getElementById('stR');
+    // the fake endpoint adds every row up; what matters here is the label, which is not the first row's
+    expect(status?.textContent).toContain(`${fmtMoney({ amountMinor: -9900 - 1234, currency: 'JPY' })}JPY`);
+    expect(status?.textContent).not.toContain('GBP');
+    const note = screen.getByText('1 transaction in GBP is not counted');
+    expect(note.getAttribute('title')).toContain('The totals here are in JPY');
+
+    first.unmount();
+    db.otherCurrencies = [
+      { currency: 'GBP', rows: 2 },
+      { currency: 'USD', rows: 1 },
+    ];
+    renderApp('/transactions/all');
+    expect(await screen.findByText('3 transactions in GBP, USD are not counted')).toBeTruthy();
+  });
+
   it('Clear all also empties the search box', async () => {
     const user = userEvent.setup();
     renderApp('/transactions/all');

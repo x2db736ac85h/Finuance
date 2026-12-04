@@ -54,6 +54,9 @@ func Compile(userID uuid.UUID, c Context) (*Compiled, error) {
 	}
 	out.Where = append(out.Where, searchPreds("t.search_text", c.Search, a)...)
 	ve := &platform.ValidationError{}
+	if c.Currency != "" && !money.Known(c.Currency) {
+		ve.Add("context.currency", fmt.Sprintf("unknown currency %q", c.Currency))
+	}
 	checkText(ve, "context.search", c.Search)
 	checkWords(ve, "context.search", c.Search)
 	for i, f := range c.Filters {

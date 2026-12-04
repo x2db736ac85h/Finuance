@@ -89,7 +89,7 @@ func TestOverviewParity(t *testing.T) {
 	e := newEnv(t)
 	e.u = e.user()
 	acc := e.importFile(e.u, "Demo", testdata(t, "fixtures/demo/demo-legacy.csv"))
-	cats, err := query.New(e.st).Categories(e.ctx, e.u, nil)
+	cats, err := query.New(e.st).Categories(e.ctx, e.u, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

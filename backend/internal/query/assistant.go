@@ -97,7 +97,7 @@ var toolKeys = map[string]struct {
 // ToolGroups counts and sums the scoped rows per group_by key; any other dimension is one group
 // "all" (legacy). Groups come in file order of their first row.
 func (in *Insight) ToolGroups(by string) ([]ToolGroup, error) {
-	c, w, err := in.r.fresh(true)
+	c, w, err := in.r.sums(true)
 	if err != nil {
 		return nil, err
 	}
