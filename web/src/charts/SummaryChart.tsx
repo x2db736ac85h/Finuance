@@ -3,6 +3,8 @@
 // currency so they fit narrow tiles; the currency is in the labels.
 
 import { useSummary, type InsightSummary } from '../api/hooks/insights';
+import { msg, t, tn } from '../i18n/core';
+import { T } from '../i18n/T';
 import { fmtDay } from '../lib/dates';
 import { fmtShare } from '../lib/format';
 import type { ViewQuery } from '../table/context';
@@ -11,10 +13,10 @@ import { partsOf, type ChartDef, type ChartEnv, type ChartParts } from './types'
 
 /** The delta caption (legacy: same as previous below half a percent). */
 export function deltaText(s: InsightSummary): { text: string; dir?: 'up' | 'dn' } {
-  if (!s.period) return { text: 'all time' };
+  if (!s.period) return { text: t('all time') };
   const d = s.spentDelta;
-  if (d === undefined) return { text: 'no spending in previous period' };
-  if (Math.abs(d) < 0.005) return { text: 'same as previous' };
+  if (d === undefined) return { text: t('no spending in previous period') };
+  if (Math.abs(d) < 0.005) return { text: t('same as previous') };
   return { text: `${d > 0 ? '▲' : '▼'} ${Math.abs(d * 100).toFixed(0)}%`, dir: d > 0 ? 'up' : 'dn' };
 }
 
@@ -24,70 +26,89 @@ export function summaryParts(s: InsightSummary, env: Pick<ChartEnv, 'actions'>):
   const delta = deltaText(s);
   const big = s.largestExpense;
   const net = s.netMinor;
-  const days = `over ${s.days} day${s.days > 1 ? 's' : ''}`;
   return {
     loading: false,
     error: false,
-    sub: s.period ? s.period.label : 'All time',
+    // the server's period label is task 30.16's
+    sub: s.period ? s.period.label : t('All time'),
     table: {
-      cols: ['Metric', 'Value'],
+      cols: [t('Metric'), t('Value')],
       num: [false, true],
       rows: [
-        ['Spent', money(s.spentMinor, cur)],
-        ['Income', money(s.incomeMinor, cur)],
-        ['Net', money(net, cur)],
-        ['Avg / day', money(s.avgPerDayMinor, cur)],
-        ['Days', String(s.days)],
-        ['Operations', String(s.count)],
-        ['Largest expense', big ? money(big.amountMinor, cur) : '–'],
+        [t('Spent'), money(s.spentMinor, cur)],
+        [t('Income'), money(s.incomeMinor, cur)],
+        [t('Net'), money(net, cur)],
+        [t('Avg / day'), money(s.avgPerDayMinor, cur)],
+        [t('Days'), String(s.days)],
+        [t('Operations'), String(s.count)],
+        [t('Largest expense'), big ? money(big.amountMinor, cur) : '–'],
       ],
     },
     body: (
       <div className="kpis">
         <div className="kpi">
-          <span className="l">Spent{cl}</span>
+          <span className="l">
+            {t('Spent')}
+            {cl}
+          </span>
           <span className="n" title={money(s.spentMinor, cur)}>
             {plain(s.spentMinor, cur)}
           </span>
           <span className="d">
             {delta.dir ? (
-              <>
-                <span className={delta.dir}>{delta.text}</span> vs previous
-              </>
+              <T
+                text="<d>{change}</d> vs previous"
+                params={{ change: delta.text }}
+                d={<span className={delta.dir} />}
+              />
             ) : (
               delta.text
             )}
           </span>
         </div>
         <div className="kpi">
-          <span className="l">Income{cl}</span>
+          <span className="l">
+            {t('Income')}
+            {cl}
+          </span>
           <span className="n" title={money(s.incomeMinor, cur)}>
             {plain(s.incomeMinor, cur)}
           </span>
-          <span className="d">{s.count} operations</span>
+          <span className="d">{tn(s.count, '{n} operation', '{n} operations')}</span>
         </div>
         <div className="kpi">
-          <span className="l">Net{cl}</span>
+          <span className="l">
+            {t('Net')}
+            {cl}
+          </span>
           <span className={`n${net < 0 ? ' neg' : ''}`}>
             {net > 0 ? '+' : ''}
             {plain(net, cur)}
           </span>
           <span className="d">
-            {s.savingsRate !== undefined ? `saved ${fmtShare(s.savingsRate)} of income` : 'no income'}
+            {s.savingsRate !== undefined
+              ? t('saved {share} of income', { share: fmtShare(s.savingsRate) })
+              : t('no income')}
           </span>
         </div>
         <div className="kpi">
-          <span className="l">Avg / day{cl}</span>
+          <span className="l">
+            {t('Avg / day')}
+            {cl}
+          </span>
           <span className="n">{plain(s.avgPerDayMinor, cur)}</span>
-          <span className="d">{days}</span>
+          <span className="d">{tn(s.days, 'over {n} day', 'over {n} days')}</span>
         </div>
         <div className="kpi" style={{ gridColumn: 'span 2' }}>
-          <span className="l">Largest expense{cl}</span>
+          <span className="l">
+            {t('Largest expense')}
+            {cl}
+          </span>
           {big ? (
             <button
               type="button"
               className="n kpi-link"
-              title="Show this transaction in the list"
+              title={t('Show this transaction in the list')}
               onClick={() => {
                 env.actions.locate(big.id);
               }}
@@ -106,7 +127,7 @@ export function summaryParts(s: InsightSummary, env: Pick<ChartEnv, 'actions'>):
 
 export const summaryChart: ChartDef = {
   key: 'sum',
-  title: 'Summary',
+  title: msg('Summary'),
   use: (q: ViewQuery, env: ChartEnv) =>
     partsOf(useSummary(q.context, q.ctxKey, env.ready), (s) => summaryParts(s, env)),
 };

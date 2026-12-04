@@ -28,6 +28,9 @@ const TRANSLATED = [
   'src/shell/**/*.tsx',
   'src/auth/**/*.tsx',
   'src/ui/**/*.tsx',
+  // (e) the charts
+  'src/charts/**/*.tsx',
+  'src/insights/**/*.tsx',
 ];
 
 export default defineConfig(

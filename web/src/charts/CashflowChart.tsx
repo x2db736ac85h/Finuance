@@ -4,6 +4,7 @@
 // (fit to width, 6–36 months, all) cuts the list here; it never needs a new request.
 
 import { useCashflow, type InsightCashflow } from '../api/hooks/insights';
+import { msg, t, tn, tx } from '../i18n/core';
 import { fmtMonthLong, fmtMonthShort } from '../lib/dates';
 import { fmtCompact } from '../lib/format';
 import type { ChartCfg } from '../stores/prefs';
@@ -19,6 +20,10 @@ import { Empty, partsOf, type ChartDef, type ChartEnv, type ChartParts, type Cfg
 type Month = InsightCashflow['months'][number];
 
 const PAD = { l: 38, r: 8, t: 8, b: 20 };
+
+/** The two sides of a month: short words of the legend, the tooltip and the table. */
+const moneyIn = () => tx('money that came in during a month', 'In');
+const moneyOut = () => tx('money that went out during a month', 'Out');
 
 /**
  * The months shown: the last N of the range setting, never more than one per 5 units of width
@@ -57,12 +62,12 @@ function MonthHit({
     <TipContent
       title={fmtMonthLong(m.month)}
       rows={[
-        [INCOME, 'In', money(m.incomeMinor, cur)],
-        [EXPENSE, 'Out', money(-m.expenseMinor, cur)],
-        ['', 'Net', money(m.incomeMinor - m.expenseMinor, cur)],
-        ['', 'Operations', String(m.count)],
+        [INCOME, moneyIn(), money(m.incomeMinor, cur)],
+        [EXPENSE, moneyOut(), money(-m.expenseMinor, cur)],
+        ['', t('Net'), money(m.incomeMinor - m.expenseMinor, cur)],
+        ['', t('Operations'), String(m.count)],
       ]}
-      hint={on ? 'Click to show all time' : 'Click to focus this month'}
+      hint={on ? t('Click to show all time') : t('Click to focus this month')}
     />,
   );
   return (
@@ -94,7 +99,7 @@ function Bars({ months, cur, env }: { months: Month[]; cur: string; env: ChartEn
   const bw = Math.max(2, Math.min(big ? 48 : 26, slot * 0.6));
   const every = Math.ceil(34 / slot);
   return (
-    <Svg w={w} h={h} label="Monthly income and expenses">
+    <Svg w={w} h={h} label={t('Monthly income and expenses')}>
       <line x1={PAD.l} x2={w - PAD.r} y1={PAD.t} y2={PAD.t} style={{ stroke: 'var(--gridl)' }} />
       <line x1={PAD.l} x2={w - PAD.r} y1={PAD.t + ph} y2={PAD.t + ph} style={{ stroke: 'var(--gridl)' }} />
       <text className="ax" x={PAD.l - 6} y={PAD.t + 4} textAnchor="end">
@@ -135,29 +140,33 @@ function Bars({ months, cur, env }: { months: Month[]; cur: string; env: ChartEn
   );
 }
 
-const legend = (
-  <>
-    <span>
-      <i className="sw" style={{ background: INCOME }} /> In
-    </span>
-    <span>
-      <i className="sw" style={{ background: EXPENSE }} /> Out
-    </span>
-  </>
-);
+/** A component, not a constant: its words are read in the language of each drawing. */
+function Legend() {
+  return (
+    <>
+      <span>
+        <i className="sw" style={{ background: INCOME }} /> {moneyIn()}
+      </span>
+      <span>
+        <i className="sw" style={{ background: EXPENSE }} /> {moneyOut()}
+      </span>
+    </>
+  );
+}
 
 export function cashflowParts(d: InsightCashflow, env: ChartEnv): ChartParts {
+  const legend = <Legend />;
   if (!d.months.length)
-    return { loading: false, error: false, sub: '', legend, body: <Empty>No dated amounts</Empty>, table: null };
+    return { loading: false, error: false, sub: '', legend, body: <Empty>{t('No dated amounts')}</Empty>, table: null };
   const months = visibleMonths(d.months, env.cfg.flowMonths, env.w, env.big);
   const cur = d.currency;
   return {
     loading: false,
     error: false,
-    sub: `${months.length} months`,
+    sub: tn(months.length, '{n} month', '{n} months'),
     legend,
     table: {
-      cols: ['Month', 'In', 'Out', 'Net', 'Operations'],
+      cols: [t('Month'), moneyIn(), moneyOut(), t('Net'), t('Operations')],
       num: [false, true, true, true, true],
       rows: [...months]
         .reverse()
@@ -176,21 +185,21 @@ export function cashflowParts(d: InsightCashflow, env: ChartEnv): ChartParts {
 export const flowControls: readonly CfgControl[] = [
   {
     key: 'flowMonths',
-    label: 'Range',
+    label: msg('Range'),
     options: [
-      ['auto', 'Fit to width'],
-      [6, 'Last 6 months'],
-      [12, 'Last 12 months'],
-      [24, 'Last 24 months'],
-      [36, 'Last 36 months'],
-      ['all', 'All months'],
+      ['auto', msg('Fit to width')],
+      [6, msg('Last 6 months')],
+      [12, msg('Last 12 months')],
+      [24, msg('Last 24 months')],
+      [36, msg('Last 36 months')],
+      ['all', msg('All months')],
     ],
   },
 ];
 
 export const cashflowChart: ChartDef = {
   key: 'flow',
-  title: 'Cash flow by month',
+  title: msg('Cash flow by month'),
   cfgControls: flowControls,
   use: (q: ViewQuery, env: ChartEnv) =>
     partsOf(useCashflow(q.context, q.ctxKey, env.ready), (d) => cashflowParts(d, env)),

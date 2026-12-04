@@ -5,6 +5,7 @@
 import type { ReactNode } from 'react';
 
 import type { Schemas } from '../api/client';
+import { t, tm, type Msg } from '../i18n/core';
 import type { CatMode, ChartCfg, CustomRange, PeriodPref } from '../stores/prefs';
 import type { FilterState } from '../stores/viewStore';
 import type { ViewQuery } from '../table/context';
@@ -78,7 +79,10 @@ export type ChartParts = {
   table: Twin | null;
 };
 
-/** A range setting shown in the modal (legacy cfgCtl). */
+/**
+ * A range setting shown in the modal (legacy cfgCtl). Its label and the options' labels are texts
+ * marked with msg(), shown with shownText().
+ */
 export type CfgControl = {
   key: keyof ChartCfg;
   label: string;
@@ -87,12 +91,19 @@ export type CfgControl = {
 
 export type ChartDef = {
   key: ChartKey;
+  /** Marked with msg() where the chart is defined, shown with shownText(). */
   title: string;
   cfgControls?: readonly CfgControl[];
   /** False: the card has no larger view (the overview's highlights). */
   expandable?: false;
   use: (q: ViewQuery, env: ChartEnv) => ChartParts;
 };
+
+/**
+ * A chart's title or a range setting's label in the language in force. The registries mark them
+ * with msg(); the type stays `string` until every registry does (the overview's cards, task 30.15 d).
+ */
+export const shownText = (text: string): string => tm(text as Msg);
 
 export const PENDING: ChartParts = { loading: true, error: false, sub: '', body: null, table: null };
 
@@ -102,7 +113,8 @@ export function partsOf<D>(
   render: (d: D) => ChartParts,
 ): ChartParts {
   if (r.data !== undefined) return render(r.data);
-  if (r.isError) return { ...PENDING, loading: false, error: true, body: <Empty>Could not draw this chart</Empty> };
+  if (r.isError)
+    return { ...PENDING, loading: false, error: true, body: <Empty>{t('Could not draw this chart')}</Empty> };
   return PENDING;
 }
 

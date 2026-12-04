@@ -5,13 +5,19 @@
 import { useState, type DragEvent } from 'react';
 
 import { CHARTS } from '../charts/registry';
+import { shownText } from '../charts/types';
+import { t } from '../i18n/core';
 import { cardOrder } from '../stores/prefs';
 import { useUi } from '../stores/uiStore';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { Popover } from '../ui/Popover';
 
-const titleOf = (k: string) => CHARTS.find((c) => c.key === k)?.title ?? k;
+/** A card's title in the language in force; the key when the registry no longer has it. */
+const titleOf = (k: string) => {
+  const def = CHARTS.find((c) => c.key === k);
+  return def ? shownText(def.title) : k;
+};
 
 /** Moves key to index `to` of order (clamped). */
 export function moved(order: readonly string[], key: string, to: number): string[] {
@@ -37,11 +43,11 @@ export function ChartsMenu({ anchor, onClose }: Props) {
   };
 
   return (
-    <Popover open anchor={anchor} onClose={onClose} label="Charts" width={300}>
+    <Popover open anchor={anchor} onClose={onClose} label={t('Charts')} width={300}>
       <div className="pop-h">
         <Icon name="chart" />
-        <b>Charts</b>
-        <span className="muted">drag or use arrows to reorder</span>
+        <b>{t('Charts')}</b>
+        <span className="muted">{t('drag or use arrows to reorder')}</span>
       </div>
       <div className="pop-s">
         {order.map((k, j) => (
@@ -74,7 +80,7 @@ export function ChartsMenu({ anchor, onClose }: Props) {
               setDrop(null);
             }}
           >
-            <span className="grip" title="Drag to reorder" aria-hidden="true">
+            <span className="grip" title={t('Drag to reorder')} aria-hidden="true">
               ⠿
             </span>
             <label className="vi">
@@ -91,7 +97,7 @@ export function ChartsMenu({ anchor, onClose }: Props) {
             <IconButton
               icon="up"
               size="sm"
-              title={`Move ${titleOf(k)} up`}
+              title={t('Move {chart} up', { chart: titleOf(k) })}
               disabled={j === 0}
               onClick={() => {
                 setOrder(moved(order, k, j - 1));
@@ -100,7 +106,7 @@ export function ChartsMenu({ anchor, onClose }: Props) {
             <IconButton
               icon="down"
               size="sm"
-              title={`Move ${titleOf(k)} down`}
+              title={t('Move {chart} down', { chart: titleOf(k) })}
               disabled={j === order.length - 1}
               onClick={() => {
                 setOrder(moved(order, k, j + 1));

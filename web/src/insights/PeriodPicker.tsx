@@ -3,6 +3,7 @@
 // arrows. The period applies to the charts and the list alike.
 
 import { useViewScope } from '../api/hooks/currency';
+import { msg, t, tm, tx, type Msg } from '../i18n/core';
 import { addDays, addMonths, daysBetween, fmtMonthLong } from '../lib/dates';
 import type { CustomRange, PeriodPref } from '../stores/prefs';
 import { useViews, viewOf } from '../stores/viewStore';
@@ -52,11 +53,11 @@ export function stepped(
   return null;
 }
 
-const PRESETS: readonly [PeriodPref, string][] = [
-  ['l30', 'Last 30 days'],
-  ['l3m', 'Last 3 months'],
-  ['l12m', 'Last 12 months'],
-  ['ytd', 'Year to date'],
+const PRESETS: readonly [PeriodPref, Msg][] = [
+  ['l30', msg('Last 30 days')],
+  ['l3m', msg('Last 3 months')],
+  ['l12m', msg('Last 12 months')],
+  ['ytd', msg('Year to date')],
 ];
 
 export function PeriodPicker({ viewId, resolved, dataRange }: Props) {
@@ -85,7 +86,7 @@ export function PeriodPicker({ viewId, resolved, dataRange }: Props) {
     <div className="per">
       <IconButton
         icon="left"
-        title="Previous period"
+        title={t('Previous period')}
         disabled={!canStep}
         onClick={() => {
           step(-1);
@@ -93,8 +94,8 @@ export function PeriodPicker({ viewId, resolved, dataRange }: Props) {
       />
       <select
         className="sel"
-        aria-label="Period"
-        title="Period — applies to charts and the operations list"
+        aria-label={t('Period')}
+        title={t('Period — applies to charts and the operations list')}
         value={period}
         disabled={!span}
         onChange={(e) => {
@@ -114,36 +115,37 @@ export function PeriodPicker({ viewId, resolved, dataRange }: Props) {
           patch(viewId, { period: p });
         }}
       >
-        <option value="all">All time</option>
+        <option value="all">{t('All time')}</option>
         {span && (
           <>
             {PRESETS.map(([p, label]) => (
               <option key={p} value={p}>
-                {label}
+                {tm(label)}
               </option>
             ))}
-            <optgroup label="Month">
+            <optgroup label={t('Month')}>
               {months.map((m) => (
                 <option key={m} value={`m:${m}`}>
                   {fmtMonthLong(m)}
                 </option>
               ))}
             </optgroup>
-            <optgroup label="Year">
+            <optgroup label={t('Year')}>
               {years.map((y) => (
                 <option key={y} value={`y:${y}`}>
                   {y}
                 </option>
               ))}
             </optgroup>
-            <option value="custom">Custom range…</option>
+            <option value="custom">{t('Custom range…')}</option>
           </>
         )}
+        {/* the server's period label is task 30.16's */}
         {!known && <option value={period}>{resolved?.label ?? period}</option>}
       </select>
       <IconButton
         icon="right"
-        title="Next period"
+        title={t('Next period')}
         disabled={!canStep}
         onClick={() => {
           step(1);
@@ -154,7 +156,7 @@ export function PeriodPicker({ viewId, resolved, dataRange }: Props) {
           <input
             type="date"
             className="inp"
-            aria-label="From"
+            aria-label={tx('the first day of a custom period', 'From')}
             value={custom?.from ?? ''}
             onChange={(e) => {
               setCustom(e.target.value, custom?.to ?? e.target.value);
@@ -164,7 +166,7 @@ export function PeriodPicker({ viewId, resolved, dataRange }: Props) {
           <input
             type="date"
             className="inp"
-            aria-label="To"
+            aria-label={tx('the last day of a custom period', 'To')}
             value={custom?.to ?? ''}
             onChange={(e) => {
               setCustom(custom?.from ?? e.target.value, e.target.value);

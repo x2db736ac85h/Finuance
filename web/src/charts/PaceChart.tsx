@@ -5,6 +5,7 @@
 import { useState, type PointerEvent } from 'react';
 
 import { usePace, type InsightPace } from '../api/hooks/insights';
+import { msg, t, tn } from '../i18n/core';
 import { fmtMonthShort, fmtMonthYear } from '../lib/dates';
 import { fmtCompact } from '../lib/format';
 import { uiScale } from '../styles/scale';
@@ -26,7 +27,7 @@ export function compareLabel(p: InsightPace): string {
   if (!c) return '';
   if (c.mode === 'prev' && c.month) return fmtMonthShort(c.month);
   if (c.mode === 'yoy' && c.month) return fmtMonthYear(c.month);
-  return `${c.months ?? 0}-mo avg`;
+  return tn(c.months ?? 0, '{n}-mo avg', '{n}-mo avg');
 }
 
 function Lines({ p, env }: { p: InsightPace & { target: string }; env: ChartEnv }) {
@@ -65,12 +66,12 @@ function Lines({ p, env }: { p: InsightPace & { target: string }; env: ChartEnv 
     if (hasC) rows.push([PRIMARY, fmtMonthYear(p.target), money(-at(cur, d), c)]);
     if (hasP) rows.push([PREVIOUS, pre.label, money(-at(pre.values, d), c)]);
     const pv = pre ? at(pre.values, d) : 0;
-    if (hasC && hasP && pv) rows.push(['', 'Difference', `${(((at(cur, d) - pv) / pv) * 100).toFixed(0)}%`]);
-    showTip(<TipContent title={`Day ${d}`} rows={rows} />, e.clientX, e.clientY);
+    if (hasC && hasP && pv) rows.push(['', t('Difference'), `${(((at(cur, d) - pv) / pv) * 100).toFixed(0)}%`]);
+    showTip(<TipContent title={t('Day {day}', { day: d })} rows={rows} />, e.clientX, e.clientY);
   };
 
   return (
-    <Svg w={w} h={h} label="Cumulative spending this month vs comparison">
+    <Svg w={w} h={h} label={t('Cumulative spending this month vs comparison')}>
       {[0, 0.5, 1].map((f) => {
         const y = PAD.t + ph - f * ph;
         return (
@@ -141,7 +142,8 @@ function Lines({ p, env }: { p: InsightPace & { target: string }; env: ChartEnv 
 
 export function paceParts(p: InsightPace, env: ChartEnv): ChartParts {
   const target = p.target;
-  if (!target) return { loading: false, error: false, sub: '', body: <Empty>No dated amounts</Empty>, table: null };
+  if (!target)
+    return { loading: false, error: false, sub: '', body: <Empty>{t('No dated amounts')}</Empty>, table: null };
   const label = compareLabel(p);
   const c = p.currency;
   const nd = p.daysInMonth ?? 31;
@@ -156,7 +158,7 @@ export function paceParts(p: InsightPace, env: ChartEnv): ChartParts {
   return {
     loading: false,
     error: false,
-    sub: 'cumulative spend',
+    sub: t('cumulative spend'),
     legend: (
       <>
         <span>
@@ -170,7 +172,7 @@ export function paceParts(p: InsightPace, env: ChartEnv): ChartParts {
       </>
     ),
     table: {
-      cols: ['Day', fmtMonthYear(target), ...(p.compare ? [label] : [])],
+      cols: [t('Day'), fmtMonthYear(target), ...(p.compare ? [label] : [])],
       num: [true, true, true],
       rows,
     },
@@ -181,20 +183,20 @@ export function paceParts(p: InsightPace, env: ChartEnv): ChartParts {
 export const paceControls: readonly CfgControl[] = [
   {
     key: 'paceCmp',
-    label: 'Compare with',
+    label: msg('Compare with'),
     options: [
-      ['prev', 'Previous month'],
-      ['yoy', 'Same month last year'],
-      ['avg3', 'Average of previous 3 months'],
-      ['avg6', 'Average of previous 6 months'],
-      ['none', 'Nothing'],
+      ['prev', msg('Previous month')],
+      ['yoy', msg('Same month last year')],
+      ['avg3', msg('Average of previous 3 months')],
+      ['avg6', msg('Average of previous 6 months')],
+      ['none', msg('Nothing')],
     ],
   },
 ];
 
 export const paceChart: ChartDef = {
   key: 'pace',
-  title: 'Month pace',
+  title: msg('Month pace'),
   cfgControls: paceControls,
   use: (q: ViewQuery, env: ChartEnv) =>
     partsOf(usePace(q.context, q.ctxKey, env.cfg.paceCmp, env.ready), (p) => paceParts(p, env)),

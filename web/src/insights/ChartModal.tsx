@@ -5,8 +5,8 @@
 import { useEffect, useEffectEvent } from 'react';
 
 import { chartOf } from '../charts/registry';
-import type { CfgControl, ChartDef, Twin } from '../charts/types';
-import { Empty } from '../charts/types';
+import { Empty, shownText, type CfgControl, type ChartDef, type Twin } from '../charts/types';
+import { t, tx } from '../i18n/core';
 import { useUi } from '../stores/uiStore';
 import type { ViewQuery } from '../table/context';
 import { IconButton } from '../ui/IconButton';
@@ -64,7 +64,7 @@ function CfgSelect({ c }: { c: CfgControl }) {
   const value = useUi((s) => s.cfg[c.key]);
   return (
     <label className="cfg">
-      {c.label}
+      {shownText(c.label)}
       <select
         className="sel"
         value={String(value)}
@@ -75,7 +75,7 @@ function CfgSelect({ c }: { c: CfgControl }) {
       >
         {c.options.map(([v, label]) => (
           <option key={String(v)} value={String(v)}>
-            {label}
+            {shownText(label)}
           </option>
         ))}
       </select>
@@ -97,7 +97,7 @@ function useModalChart(def: ChartDef, viewId: string, q: ViewQuery, mode: ModalS
             parts.table ? (
               <TwinTable t={parts.table} />
             ) : (
-              <Empty>No table view for this card</Empty>
+              <Empty>{t('No table view for this card')}</Empty>
             )
           ) : (
             drawable(size) && parts.body
@@ -148,7 +148,7 @@ function Window({ def, viewId, q, state, onChange, step }: Props & { def: ChartD
     <Modal
       open
       onClose={close}
-      title={def.title}
+      title={shownText(def.title)}
       sub={sub}
       actions={
         <>
@@ -158,7 +158,7 @@ function Window({ def, viewId, q, state, onChange, step }: Props & { def: ChartD
               <CfgSelect key={c.key} c={c} />
             ))}
           </span>
-          <span className="seg" role="group" aria-label="View">
+          <span className="seg" role="group" aria-label={tx('the chart window shows a chart or its table', 'View')}>
             {(['chart', 'table'] as const).map((m) => (
               <button
                 key={m}
@@ -169,13 +169,13 @@ function Window({ def, viewId, q, state, onChange, step }: Props & { def: ChartD
                   onChange({ ...state, mode: m });
                 }}
               >
-                {m === 'chart' ? 'Chart' : 'Table'}
+                {m === 'chart' ? t('Chart') : t('Table')}
               </button>
             ))}
           </span>
           <IconButton
             icon="left"
-            title="Previous chart (←)"
+            title={t('Previous chart (←)')}
             disabled={state.list.length < 2}
             onClick={() => {
               step(-1);
@@ -183,7 +183,7 @@ function Window({ def, viewId, q, state, onChange, step }: Props & { def: ChartD
           />
           <IconButton
             icon="right"
-            title="Next chart (→)"
+            title={t('Next chart (→)')}
             disabled={state.list.length < 2}
             onClick={() => {
               step(1);
