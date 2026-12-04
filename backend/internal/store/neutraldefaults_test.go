@@ -9,7 +9,7 @@ import (
 )
 
 // TestNeutralDefaultsMigration: migration 00045 makes the schema's own defaults belong to no
-// country (an account in EUR, a digest in UTC) and going down brings back PLN and Warsaw. Rows are
+// country (an account in EUR, a digest in UTC) and going down brings back PLN and Europe/Warsaw. Rows are
 // not touched either way: the app always sets both columns.
 func TestNeutralDefaultsMigration(t *testing.T) {
 	tdb := testutil.Require(t, testDB)

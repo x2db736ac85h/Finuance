@@ -16,13 +16,15 @@ backend/internal/demo/legacy_test.go
 evals/
 backend/internal/assistant/eval/
 
-# History: decisions, plans, the changelog, closed phases and measurements taken on the old demo year
+# History: decisions, plans, the changelog, closed phases, measurements taken on the old demo year, and
+# migrations (not edited once released)
 docs/adr/
 docs/archive/
 docs/PLAN.md
 CHANGELOG.md
 docs/perf.md
 docs/perf-phase7-plans.md
+backend/internal/store/migrations/
 
 # Tests and tools that search the frozen demo year or the oracle: the words are its rows
 backend/internal/httpapi/transactions_http_test.go "search": "warszawa"
