@@ -338,6 +338,55 @@ describe('ChatPanel', () => {
     expect(await screen.findByText('Showing 10 matching rows')).toBeTruthy();
   });
 
+  it('shows a lookup about another currency in that currency’s “All accounts” (ADR 0054)', async () => {
+    db.accounts = [
+      account({ id: '00000000-0000-4000-8000-0000000000e1', name: 'Everyday', currency: 'EUR', txCount: 5 }),
+      account({ id: '00000000-0000-4000-8000-0000000000u1', name: 'Travel card', currency: 'USD', txCount: 3 }),
+    ];
+    db.user = { ...db.user, mainCurrency: 'EUR' };
+    // the question is about all accounts (euros first); the model looked the dollars up
+    st.answer = streamed([
+      ['step', { ...step, result: '{"currency":"USD","other_currencies":["EUR"],"matched":10}', currency: 'USD' }],
+      ['content', { delta: 'Found **10** visits in USD.' }],
+      ['done', { messageSeq: 4, meta }],
+    ]);
+    const { router } = renderApp('/transactions/all');
+    const p = await panel();
+    fireEvent.click(await within(p).findByText('Which subscriptions or regular bills do I pay?'));
+    fireEvent.click(await within(p).findByText('Show in table'));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/transactions/all-USD');
+    });
+    expect(viewOf(useViews.getState().views, 'all-USD').toolFilter).toEqual(step.toolFilter);
+    expect(viewOf(useViews.getState().views, 'all').toolFilter).toBeNull();
+  });
+
+  it('shows a lookup about the view’s own currency, or one no account has any more, where the question was asked', async () => {
+    db.accounts = [
+      account({ id: '00000000-0000-4000-8000-0000000000e1', name: 'Everyday', currency: 'EUR', txCount: 5 }),
+      account({ id: '00000000-0000-4000-8000-0000000000u1', name: 'Travel card', currency: 'USD', txCount: 3 }),
+    ];
+    db.user = { ...db.user, mainCurrency: 'EUR' };
+    st.answer = streamed([
+      ['step', { ...step, currency: 'EUR' }],
+      ['step', { ...step, index: 1, summary: 'query: kino → 2 matches', matched: 2, currency: 'CHF' }],
+      ['content', { delta: 'Found.' }],
+      ['done', { messageSeq: 4, meta: { ...meta, lookups: 2 } }],
+    ]);
+    const { router } = renderApp('/transactions/all');
+    const p = await panel();
+    fireEvent.click(await within(p).findByText('Which subscriptions or regular bills do I pay?'));
+    await within(p).findByText('Found.');
+    const links = within(p).getAllByText('Show in table');
+    expect(links).toHaveLength(2);
+    fireEvent.click(links[0] as HTMLElement);
+    expect(await screen.findByText('Showing 10 matching rows')).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/transactions/all');
+    fireEvent.click(links[1] as HTMLElement);
+    expect(await screen.findByText('Showing 2 matching rows')).toBeTruthy();
+    expect(router.state.location.pathname).toBe('/transactions/all');
+  });
+
   it('attaches a photo for a model that reads images and sends it with the question (receipts)', async () => {
     st.status = status([
       { models: [{ id: 'qwen3-14b', tools: true, reasoning: 'switch', contextTokens: 8192, vision: true }] },

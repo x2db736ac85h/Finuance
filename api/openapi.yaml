@@ -8040,6 +8040,14 @@ components:
           type: integer
         toolFilter:
           $ref: "#/components/schemas/ToolFilter"
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          description: >-
+            The one currency the lookup was about (ADR 0054): the view's own, or another one the
+            call named. Its rows are in the accounts of this currency, so "Show in table" from a
+            question about all accounts opens this currency's "All accounts". Missing on a step
+            stored before 0.10 and for a tool that is about no currency.
         proposal:
           $ref: "#/components/schemas/ActionProposal"
     ActionProposal:

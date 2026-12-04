@@ -47,6 +47,14 @@ type Scope struct {
 	MultiAccount bool
 	// Mask shortens digit runs of six or more in tool results (cloud connections).
 	Mask bool
+	// Currencies are the currencies of the scope's accounts, the scope's own first (Context.Currency
+	// once a run has read its facts). A tool answers about one of them, the first unless its
+	// "currency" argument names another, and says which others exist (ADR 0054). Empty: not known
+	// (a tool called outside a run), any currency of the list is taken.
+	Currencies []string
+	// Language is the language to answer in, as the prompt names it ("Polish"); "" is the language
+	// of the question.
+	Language string
 }
 
 // Outcome is one executed tool call: the JSON the model receives, the step summary, and for
@@ -57,6 +65,9 @@ type Outcome struct {
 	Filter   *query.ToolFilter
 	Matched  *int
 	Proposal *Proposal // propose_action: what the confirmation card shows and applies
+	// Currency is the one currency a lookup or a selection was about (ADR 0054): "Show in table"
+	// opens that currency's view. "" for a tool that is about none, or outside a run.
+	Currency string
 }
 
 // Tools runs the read-only lookups. Every call is one read-only transaction under the user's RLS
@@ -77,6 +88,70 @@ func NewTools(eng *query.Engine) *Tools { return &Tools{eng: eng, ins: insights.
 // is for failures the model can't fix (the database, a cancelled run).
 func (t *Tools) Run(ctx context.Context, userID uuid.UUID, sc Scope, name, rawArgs string) (Outcome, error) {
 	a := parseArgs(rawArgs)
+	about := takesCurrency(name, a)
+	if about {
+		if msg := sc.useCurrency(a.str("currency")); msg != "" {
+			return outcome(map[string]string{"error": msg}, name+" · unknown currency"), nil
+		}
+	}
+	out, err := t.run(ctx, userID, sc, name, a)
+	if about {
+		out.Currency = sc.Context.Currency
+	}
+	return out, err
+}
+
+// takesCurrency says whether a call's "currency" argument chooses the accounts it is about: the
+// lookups, and the proposals that select transactions or set a budget. Elsewhere the argument is
+// something else (a receipt's currency, a goal's) or there is none.
+func takesCurrency(name string, a args) bool {
+	switch name {
+	case ToolSearch, ToolAggregate, ToolValues, ToolMonth, ToolRecurring, ToolBudgets:
+		return true
+	case ToolPropose:
+		switch a.str("action") {
+		case ActionSetCategory, ActionSetGroup, ActionSetBudget, ActionAddToSharedGroup:
+			return true
+		}
+	}
+	return false
+}
+
+var currencyCode = regexp.MustCompile(`^[A-Z]{3}$`)
+
+// useCurrency points the scope at the currency a call names; msg is for the model when it names
+// one the scope's accounts don't have. No currency leaves the scope as it is.
+func (sc *Scope) useCurrency(code string) (msg string) {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	if code == "" {
+		return ""
+	}
+	if !currencyCode.MatchString(code) {
+		return "currency must be a three-letter ISO 4217 code such as EUR"
+	}
+	if len(sc.Currencies) > 0 {
+		if !slices.Contains(sc.Currencies, code) {
+			return fmt.Sprintf("No account here is in %s. The accounts are in: %s.", code, strings.Join(sc.Currencies, ", "))
+		}
+	} else if _, ok := money.Exponent(code); !ok {
+		return code + " is not a currency the app knows"
+	}
+	sc.Context.Currency = code
+	return ""
+}
+
+// others are the scope's currencies a result in cur leaves out (nil: none).
+func (sc Scope) others(cur string) []string {
+	var out []string
+	for _, c := range sc.Currencies {
+		if c != cur {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func (t *Tools) run(ctx context.Context, userID uuid.UUID, sc Scope, name string, a args) (Outcome, error) {
 	var (
 		out Outcome
 		err error
@@ -159,10 +234,11 @@ func amount(minor int64, currency string) json.Number {
 }
 
 type searchResult struct {
-	Currency  string `json:"currency"`
-	Matched   int    `json:"matched"`
-	Returned  int    `json:"returned"`
-	Truncated bool   `json:"truncated"`
+	Currency  string   `json:"currency"`
+	Others    []string `json:"other_currencies,omitempty"`
+	Matched   int      `json:"matched"`
+	Returned  int      `json:"returned"`
+	Truncated bool     `json:"truncated"`
 	sums
 	Rows []toolRow `json:"rows"`
 }
@@ -199,7 +275,7 @@ func (t *Tools) search(ctx context.Context, userID uuid.UUID, sc Scope, a args) 
 		if err != nil {
 			return err
 		}
-		res = searchResult{Currency: cur, Matched: int(tot.Count), Returned: len(rows), Truncated: int(tot.Count) > len(rows),
+		res = searchResult{Currency: cur, Others: sc.others(cur), Matched: int(tot.Count), Returned: len(rows), Truncated: int(tot.Count) > len(rows),
 			sums: sumsOf(tot, cur), Rows: make([]toolRow, 0, len(rows))}
 		for i := range rows {
 			r := &rows[i]
@@ -222,9 +298,10 @@ func (t *Tools) search(ctx context.Context, userID uuid.UUID, sc Scope, a args) 
 }
 
 type aggregateResult struct {
-	Currency string `json:"currency"`
-	GroupBy  string `json:"group_by"`
-	Matched  int    `json:"matched"`
+	Currency string   `json:"currency"`
+	Others   []string `json:"other_currencies,omitempty"`
+	GroupBy  string   `json:"group_by"`
+	Matched  int      `json:"matched"`
 	sums
 	Groups  []groupOut `json:"groups"`
 	Omitted int        `json:"omitted_groups"`
@@ -262,7 +339,7 @@ func (t *Tools) aggregate(ctx context.Context, userID uuid.UUID, sc Scope, a arg
 		if err != nil {
 			return err
 		}
-		res = aggregateResult{Currency: cur, GroupBy: by, Matched: int(tot.Count), sums: sumsOf(tot, cur)}
+		res = aggregateResult{Currency: cur, Others: sc.others(cur), GroupBy: by, Matched: int(tot.Count), sums: sumsOf(tot, cur)}
 		groups = sortGroups(by, groups)
 		def := 20
 		if timeKey(by) {
@@ -376,6 +453,7 @@ func (t *Tools) values(ctx context.Context, userID uuid.UUID, sc Scope, a args) 
 // month_overview: the overview page's facts for one month (PLAN §4.6), compact.
 type monthResult struct {
 	Currency          string       `json:"currency"`
+	Others            []string     `json:"other_currencies,omitempty"`
 	Month             string       `json:"month"`
 	DataUntil         string       `json:"data_until"`
 	Partial           bool         `json:"partial"`
@@ -435,7 +513,7 @@ func (t *Tools) month(ctx context.Context, userID uuid.UUID, sc Scope, a args) (
 		return outcome(map[string]string{"error": "No dated transactions in scope"}, "month overview · no data"), nil
 	}
 	cur := ov.Currency
-	r := monthResult{Currency: cur, Month: ov.Month.String()[:7], DataUntil: ov.DataMax.String(), Partial: ov.Partial,
+	r := monthResult{Currency: cur, Others: sc.others(cur), Month: ov.Month.String()[:7], DataUntil: ov.DataMax.String(), Partial: ov.Partial,
 		DaysInMonth: ov.DaysInMonth, Spent: amount(ov.Cur.ExpenseMinor, cur), Income: amount(ov.Cur.IncomeMinor, cur),
 		Net: amount(ov.Cur.IncomeMinor-ov.Cur.ExpenseMinor, cur), PrevMonth: ov.Prev.String()[:7],
 		PrevSpent: amount(ov.PrevFlow.ExpenseMinor, cur), PrevIncome: amount(ov.PrevFlow.IncomeMinor, cur),
@@ -483,6 +561,7 @@ func (t *Tools) month(ctx context.Context, userID uuid.UUID, sc Scope, a args) (
 
 type recurringResult struct {
 	Currency string         `json:"currency"`
+	Others   []string       `json:"other_currencies,omitempty"`
 	Count    int            `json:"count"`
 	Payments []recurringOut `json:"payments"`
 	Omitted  int            `json:"omitted"`
@@ -509,7 +588,7 @@ func (t *Tools) recurring(ctx context.Context, userID uuid.UUID, sc Scope, a arg
 		return Outcome{}, err
 	}
 	activeOnly := a.truthy("active_only")
-	r := recurringResult{Currency: ov.Currency, Payments: []recurringOut{}}
+	r := recurringResult{Currency: ov.Currency, Others: sc.others(ov.Currency), Payments: []recurringOut{}}
 	for i := range ov.Recurring {
 		x := &ov.Recurring[i]
 		if activeOnly && !x.Active {

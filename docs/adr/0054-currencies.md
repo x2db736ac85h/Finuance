@@ -75,6 +75,15 @@ An amount a person sets is compared with a sum, so it says which currency it is 
 - **One place says what a view covers** (`web/src/lib/views.ts`): the rows a view counts, the accounts its duplicates and merge suggestions are about, the dates its period picker offers, where *Add* puts a transaction and what the assistant's "this view" means all follow it.
 - **"Main currency" is in Settings → General**, beside the language: a list of the currencies with "Automatic" first (the currency most accounts in use have). Changing it asks for the views' data again, because "All accounts" opens in it.
 
+### The assistant (task 30.8)
+
+- **A run is about one currency**, found once with its facts by the view's rule above (the view's own, else the main currency). When the accounts of that currency hold no transaction and those of another do, it is the first currency that has some: someone whose main currency has only a new, empty account still has data to ask about.
+- **The prompt says what exists.** With accounts in more than one currency it lists the currencies with their accounts (at most twelve names each; shortened like every other name for a cloud model), names the one the described data and the tools are about and the main one, and says that nothing is added, subtracted or converted across them. With one currency the prompt is word for word what it was.
+- **Every lookup takes `currency`** (`search_transactions`, `aggregate_transactions`, `find_values`, `month_overview`, `recurring_payments`, `budget_status`; `group_summary` for a group with transactions in several) and looks at the accounts of that currency instead. A result names its currency and, in `other_currencies`, the ones it left out. A code no account of the view has is answered with the list of those that exist, never with an empty result that reads like "nothing spent".
+- **Proposals:** a selection of transactions is among one currency's accounts (the same argument); `set_budget` is the category's budget in the run's currency or the one named; `create_goal` without an account is in the one named, else the run's, else the main currency. A goal or a receipt's amount no longer takes the currency of whichever account was made first.
+- **A step records the currency its lookup was about**, so "Show in table" from a question about all accounts opens that currency's "All accounts".
+- **Not converted, by decision:** asked for one total across currencies, the model is told to give each currency's own and say that they cannot be added. Estimates with exchange rates are a Backlog item.
+
 ## Consequences (positive, negative, follow-ups)
 
 - One place answers "how many decimals": the server's table, for SQL (`query` scales by it), the importer, the assistant's tools, the command line and the web app.
@@ -82,7 +91,7 @@ An amount a person sets is compared with a sum, so it says which currency it is 
 - An instance that relied on PLN as the silent default must set it once in Administration → Defaults and features. People who have accounts are not affected: their main currency follows their accounts.
 - A file with several currencies (a multi-currency card) needs one import per currency, each into its own account. The preview says how many rows it left out and why.
 - The fingerprints of rescaled JPY and KRW rows no longer match what a new import of the same file would compute. Under the new rule those rows would be left out of that account anyway, so no duplicate can come of it.
-- Until the assistant's tools take a currency (task 30.8), it answers about the main currency's accounts.
+- A question about "all my spending" from someone with two currencies costs a lookup per currency, and a small local model may answer for the main currency only; the result's `other_currencies` and the prompt's rule make it say so.
 - The numbers of "All accounts" change for an instance that mixed currencies: they were a sum of unlike amounts under one label.
 - A currency sign (`€`) instead of the code, a sort order of currency names, and exchange estimates are not part of this decision (Backlog).
 

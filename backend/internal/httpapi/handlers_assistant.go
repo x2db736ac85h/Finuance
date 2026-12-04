@@ -356,6 +356,9 @@ func stepDTO(s assistant.Step) gen.AssistantStep {
 		out.Truncated = &s.Truncated
 	}
 	out.ToolFilter = toolFilterDTO(s.ToolFilter)
+	if s.Currency != "" {
+		out.Currency = &s.Currency
+	}
 	if p := s.Proposal; p != nil {
 		out.Proposal = proposalDTO(p)
 	}

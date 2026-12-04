@@ -239,9 +239,18 @@ func (t *Tools) proposeGoal(ctx context.Context, userID uuid.UUID, sc Scope, a a
 		if g.Kind != goals.KindSave && g.Kind != goals.KindReduce {
 			return proposalError("goal_kind must be save (put an amount aside) or reduce (spend a percentage less on a category)"), nil
 		}
-		var err error
-		if g.Currency, err = t.mainCurrency(ctx, userID); err != nil {
-			return Outcome{}, err
+		// a goal is in one currency and counts that currency's accounts (ADR 0054): the one the
+		// call names, else the one the chat looks at, else the person's main currency; an account
+		// named for a saving goal brings its own (goalArgs)
+		in := sc
+		if msg := in.useCurrency(a.str("currency")); msg != "" {
+			return proposalError(msg), nil
+		}
+		if g.Currency = in.Context.Currency; g.Currency == "" {
+			var err error
+			if g.Currency, err = t.mainCurrency(ctx, userID); err != nil {
+				return Outcome{}, err
+			}
 		}
 		msg, err := t.goalArgs(ctx, userID, a, g, true)
 		if err != nil || msg != "" {

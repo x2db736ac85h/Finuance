@@ -35,14 +35,10 @@ func (t *Tools) findCategory(ctx context.Context, userID uuid.UUID, name string)
 	return nil, nil
 }
 
-// mainCurrency is the currency of a goal or a receipt's expense made without one: that of the
-// user's first account (task 30.8 gives the assistant the person's main currency).
+// mainCurrency is the currency of a goal or a receipt's amount given without one: the person's
+// main currency (ADR 0054).
 func (t *Tools) mainCurrency(ctx context.Context, userID uuid.UUID) (string, error) {
-	accs, err := t.eng.Accounts(ctx, userID)
-	if err != nil || len(accs) == 0 {
-		return "PLN", err
-	}
-	return accs[0].Currency, nil
+	return t.eng.MainCurrency(ctx, userID)
 }
 
 // positiveMinor reads a positive amount in major units ("1500", "12,50") into minor units.

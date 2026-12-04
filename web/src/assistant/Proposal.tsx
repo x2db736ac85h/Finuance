@@ -48,7 +48,8 @@ export function proposalTitle(p: Proposal): string {
       const members = p.split?.members ?? [];
       const who =
         p.split?.mode === 'exact'
-          ? `exactly: ${members.map((m) => `${m.name} ${fmtMoney({ amountMinor: m.amountMinor ?? 0, currency: p.amount?.currency ?? 'PLN' })}`).join(', ')}`
+          ? // each member's amount is in the expense's currency (the server sends it with every split)
+            `exactly: ${members.map((m) => `${m.name} ${fmtMoney({ amountMinor: m.amountMinor ?? 0, currency: p.amount?.currency ?? '' })}`).join(', ')}`
           : p.split?.mode === 'shares'
             ? `by shares: ${members.map((m) => `${m.name} ${String(m.weight ?? 1)}`).join(', ')}`
             : members.length === 1

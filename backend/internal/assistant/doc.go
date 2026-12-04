@@ -6,6 +6,7 @@ package assistant
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"github.com/google/uuid"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/x2db736ac85h/finuance/backend/internal/advice"
 	"github.com/x2db736ac85h/finuance/backend/internal/goals"
+	"github.com/x2db736ac85h/finuance/backend/internal/instance"
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/query"
 	"github.com/x2db736ac85h/finuance/backend/internal/store"
@@ -51,7 +53,34 @@ func New(c Config) *Assistant {
 	tools := NewTools(c.Query).WithGoals(goals.New(c.Store, c.Clock)).WithAdvice(advice.New(c.Store, c.Clock)).WithMemories(chats)
 	return &Assistant{Connections: c.Connections, Chats: chats, Tools: tools, Runner: NewRunner(RunnerConfig{Connections: c.Connections,
 		Tools: tools, Chats: chats, Clock: c.Clock, MaxConcurrent: c.MaxConcurrent, Metrics: c.Metrics, Tracer: c.Tracer, Logger: c.Logger,
-		Instructions: c.Instructions, Choice: c.Choice, IsSynthetic: syntheticFrom(c.Store)})}
+		Instructions: c.Instructions, Choice: c.Choice, IsSynthetic: syntheticFrom(c.Store), Language: languageFrom(c.Store)})}
+}
+
+// languageFrom reads the interface language a person chose and the instance's default (ADR 0053).
+func languageFrom(st *store.Store) func(context.Context, uuid.UUID) (chosen, instance string, err error) {
+	if st == nil {
+		return nil
+	}
+	return func(ctx context.Context, userID uuid.UUID) (string, string, error) {
+		var chosen, def string
+		err := st.WithoutUser(ctx, func(q *db.Queries, _ pgx.Tx) error {
+			u, err := q.GetUser(ctx, userID)
+			if err != nil {
+				return err
+			}
+			chosen = u.Language
+			// a settings document that is missing or no longer parses has no default
+			if row, err := q.GetInstanceSettings(ctx); err == nil {
+				if set, err := instance.ParseSettings(row.Doc); err == nil && set.Defaults.Language != nil {
+					def = *set.Defaults.Language
+				}
+			} else if !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+			return nil
+		})
+		return chosen, def, err
+	}
 }
 
 // syntheticFrom reads from the users table whether a user is synthetic. The mark is a fact about

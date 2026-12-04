@@ -105,6 +105,15 @@ type resolved struct {
 	// own, when set, are the accounts whose rows are summed: those of the view's currency, in a
 	// view that lists rows of other accounts too (a group's).
 	own []uuid.UUID
+	// currencies are the currencies of the context's accounts, the view's own first.
+	currencies []CurrencyAccounts
+}
+
+// CurrencyAccounts is one currency among the accounts a context names, with the names of its
+// accounts that are in use (an archived account counts for its currency and is not named).
+type CurrencyAccounts struct {
+	Currency string
+	Accounts []string
 }
 
 // resolve validates c and finds the period anchor (the latest booking date in the context's
@@ -115,7 +124,7 @@ func resolve(ctx context.Context, tx pgx.Tx, userID uuid.UUID, c Context) (*reso
 	}
 	out := &resolved{userID: userID, ctx: c}
 	var err error
-	if out.currency, out.ctx.AccountIDs, out.own, err = viewCurrency(ctx, tx, userID, c); err != nil {
+	if out.currency, out.ctx.AccountIDs, out.own, out.currencies, err = viewCurrency(ctx, tx, userID, c); err != nil {
 		return nil, err
 	}
 	comp, err := Compile(userID, out.ctx)
@@ -185,40 +194,74 @@ func (r *resolved) counted(c *Compiled) string {
 // A view of one group lists the group's rows in every account, so its accounts are not narrowed:
 // own names the accounts whose rows are summed instead (nil: all of the context's). Without a
 // named currency it has the one most of the group's rows are in.
-func viewCurrency(ctx context.Context, tx pgx.Tx, userID uuid.UUID, c Context) (cur string, ids, own []uuid.UUID, err error) {
-	sql, args := "SELECT a.id, a.currency::text FROM accounts a WHERE a.user_id = $1", []any{userID}
+//
+// all lists the currencies of the context's accounts: the view's own first, then by the number of
+// accounts, then by code (what an answer about one currency says exists beside it).
+func viewCurrency(ctx context.Context, tx pgx.Tx, userID uuid.UUID, c Context) (cur string, ids, own []uuid.UUID, all []CurrencyAccounts, err error) {
+	if cur, ids, own, all, err = viewCurrencyOf(ctx, tx, userID, c); err != nil {
+		return "", nil, nil, nil, err
+	}
+	slices.SortStableFunc(all, func(a, b CurrencyAccounts) int {
+		if (a.Currency == cur) != (b.Currency == cur) {
+			if a.Currency == cur {
+				return -1
+			}
+			return 1
+		}
+		return 0
+	})
+	return cur, ids, own, all, nil
+}
+
+func viewCurrencyOf(ctx context.Context, tx pgx.Tx, userID uuid.UUID, c Context) (cur string, ids, own []uuid.UUID, all []CurrencyAccounts, err error) {
+	sql, args := "SELECT a.id, a.currency::text, a.name, a.archived_at IS NOT NULL FROM accounts a WHERE a.user_id = $1", []any{userID}
 	if len(c.AccountIDs) > 0 {
 		sql += " AND a.id = ANY($2::uuid[])"
 		args = append(args, c.AccountIDs)
 	}
-	rows, err := tx.Query(ctx, sql, args...)
+	rows, err := tx.Query(ctx, sql+" ORDER BY a.created_at, a.id", args...)
 	if err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, nil, err
 	}
 	type account struct {
 		id       uuid.UUID
 		currency string
+		name     string
+		archived bool
 	}
 	accounts, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (account, error) {
 		var a account
-		err := r.Scan(&a.id, &a.currency)
+		err := r.Scan(&a.id, &a.currency, &a.name, &a.archived)
 		a.currency = strings.TrimSpace(a.currency)
 		return a, err
 	})
 	if err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, nil, err
 	}
 	if len(accounts) == 0 {
-		return c.Currency, c.AccountIDs, nil, nil
+		return c.Currency, c.AccountIDs, nil, nil, nil
 	}
 	counts := map[string]int{}
 	for _, a := range accounts {
+		i := slices.IndexFunc(all, func(x CurrencyAccounts) bool { return x.Currency == a.currency })
+		if i < 0 {
+			i, all = len(all), append(all, CurrencyAccounts{Currency: a.currency})
+		}
+		if !a.archived {
+			all[i].Accounts = append(all[i].Accounts, a.name)
+		}
 		counts[a.currency]++
 	}
+	slices.SortStableFunc(all, func(a, b CurrencyAccounts) int {
+		if n := counts[b.Currency] - counts[a.Currency]; n != 0 {
+			return n
+		}
+		return strings.Compare(a.Currency, b.Currency)
+	})
 	cur = c.Currency
 	if cur == "" && c.GroupID != nil && len(counts) > 1 {
 		if cur, err = groupCurrency(ctx, tx, userID, c); err != nil {
-			return "", nil, nil, err
+			return "", nil, nil, nil, err
 		}
 	}
 	if cur == "" {
@@ -230,7 +273,7 @@ func viewCurrency(ctx context.Context, tx pgx.Tx, userID uuid.UUID, c Context) (
 		if len(counts) > 1 {
 			main, err := currency.Main(ctx, db.New(tx), userID)
 			if err != nil {
-				return "", nil, nil, err
+				return "", nil, nil, nil, err
 			}
 			if counts[main] > 0 {
 				cur = main
@@ -238,7 +281,7 @@ func viewCurrency(ctx context.Context, tx pgx.Tx, userID uuid.UUID, c Context) (
 		}
 	}
 	if counts[cur] == len(accounts) {
-		return cur, c.AccountIDs, nil, nil
+		return cur, c.AccountIDs, nil, all, nil
 	}
 	in := make([]uuid.UUID, 0, counts[cur])
 	for _, a := range accounts {
@@ -250,9 +293,9 @@ func viewCurrency(ctx context.Context, tx pgx.Tx, userID uuid.UUID, c Context) (
 		in = []uuid.UUID{uuid.Nil} // no account in the named currency: nothing matches
 	}
 	if c.GroupID != nil {
-		return cur, c.AccountIDs, in, nil
+		return cur, c.AccountIDs, in, all, nil
 	}
-	return cur, in, nil, nil
+	return cur, in, nil, all, nil
 }
 
 // groupCurrency is the currency most rows of the context's group are in ("" for a group without
