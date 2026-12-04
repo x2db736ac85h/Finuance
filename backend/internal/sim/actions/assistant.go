@@ -98,7 +98,7 @@ func ask(ctx context.Context, a *sim.Actor, question string, onContent func(chat
 	if err != nil {
 		return chat, answer{}, err
 	}
-	tz := "Europe/Warsaw"
+	tz := a.TimeZone() // the web app sends the browser's; a persona lives in the instance's
 	res, err := a.API.SendAssistantMessage(ctx, chat, gen.SendAssistantMessageJSONRequestBody{Text: question, TimeZone: &tz})
 	if err != nil {
 		return chat, answer{}, err
@@ -186,7 +186,7 @@ func assistantApply(ctx context.Context, a *sim.Actor) error {
 	if len(payee) == 0 {
 		return sim.ErrNothingToDo
 	}
-	chat, ans, err := ask(ctx, a, fmt.Sprintf(`put %q in %s`, payee[0], sim.Pick(a, "Zakupy", "Jedzenie", "Rozrywka", "Transport")), nil)
+	chat, ans, err := ask(ctx, a, fmt.Sprintf(`put %q in %s`, payee[0], sim.Pick(a, "Shopping", "Food", "Fun", "Transport")), nil)
 	if err != nil {
 		return err
 	}

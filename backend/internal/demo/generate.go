@@ -27,11 +27,12 @@ var dateLayouts = map[string]string{
 	"dd mon yyyy": "02 Jan 2006",
 }
 
-// row is one line of a demo statement before it is written in a layout.
-type row struct {
-	bookedOn, valueOn                            time.Time
-	payee, description, typ, category, reference string
-	minor                                        int64 // signed, in the pack's currency
+// Row is one line of a statement before it is written in a layout (the traffic simulator writes its
+// statements in the packs' and sample banks' layouts with it too).
+type Row struct {
+	BookedOn, ValueOn                             time.Time
+	Payee, Description, Type, Category, Reference string
+	Minor                                         int64 // signed, in the statement's currency
 }
 
 // Statement is a demo statement: the file, and what an import of it must find.
@@ -47,7 +48,7 @@ type Statement struct {
 // The same pack and dates give the same file.
 func (p Pack) Year(start, end time.Time) Statement {
 	r := rand.New(rand.NewPCG(p.Seed, 1)) //nolint:gosec // made-up data that must repeat, not a secret
-	var rows []row
+	var rows []Row
 	for t := day(start); t.Before(day(end)); t = t.AddDate(0, 0, 1) {
 		for _, x := range p.Monthly {
 			if t.Day() == x.Day {
@@ -69,7 +70,7 @@ func (p Pack) Recent(today time.Time) Statement {
 // Trip.Days days, in the pack's own layout.
 func (p Pack) TripStatement(start time.Time) Statement {
 	r := rand.New(rand.NewPCG(p.Seed, 2)) //nolint:gosec // made-up data that must repeat, not a secret
-	var rows []row
+	var rows []Row
 	for i := range p.Trip.Days {
 		t := day(start).AddDate(0, 0, i)
 		for _, x := range p.Trip.Once {
@@ -91,7 +92,7 @@ func day(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(),
 
 // payment draws a fixed day's payment: its amount evenly from the range. "{month}" in its
 // description becomes the month and year, the month named by months (twelve names) or in English.
-func payment(r *rand.Rand, t time.Time, x Payment, months []string) row {
+func payment(r *rand.Rand, t time.Time, x Payment, months []string) Row {
 	minor := x.Amount[0] + r.Int64N(x.Amount[1]-x.Amount[0]+1)
 	if !x.Income {
 		minor = -minor
@@ -101,14 +102,14 @@ func payment(r *rand.Rand, t time.Time, x Payment, months []string) row {
 		month = months[t.Month()-1] + " " + strconv.Itoa(t.Year())
 	}
 	desc := strings.ReplaceAll(x.Description, "{month}", month)
-	return finish(r, row{bookedOn: t, payee: x.Payee, description: desc, typ: x.Type, category: x.Category, minor: minor})
+	return finish(r, Row{BookedOn: t, Payee: x.Payee, Description: desc, Type: x.Type, Category: x.Category, Minor: minor})
 }
 
 // spending draws a day's everyday payments, in the order of the kinds. An amount is the low end
 // plus the range times the product of two draws, so small amounts are the more likely, as in the
 // legacy generator.
-func spending(r *rand.Rand, t time.Time, kinds []Spend) []row {
-	var out []row
+func spending(r *rand.Rand, t time.Time, kinds []Spend) []Row {
+	var out []Row
 	for _, s := range kinds {
 		if r.IntN(1000) >= s.PerMille {
 			continue
@@ -116,49 +117,49 @@ func spending(r *rand.Rand, t time.Time, kinds []Spend) []row {
 		who := s.Payees[r.IntN(len(s.Payees))]
 		a, b := r.Int64N(1001), r.Int64N(1001)
 		minor := s.Amount[0] + (s.Amount[1]-s.Amount[0])*a*b/1_000_000
-		out = append(out, finish(r, row{bookedOn: t, payee: who, description: s.Type, typ: s.Type, category: s.Category, minor: -minor}))
+		out = append(out, finish(r, Row{BookedOn: t, Payee: who, Description: s.Type, Type: s.Type, Category: s.Category, Minor: -minor}))
 	}
 	return out
 }
 
 // finish draws what every row has besides its payment: a value date (the day before for three
 // rows in ten) and a reference.
-func finish(r *rand.Rand, x row) row {
-	x.valueOn = x.bookedOn
+func finish(r *rand.Rand, x Row) Row {
+	x.ValueOn = x.BookedOn
 	if r.IntN(10) < 3 {
-		x.valueOn = x.bookedOn.AddDate(0, 0, -1)
+		x.ValueOn = x.BookedOn.AddDate(0, 0, -1)
 	}
-	x.reference = fmt.Sprintf("DEMO%010d", r.Int64N(10_000_000_000))
+	x.Reference = fmt.Sprintf("DEMO%010d", r.Int64N(10_000_000_000))
 	return x
 }
 
 // write is the statement in the pack's layout.
-func (p Pack) write(rows []row) Statement {
-	st, err := p.Layout.write(p.Currency, rows, 0, time.Time{}, time.Time{})
+func (p Pack) write(rows []Row) Statement {
+	st, err := p.Layout.Write(p.Currency, rows, 0, time.Time{}, time.Time{})
 	if err != nil {
 		panic(err) // a pack is UTF-8 and checked when it loads: nothing in it can fail to write
 	}
 	return st
 }
 
-// write is the statement of rows (oldest first) in the layout: the preamble, a header row, the
+// Write is the statement of rows (oldest first) in the layout: the preamble, a header row, the
 // rows (newest first unless OldestFirst), the footer, in the layout's encoding. opening is the
 // balance before the first row; from and last are the statement's period for the preamble (zero:
 // the first and last row's day).
-func (l Layout) write(currency string, rows []row, opening int64, from, last time.Time) (Statement, error) {
+func (l Layout) Write(currency string, rows []Row, opening int64, from, last time.Time) (Statement, error) {
 	exp, _ := money.Exponent(currency)
 	st := Statement{Rows: len(rows)}
 	balances := make([]int64, len(rows))
 	bal := opening
 	for i := range rows {
-		bal += rows[i].minor
+		bal += rows[i].Minor
 		balances[i] = bal
-		st.Sum += rows[i].minor
-		if i == 0 || rows[i].bookedOn.Before(st.First) {
-			st.First = rows[i].bookedOn
+		st.Sum += rows[i].Minor
+		if i == 0 || rows[i].BookedOn.Before(st.First) {
+			st.First = rows[i].BookedOn
 		}
-		if rows[i].bookedOn.After(st.Last) {
-			st.Last = rows[i].bookedOn
+		if rows[i].BookedOn.After(st.Last) {
+			st.Last = rows[i].BookedOn
 		}
 	}
 	if from.IsZero() {
@@ -207,36 +208,36 @@ func (l Layout) newline() string {
 	return "\n"
 }
 
-func (l Layout) cell(x *row, field, currency string, balance int64, exp int) string {
+func (l Layout) cell(x *Row, field, currency string, balance int64, exp int) string {
 	switch field {
 	case "bookedOn":
-		return x.bookedOn.Format(dateLayouts[l.Date])
+		return x.BookedOn.Format(dateLayouts[l.Date])
 	case "valueOn":
-		return x.valueOn.Format(dateLayouts[l.Date])
+		return x.ValueOn.Format(dateLayouts[l.Date])
 	case "payee":
-		return x.payee
+		return x.Payee
 	case "description":
-		return x.description
+		return x.Description
 	case "amount":
-		return l.amount(x.minor, exp)
+		return l.amount(x.Minor, exp)
 	case "debit":
-		if x.minor < 0 {
-			return l.amount(-x.minor, exp)
+		if x.Minor < 0 {
+			return l.amount(-x.Minor, exp)
 		}
 	case "credit":
-		if x.minor >= 0 {
-			return l.amount(x.minor, exp)
+		if x.Minor >= 0 {
+			return l.amount(x.Minor, exp)
 		}
 	case "balance":
 		return l.amount(balance, exp)
 	case "currency":
 		return currency
 	case "reference":
-		return x.reference
+		return x.Reference
 	case "type":
-		return x.typ
+		return x.Type
 	case "category":
-		return x.category
+		return x.Category
 	}
 	return ""
 }

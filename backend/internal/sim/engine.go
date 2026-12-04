@@ -35,7 +35,8 @@ type Options struct {
 	Clock   Clock
 	// Transport carries every request (nil: http.DefaultTransport).
 	Transport http.RoundTripper
-	// Location is the instance's time zone, for the characters' active hours (nil: UTC).
+	// Location is the instance's time zone, for the characters' active hours and the zone the
+	// assistant's questions are sent with (nil: UTC).
 	Location *time.Location
 	Log      *slog.Logger
 	// OnEvent is told about every action that ran.

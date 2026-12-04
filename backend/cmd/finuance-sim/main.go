@@ -36,7 +36,7 @@ var version = "dev"
 const usage = `usage: finuance-sim <command> [flags]
 
 commands:
-  run -target=https://lab.example [-listen=:8090] [-personas=N] [-intensity=‰] [-tz=Europe/Warsaw]
+  run -target=https://lab.example [-listen=:8090] [-personas=N] [-intensity=‰] [-tz=UTC]
       [-prometheus=http://prometheus:9090 -namespace=finuance]
                     play the personas against a lab, with the control API, the tuning page and
                     /metrics on -listen; refuses an instance whose /meta does not report
@@ -109,7 +109,7 @@ func runEngine(ctx context.Context, args []string, getenv func(string) string, s
 	fs.IntVar(&cfg.Personas, "personas", cfg.Personas, "how many personas play (the first N)")
 	fs.IntVar(&cfg.Intensity, "intensity", cfg.Intensity, "the pace in per mille of the characters' own (0 … 3000)")
 	fs.BoolVar(&cfg.ActiveHours, "active-hours", cfg.ActiveHours, "follow the characters' daily curves")
-	tz := fs.String("tz", "Europe/Warsaw", "the instance's time zone, for the active hours")
+	tz := fs.String("tz", "UTC", "the instance's time zone, for the active hours and the assistant's questions")
 	listen := fs.String("listen", envOr(getenv, "FINUANCE_SIM_LISTEN", ":8090"), "the control API's, the page's and /metrics' address")
 	grafana := fs.String("grafana", getenv("FINUANCE_SIM_GRAFANA_URL"), "Grafana's address, for the feed's links")
 	prom := fs.String("prometheus", getenv("FINUANCE_SIM_PROMETHEUS_URL"), "the lab's Prometheus, for the page's live strip of what the load costs")

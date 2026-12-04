@@ -44,9 +44,9 @@ var filters = []gen.ColumnFilter{
 	{Column: gen.FilterColumnAmount, Cond: ptr("-50..-10")},
 	{Column: gen.FilterColumnAmount, Cond: ptr(">0")},
 	{Column: gen.FilterColumnPayee, Cond: ptr("market")},
-	{Column: gen.FilterColumnPayee, Cond: ptr("!przelew")},
+	{Column: gen.FilterColumnPayee, Cond: ptr("!transfer")},
 	{Column: gen.FilterColumnCategory, Cond: ptr("=Transport")},
-	{Column: gen.FilterColumnDescription, Cond: ptr("zakup")},
+	{Column: gen.FilterColumnDescription, Cond: ptr("card")},
 }
 
 func tableFilter(ctx context.Context, a *sim.Actor) error {
@@ -55,7 +55,7 @@ func tableFilter(ctx context.Context, a *sim.Actor) error {
 	return query(ctx, a, "table filter", qc)
 }
 
-var searches = []string{"market", "kawiarnia", "apteka", "przelew", "kino", "zakup", "czynsz", "bar mleczny"}
+var searches = []string{"market", "bakery", "pharmacy", "transfer", "cinema", "pizza", "rent", "transit"}
 
 func tableSearch(ctx context.Context, a *sim.Actor) error {
 	qc := scope(a)

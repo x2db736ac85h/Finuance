@@ -134,6 +134,11 @@ and `/meta`); nothing is removed.
   two-week trip in the other currency, so the accounts menu shows how currencies stay separate. The
   travel card counts against an account limit and is left out when the limit has no room for it.
   `POST /demo-data` answers with the transactions of both accounts.
+- **The traffic simulator's animals bank in euros or dollars** with the demo's region packs, in
+  two layouts per currency (the pack's and a sample bank's), with invented shops, employers and
+  subscriptions, and ask the assistant in the lab's time zone (`-tz`, now UTC unless set). On a lab
+  of before, each animal opens `Current account · EUR` and `Savings · EUR` (or USD) beside its old
+  PLN accounts, which it leaves as they are (ADR 0043).
 
 ### Fixed
 

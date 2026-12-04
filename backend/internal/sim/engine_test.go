@@ -71,6 +71,7 @@ type fakeLab struct {
 	logins     []string
 	refuse     map[string]bool // e-mail addresses whose sign-in is refused (no such user)
 	retryAfter string
+	me         []map[string]any // the bodies of PATCH /api/v1/me
 }
 
 func (f *fakeLab) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -107,10 +108,19 @@ func (f *fakeLab) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "POST /api/v1/accounts":
 		var in map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&in)
-		acc := map[string]any{"id": uuid.NewString(), "name": in["name"], "txCount": 0}
+		kind := in["kind"]
+		if kind == nil {
+			kind = "bank"
+		}
+		acc := map[string]any{"id": uuid.NewString(), "name": in["name"], "currency": in["currency"], "kind": kind, "txCount": 0}
 		f.accounts = append(f.accounts, acc)
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(acc)
+	case "PATCH /api/v1/me":
+		var in map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		f.me = append(f.me, in)
+		_, _ = w.Write([]byte(`{}`))
 	case "GET /api/v1/notifications":
 		if f.retryAfter != "" {
 			w.Header().Set("Retry-After", f.retryAfter)
@@ -165,8 +175,8 @@ func TestRefusesAnInstanceThatIsNotALab(t *testing.T) {
 }
 
 // TestStart: a persona signs in with its derived password, replaces only its own live sim-*
-// tokens with one new write token, makes its two accounts, and from then on sends the token with
-// the simulator's headers (PLAN Phase 25, decision 5).
+// tokens with one new write token, makes its two accounts in its currency and makes that its main
+// one, and from then on sends the token with the simulator's headers (PLAN Phase 25, decision 5).
 func TestStart(t *testing.T) {
 	lab := &fakeLab{simulation: true, status: http.StatusOK}
 	e, _ := newTestEngine(t, lab, nil)
@@ -183,6 +193,14 @@ func TestStart(t *testing.T) {
 	}
 	if len(lab.accounts) != 2 || a.Account(statements.Current) == uuid.Nil || a.Account(statements.Savings) == uuid.Nil {
 		t.Errorf("accounts: %v", lab.accounts)
+	}
+	for i, name := range []string{"Current account · EUR", "Savings · EUR"} {
+		if acc := lab.accounts[i]; acc["name"] != name || acc["currency"] != "EUR" || acc["kind"] != "bank" {
+			t.Errorf("account %d: %v, want %s in EUR", i, acc, name)
+		}
+	}
+	if len(lab.me) != 1 || lab.me[0]["mainCurrency"] != "EUR" {
+		t.Errorf("PATCH /me: %v, want the main currency EUR", lab.me)
 	}
 	r, err := a.API.ListNotificationsWithResponse(context.Background(), nil)
 	if err != nil || r.StatusCode() != http.StatusOK {
@@ -208,6 +226,76 @@ func TestStart(t *testing.T) {
 		if strings.HasPrefix(req.URL.Path, "/api/v1/me/tokens") && req.Header.Get("Authorization") != "" {
 			t.Errorf("a token was sent to %s (the token routes are session-only)", req.URL.Path)
 		}
+	}
+}
+
+// TestOldAccountsLeftAlone (PLAN 30.11): a persona on a lab of the time before currencies finds
+// its accounts there by their old names ("Current account", "Savings", "Cash", with a profile's
+// label or without), which are not its own any more: it opens its two accounts in its currency
+// beside them, sends nothing to the old ones, and has no data until it imports. A persona that
+// already has its accounts in its currency uses them and does not choose its main currency again.
+func TestOldAccountsLeftAlone(t *testing.T) {
+	old := []map[string]any{
+		{"id": "00000000-0000-4000-8000-0000000000a1", "name": "Current account", "kind": "bank", "currency": "PLN", "txCount": 900},
+		{"id": "00000000-0000-4000-8000-0000000000a2", "name": "Savings · d2 s100 v1 y1", "kind": "bank", "currency": "PLN", "txCount": 40},
+		{"id": "00000000-0000-4000-8000-0000000000a3", "name": "Cash", "kind": "cash", "currency": "PLN", "txCount": 5},
+		{"id": "00000000-0000-4000-8000-0000000000a4", "name": "Current account · USD", "kind": "bank", "currency": "USD", "txCount": 7},
+	}
+	lab := &fakeLab{simulation: true, status: http.StatusOK, accounts: slices.Clone(old)}
+	e, _ := newTestEngine(t, lab, nil)
+	a, err := e.Actor(context.Background(), identity.Nth(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lab.accounts) != len(old)+2 || lab.accounts[len(old)]["name"] != "Current account · EUR" || lab.accounts[len(old)+1]["name"] != "Savings · EUR" {
+		t.Fatalf("accounts: %v", lab.accounts)
+	}
+	for _, acc := range old {
+		id, _ := uuid.Parse(acc["id"].(string))
+		if a.Account(statements.Current) == id || a.Account(statements.Savings) == id || a.CashAccountID() == id {
+			t.Errorf("the persona took %v for its own", acc)
+		}
+	}
+	if a.HasData() || len(lab.me) != 1 {
+		t.Errorf("has data %v, PATCH /me %v", a.HasData(), lab.me)
+	}
+	for _, req := range lab.requests {
+		for _, acc := range old {
+			if strings.Contains(req.URL.Path, acc["id"].(string)) {
+				t.Errorf("%s %s: a request about an account of before", req.Method, req.URL.Path)
+			}
+		}
+	}
+
+	// the next start: its own accounts, with data, and no new choice of currency
+	lab.accounts[len(old)]["txCount"], lab.me = 12, nil
+	e2, _ := newTestEngine(t, lab, nil)
+	b, err := e2.Actor(context.Background(), identity.Nth(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lab.accounts) != len(old)+2 || b.Account(statements.Current) != a.Account(statements.Current) || !b.HasData() || len(lab.me) != 0 {
+		t.Errorf("the next start: accounts %v, data %v, PATCH /me %v", lab.accounts, b.HasData(), lab.me)
+	}
+}
+
+// TestTimeZone: a persona asks the assistant in the instance's time zone (-tz), UTC when none is
+// given, as no country's.
+func TestTimeZone(t *testing.T) {
+	e, _ := newTestEngine(t, &fakeLab{simulation: true}, nil)
+	if got := testActor(e, Character{}).TimeZone(); got != "UTC" {
+		t.Errorf("without a zone: %q", got)
+	}
+	loc, err := time.LoadLocation("Etc/GMT-3")
+	if err != nil {
+		t.Skip(err)
+	}
+	e2, err := New(Options{Target: "https://lab.example", Seed: testSeed, Version: "test", Config: Defaults(), Location: loc})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := testActor(e2, Character{}).TimeZone(); got != "Etc/GMT-3" {
+		t.Errorf("with a zone: %q", got)
 	}
 }
 

@@ -36,9 +36,9 @@ func lab(t *testing.T) *httptest.Server {
 		case "POST /api/v1/me/tokens":
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"secret":"fin_x","token":{"id":"00000000-0000-4000-8000-000000000009","name":"x","prefix":"fin_","scope":"write"}}`))
-		case "GET /api/v1/accounts":
-			_, _ = w.Write([]byte(`[{"id":"00000000-0000-4000-8000-000000000001","name":"Current account","kind":"bank","txCount":3},` +
-				`{"id":"00000000-0000-4000-8000-000000000002","name":"Savings","kind":"bank","txCount":1}]`))
+		case "GET /api/v1/accounts": // the tests act as fox, who banks in euros
+			_, _ = w.Write([]byte(`[{"id":"00000000-0000-4000-8000-000000000001","name":"Current account · EUR","kind":"bank","currency":"EUR","txCount":3},` +
+				`{"id":"00000000-0000-4000-8000-000000000002","name":"Savings · EUR","kind":"bank","currency":"EUR","txCount":1}]`))
 		case "GET /api/v1/notifications":
 			_, _ = w.Write([]byte(`{"items":[]}`))
 		default:

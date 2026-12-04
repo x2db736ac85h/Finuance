@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/x2db736ac85h/finuance/backend/internal/client/gen"
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/sim"
 	"github.com/x2db736ac85h/finuance/backend/internal/sim/identity"
@@ -99,14 +98,11 @@ func RebuildHistory(ctx context.Context, a *sim.Actor) error {
 				return err
 			}
 		}
-		made, err := a.API.CreateAccountWithResponse(ctx, gen.CreateAccountJSONRequestBody{Name: statements.AccountNameFor(n, h)})
+		made, err := a.MakeAccount(ctx, n, h)
 		if err != nil {
 			return err
 		}
-		if err := sim.Expect("make an account", made.HTTPResponse, http.StatusCreated); err != nil {
-			return err
-		}
-		a.SetAccount(n, made.JSON201.Id)
+		a.SetAccount(n, made)
 	}
 	a.SetHistory(h)
 	first := a.StartHistory()

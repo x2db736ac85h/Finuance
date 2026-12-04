@@ -99,13 +99,13 @@ func (s *Sample) Statement() (Statement, error) {
 	if err != nil {
 		return Statement{}, err
 	}
-	return s.Layout.write(s.Currency, s.rows(from, to), s.Opening, from, to.AddDate(0, 0, -1))
+	return s.Layout.Write(s.Currency, s.rows(from, to), s.Opening, from, to.AddDate(0, 0, -1))
 }
 
 // rows are the sample's payments in [from, to), oldest first.
-func (s *Sample) rows(from, to time.Time) []row {
+func (s *Sample) rows(from, to time.Time) []Row {
 	r := rand.New(rand.NewPCG(s.Seed, 3)) //nolint:gosec // made-up data that must repeat, not a secret
-	var rows []row
+	var rows []Row
 	for t := from; t.Before(to); t = t.AddDate(0, 0, 1) {
 		for _, x := range s.Monthly {
 			if t.Day() == x.Day {

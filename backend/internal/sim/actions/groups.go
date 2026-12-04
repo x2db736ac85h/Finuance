@@ -23,7 +23,8 @@ func groups() []sim.Action {
 // maxGroups keeps a persona's groups few: above it the persona deletes rather than makes one.
 const maxGroups = 12
 
-var places = []string{"Mazury", "Zakopane", "Gdańsk", "Kraków", "Hel", "Bieszczady", "Wrocław", "Toruń"}
+// places are where the personas' trips go: kinds of place, none of them a real one.
+var places = []string{"Seaside", "Mountains", "Lake house", "City break", "Ski week", "Island", "Countryside", "Camping"}
 
 func listGroups(ctx context.Context, a *sim.Actor) ([]gen.Group, error) {
 	r, err := a.API.ListGroupsWithResponse(ctx)

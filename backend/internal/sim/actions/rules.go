@@ -76,7 +76,7 @@ func rulesApply(ctx context.Context, a *sim.Actor) error {
 }
 
 // simCategories are the categories personas make (and merge back into each other).
-var simCategories = []string{"Hobby", "Zwierzęta", "Dzieci", "Podróże", "Prezenty"}
+var simCategories = []string{"Hobby", "Pets", "Kids", "Trips", "Gifts"}
 
 func categoryCreate(ctx context.Context, a *sim.Actor) error {
 	name := sim.Pick(a, simCategories...)

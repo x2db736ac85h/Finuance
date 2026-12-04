@@ -20,15 +20,15 @@ func cash() []sim.Action {
 	}
 }
 
-var cashPayees = []string{"TARG NA PLACU", "KIOSK RUCH", "PIEKARNIA KŁOS", "BAZAR RÓŻYCKIEGO", "LODZIARNIA BAŁTYK", "TAKSÓWKA"}
+var cashPayees = []string{"Market stall", "Newsstand", "Street bakery", "Flea market", "Ice cream stand", "Taxi"}
 
-// cashAccount is the persona's cash account, made the first time it is needed.
+// cashAccount is the persona's cash account, made in its currency the first time it is needed.
 func cashAccount(ctx context.Context, a *sim.Actor) (openapi_types.UUID, error) {
 	if id := a.CashAccountID(); id != (openapi_types.UUID{}) {
 		return id, nil
 	}
-	kind := gen.AccountKindCash
-	r, err := a.API.CreateAccountWithResponse(ctx, gen.CreateAccountJSONRequestBody{Name: sim.CashAccount, Kind: &kind})
+	kind, cur := gen.AccountKindCash, a.Currency()
+	r, err := a.API.CreateAccountWithResponse(ctx, gen.CreateAccountJSONRequestBody{Name: a.CashAccountName(), Kind: &kind, Currency: &cur})
 	if err != nil {
 		return openapi_types.UUID{}, err
 	}
@@ -47,7 +47,7 @@ func cashAdd(ctx context.Context, a *sim.Actor) error {
 	day := sim.AddDays(a.DataDay(), -a.IntN(3))
 	r, err := a.API.AddTransactionWithResponse(ctx, nil, gen.AddTransactionJSONRequestBody{AccountId: acc, Payee: sim.Pick(a, cashPayees...),
 		AmountMinor: -int64(300 + a.IntN(80)*100), BookedOn: openapi_types.Date{Time: day.Time()},
-		CategoryName: ptr(sim.Pick(a, "Artykuły spożywcze", "Restauracje i kawiarnie", "Transport"))})
+		CategoryName: ptr(sim.Pick(a, "Groceries", "Restaurants & cafés", "Transport"))})
 	if err != nil {
 		return err
 	}

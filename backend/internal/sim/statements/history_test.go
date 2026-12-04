@@ -11,13 +11,14 @@ import (
 )
 
 // TestDefaultHistoryIsTheOldOne: the default profile, and one that differs in Years only, write the
-// same days as before profiles existed, so the samples and every lab's history stay as they were.
+// same days as Day, the history without a profile, in both regions.
 func TestDefaultHistoryIsTheOldOne(t *testing.T) {
-	p := identity.Nth(3)
-	for d := date(2025, time.March, 1); d.Compare(date(2025, time.March, 31)) <= 0; d = platform.DateOf(d.Time().AddDate(0, 0, 1), time.UTC) {
-		for _, h := range []History{{}, {Density: 1, Spread: 100, Variety: 1}, {Years: 7}} {
-			if !slices.Equal(DayWith(p, d, h), Day(p, d)) {
-				t.Fatalf("%v under %+v differs from the default", d, h)
+	for _, p := range []identity.Persona{identity.Nth(3), identity.Nth(4)} {
+		for d := date(2025, time.March, 1); d.Compare(date(2025, time.March, 31)) <= 0; d = platform.DateOf(d.Time().AddDate(0, 0, 1), time.UTC) {
+			for _, h := range []History{{}, {Density: 1, Spread: 100, Variety: 1}, {Years: 7}} {
+				if !slices.Equal(DayWith(p, d, h), Day(p, d)) {
+					t.Fatalf("%s %v under %+v differs from the default", p.Slug, d, h)
+				}
 			}
 		}
 	}
@@ -28,7 +29,7 @@ func TestDefaultHistoryIsTheOldOne(t *testing.T) {
 func TestHistoryProfiles(t *testing.T) {
 	from, to := date(2025, time.January, 1), date(2025, time.December, 31)
 	spending := func(rows []Row) []Row {
-		return slices.DeleteFunc(slices.Clone(rows), func(r Row) bool { return r.Title != "ZAKUP" })
+		return slices.DeleteFunc(slices.Clone(rows), func(r Row) bool { return r.Kind != spend })
 	}
 	var base, dense int
 	for i := range 10 {
@@ -60,7 +61,7 @@ func TestHistoryProfiles(t *testing.T) {
 			numbered++
 		}
 	}
-	if numbered == 0 || len(shops) <= 23 {
+	if numbered == 0 || len(shops) <= 23 { // the pack's 20 shops and more
 		t.Errorf("variety 3: %d shops, %d numbered", len(shops), numbered)
 	}
 	h := History{Density: 5, Spread: 150, Variety: 2}
@@ -77,25 +78,40 @@ func TestHistoryProfiles(t *testing.T) {
 	}
 }
 
-// TestAccountNames: a profile is written into the accounts' names and read back; the default
-// keeps the old names, and a name that isn't one of the persona's accounts is refused.
+// TestAccountNames: the accounts' names carry the persona's currency and a profile's label, and are
+// read back; the default profile adds no label. A name that isn't one of the persona's accounts is
+// refused: another currency's, and the names of the time before currencies, with a profile's label
+// or without, so that a persona on a lab of before leaves its old accounts as they are (PLAN 30.11).
 func TestAccountNames(t *testing.T) {
-	for _, h := range []History{{}, {Density: 10, Years: 3}, {Density: 20, Spread: 50, Variety: 5, Years: 10}} {
-		for _, n := range []int{Current, Savings} {
-			name := AccountNameFor(n, h)
-			got, gh, ok := ParseAccountName(name)
-			if !ok || got != n || gh != h.Normal() {
-				t.Errorf("%q read back as %d %+v %v", name, got, gh, ok)
-			}
-			if h.IsDefault() && name != AccountName(n) {
-				t.Errorf("the default profile renamed the account: %q", name)
-			}
+	otter, owl := identity.Nth(0), identity.Nth(1)
+	for _, c := range []struct {
+		p    identity.Persona
+		n    int
+		h    History
+		want string
+	}{
+		{otter, Current, History{}, "Current account · EUR"},
+		{otter, Savings, History{}, "Savings · EUR"},
+		{owl, Current, History{}, "Current account · USD"},
+		{owl, Savings, History{Density: 10, Years: 3}, "Savings · USD · d10 s100 v1 y3"},
+		{otter, Current, History{Density: 20, Spread: 50, Variety: 5, Years: 10}, "Current account · EUR · d20 s50 v5 y10"},
+	} {
+		name := AccountNameFor(c.p, c.n, c.h)
+		got, gh, ok := ParseAccountName(c.p, name)
+		if name != c.want || !ok || got != c.n || gh != c.h.Normal() {
+			t.Errorf("%q (want %q) read back as %d %+v %v", name, c.want, got, gh, ok)
 		}
 	}
-	for _, name := range []string{"Cash", "Current account ·", "Current account · d0 s100 v1 y1", "Current account · d10 s100 v1 y1 x",
-		"Current account · d1 s100 v1 y1", "Savings · d99 s100 v1 y1"} {
-		if _, _, ok := ParseAccountName(name); ok {
-			t.Errorf("%q was read as an account", name)
+	for _, name := range []string{
+		// the names of the time before
+		"Current account", "Savings", "Current account · d10 s100 v1 y3", "Savings · d2 s100 v1 y1",
+		// another currency's, the cash account, broken labels
+		"Current account · USD", "Savings · PLN", "Cash", "Cash · EUR", "Current account · EUR ·", "Current account · EUR · d0 s100 v1 y1",
+		"Current account · EUR · d10 s100 v1 y1 x", "Current account · EUR · d1 s100 v1 y1", "Savings · EUR · d99 s100 v1 y1",
+		"current account · eur",
+	} {
+		if n, _, ok := ParseAccountName(otter, name); ok {
+			t.Errorf("%q was read as otter's account %d", name, n)
 		}
 	}
 }

@@ -167,9 +167,9 @@ var broken = []struct {
 	content []byte
 	status  []int
 }{
-	{"zdjecie.csv", []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), []int{http.StatusUnsupportedMediaType}},
-	{"pusty.csv", []byte(""), []int{http.StatusUnprocessableEntity, http.StatusBadRequest}},
-	{"notatki.csv", []byte("lista zakupów;mleko;chleb\nna jutro;jajka;masło\n"), []int{http.StatusCreated, http.StatusUnprocessableEntity}},
+	{"photo.csv", []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"), []int{http.StatusUnsupportedMediaType}},
+	{"empty.csv", []byte(""), []int{http.StatusUnprocessableEntity, http.StatusBadRequest}},
+	{"notes.csv", []byte("shopping list;milk;bread\nfor tomorrow;eggs;butter\n"), []int{http.StatusCreated, http.StatusUnprocessableEntity}},
 }
 
 // importBroken uploads a file that is not a statement; the answer refuses it or shows a preview
@@ -217,14 +217,11 @@ func restart(ctx context.Context, a *sim.Actor) error {
 		if err := sim.Expect("delete an account", d.HTTPResponse, http.StatusNoContent); err != nil {
 			return err
 		}
-		made, err := a.API.CreateAccountWithResponse(ctx, gen.CreateAccountJSONRequestBody{Name: statements.AccountNameFor(n, a.History())})
+		id, err := a.MakeAccount(ctx, n, a.History())
 		if err != nil {
 			return err
 		}
-		if err := sim.Expect("make an account", made.HTTPResponse, http.StatusCreated); err != nil {
-			return err
-		}
-		a.SetAccount(n, made.JSON201.Id)
+		a.SetAccount(n, id)
 	}
 	a.Restart()
 	return nil
@@ -282,7 +279,34 @@ func upload(ctx context.Context, a *sim.Actor, account int, from, to platform.Da
 	if r.JSON202 != nil {
 		return r.JSON202, true, nil
 	}
-	return r.JSON201, false, nil
+	pv := r.JSON201
+	if statements.MonthFirst(a.Persona, account) && pv.Import.Options.DateOrder != monthFirst && pv.Stats.Rows-pv.Stats.Errors > 0 {
+		// A statement whose days are all the 12th or earlier reads both ways, and the import reads
+		// it day first (ADR 0054): a person whose bank writes the month first chooses "Month first"
+		// once, and the layout remembered at the commit keeps it. (A statement without a row is
+		// closed by Import as it is.)
+		if pv, err = readMonthFirst(ctx, a, pv); err != nil {
+			return nil, false, err
+		}
+	}
+	return pv, false, nil
+}
+
+// monthFirst is the import settings' date order "Month first" (options.dateOrder).
+const monthFirst = "mdy"
+
+// readMonthFirst reads a previewed import again with the month first, as the import's settings do.
+func readMonthFirst(ctx context.Context, a *sim.Actor, pv *gen.ImportPreview) (*gen.ImportPreview, error) {
+	opts := pv.Import.Options
+	opts.DateOrder = monthFirst
+	r, err := a.API.UpdateImportWithResponse(ctx, pv.Import.Id, gen.UpdateImportJSONRequestBody{Options: &opts})
+	if err != nil {
+		return nil, err
+	}
+	if err := sim.Expect("read the dates month first", r.HTTPResponse, http.StatusOK); err != nil {
+		return nil, err
+	}
+	return r.JSON200, nil
 }
 
 // Import uploads a statement of the persona's account for the days from … to and commits it,

@@ -4,15 +4,17 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/x2db736ac85h/finuance/backend/internal/sim/identity"
 )
 
 // History is how much a persona's bank history holds (ADR 0044): how often it spends in a day, how
 // far its amounts spread, how many merchants it knows and how many years back its history
-// reaches. The zero value is the default, whose statements are the ones the simulator always
-// wrote; any other profile is part of every day's stream and of the accounts' names, so a
-// restarted simulator reads it back and overlapping statements still de-duplicate.
+// reaches. The zero value is the default, whose days are Day's; any other profile is part of every
+// day's stream and of the accounts' names, so a restarted simulator reads it back and overlapping
+// statements still de-duplicate.
 type History struct {
-	// Density draws the day's spending this many times (1 … MaxDensity; about 1.7 rows a time).
+	// Density draws the day's spending this many times (1 … MaxDensity; about two rows a time).
 	Density int `json:"density"`
 	// Spread is the amounts' range in percent of the default (MinSpread … MaxSpread).
 	Spread int `json:"spread"`
@@ -56,7 +58,7 @@ func (h History) Label() string {
 }
 
 // key enters a day's stream: what changes the rows (not Years, which only says where a rebuilt
-// history starts); "" for the default, so its days stay as they always were.
+// history starts); "" for the default, whose days are Day's.
 func (h History) key() string {
 	n := h.Normal()
 	if n.Density == 1 && n.Spread == 100 && n.Variety == 1 {
@@ -66,18 +68,20 @@ func (h History) key() string {
 }
 
 // AccountNameFor is the account's name under a profile: AccountName for the default, else with the
-// profile's label after a middle dot.
-func AccountNameFor(account int, h History) string {
+// profile's label after a middle dot ("Current account · EUR · d11 s100 v1 y3").
+func AccountNameFor(p identity.Persona, account int, h History) string {
 	if l := h.Label(); l != "" {
-		return AccountName(account) + " · " + l
+		return AccountName(p, account) + " · " + l
 	}
-	return AccountName(account)
+	return AccountName(p, account)
 }
 
-// ParseAccountName reads which of a persona's accounts a name is and its history profile.
-func ParseAccountName(name string) (int, History, bool) {
+// ParseAccountName reads which of the persona's accounts a name is and its history profile. Only
+// the persona's own names are read: in its currency, with a profile's label or none. An account
+// of the time before currencies ("Current account", "Savings · d2 s100 v1 y1") is none of them.
+func ParseAccountName(p identity.Persona, name string) (int, History, bool) {
 	for _, n := range []int{Current, Savings} {
-		base := AccountName(n)
+		base := AccountName(p, n)
 		if name == base {
 			return n, History{}.Normal(), true
 		}
@@ -95,17 +99,23 @@ func ParseAccountName(name string) (int, History, bool) {
 	return 0, History{}, false
 }
 
-// Estimate is about how many transactions a profile's history holds for an average persona: the
-// fixed monthly rows (salary, rent, subscriptions, bills, transfers, interest) and the day's
-// spending times the density, over the profile's years.
+// Estimate is about how many transactions a profile's history holds for an average persona of the
+// two regions: the fixed monthly rows (the pack's salaries, rent and bills, four subscriptions,
+// the transfer to savings and now and then back, the interest) and the day's spending times the
+// density, over the profile's years.
 func Estimate(h History) int {
 	n := h.Normal()
-	spend := 0
-	for _, c := range everyday {
-		spend += c.p
+	perDay := 0.0
+	for i := range packs {
+		pk := &packs[i]
+		monthly := float64(len(pk.Monthly)) + 4 + 2 + 0.25*2 + 1
+		spend := 0
+		for _, c := range pk.Daily {
+			spend += min(1000, c.PerMille)
+		}
+		perDay += monthly*12/365 + float64(n.Density)*float64(spend)/1000
 	}
-	perDay := 0.35 + float64(n.Density)*float64(spend)/1000
-	return int(perDay * 365 * float64(n.Years))
+	return int(perDay / float64(len(packs)) * 365 * float64(n.Years))
 }
 
 // DensityFor is the smallest density whose history of years holds about rows transactions.
@@ -119,14 +129,10 @@ func DensityFor(rows, years int) int {
 }
 
 // shop is one of a merchant's shops: the merchant itself for the first, else with its number after
-// the name ("MARKET POD DĘBEM 2   WARSZAWA").
+// the name ("Corner Market 2").
 func shop(payee string, n int) string {
 	if n <= 1 {
 		return payee
 	}
-	num := " " + strconv.Itoa(n)
-	if i := strings.Index(payee, "  "); i > 0 {
-		return payee[:i] + num + payee[i:]
-	}
-	return payee + num
+	return payee + " " + strconv.Itoa(n)
 }
