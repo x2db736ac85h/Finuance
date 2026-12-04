@@ -5,7 +5,6 @@ import (
 	"encoding/csv"
 	"fmt"
 	"math/rand/v2"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -43,7 +42,7 @@ type Statement struct {
 // Year is the main account's statement for the days in [start, end) (UTC dates), newest first.
 // The same pack and dates give the same file.
 func (p Pack) Year(start, end time.Time) Statement {
-	r := rand.New(rand.NewPCG(p.Seed, 1))
+	r := rand.New(rand.NewPCG(p.Seed, 1)) //nolint:gosec // made-up data that must repeat, not a secret
 	var rows []row
 	for t := day(start); t.Before(day(end)); t = t.AddDate(0, 0, 1) {
 		for _, x := range p.Monthly {
@@ -65,7 +64,7 @@ func (p Pack) Recent(today time.Time) Statement {
 // TripStatement is the travel card's statement of a visit to the pack's region, from start for
 // Trip.Days days, in the pack's own layout.
 func (p Pack) TripStatement(start time.Time) Statement {
-	r := rand.New(rand.NewPCG(p.Seed, 2))
+	r := rand.New(rand.NewPCG(p.Seed, 2)) //nolint:gosec // made-up data that must repeat, not a secret
 	var rows []row
 	for i := range p.Trip.Days {
 		t := day(start).AddDate(0, 0, i)
@@ -137,7 +136,8 @@ func (p Pack) write(rows []row) Statement {
 	}
 	_ = w.Write(header) // a bytes.Buffer doesn't fail
 	st := Statement{Rows: len(rows)}
-	for _, x := range slices.Backward(rows) {
+	for i := len(rows) - 1; i >= 0; i-- {
+		x := &rows[i]
 		rec := make([]string, len(l.Columns))
 		for i, c := range l.Columns {
 			rec[i] = p.cell(x, c.Field, exp)
@@ -156,7 +156,7 @@ func (p Pack) write(rows []row) Statement {
 	return st
 }
 
-func (p Pack) cell(x row, field string, exp int) string {
+func (p Pack) cell(x *row, field string, exp int) string {
 	switch field {
 	case "bookedOn":
 		return x.bookedOn.Format(dateLayouts[p.Layout.Date])

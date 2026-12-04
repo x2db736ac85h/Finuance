@@ -107,8 +107,8 @@ func accountIDs(t *testing.T, e *env, u uuid.UUID) []uuid.UUID {
 		t.Fatal(err)
 	}
 	var out []uuid.UUID
-	for _, a := range accounts {
-		out = append(out, a.ID)
+	for i := range accounts {
+		out = append(out, accounts[i].ID)
 	}
 	return out
 }

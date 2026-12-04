@@ -118,7 +118,7 @@ func TestStatementsAreStable(t *testing.T) {
 	today := time.Date(2026, 12, 4, 15, 4, 0, 0, time.FixedZone("CET", 3600))
 	for _, p := range Packs() {
 		a, b := p.Recent(today), p.Recent(today.Add(time.Hour))
-		if a.CSV != b.CSV || p.RecentTrip(today).CSV != p.RecentTrip(today).CSV {
+		if a.CSV != b.CSV || p.RecentTrip(today).CSV != p.RecentTrip(today.Add(time.Hour)).CSV {
 			t.Errorf("%s: not deterministic", p.ID)
 		}
 		if p.Recent(today.AddDate(0, 0, 1)).CSV == a.CSV {

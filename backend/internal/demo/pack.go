@@ -124,9 +124,10 @@ func load(files fs.FS) (map[string]Pack, error) {
 	if _, ok := out[DefaultPack]; !ok {
 		return nil, fmt.Errorf("no pack %q", DefaultPack)
 	}
-	for id, p := range out {
-		if _, ok := out[p.TripFrom]; !ok || p.TripFrom == id {
-			return nil, fmt.Errorf("%s: tripFrom %q is not another pack", id, p.TripFrom)
+	for id := range out {
+		to := out[id].TripFrom
+		if _, ok := out[to]; !ok || to == id {
+			return nil, fmt.Errorf("%s: tripFrom %q is not another pack", id, to)
 		}
 	}
 	return out, nil
@@ -203,8 +204,8 @@ func (p *Pack) check() error {
 // Packs returns every pack, by id.
 func Packs() []Pack {
 	out := make([]Pack, 0, len(packs))
-	for _, p := range packs {
-		out = append(out, p)
+	for id := range packs {
+		out = append(out, packs[id])
 	}
 	slices.SortFunc(out, func(a, b Pack) int { return strings.Compare(a.ID, b.ID) })
 	return out
@@ -212,9 +213,10 @@ func Packs() []Pack {
 
 // PackFor returns the pack of a main currency: the one in that currency, else DefaultPack.
 func PackFor(currency string) Pack {
-	for _, p := range Packs() {
-		if p.Currency == currency {
-			return p
+	all := Packs()
+	for i := range all {
+		if all[i].Currency == currency {
+			return all[i]
 		}
 	}
 	return packs[DefaultPack]
