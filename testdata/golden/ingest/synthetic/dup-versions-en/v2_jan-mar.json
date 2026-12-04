@@ -1,0 +1,401 @@
+{
+  "fixture": "synthetic/dup-versions-en/v2_jan-mar.csv",
+  "encoding": "utf-8",
+  "delimiter": ",",
+  "headerAt": 1,
+  "dropped": 0,
+  "headers": [
+    "Booking date",
+    "Value date",
+    "Payee",
+    "Description",
+    "Amount",
+    "Currency",
+    "Reference",
+    "Type",
+    "Category"
+  ],
+  "types": [
+    "date",
+    "date",
+    "text",
+    "text",
+    "number",
+    "text",
+    "text",
+    "text",
+    "text"
+  ],
+  "roles": {
+    "amount": "Amount",
+    "bookedOn": "Booking date",
+    "category": "Category",
+    "currency": "Currency",
+    "description": "Description",
+    "payee": "Payee",
+    "reference": "Reference",
+    "txType": "Type",
+    "valueOn": "Value date"
+  },
+  "currency": "EUR",
+  "headerSignature": "2dcedf6b5b1a1e15f4d2afbecb76b891b99c7eaba5e199e3c49bb5d7595d6a1d",
+  "stats": {
+    "rows": 6,
+    "valid": 6,
+    "errors": 0
+  },
+  "rows": [
+    {
+      "rowIndex": 0,
+      "bookedOn": "2025-03-10",
+      "valueOn": "2025-03-10",
+      "amountMinor": 340000,
+      "currency": "EUR",
+      "payee": "Northwind Analytics",
+      "description": "Salary March",
+      "reference": "D000000000000006",
+      "txType": "Incoming transfer",
+      "bankCategory": "Salary",
+      "raw": [
+        {
+          "header": "Booking date",
+          "value": "2025-03-10"
+        },
+        {
+          "header": "Value date",
+          "value": "2025-03-10"
+        },
+        {
+          "header": "Payee",
+          "value": "Northwind Analytics"
+        },
+        {
+          "header": "Description",
+          "value": "Salary March"
+        },
+        {
+          "header": "Amount",
+          "value": "3400.00"
+        },
+        {
+          "header": "Currency",
+          "value": "EUR"
+        },
+        {
+          "header": "Reference",
+          "value": "D000000000000006"
+        },
+        {
+          "header": "Type",
+          "value": "Incoming transfer"
+        },
+        {
+          "header": "Category",
+          "value": "Salary"
+        }
+      ],
+      "searchText": "2025-03-10\u00012025-03-10\u0001northwind analytics\u0001salary march\u00013400.00\u0001eur\u0001d000000000000006\u0001incoming transfer\u0001salary",
+      "payeeN": "northwind analytics",
+      "descriptionN": "salary march",
+      "referenceN": "d000000000000006",
+      "txTypeN": "incoming transfer",
+      "bankCategoryN": "salary",
+      "payeeGroup": "Northwind Analytics",
+      "occurrence": 1,
+      "fingerprint": "bceabf5e4e8bfd6cd151e15101334d2d95476a4ddff96bedb949641a82af343f"
+    },
+    {
+      "rowIndex": 1,
+      "bookedOn": "2025-02-28",
+      "valueOn": "2025-02-28",
+      "amountMinor": -12000,
+      "currency": "EUR",
+      "payee": "Corner Market",
+      "description": "Groceries February",
+      "reference": "D000000000000005",
+      "txType": "Card payment",
+      "bankCategory": "Groceries",
+      "raw": [
+        {
+          "header": "Booking date",
+          "value": "2025-02-28"
+        },
+        {
+          "header": "Value date",
+          "value": "2025-02-28"
+        },
+        {
+          "header": "Payee",
+          "value": "Corner Market"
+        },
+        {
+          "header": "Description",
+          "value": "Groceries February"
+        },
+        {
+          "header": "Amount",
+          "value": "-120.00"
+        },
+        {
+          "header": "Currency",
+          "value": "EUR"
+        },
+        {
+          "header": "Reference",
+          "value": "D000000000000005"
+        },
+        {
+          "header": "Type",
+          "value": "Card payment"
+        },
+        {
+          "header": "Category",
+          "value": "Groceries"
+        }
+      ],
+      "searchText": "2025-02-28\u00012025-02-28\u0001corner market\u0001groceries february\u0001-120.00\u0001eur\u0001d000000000000005\u0001card payment\u0001groceries",
+      "payeeN": "corner market",
+      "descriptionN": "groceries february",
+      "referenceN": "d000000000000005",
+      "txTypeN": "card payment",
+      "bankCategoryN": "groceries",
+      "payeeGroup": "Corner Market",
+      "occurrence": 1,
+      "fingerprint": "ff6d112d87f56cd3792c46309cc99e69e5da895a7188e1b4136afa6f9c180862"
+    },
+    {
+      "rowIndex": 2,
+      "bookedOn": "2025-02-14",
+      "valueOn": "2025-02-14",
+      "amountMinor": -8900,
+      "currency": "EUR",
+      "payee": "Bloom Florist",
+      "description": "Flowers",
+      "reference": "D000000000000004",
+      "txType": "Card payment",
+      "bankCategory": "Gifts",
+      "raw": [
+        {
+          "header": "Booking date",
+          "value": "2025-02-14"
+        },
+        {
+          "header": "Value date",
+          "value": "2025-02-14"
+        },
+        {
+          "header": "Payee",
+          "value": "Bloom Florist"
+        },
+        {
+          "header": "Description",
+          "value": "Flowers"
+        },
+        {
+          "header": "Amount",
+          "value": "-89.00"
+        },
+        {
+          "header": "Currency",
+          "value": "EUR"
+        },
+        {
+          "header": "Reference",
+          "value": "D000000000000004"
+        },
+        {
+          "header": "Type",
+          "value": "Card payment"
+        },
+        {
+          "header": "Category",
+          "value": "Gifts"
+        }
+      ],
+      "searchText": "2025-02-14\u00012025-02-14\u0001bloom florist\u0001flowers\u0001-89.00\u0001eur\u0001d000000000000004\u0001card payment\u0001gifts",
+      "payeeN": "bloom florist",
+      "descriptionN": "flowers",
+      "referenceN": "d000000000000004",
+      "txTypeN": "card payment",
+      "bankCategoryN": "gifts",
+      "payeeGroup": "Bloom Florist",
+      "occurrence": 1,
+      "fingerprint": "3caeaf8a2a0e57e5e48a761a1fc5e144cdc168b687bd94a85851644f7475db47"
+    },
+    {
+      "rowIndex": 3,
+      "bookedOn": "2025-02-02",
+      "valueOn": "2025-02-02",
+      "amountMinor": -115000,
+      "currency": "EUR",
+      "payee": "Harbourside Apartments",
+      "description": "Rent February",
+      "reference": "D000000000000003",
+      "txType": "Transfer",
+      "bankCategory": "Housing",
+      "raw": [
+        {
+          "header": "Booking date",
+          "value": "2025-02-02"
+        },
+        {
+          "header": "Value date",
+          "value": "2025-02-02"
+        },
+        {
+          "header": "Payee",
+          "value": "Harbourside Apartments"
+        },
+        {
+          "header": "Description",
+          "value": "Rent February"
+        },
+        {
+          "header": "Amount",
+          "value": "-1150.00"
+        },
+        {
+          "header": "Currency",
+          "value": "EUR"
+        },
+        {
+          "header": "Reference",
+          "value": "D000000000000003"
+        },
+        {
+          "header": "Type",
+          "value": "Transfer"
+        },
+        {
+          "header": "Category",
+          "value": "Housing"
+        }
+      ],
+      "searchText": "2025-02-02\u00012025-02-02\u0001harbourside apartments\u0001rent february\u0001-1150.00\u0001eur\u0001d000000000000003\u0001transfer\u0001housing",
+      "payeeN": "harbourside apartments",
+      "descriptionN": "rent february",
+      "referenceN": "d000000000000003",
+      "txTypeN": "transfer",
+      "bankCategoryN": "housing",
+      "payeeGroup": "Harbourside Apartments",
+      "occurrence": 1,
+      "fingerprint": "122cf29a21afa31667ff51b94263b4f570545bbcb477c62830c2e34573f76a60"
+    },
+    {
+      "rowIndex": 4,
+      "bookedOn": "2025-01-15",
+      "valueOn": "2025-01-15",
+      "amountMinor": -21040,
+      "currency": "EUR",
+      "payee": "Shopnest",
+      "description": "Order 1043",
+      "reference": "D000000000000002",
+      "txType": "Online payment",
+      "bankCategory": "Online shopping",
+      "raw": [
+        {
+          "header": "Booking date",
+          "value": "2025-01-15"
+        },
+        {
+          "header": "Value date",
+          "value": "2025-01-15"
+        },
+        {
+          "header": "Payee",
+          "value": "Shopnest"
+        },
+        {
+          "header": "Description",
+          "value": "Order 1043"
+        },
+        {
+          "header": "Amount",
+          "value": "-210.40"
+        },
+        {
+          "header": "Currency",
+          "value": "EUR"
+        },
+        {
+          "header": "Reference",
+          "value": "D000000000000002"
+        },
+        {
+          "header": "Type",
+          "value": "Online payment"
+        },
+        {
+          "header": "Category",
+          "value": "Online shopping"
+        }
+      ],
+      "searchText": "2025-01-15\u00012025-01-15\u0001shopnest\u0001order 1043\u0001-210.40\u0001eur\u0001d000000000000002\u0001online payment\u0001online shopping",
+      "payeeN": "shopnest",
+      "descriptionN": "order 1043",
+      "referenceN": "d000000000000002",
+      "txTypeN": "online payment",
+      "bankCategoryN": "online shopping",
+      "payeeGroup": "Shopnest",
+      "occurrence": 1,
+      "fingerprint": "7427b5802d69cf1dbde8ec769a8e6145abc1806cfd9cd3eb762fac960031c6b1"
+    },
+    {
+      "rowIndex": 5,
+      "bookedOn": "2025-01-05",
+      "valueOn": "2025-01-05",
+      "amountMinor": -450,
+      "currency": "EUR",
+      "payee": "Bean There Café",
+      "description": "Coffee",
+      "txType": "Card payment",
+      "bankCategory": "Restaurants \u0026 cafés",
+      "raw": [
+        {
+          "header": "Booking date",
+          "value": "2025-01-05"
+        },
+        {
+          "header": "Value date",
+          "value": "2025-01-05"
+        },
+        {
+          "header": "Payee",
+          "value": "Bean There Café"
+        },
+        {
+          "header": "Description",
+          "value": "Coffee"
+        },
+        {
+          "header": "Amount",
+          "value": "-4.50"
+        },
+        {
+          "header": "Currency",
+          "value": "EUR"
+        },
+        {
+          "header": "Reference",
+          "value": ""
+        },
+        {
+          "header": "Type",
+          "value": "Card payment"
+        },
+        {
+          "header": "Category",
+          "value": "Restaurants \u0026 cafés"
+        }
+      ],
+      "searchText": "2025-01-05\u00012025-01-05\u0001bean there cafe\u0001coffee\u0001-4.50\u0001eur\u0001\u0001card payment\u0001restaurants \u0026 cafes",
+      "payeeN": "bean there cafe",
+      "descriptionN": "coffee",
+      "txTypeN": "card payment",
+      "bankCategoryN": "restaurants \u0026 cafes",
+      "payeeGroup": "Bean There Café",
+      "occurrence": 1,
+      "fingerprint": "4abe5bf27bc1541beff685c2c434df4cb2f84f71e08cafc0b36100cb863fcae6"
+    }
+  ]
+}

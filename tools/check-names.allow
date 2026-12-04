@@ -49,9 +49,6 @@ backend/cmd/anonymize/
 backend/internal/sim/
 backend/cmd/finuance-sim/
 
-# The README's screenshots: task 30.14 retakes them on the new demo year
-web/e2e/screenshots.spec.ts
-
 # This check: its own list of words, the allowlist and its self-test
 tools/check-names.sh
 tools/check-names.allow
