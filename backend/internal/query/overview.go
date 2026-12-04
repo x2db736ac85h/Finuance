@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
+	"github.com/x2db736ac85h/finuance/backend/internal/store"
+	"github.com/x2db736ac85h/finuance/backend/internal/store/db"
 )
 
 // The overview's aggregation statements (PLAN §4.6 "Overview", legacy ovCtx). The overview reads
@@ -178,27 +180,32 @@ func (in *Insight) RecurringCandidates() (monthly, others []Charge, err error) {
 		" GROUP BY 1)" +
 		" SELECT t.payee_group, t.booked_on, -t.amount_minor, c.name, g.mo, g.ot FROM " + src + " JOIN g ON g.p = t.payee_group WHERE " + w +
 		" AND t.amount_minor < 0 AND (g.mo OR g.ot) ORDER BY t.payee_group, t.booked_on, t.seq"
-	rows, err := in.tx.Query(in.ctx, q, c.Args...)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var x Charge
-		var d pgtype.Date
-		var mo, ot bool
-		if err := rows.Scan(&x.PayeeGroup, &d, &x.SpentMinor, &x.Category, &mo, &ot); err != nil {
-			return nil, nil, err
+	// The rows join an aggregate of themselves: without nested loops, also for a person the
+	// statistics don't know yet (store.WithoutNestedLoops).
+	err = store.WithoutNestedLoops(in.ctx, db.New(in.tx), func() error {
+		rows, err := in.tx.Query(in.ctx, q, c.Args...)
+		if err != nil {
+			return err
 		}
-		x.BookedOn = *dateOf(d)
-		if mo {
-			monthly = append(monthly, x)
+		defer rows.Close()
+		for rows.Next() {
+			var x Charge
+			var d pgtype.Date
+			var mo, ot bool
+			if err := rows.Scan(&x.PayeeGroup, &d, &x.SpentMinor, &x.Category, &mo, &ot); err != nil {
+				return err
+			}
+			x.BookedOn = *dateOf(d)
+			if mo {
+				monthly = append(monthly, x)
+			}
+			if ot {
+				others = append(others, x)
+			}
 		}
-		if ot {
-			others = append(others, x)
-		}
-	}
-	return monthly, others, rows.Err()
+		return rows.Err()
+	})
+	return monthly, others, err
 }
 
 // DayTotal is the sum of one day's transactions.
