@@ -69,7 +69,7 @@ func (e *env) importInto(acc uuid.UUID, name, lines string) uuid.UUID {
 
 func (e *env) account(name string) uuid.UUID {
 	e.t.Helper()
-	a, err := e.l.CreateAccount(e.ctx, e.u, ledger.AccountInput{Name: name})
+	a, err := e.l.CreateAccount(e.ctx, e.u, ledger.AccountInput{Name: name, Currency: "PLN"})
 	if err != nil {
 		e.t.Fatal(err)
 	}

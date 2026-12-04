@@ -3172,7 +3172,7 @@ export interface components {
         };
         AccountInput: {
             name: string;
-            /** @description Default PLN. */
+            /** @description One of the currencies of `GET /meta` (ADR 0054). Left out when creating: the person's main currency in force (their choice, else the currency most of their accounts have, else the instance's default, else EUR). Left out when updating: unchanged. An account that has payments keeps its currency: another one is refused with `422`. */
             currency?: string;
             numberHint?: string;
             /** Format: int64 */
@@ -3222,6 +3222,7 @@ export interface components {
             amountMode?: "single" | "debit_credit";
             debitColumn?: components["schemas"]["ColRef"];
             creditColumn?: components["schemas"]["ColRef"];
+            /** @description The import's currency when chosen in its settings; empty lets the file and the account say (`ImportPreview.currency` is the one in force). Ignored for an account that already has payments: its currency is fixed. The name is from the time it was only a fallback. */
             currencyFallback?: string;
         };
         RawField: {
@@ -3264,6 +3265,12 @@ export interface components {
             headerAt: number;
             /** @description Short summary rows left out. */
             dropped: number;
+            /** @description Rows left out because the file gives them another currency than the import's (ADR 0054), the largest group first. They are in none of the other counts. */
+            otherCurrencies?: {
+                /** @description A currency code, or the file's own text (shortened) when it names none. */
+                currency: string;
+                rows: number;
+            }[];
         };
         ImportSummary: {
             /** Format: uuid */
@@ -3280,7 +3287,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             committedAt?: string;
-            /** @description {rows, errors, headerAt, dropped, dateFrom, dateTo} and, once committed, {new, duplicates}. */
+            /** @description {rows, errors, headerAt, dropped, dateFrom, dateTo, otherCurrencies} and, once committed, {new, duplicates}. */
             stats: {
                 [key: string]: unknown;
             };
@@ -3298,6 +3305,10 @@ export interface components {
         };
         ImportPreview: {
             import: components["schemas"]["ImportDetail"];
+            /** @description The one currency the rows were read in (ADR 0054): the account's when it has payments; else the one chosen in the settings (`options.currencyFallback`); else what the file's currency column says; else the account's; else the person's main currency. An account without payments takes it when the import is committed. */
+            currency: string;
+            /** @description The account has payments, so the import's settings can't choose another currency. */
+            currencyFixed: boolean;
             stats: components["schemas"]["ImportStats"];
             /** @description The account matching the file's own-account column (pre-filled when unique), or a name for a new one. */
             suggestedAccount: {

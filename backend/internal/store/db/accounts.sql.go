@@ -13,6 +13,23 @@ import (
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 )
 
+const accountHasTransactions = `-- name: AccountHasTransactions :one
+SELECT EXISTS (SELECT 1 FROM transactions WHERE user_id = $1 AND account_id = $2)
+`
+
+type AccountHasTransactionsParams struct {
+	UserID    uuid.UUID
+	AccountID uuid.UUID
+}
+
+// An account with payments keeps its currency (ADR 0054).
+func (q *Queries) AccountHasTransactions(ctx context.Context, arg AccountHasTransactionsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, accountHasTransactions, arg.UserID, arg.AccountID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const accountStats = `-- name: AccountStats :many
 SELECT account_id, count(*) AS tx_count, min(booked_on)::date AS first_on, max(booked_on)::date AS last_on
 FROM transactions WHERE user_id = $1 GROUP BY account_id
@@ -240,6 +257,35 @@ func (q *Queries) LockAccount(ctx context.Context, arg LockAccountParams) (uuid.
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const mostUsedAccountCurrency = `-- name: MostUsedAccountCurrency :one
+SELECT currency::text FROM accounts WHERE user_id = $1 AND archived_at IS NULL
+GROUP BY currency ORDER BY count(*) DESC, min(created_at), currency LIMIT 1
+`
+
+// The currency most of a person's accounts in use have; of two as common, the one of the older
+// account. No row for someone without accounts.
+func (q *Queries) MostUsedAccountCurrency(ctx context.Context, userID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, mostUsedAccountCurrency, userID)
+	var currency string
+	err := row.Scan(&currency)
+	return currency, err
+}
+
+const setAccountCurrency = `-- name: SetAccountCurrency :exec
+UPDATE accounts SET currency = $1 WHERE user_id = $2 AND id = $3
+`
+
+type SetAccountCurrencyParams struct {
+	Currency string
+	UserID   uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetAccountCurrency(ctx context.Context, arg SetAccountCurrencyParams) error {
+	_, err := q.db.Exec(ctx, setAccountCurrency, arg.Currency, arg.UserID, arg.ID)
+	return err
 }
 
 const updateAccount = `-- name: UpdateAccount :one

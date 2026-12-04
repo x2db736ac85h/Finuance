@@ -55,7 +55,7 @@ func (e *env) user() uuid.UUID {
 
 func (e *env) account(u uuid.UUID, name string) ledger.Account {
 	e.t.Helper()
-	a, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: name})
+	a, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: name, Currency: "PLN"})
 	if err != nil {
 		e.t.Fatal(err)
 	}

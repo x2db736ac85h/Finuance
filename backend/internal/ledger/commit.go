@@ -51,6 +51,9 @@ func (l *Ledger) CommitImport(ctx context.Context, userID, importID uuid.UUID) (
 		if err := lockAccount(ctx, q, userID, account); err != nil {
 			return err
 		}
+		if err := settleCurrency(ctx, q, userID, importID, account); err != nil {
+			return err
+		}
 		now := l.clock.Now()
 
 		// 0.

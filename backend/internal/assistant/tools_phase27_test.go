@@ -15,7 +15,7 @@ func TestProposalsPhase27(t *testing.T) {
 	u := e.user()
 	e.importFile(u, "Konto", []byte("Data operacji;Kontrahent;Tytuł;Kwota;Kategoria\n"+
 		"2026-10-01;BIEDRONKA;zakupy;-50,00;Jedzenie\n2026-10-03;KINO;bilety;-40,00;Rozrywka\n2026-10-05;KINO;popcorn;-15,00;Rozrywka\n"))
-	if _, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "Portfel", Kind: ledger.KindCash}); err != nil {
+	if _, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "Portfel", Kind: ledger.KindCash, Currency: "PLN"}); err != nil {
 		t.Fatal(err)
 	}
 	tools := NewTools(e.q)

@@ -34,3 +34,36 @@ export function currencyOptions(first?: SearchOption<string>): SearchOption<stri
   const all = knownCurrencies().map((c) => ({ value: c.code, label: currencyLabel(c.code) }));
   return first ? [first, ...all] : all;
 }
+
+/** The currency of a first account when neither the person nor the administrator chose one. */
+export const BUILT_IN_CURRENCY = 'EUR';
+
+/**
+ * A person's main currency in force, by the server's rule (ledger.MainCurrency, ADR 0054): the one
+ * they chose; else the currency most of their accounts in use have, of two as common the older
+ * account's; else the instance's default; else EUR. A new account is offered it.
+ */
+export function mainCurrencyOf(
+  chosen: string | undefined,
+  accounts: readonly { currency: string; archived: boolean; createdAt: string }[],
+  instanceDefault: string | undefined,
+): string {
+  if (chosen) return chosen;
+  const groups = new Map<string, { n: number; first: string }>();
+  for (const a of accounts) {
+    if (a.archived) continue;
+    const g = groups.get(a.currency);
+    if (!g) groups.set(a.currency, { n: 1, first: a.createdAt });
+    else {
+      g.n++;
+      if (a.createdAt < g.first) g.first = a.createdAt;
+    }
+  }
+  let best: string | undefined;
+  for (const [code, g] of groups) {
+    const b = best === undefined ? undefined : groups.get(best);
+    if (!b || g.n > b.n || (g.n === b.n && (g.first < b.first || (g.first === b.first && code < (best ?? '')))))
+      best = code;
+  }
+  return best ?? instanceDefault ?? BUILT_IN_CURRENCY;
+}

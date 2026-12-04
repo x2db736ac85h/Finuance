@@ -1,0 +1,370 @@
+package ledger_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/x2db736ac85h/finuance/backend/internal/ledger"
+	"github.com/x2db736ac85h/finuance/backend/internal/platform"
+	"github.com/x2db736ac85h/finuance/backend/internal/store/db"
+)
+
+// instanceCurrency sets the administrator's default currency ("" removes it) for this test.
+func (e *env) instanceCurrency(code string) {
+	e.t.Helper()
+	set := func(doc string) {
+		if err := e.st.WithoutUser(e.ctx, func(_ *db.Queries, tx pgx.Tx) error {
+			_, err := tx.Exec(e.ctx, `INSERT INTO instance_settings (id, doc) VALUES (1, $1::jsonb)
+				ON CONFLICT (id) DO UPDATE SET doc = EXCLUDED.doc, version = instance_settings.version + 1`, doc)
+			return err
+		}); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+	doc := `{}`
+	if code != "" {
+		doc = `{"defaults":{"currency":"` + code + `"}}`
+	}
+	set(doc)
+	e.t.Cleanup(func() { set(`{}`) })
+}
+
+func (e *env) chooseMainCurrency(u uuid.UUID, code string) {
+	e.t.Helper()
+	if err := e.st.WithUser(e.ctx, u, func(q *db.Queries, _ pgx.Tx) error {
+		return q.SetUserMainCurrency(e.ctx, db.SetUserMainCurrencyParams{ID: u, MainCurrency: code})
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+func (e *env) mainCurrency(u uuid.UUID) string {
+	e.t.Helper()
+	c, err := e.l.MainCurrency(e.ctx, u)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return c
+}
+
+func (e *env) accountIn(u uuid.UUID, name, currency string) ledger.Account {
+	e.t.Helper()
+	a, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: name, Currency: currency})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return a
+}
+
+// TestMainCurrency: the currency a new account starts in. The person's choice; else the currency
+// most of their accounts in use have; else the administrator's default; else EUR (ADR 0054).
+func TestMainCurrency(t *testing.T) {
+	e := newEnv(t)
+	e.instanceCurrency("")
+	u := e.user()
+	if got := e.mainCurrency(u); got != "EUR" {
+		t.Errorf("nobody chose anything: %s, want EUR", got)
+	}
+	first := e.accountIn(u, "First", "")
+	if first.Currency != "EUR" {
+		t.Errorf("a first account without a currency is in %s, want EUR", first.Currency)
+	}
+
+	e.instanceCurrency("USD")
+	if got := e.mainCurrency(u); got != "EUR" {
+		t.Errorf("someone with an account in EUR got %s from the instance's default", got)
+	}
+	newcomer := e.user()
+	if got := e.mainCurrency(newcomer); got != "USD" {
+		t.Errorf("a newcomer on an instance that starts in USD: %s", got)
+	}
+	if a := e.accountIn(newcomer, "First", ""); a.Currency != "USD" {
+		t.Errorf("the newcomer's first account is in %s, want USD", a.Currency)
+	}
+
+	// most accounts decide; of two as common, the older account's
+	e.accountIn(u, "Zloty one", "PLN")
+	if got := e.mainCurrency(u); got != "EUR" {
+		t.Errorf("one account in EUR and a later one in PLN: %s, want EUR", got)
+	}
+	zl := e.accountIn(u, "Zloty two", "PLN")
+	if got := e.mainCurrency(u); got != "PLN" {
+		t.Errorf("two of three accounts are in PLN: %s", got)
+	}
+	// an archived account no longer counts
+	if _, err := e.l.UpdateAccount(e.ctx, u, zl.ID, ledger.AccountInput{Name: "Zloty two", Archived: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.mainCurrency(u); got != "EUR" {
+		t.Errorf("with one zloty account archived: %s, want EUR", got)
+	}
+
+	// the person's own choice is above all of it
+	e.chooseMainCurrency(u, "GBP")
+	if got := e.mainCurrency(u); got != "GBP" {
+		t.Errorf("chosen GBP, got %s", got)
+	}
+	if a := e.accountIn(u, "Next", ""); a.Currency != "GBP" {
+		t.Errorf("the next account is in %s, want GBP", a.Currency)
+	}
+	// a group without payments shows its empty totals in it
+	if _, err := e.l.CreateGroup(e.ctx, u, "Empty", -1); err != nil {
+		t.Fatal(err)
+	}
+	stats, err := e.l.GroupStats(e.ctx, u)
+	if err != nil || len(stats) != 1 || stats[0].Currency != "GBP" {
+		t.Errorf("empty group stats = %+v, %v", stats, err)
+	}
+}
+
+// TestAccountKeepsItsCurrency: an update that names no currency leaves it (it used to reset the
+// account to PLN); an empty account can change it; an account with payments can't.
+func TestAccountKeepsItsCurrency(t *testing.T) {
+	e := newEnv(t)
+	u := e.user()
+	a := e.accountIn(u, "Savings", "USD")
+
+	up, err := e.l.UpdateAccount(e.ctx, u, a.ID, ledger.AccountInput{Name: "Savings renamed", OpeningBalanceMinor: 500})
+	if err != nil || up.Currency != "USD" || up.Name != "Savings renamed" {
+		t.Fatalf("renamed = %+v, %v; the currency must stay USD", up, err)
+	}
+	if up, err = e.l.UpdateAccount(e.ctx, u, a.ID, ledger.AccountInput{Name: "Savings renamed", Currency: "chf"}); err != nil || up.Currency != "CHF" {
+		t.Fatalf("an empty account changed to CHF = %+v, %v", up, err)
+	}
+	_, err = e.l.UpdateAccount(e.ctx, u, a.ID, ledger.AccountInput{Name: "Savings renamed", Currency: "XYZ"})
+	isErr(t, err, ledger.ErrInvalid)
+
+	e.commitPreview(u, e.previewOf(u, "chf.csv", "Date;Payee;Amount\n2026-10-01;Shop A;-10,00\n", &a.ID).Import.ID)
+	if n := e.countTransactions(u, a.ID); n != 1 {
+		t.Fatalf("%d payments, want 1", n)
+	}
+	_, err = e.l.UpdateAccount(e.ctx, u, a.ID, ledger.AccountInput{Name: "Savings renamed", Currency: "EUR"})
+	var ve *platform.ValidationError
+	if !errors.As(err, &ve) || len(ve.Fields) != 1 || ve.Fields[0].Field != "currency" || !strings.Contains(ve.Fields[0].Message, "CHF") {
+		t.Fatalf("another currency for an account with payments: %v", err)
+	}
+	// naming the currency it has, or none, is still fine
+	for _, c := range []string{"CHF", ""} {
+		if up, err := e.l.UpdateAccount(e.ctx, u, a.ID, ledger.AccountInput{Name: "Savings", Currency: c}); err != nil || up.Currency != "CHF" {
+			t.Errorf("update with currency %q = %+v, %v", c, up, err)
+		}
+	}
+}
+
+const twoCurrencies = "Date;Payee;Amount;Currency\n" +
+	"2026-10-01;Shop A;-10,00;USD\n" +
+	"2026-10-02;Shop B;-20,00;USD\n" +
+	"2026-10-03;Shop C;-30,00;EUR\n" +
+	"2026-10-04;Shop D;-40,00;usd\n" +
+	"2026-10-05;Shop E;-50,00;\n" +
+	"2026-10-06;Shop F;-60,00;GBP\n"
+
+func (e *env) previewOf(u uuid.UUID, name, content string, account *uuid.UUID) ledger.Preview {
+	e.t.Helper()
+	p, err := e.l.CreatePreview(e.ctx, u, ledger.Upload{Filename: name, Content: []byte(content), AccountID: account})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if len(p.Missing) != 0 {
+		e.t.Fatalf("the test file's columns were not recognised: missing %v", p.Missing)
+	}
+	return p
+}
+
+func (e *env) commitPreview(u, id uuid.UUID) ledger.CommitResult {
+	e.t.Helper()
+	if _, err := e.l.StartCommit(e.ctx, u, id, func(context.Context, pgx.Tx) error { return nil }); err != nil {
+		e.t.Fatal(err)
+	}
+	res, err := e.l.CommitImport(e.ctx, u, id)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return res
+}
+
+func (e *env) currenciesOf(u, account uuid.UUID) []string {
+	e.t.Helper()
+	var out []string
+	if err := e.st.WithUser(e.ctx, u, func(_ *db.Queries, tx pgx.Tx) error {
+		rows, err := tx.Query(e.ctx, `SELECT DISTINCT currency::text FROM transactions WHERE user_id = $1 AND account_id = $2 ORDER BY 1`, u, account)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		return err
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+	return out
+}
+
+func warning(p ledger.Preview, code string) string {
+	for _, w := range p.Warnings {
+		if w.Code == code {
+			return w.Message
+		}
+	}
+	return ""
+}
+
+// TestImportTakesOneCurrency: an import is read in one currency and rows in another are left out
+// and counted, never imported under the wrong currency (ADR 0054).
+func TestImportTakesOneCurrency(t *testing.T) {
+	e := newEnv(t)
+	e.instanceCurrency("")
+	u := e.user()
+
+	// No account yet: the currency most rows name.
+	p := e.previewOf(u, "two.csv", twoCurrencies, nil)
+	if p.Currency != "USD" || p.CurrencyFixed {
+		t.Fatalf("without an account: %s fixed=%v, want USD and open", p.Currency, p.CurrencyFixed)
+	}
+	// 3 dollar rows and the one that names no currency; the EUR and the GBP row are left out
+	want := []ledger.CurrencyRows{{Currency: "EUR", Rows: 1}, {Currency: "GBP", Rows: 1}}
+	if p.Stats.Rows != 4 || p.Stats.NewEstimate != 4 || len(p.Stats.OtherCurrencies) != 2 || p.Stats.OtherCurrencies[0] != want[0] || p.Stats.OtherCurrencies[1] != want[1] {
+		t.Errorf("stats = %+v", p.Stats)
+	}
+	if got := warning(p, "other_currencies"); got != "1 row in EUR and 1 row in GBP were left out: this import is in USD; import the file into an account of the other currency to get them" {
+		t.Errorf("warning = %q", got)
+	}
+
+	// An empty account in another currency: the file's own currency still wins, because the account
+	// has none of its rows, and the account takes it when the import is committed.
+	empty := e.accountIn(u, "New account", "PLN")
+	p, err := e.l.UpdatePreview(e.ctx, u, p.Import.ID, ledger.Changes{AccountID: &empty.ID})
+	if err != nil || p.Currency != "USD" || p.CurrencyFixed || p.Stats.Rows != 4 {
+		t.Fatalf("into an empty zloty account: %+v %v, %v", p.Stats, p.Currency, err)
+	}
+	// An empty account in a currency the file has rows in: the account's.
+	euro := e.accountIn(u, "Euro account", "EUR")
+	p, err = e.l.UpdatePreview(e.ctx, u, p.Import.ID, ledger.Changes{AccountID: &euro.ID})
+	if err != nil || p.Currency != "EUR" || p.Stats.Rows != 2 || len(p.Stats.OtherCurrencies) != 2 || p.Stats.OtherCurrencies[0] != (ledger.CurrencyRows{Currency: "USD", Rows: 3}) {
+		t.Fatalf("into an empty euro account: %+v %v, %v", p.Stats, p.Currency, err)
+	}
+	// The person chooses in the import's settings.
+	opts := p.Options
+	opts.CurrencyFallback = "gbp"
+	p, err = e.l.UpdatePreview(e.ctx, u, p.Import.ID, ledger.Changes{Options: &opts})
+	if err != nil || p.Currency != "GBP" || p.Stats.Rows != 2 {
+		t.Fatalf("chosen GBP: %+v %v, %v", p.Stats, p.Currency, err)
+	}
+	opts.CurrencyFallback = "XYZ"
+	if _, err = e.l.UpdatePreview(e.ctx, u, p.Import.ID, ledger.Changes{Options: &opts}); err == nil {
+		t.Fatal("an unknown currency was accepted in the import's settings")
+	}
+	opts.CurrencyFallback = ""
+	if p, err = e.l.UpdatePreview(e.ctx, u, p.Import.ID, ledger.Changes{AccountID: &empty.ID, Options: &opts}); err != nil || p.Currency != "USD" {
+		t.Fatalf("back to the zloty account: %v, %v", p.Currency, err)
+	}
+
+	// Committed: four dollar payments, and the account is a dollar account now.
+	if res := e.commitPreview(u, p.Import.ID); res.New != 4 {
+		t.Fatalf("commit = %+v, want 4 new", res)
+	}
+	got, err := e.l.GetAccount(e.ctx, u, empty.ID)
+	if err != nil || got.Currency != "USD" || got.TxCount != 4 {
+		t.Fatalf("the account after its first statement = %+v, %v", got, err)
+	}
+	if cur := e.currenciesOf(u, empty.ID); len(cur) != 1 || cur[0] != "USD" {
+		t.Fatalf("currencies of its payments = %v", cur)
+	}
+
+	// From now on the account's currency is fixed: the same file again gives the same four rows
+	// (all duplicates), whatever the settings say.
+	again := strings.Replace(twoCurrencies, "Shop A", "Shop A2", 1)
+	p = e.previewOf(u, "again.csv", again, &empty.ID)
+	if p.Currency != "USD" || !p.CurrencyFixed || p.Stats.Rows != 4 || p.Stats.DuplicatesEstimate != 3 {
+		t.Fatalf("a second file: %s fixed=%v %+v", p.Currency, p.CurrencyFixed, p.Stats)
+	}
+	opts = p.Options
+	opts.CurrencyFallback = "EUR"
+	if p, err = e.l.UpdatePreview(e.ctx, u, p.Import.ID, ledger.Changes{Options: &opts}); err != nil || p.Currency != "USD" || !p.CurrencyFixed {
+		t.Fatalf("EUR chosen for a dollar account with payments: %v fixed=%v, %v", p.Currency, p.CurrencyFixed, err)
+	}
+
+	// A file with no row in the account's currency: nothing to import, and the preview says why.
+	euros := "Date;Payee;Amount;Currency\n2026-10-07;Shop G;-1,00;EUR\n2026-10-08;Shop H;-2,00;EUR\n"
+	p = e.previewOf(u, "euros.csv", euros, &empty.ID)
+	if p.Currency != "USD" || p.Stats.Rows != 0 || warning(p, "other_currencies") == "" {
+		t.Fatalf("a euro file into a dollar account: %+v", p.Stats)
+	}
+	if _, err := e.l.StartCommit(e.ctx, u, p.Import.ID, func(context.Context, pgx.Tx) error { return nil }); !errors.Is(err, platform.ErrImportNotCommitable) {
+		t.Fatalf("committing nothing: %v", err)
+	}
+}
+
+// TestImportWithoutACurrencyColumn: the account says; without one, the person's main currency.
+func TestImportWithoutACurrencyColumn(t *testing.T) {
+	e := newEnv(t)
+	e.instanceCurrency("CHF")
+	u := e.user()
+	const plain = "Date;Payee;Amount\n2026-10-01;Shop A;-1234,00\n2026-10-02;Shop B;-5,50\n"
+
+	p := e.previewOf(u, "plain.csv", plain, nil)
+	if p.Currency != "CHF" || p.CurrencyFixed || len(p.Stats.OtherCurrencies) != 0 {
+		t.Fatalf("no account, no column: %s, want the instance's CHF", p.Currency)
+	}
+	// yen have no decimals: the same digits are read by the account's currency
+	yen := e.accountIn(u, "Yen", "JPY")
+	p, err := e.l.UpdatePreview(e.ctx, u, p.Import.ID, ledger.Changes{AccountID: &yen.ID})
+	if err != nil || p.Currency != "JPY" || len(p.SampleRows) != 2 || p.SampleRows[0].AmountMinor == nil || *p.SampleRows[0].AmountMinor != -1234 {
+		t.Fatalf("into a yen account: %s %+v, %v", p.Currency, p.SampleRows, err)
+	}
+	e.commitPreview(u, p.Import.ID)
+	if cur := e.currenciesOf(u, yen.ID); len(cur) != 1 || cur[0] != "JPY" {
+		t.Fatalf("currencies = %v", cur)
+	}
+
+	// A bank that writes the currency beside each amount: that is what the file says.
+	const beside = "Date;Payee;Amount\n2026-10-03;Shop C;-31,43 PLN\n2026-10-04;Shop D;284,30 PLN\n"
+	p = e.previewOf(u, "beside.csv", beside, nil)
+	if p.Currency != "PLN" || p.Stats.Errors != 0 || p.SampleRows[0].AmountMinor == nil || *p.SampleRows[0].AmountMinor != -3143 {
+		t.Fatalf("the currency beside the amounts: %s, %+v", p.Currency, p.Stats)
+	}
+}
+
+// TestCommitRefusesAnotherCurrency: a preview made while the account was empty, then the account
+// got payments in another currency. Starting the commit says so; a commit already queued fails
+// with ErrCurrency and imports nothing.
+func TestCommitRefusesAnotherCurrency(t *testing.T) {
+	e := newEnv(t)
+	u := e.user()
+	a := e.accountIn(u, "Account", "EUR")
+	noJob := func(context.Context, pgx.Tx) error { return nil }
+	const dollars = "Date;Payee;Amount;Currency\n2026-10-01;Shop A;-1,00;USD\n"
+	const euros = "Date;Payee;Amount;Currency\n2026-10-02;Shop B;-2,00;EUR\n"
+
+	early := e.previewOf(u, "dollars.csv", dollars, &a.ID)
+	queued := e.previewOf(u, "dollars2.csv", strings.Replace(dollars, "Shop A", "Shop A2", 1), &a.ID)
+	if early.Currency != "USD" || queued.Currency != "USD" {
+		t.Fatalf("previews in %s and %s", early.Currency, queued.Currency)
+	}
+	if _, err := e.l.StartCommit(e.ctx, u, queued.Import.ID, noJob); err != nil {
+		t.Fatal(err)
+	}
+	// meanwhile the account gets euro payments
+	e.commitPreview(u, e.previewOf(u, "euros.csv", euros, &a.ID).Import.ID)
+
+	_, err := e.l.StartCommit(e.ctx, u, early.Import.ID, noJob)
+	if !errors.Is(err, platform.ErrImportNotCommitable) || !strings.Contains(err.Error(), "read in USD") || !strings.Contains(err.Error(), "in EUR now") {
+		t.Fatalf("starting the commit: %v", err)
+	}
+	if _, err := e.l.CommitImport(e.ctx, u, queued.Import.ID); !errors.Is(err, ledger.ErrCurrency) {
+		t.Fatalf("the queued commit: %v, want ErrCurrency", err)
+	}
+	got, err := e.l.GetAccount(e.ctx, u, a.ID)
+	if err != nil || got.Currency != "EUR" || got.TxCount != 1 {
+		t.Fatalf("the account = %+v, %v", got, err)
+	}
+	// made again, the preview is in the account's currency and has nothing to import
+	p, err := e.l.UpdatePreview(e.ctx, u, early.Import.ID, ledger.Changes{AccountID: &a.ID})
+	if err != nil || p.Currency != "EUR" || !p.CurrencyFixed || p.Stats.Rows != 0 {
+		t.Fatalf("the preview made again: %+v, %v", p, err)
+	}
+}

@@ -78,7 +78,7 @@ func noop(context.Context, pgx.Tx) error { return nil }
 // transactions' ids in file order.
 func (e *env) importInto(u uuid.UUID, account string, lines ...string) (uuid.UUID, []uuid.UUID) {
 	e.t.Helper()
-	acc, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: account})
+	acc, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: account, Currency: "PLN"})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -387,7 +387,7 @@ func TestTypedCashCopiesResplit(t *testing.T) {
 	if _, err := e.s.Accept(e.ctx, bo, g.ID); err != nil {
 		t.Fatal(err)
 	}
-	wallet, err := e.l.CreateAccount(e.ctx, bo, ledger.AccountInput{Name: "Portfel", Kind: ledger.KindCash})
+	wallet, err := e.l.CreateAccount(e.ctx, bo, ledger.AccountInput{Name: "Portfel", Kind: ledger.KindCash, Currency: "PLN"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -213,10 +213,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in GroupInput) (
 	if err != nil {
 		return Group{}, err
 	}
-	if in.Currency == "" {
-		in.Currency = "PLN"
-	}
-	if _, ok := money.Exponent(in.Currency); !ok {
+	if in.Currency != "" && !money.Known(in.Currency) {
 		return Group{}, invalidf("unknown currency %q", in.Currency)
 	}
 	now := s.clock.Now()
@@ -225,6 +222,11 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in GroupInput) (
 		name, err := displayName(ctx, q, userID)
 		if err != nil {
 			return err
+		}
+		if in.Currency == "" { // the owner's main currency (it was PLN until Phase 30; ADR 0054)
+			if in.Currency, err = ledger.MainCurrencyOf(ctx, q, userID); err != nil {
+				return err
+			}
 		}
 		if in.FromGroupID != nil {
 			g, err := q.GetGroup(ctx, db.GetGroupParams{UserID: userID, ID: *in.FromGroupID})

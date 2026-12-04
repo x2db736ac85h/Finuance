@@ -4627,7 +4627,11 @@ components:
         currency:
           type: string
           pattern: "^[A-Z]{3}$"
-          description: Default PLN.
+          description: >-
+            One of the currencies of `GET /meta` (ADR 0054). Left out when creating: the person's main
+            currency in force (their choice, else the currency most of their accounts have, else the
+            instance's default, else EUR). Left out when updating: unchanged. An account that has
+            payments keeps its currency: another one is refused with `422`.
         numberHint:
           type: string
           pattern: "^([0-9]{4})?$"
@@ -4718,6 +4722,10 @@ components:
         creditColumn: {$ref: "#/components/schemas/ColRef"}
         currencyFallback:
           type: string
+          description: >-
+            The import's currency when chosen in its settings; empty lets the file and the account
+            say (`ImportPreview.currency` is the one in force). Ignored for an account that already
+            has payments: its currency is fixed. The name is from the time it was only a fallback.
     RawField:
       type: object
       additionalProperties: false
@@ -4794,6 +4802,21 @@ components:
         dropped:
           type: integer
           description: Short summary rows left out.
+        otherCurrencies:
+          type: array
+          description: >-
+            Rows left out because the file gives them another currency than the import's
+            (ADR 0054), the largest group first. They are in none of the other counts.
+          items:
+            type: object
+            additionalProperties: false
+            required: [currency, rows]
+            properties:
+              currency:
+                type: string
+                description: A currency code, or the file's own text (shortened) when it names none.
+              rows:
+                type: integer
     ImportSummary:
       type: object
       additionalProperties: false
@@ -4824,7 +4847,7 @@ components:
         stats:
           type: object
           additionalProperties: true
-          description: "{rows, errors, headerAt, dropped, dateFrom, dateTo} and, once committed, {new, duplicates}."
+          description: "{rows, errors, headerAt, dropped, dateFrom, dateTo, otherCurrencies} and, once committed, {new, duplicates}."
         profileLabel:
           type: string
           description: Source label (b1, b2, …) of the file layout, when the user has more than one layout.
@@ -4856,10 +4879,20 @@ components:
     ImportPreview:
       type: object
       additionalProperties: false
-      required: [import, stats, suggestedAccount, sampleRows, tailRows, missing, warnings, detected]
+      required: [import, stats, suggestedAccount, sampleRows, tailRows, missing, warnings, detected, currency, currencyFixed]
       properties:
         import:
           $ref: "#/components/schemas/ImportDetail"
+        currency:
+          type: string
+          description: >-
+            The one currency the rows were read in (ADR 0054): the account's when it has payments;
+            else the one chosen in the settings (`options.currencyFallback`); else what the file's
+            currency column says; else the account's; else the person's main currency. An account
+            without payments takes it when the import is committed.
+        currencyFixed:
+          type: boolean
+          description: The account has payments, so the import's settings can't choose another currency.
         stats:
           $ref: "#/components/schemas/ImportStats"
         suggestedAccount:

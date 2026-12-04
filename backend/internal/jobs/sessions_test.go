@@ -127,3 +127,17 @@ func TestCommitImportWorker(t *testing.T) {
 		t.Errorf("last attempt of a request's job: %v, failed %q", err, flaky.failed)
 	}
 }
+
+// An account that got payments in another currency after the commit was queued (ledger.ErrCurrency):
+// the import fails at once, with a sentence the person can act on, and is not tried again.
+func TestCommitImportWorkerCurrency(t *testing.T) {
+	m := NewImportMetrics(nil)
+	other := &fakeLedger{commitErr: fmt.Errorf("the import was read in USD and its account is in EUR: %w", ledger.ErrCurrency)}
+	w := &CommitImportWorker{Ledger: other, Metrics: m}
+	if err := w.Work(context.Background(), commitJob(1, true)); err != nil || other.failed != currencyMessage || other.remember != 0 {
+		t.Errorf("first attempt: %v, failed %q, remember %d", err, other.failed, other.remember)
+	}
+	if testutil.ToFloat64(m.Imports.WithLabelValues("failed")) != 1 || testutil.ToFloat64(m.Imports.WithLabelValues("retried")) != 0 {
+		t.Error("counted as something other than one failed import")
+	}
+}

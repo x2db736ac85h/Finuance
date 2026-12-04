@@ -22,7 +22,7 @@ func TestAssistantReadsNotesAndFindsWhatItAdded(t *testing.T) {
 	u := e.user()
 	e.importFile(u, "Konto", []byte("Data operacji;Kontrahent;Tytuł;Kwota;Kategoria\n"+
 		"2026-10-01;BIEDRONKA;zakupy;-50,00;Jedzenie\n2026-10-03;KINO;bilety;-40,00;Rozrywka\n"))
-	wallet, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "Portfel", Kind: ledger.KindCash})
+	wallet, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "Portfel", Kind: ledger.KindCash, Currency: "PLN"})
 	if err != nil {
 		t.Fatal(err)
 	}

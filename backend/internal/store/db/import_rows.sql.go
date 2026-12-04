@@ -76,6 +76,26 @@ func (q *Queries) DeleteImportRows(ctx context.Context, arg DeleteImportRowsPara
 	return result.RowsAffected(), nil
 }
 
+const importRowsCurrency = `-- name: ImportRowsCurrency :one
+SELECT currency::text FROM import_rows
+WHERE user_id = $1 AND import_id = $2 AND parse_error IS NULL AND currency IS NOT NULL
+GROUP BY currency ORDER BY count(*) DESC, currency LIMIT 1
+`
+
+type ImportRowsCurrencyParams struct {
+	UserID   uuid.UUID
+	ImportID uuid.UUID
+}
+
+// The currency an import was read in: every row that can be imported has the same (ADR 0054). Should
+// rows ever differ, the answer is still one and the same each time: the most common, then by code.
+func (q *Queries) ImportRowsCurrency(ctx context.Context, arg ImportRowsCurrencyParams) (string, error) {
+	row := q.db.QueryRow(ctx, importRowsCurrency, arg.UserID, arg.ImportID)
+	var currency string
+	err := row.Scan(&currency)
+	return currency, err
+}
+
 const listImportRows = `-- name: ListImportRows :many
 
 SELECT ir.import_id, ir.row_index, ir.user_id, ir.fingerprint, ir.occurrence, ir.split_scope, ir.booked_on, ir.value_on, ir.amount_minor, ir.currency, ir.payee, ir.payee_n, ir.payee_group, ir.description, ir.description_n, ir.reference, ir.reference_n, ir.tx_type, ir.tx_type_n, ir.bank_category, ir.bank_category_n, ir.counterparty_account, ir.counterparty_n, ir.balance_after_minor, ir.raw, ir.search_text, ir.parse_error, ir.transaction_id,

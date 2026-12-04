@@ -24,6 +24,25 @@ ADR 0004 made money an `int64` count of minor units with an ISO 4217 code, and l
 - **A person has a main currency** (`users.main_currency`, set through `PATCH /me`): the currency "All accounts" opens in and a new account takes. Empty means: the currency most of their accounts use; for someone without accounts the instance's default (`defaults.currency` in the instance settings); and **EUR** when the administrator set none (the maintainer, 2026-12-04; it was PLN). Like the language (ADR 0053) the instance's value is read each time and never copied into a person's preferences.
 - **The upgrade puts existing amounts right** (migration 00043). A row in JPY or KRW could only come from a file with a currency column, and holds a hundred times its amount: it is divided by 100, rounded half away from zero as the importer rounds. Its duplicate fingerprint, built from the amount as text, is left as it is: it only has to differ from the other rows of its account. The migration's log says how many rows are in a currency other than their account's (numbers only).
 
+### How an import gets its currency (task 30.5)
+
+An import is read in **one** currency, picked in this order:
+
+1. the account's, when the account has payments: it is fixed, and the import's settings only show it;
+2. the one chosen in the import's settings (`options.currencyFallback`; the name is from the time it was a fallback);
+3. what the file says, by its currency column or, without one, by the code or sign written beside its amounts ("-31,43 PLN"): the account's currency when the file has rows in it, else the currency most rows name;
+4. the account's;
+5. with no account chosen yet and nothing in the file, the person's main currency.
+
+- **A row whose currency cell names another currency is not staged.** It is not an error and not a payment: the preview counts it per currency (`stats.otherCurrencies`, the warning `other_currencies`), and the count stays on the import after it is committed. A cell that names nothing known is left out the same way and named in the warning `unknown_currency`. A row without a currency cell takes the import's currency.
+- **Never left out without a word.** A known file layout is normally imported at once, without the preview (the fast path). When rows were left out for their currency the preview opens instead.
+- **Signs are read as codes** (`money.CodeOf`): "zł", "€", "Kč", "грн". A sign several currencies share ("$", "kr", "¥") means the import's currency when it can, else its most common meaning.
+- **An account without payments takes the currency of its first import** when that import is committed. That is how the account made from the import window (or one made by hand in the wrong currency) ends up in the currency of its statement. Once it has payments, `PATCH /accounts/{id}` refuses another currency (`422`, field `currency`); left out of an update, the currency stays (it used to be reset to PLN).
+- **A preview is not a promise.** If the account got payments in another currency between the preview and the commit, starting the commit is refused (`import_not_commitable`) and a commit already queued marks the import failed with a sentence that says why. Nothing is imported under a currency the account does not have.
+- **A new shared group and a new goal** without a currency take the person's main currency too (they were PLN).
+- **Reprocessing an import made before this rule** reads it again by this rule: rows that were stored in another currency than their account's are then left out, like any other row of another currency. Until someone reprocesses it, they stay (see above).
+- The importer's old fallback chain (the row's cell, the file's currency, the account's, PLN) is kept in `ingest.Stage` for the frozen expectations in `testdata/oracle`, which were recorded with it; the import pipeline never uses it.
+
 ## Consequences (positive, negative, follow-ups)
 
 - One place answers "how many decimals": the server's table, for SQL (`query` scales by it), the importer, the assistant's tools, the command line and the web app.

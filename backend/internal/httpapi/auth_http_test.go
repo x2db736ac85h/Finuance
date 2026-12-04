@@ -682,7 +682,7 @@ func fillEveryTable(t *testing.T, st *store.Store, u uuid.UUID) {
 	t.Helper()
 	ctx := context.Background()
 	l := ledger.New(st, platform.SystemClock{})
-	acc, err := l.CreateAccount(ctx, u, ledger.AccountInput{Name: "Konto"})
+	acc, err := l.CreateAccount(ctx, u, ledger.AccountInput{Name: "Konto", Currency: "PLN"})
 	if err != nil {
 		t.Fatal(err)
 	}

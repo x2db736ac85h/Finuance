@@ -15,6 +15,8 @@ import (
 type Querier interface {
 	// Goals an assistant change set and nobody undid (the ✦ badge, ADR 0030).
 	AIGoalIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+	// An account with payments keeps its currency (ADR 0054).
+	AccountHasTransactions(ctx context.Context, arg AccountHasTransactionsParams) (bool, error)
 	// Transaction count and date range per account (GET /accounts).
 	AccountStats(ctx context.Context, userID uuid.UUID) ([]AccountStatsRow, error)
 	// The members an equal split goes to, in id order (the remainder cents go to the first ones).
@@ -312,6 +314,7 @@ type Querier interface {
 	GetUser(ctx context.Context, id uuid.UUID) (User, error)
 	// email is citext, so the lookup ignores case.
 	GetUserByEmail(ctx context.Context, email string) (User, error)
+	GetUserMainCurrency(ctx context.Context, id uuid.UUID) (string, error)
 	GetUserPicture(ctx context.Context, userID uuid.UUID) (GetUserPictureRow, error)
 	// A save goal on one account: everything that came in and went out (transfers included).
 	GoalAccountGrowth(ctx context.Context, arg GoalAccountGrowthParams) (int64, error)
@@ -335,6 +338,9 @@ type Querier interface {
 	// Each distinct file layout (header signature) of the user's imports in first-seen order: the
 	// sidebar source labels b1, b2, … (task 6.12).
 	ImportLayoutLabels(ctx context.Context, userID uuid.UUID) ([]ImportLayoutLabelsRow, error)
+	// The currency an import was read in: every row that can be imported has the same (ADR 0054). Should
+	// rows ever differ, the answer is still one and the same each time: the most common, then by code.
+	ImportRowsCurrency(ctx context.Context, arg ImportRowsCurrencyParams) (string, error)
 	// Personal access tokens (ADR 0036; migration 00023). Outside RLS like sessions; every query but
 	// the lookup by hash filters by user_id.
 	InsertAccessToken(ctx context.Context, arg InsertAccessTokenParams) (AccessToken, error)
@@ -496,6 +502,9 @@ type Querier interface {
 	// Settings → Categories, the merged list: what was merged into what and when, and what
 	// unmerging would look at, by kind.
 	MergedCategories(ctx context.Context, userID uuid.UUID) ([]MergedCategoriesRow, error)
+	// The currency most of a person's accounts in use have; of two as common, the one of the older
+	// account. No row for someone without accounts.
+	MostUsedAccountCurrency(ctx context.Context, userID uuid.UUID) (string, error)
 	MoveCategoryAliases(ctx context.Context, arg MoveCategoryAliasesParams) error
 	MoveSharedLink(ctx context.Context, arg MoveSharedLinkParams) error
 	// Changes the assistant made (Phase 20, ADR 0030). User-owned with forced RLS; written in the same
@@ -577,6 +586,7 @@ type Querier interface {
 	SchemaVersion(ctx context.Context) (int64, error)
 	// Published articles matching a tsquery the app built from normalised words (an empty language: any).
 	SearchAdvice(ctx context.Context, arg SearchAdviceParams) ([]SearchAdviceRow, error)
+	SetAccountCurrency(ctx context.Context, arg SetAccountCurrencyParams) error
 	// Mirror a manual transfer decision into tx_annotations (it survives delete + re-import).
 	SetAnnotationTransfer(ctx context.Context, arg SetAnnotationTransferParams) error
 	// Whether the memory files go into the prompt and whether a proposed line is added without a click

@@ -42,7 +42,7 @@ func newEnv(t *testing.T) *env {
 	st := store.New(testutil.Require(t, testDB).App)
 	clk := platform.FixedClock{T: time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)}
 	e := &env{t: t, ctx: context.Background(), st: st, l: ledger.New(st, clk), s: goals.New(st, clk), u: newUser(t, st)}
-	acc, err := e.l.CreateAccount(e.ctx, e.u, ledger.AccountInput{Name: "Konto"})
+	acc, err := e.l.CreateAccount(e.ctx, e.u, ledger.AccountInput{Name: "Konto", Currency: "PLN"})
 	if err != nil {
 		t.Fatal(err)
 	}

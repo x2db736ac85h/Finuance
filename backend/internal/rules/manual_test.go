@@ -15,7 +15,7 @@ import (
 func TestRulesAndTransfersOnManualRows(t *testing.T) {
 	e := newEnv(t)
 	bank := e.account("Konto")
-	wallet, err := e.l.CreateAccount(e.ctx, e.u, ledger.AccountInput{Name: "Portfel", Kind: ledger.KindCash})
+	wallet, err := e.l.CreateAccount(e.ctx, e.u, ledger.AccountInput{Name: "Portfel", Kind: ledger.KindCash, Currency: "PLN"})
 	if err != nil {
 		t.Fatal(err)
 	}

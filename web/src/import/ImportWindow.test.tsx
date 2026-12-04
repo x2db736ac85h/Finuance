@@ -233,6 +233,45 @@ describe('import window', () => {
     });
   });
 
+  it("shows the file's currency and sends another one the person chooses", async () => {
+    cur = preview({ currency: 'EUR' });
+    const { user, dlg } = await openUpload();
+    const currency = within(dlg).getByRole<HTMLInputElement>('combobox', { name: 'Currency' });
+    expect(currency.value).toBe('EUR · Euro');
+    expect(currency.disabled).toBe(false);
+    await user.click(currency);
+    await user.keyboard('usd');
+    await user.click(within(dlg).getByRole('option', { name: 'USD · US Dollar' }));
+    await waitFor(() => {
+      expect(patches).toHaveLength(1);
+    });
+    expect(patches[0]?.options).toMatchObject({ currencyFallback: 'USD', encoding: 'auto' });
+    // the choice shows at once, before the server answers with the rows read again
+    expect(currency.value).toBe('USD · US Dollar');
+  });
+
+  it('only shows the currency of an account that has transactions, and says which rows were left out', async () => {
+    cur = preview({
+      currency: 'PLN',
+      currencyFixed: true,
+      warnings: [
+        {
+          code: 'other_currencies',
+          message:
+            '2 rows in EUR were left out: this import is in PLN; import the file into an account of the other currency to get them',
+        },
+      ],
+    });
+    const { dlg } = await openUpload();
+    const currency = within(dlg).getByRole<HTMLInputElement>('combobox', { name: 'Currency' });
+    expect(currency.value).toBe('PLN · Polish Zloty');
+    expect(currency.disabled).toBe(true);
+    expect(currency.closest('.imp-cur')?.getAttribute('title')).toBe(
+      'This account has transactions in PLN: its currency can no longer change.',
+    );
+    expect(within(dlg).getByText(/2 rows in EUR were left out/)).toBeTruthy();
+  });
+
   it('shows server validation errors and keeps the saved mapping', async () => {
     const headers = ['Data', 'Opis', 'Kwota', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
     cur = preview({ import: { ...preview().import, headers, columnTypes: headers.map(() => 'text' as const) } });

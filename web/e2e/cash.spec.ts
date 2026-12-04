@@ -9,6 +9,13 @@ test('a cash account: add an expense, change it, delete it', async ({ page }) =>
   await page.getByRole('button', { name: 'New cash account' }).first().click();
   const create = page.getByRole('dialog', { name: 'New cash account' });
   await create.getByLabel('Name').fill('Portfel');
+  // a first account is offered EUR (nobody chose a currency on this instance); the wallet holds zloty
+  const currency = create.getByRole('combobox', { name: 'Currency' });
+  await expect(currency).toHaveValue(/^EUR · /);
+  await currency.click();
+  await currency.fill('zloty');
+  await create.getByRole('option', { name: /^PLN · / }).click();
+  await expect(currency).toHaveValue(/^PLN · /);
   await create.getByRole('button', { name: 'Create' }).click();
   await expect(page.locator('.toolbar .vt-title')).toHaveText('Portfel');
 

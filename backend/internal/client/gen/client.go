@@ -2625,7 +2625,7 @@ type Account struct {
 type AccountInput struct {
 	Archived *bool `json:"archived,omitempty"`
 
-	// Currency Default PLN.
+	// Currency One of the currencies of `GET /meta` (ADR 0054). Left out when creating: the person's main currency in force (their choice, else the currency most of their accounts have, else the instance's default, else EUR). Left out when updating: unchanged. An account that has payments keeps its currency: another one is refused with `422`.
 	Currency *string `json:"currency,omitempty"`
 
 	// Kind A bank account takes imported files; a cash account takes transactions added by hand (ADR 0029). Chosen when the account is created (default `bank`); later changes are ignored.
@@ -4172,7 +4172,7 @@ type ImportDetail struct {
 	ProfileLabel *string `json:"profileLabel,omitempty"`
 	SizeBytes    int     `json:"sizeBytes"`
 
-	// Stats {rows, errors, headerAt, dropped, dateFrom, dateTo} and, once committed, {new, duplicates}.
+	// Stats {rows, errors, headerAt, dropped, dateFrom, dateTo, otherCurrencies} and, once committed, {new, duplicates}.
 	Stats  map[string]interface{} `json:"stats"`
 	Status ImportDetailStatus     `json:"status"`
 }
@@ -4210,6 +4210,12 @@ type ImportOptions = ledger.OptionsDoc
 
 // ImportPreview defines model for ImportPreview.
 type ImportPreview struct {
+	// Currency The one currency the rows were read in (ADR 0054): the account's when it has payments; else the one chosen in the settings (`options.currencyFallback`); else what the file's currency column says; else the account's; else the person's main currency. An account without payments takes it when the import is committed.
+	Currency string `json:"currency"`
+
+	// CurrencyFixed The account has payments, so the import's settings can't choose another currency.
+	CurrencyFixed bool `json:"currencyFixed"`
+
 	// Detected Columns per canonical role (PLAN §4.3). An absent role is not mapped.
 	Detected Mapping      `json:"detected"`
 	Import   ImportDetail `json:"import"`
@@ -4256,7 +4262,14 @@ type ImportStats struct {
 	// HeaderAt 1-based record of the header row; 0 = no header.
 	HeaderAt    int `json:"headerAt"`
 	NewEstimate int `json:"newEstimate"`
-	Rows        int `json:"rows"`
+
+	// OtherCurrencies Rows left out because the file gives them another currency than the import's (ADR 0054), the largest group first. They are in none of the other counts.
+	OtherCurrencies *[]struct {
+		// Currency A currency code, or the file's own text (shortened) when it names none.
+		Currency string `json:"currency"`
+		Rows     int    `json:"rows"`
+	} `json:"otherCurrencies,omitempty"`
+	Rows int `json:"rows"`
 }
 
 // ImportSummary defines model for ImportSummary.
@@ -4273,7 +4286,7 @@ type ImportSummary struct {
 	ProfileLabel *string `json:"profileLabel,omitempty"`
 	SizeBytes    int     `json:"sizeBytes"`
 
-	// Stats {rows, errors, headerAt, dropped, dateFrom, dateTo} and, once committed, {new, duplicates}.
+	// Stats {rows, errors, headerAt, dropped, dateFrom, dateTo, otherCurrencies} and, once committed, {new, duplicates}.
 	Stats  map[string]interface{} `json:"stats"`
 	Status ImportSummaryStatus    `json:"status"`
 }

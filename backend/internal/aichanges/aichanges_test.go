@@ -45,7 +45,7 @@ func newEnv(t *testing.T) *env {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	acc, err := l.CreateAccount(e.ctx, e.u, ledger.AccountInput{Name: "Konto"})
+	acc, err := l.CreateAccount(e.ctx, e.u, ledger.AccountInput{Name: "Konto", Currency: "PLN"})
 	if err != nil {
 		t.Fatal(err)
 	}

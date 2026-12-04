@@ -205,6 +205,7 @@ func (l *Ledger) GroupStats(ctx context.Context, userID uuid.UUID) ([]GroupStat,
 	var out []GroupStat
 	err := l.st.WithUser(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
 		rows, err := q.GroupStats(ctx, userID)
+		mainCur := ""
 		for i := range rows {
 			r := &rows[i]
 			st := GroupStat{
@@ -212,8 +213,13 @@ func (l *Ledger) GroupStats(ctx context.Context, userID uuid.UUID) ([]GroupStat,
 				Count:      int(r.TxCount),
 				SpentMinor: r.SpentMinor, IncomeMinor: r.IncomeMinor, Currency: r.Currency,
 			}
-			if st.Currency == "" {
-				st.Currency = defaultCurrency
+			if st.Currency == "" { // a group without payments: its empty totals are in the person's currency
+				if mainCur == "" {
+					if mainCur, err = mainCurrency(ctx, q, userID); err != nil {
+						return err
+					}
+				}
+				st.Currency = mainCur
 			}
 			if !r.FirstOn.IsZero() {
 				first, last := r.FirstOn, r.LastOn

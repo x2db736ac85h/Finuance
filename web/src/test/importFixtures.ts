@@ -74,6 +74,8 @@ export function preview(over: Partial<ImportPreview> = {}, rows = 3): ImportPrev
     missing: [],
     warnings: [],
     detected: mapping,
+    currency: 'PLN',
+    currencyFixed: false,
     ...over,
   };
 }

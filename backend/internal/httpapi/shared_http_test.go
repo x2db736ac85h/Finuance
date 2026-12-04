@@ -60,7 +60,8 @@ func TestSharedGroupsHTTP(t *testing.T) {
 	befriendHTTP(t, alex, bo)
 
 	// a personal group with a typed cash expense, then shared
-	wallet := alex.do("POST", "/accounts", map[string]any{"name": "Portfel", "kind": "cash"})
+	// Alex keeps zloty: the shared group made below without a currency takes Alex's main currency
+	wallet := alex.do("POST", "/accounts", map[string]any{"name": "Portfel", "kind": "cash", "currency": "PLN"})
 	expect(t, wallet, 201, "")
 	grp := alex.do("POST", "/groups", map[string]any{"name": "Kraków"})
 	expect(t, grp, 201, "")

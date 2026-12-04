@@ -116,6 +116,31 @@ describe('cash accounts', () => {
     expect(await screen.findByText('Created the cash account Portfel')).toBeTruthy();
   });
 
+  it("offers the person's main currency and takes another from the list", async () => {
+    db.accounts = [];
+    db.transactions = [];
+    db.defaults = { currency: 'USD' };
+    const user = userEvent.setup();
+    renderApp('/transactions/all');
+    await user.click(await screen.findByRole('button', { name: 'Accounts' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'New cash account' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New cash account' });
+    // nobody chose a currency and there is no account: the instance's default
+    const currency = within(dialog).getByRole<HTMLInputElement>('combobox', { name: 'Currency' });
+    await waitFor(() => {
+      expect(currency.value).toBe('USD · US Dollar');
+    });
+    // found by a word of its name
+    await user.click(currency);
+    await user.keyboard('franc');
+    await user.click(within(dialog).getByRole('option', { name: 'CHF · Swiss Franc' }));
+    expect(currency.value).toBe('CHF · Swiss Franc');
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await waitFor(() => {
+      expect(created).toEqual([{ name: 'Cash', currency: 'CHF', kind: 'cash' }]);
+    });
+  });
+
   it('adds an expense with the toolbar, then edits and deletes it in the inspector', async () => {
     db.accounts = [account(), account({ id: WALLET, name: 'Portfel', kind: 'cash', txCount: 0 })];
     db.transactions = [];

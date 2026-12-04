@@ -224,11 +224,9 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in Input) (Goal,
 		if cur == "" {
 			cur = in.Currency
 		}
-		if cur == "" {
-			if accs, err := q.ListAccounts(ctx, userID); err == nil && len(accs) > 0 {
-				cur = accs[0].Currency
-			} else {
-				cur = "PLN"
+		if cur == "" { // neither an account nor a currency was named: the person's main currency
+			if cur, err = ledger.MainCurrencyOf(ctx, q, userID); err != nil {
+				return err
 			}
 		}
 		g, err := q.InsertGoal(ctx, db.InsertGoalParams{ID: platform.NewID(), UserID: userID, Name: in.Name, Kind: in.Kind,

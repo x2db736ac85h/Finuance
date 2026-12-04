@@ -2253,6 +2253,22 @@ body.has-qbar .toast {
 .imp-bar .inp {
   width: 6rem;
 }
+/* the import's currency: a list to search, as wide as "USD · United States dollar" needs */
+.imp-cur {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.7rem;
+  color: var(--text-2);
+  min-width: 0;
+}
+.imp-cur .combo {
+  width: 13rem;
+  max-width: 100%;
+}
+.imp-cur .combo .inp {
+  width: 100%;
+}
 .imp-chk {
   display: flex;
   flex-direction: column;

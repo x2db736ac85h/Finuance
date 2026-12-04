@@ -37,7 +37,7 @@ func TestProposalsV2(t *testing.T) {
 	if err := e.l.SetBudget(e.ctx, u, jedzenie, 50000); err != nil {
 		t.Fatal(err)
 	}
-	wallet, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "Portfel", Kind: ledger.KindCash})
+	wallet, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "Portfel", Kind: ledger.KindCash, Currency: "PLN"})
 	if err != nil {
 		t.Fatal(err)
 	}
