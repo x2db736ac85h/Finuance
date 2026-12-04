@@ -12,7 +12,7 @@ import { useHasDuplicates } from '../api/hooks/duplicates';
 import { useGroups } from '../api/hooks/groups';
 import { useImports } from '../api/hooks/imports';
 import { useDupDialog } from '../duplicates/store';
-import { t, tn } from '../i18n/core';
+import { t, tm, tn, tx } from '../i18n/core';
 import { fmtInt, fmtMoney } from '../lib/format';
 import { isAllView } from '../lib/views';
 import { useViews, viewOf } from '../stores/viewStore';
@@ -45,7 +45,8 @@ export function TableStatus({ viewId, all }: Props) {
   useEffect(() => {
     if (stale) patch(viewId, { statColumn: 'amount' });
   }, [stale, patch, viewId]);
-  const statLabel = columnById(statColumn)?.label ?? statColumn;
+  const statDef = columnById(statColumn);
+  const statLabel = statDef ? tm(statDef.label) : statColumn;
   const stats = head?.stats?.column === statColumn ? head.stats : undefined;
   // Totals are minor units of the view's one currency, which the server names (ADR 0054); the
   // person's main currency until it answers.
@@ -85,10 +86,10 @@ export function TableStatus({ viewId, all }: Props) {
       <div id="stL">
         <span className={filtered ? 'st accent' : 'st'}>
           <Icon name={filtered ? 'filter' : 'table'} />
-          <b>{shown === undefined ? '…' : fmtInt(shown)}</b> of {fmtInt(inView)} rows
+          <RowsShown shown={shown === undefined ? '…' : fmtInt(shown)} of={inView} />
         </span>
         <span className="st">
-          {visible} / {columns.length} columns
+          {tn(columns.length, '{visible} / {n} column', '{visible} / {n} columns', { visible })}
         </span>
         {head?.period && v.period !== 'all' && <span className="st">{head.period.label}</span>}
         {(dupes > 0 || reviewed) && (
@@ -96,12 +97,12 @@ export function TableStatus({ viewId, all }: Props) {
             <button
               type="button"
               className="st-link"
-              title="Review, compare and un-merge duplicates"
+              title={t('Review, compare and un-merge duplicates')}
               onClick={() => {
                 useDupDialog.getState().open({ accountIds: ids, skipped: dupes });
               }}
             >
-              {dupes > 0 ? `${fmtInt(dupes)} duplicate${dupes === 1 ? '' : 's'} skipped` : 'duplicates reviewed'}
+              {dupes > 0 ? tn(dupes, '{n} duplicate skipped', '{n} duplicates skipped') : t('duplicates reviewed')}
             </button>
           </span>
         )}
@@ -125,15 +126,17 @@ export function TableStatus({ viewId, all }: Props) {
             )}
           </span>
         )}
-        {v.selectedId && v.selectedIndex !== null && <span className="st">Row {fmtInt(v.selectedIndex + 1)}</span>}
+        {v.selectedId && v.selectedIndex !== null && (
+          <span className="st">{t('Row {n}', { n: fmtInt(v.selectedIndex + 1) })}</span>
+        )}
       </div>
       <div id="stR">
         {numbers.length > 1 && (
-          <span className="st" title="Which number column the totals are calculated for">
-            <span className="muted">totals of</span>
+          <span className="st" title={t('Which number column the totals are calculated for')}>
+            <span className="muted">{t('totals of')}</span>
             <select
               className="st-sel"
-              aria-label="Totals of"
+              aria-label={t('Totals of')}
               value={statColumn}
               onChange={(e) => {
                 patch(viewId, { statColumn: e.target.value as StatColumn });
@@ -141,27 +144,43 @@ export function TableStatus({ viewId, all }: Props) {
             >
               {numbers.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.label}
+                  {tm(c.label)}
                 </option>
               ))}
             </select>
           </span>
         )}
-        <span className="st" title={`Totals of ${statLabel} for the rows shown`}>
+        <span className="st" title={t('Totals of {column} for the rows shown', { column: statLabel })}>
           Σ <b className={(stats?.sum ?? 0) < 0 ? 'neg' : undefined}>{money(stats?.sum)}</b>
           {/* the sum names its currency: with accounts in several, that is what says which view this is */}
           {stats?.sum !== undefined && <span className="muted">{currency}</span>}
         </span>
         <span className="st">
-          avg <b>{money(stats?.avg)}</b>
+          {tx('the average of the rows shown, in the status bar', 'avg')} <b>{money(stats?.avg)}</b>
         </span>
         <span className="st">
-          min <b>{money(stats?.min)}</b>
+          {tx('the smallest value of the rows shown, in the status bar', 'min')} <b>{money(stats?.min)}</b>
         </span>
         <span className="st">
-          max <b>{money(stats?.max)}</b>
+          {tx('the largest value of the rows shown, in the status bar', 'max')} <b>{money(stats?.max)}</b>
         </span>
       </div>
+    </>
+  );
+}
+
+/**
+ * "<b>12</b> of 40 rows": the rows of the view choose the plural form, and the rows shown are in
+ * bold wherever the language puts them.
+ */
+function RowsShown({ shown, of }: { shown: string; of: number }) {
+  const mark = '\u0000';
+  const [before = '', after = ''] = tn(of, '{shown} of {n} row', '{shown} of {n} rows', { shown: mark }).split(mark);
+  return (
+    <>
+      {before}
+      <b>{shown}</b>
+      {after}
     </>
   );
 }

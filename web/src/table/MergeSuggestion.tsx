@@ -5,6 +5,8 @@
 
 import { useViewScope } from '../api/hooks/currency';
 import { useMergeSuggestions, useMergeTransaction } from '../api/hooks/transactions';
+import { t } from '../i18n/core';
+import { T } from '../i18n/T';
 import { fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { fmtMoney } from '../lib/format';
@@ -24,7 +26,7 @@ export function MergeSuggestionCard({ viewId }: { viewId: string }) {
       { s, keepApart },
       {
         onSuccess: () => {
-          toast(keepApart ? 'Kept both' : `Merged into the bank's ${fmtDay(s.importedOn)} row`);
+          toast(keepApart ? t('Kept both') : t("Merged into the bank's {date} row", { date: fmtDay(s.importedOn) }));
         },
         onError: (e) => {
           toast(errorMessage(e), { kind: 'error' });
@@ -33,23 +35,32 @@ export function MergeSuggestionCard({ viewId }: { viewId: string }) {
     );
   };
   return (
-    <div className="rule-hint" role="region" aria-label="Merge suggestion">
+    <div className="rule-hint" role="region" aria-label={t('Merge suggestion')}>
       <Icon name="layers" />
       <span>
-        You typed <b>{s.typedPayee}</b> ({fmtDay(s.typedOn)},{' '}
-        {fmtMoney({ ...s.amount, amountMinor: Math.abs(s.amount.amountMinor) })}) into {s.account.name}; the bank's file
-        now has <b>{s.importedPayee}</b> on {fmtDay(s.importedOn)}. The same payment?
+        <T
+          text="You typed <b>{typed}</b> ({typedOn}, {amount}) into {account}; the bank's file now has <b>{imported}</b> on {importedOn}. The same payment?"
+          params={{
+            typed: s.typedPayee,
+            typedOn: fmtDay(s.typedOn),
+            amount: fmtMoney({ ...s.amount, amountMinor: Math.abs(s.amount.amountMinor) }),
+            account: s.account.name,
+            imported: s.importedPayee,
+            importedOn: fmtDay(s.importedOn),
+          }}
+          b={<b />}
+        />
       </span>
       <Button
         size="sm"
         variant="primary"
         disabled={merge.isPending}
-        title="Keep the bank's row with the category, note, group and sharing of the typed one"
+        title={t("Keep the bank's row with the category, note, group and sharing of the typed one")}
         onClick={() => {
           run(false);
         }}
       >
-        Merge
+        {t('Merge')}
       </Button>
       <Button
         size="sm"
@@ -58,7 +69,7 @@ export function MergeSuggestionCard({ viewId }: { viewId: string }) {
           run(true);
         }}
       >
-        Keep both
+        {t('Keep both')}
       </Button>
     </div>
   );
