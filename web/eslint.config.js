@@ -40,6 +40,14 @@ const TRANSLATED = [
   // (e) the charts
   'src/charts/**/*.tsx',
   'src/insights/**/*.tsx',
+  // (j) rules, groups, duplicates, cash
+  'src/rules/**/*.tsx',
+  'src/groups/**/*.tsx',
+  'src/groups/**/*.ts',
+  'src/duplicates/**/*.tsx',
+  'src/duplicates/**/*.ts',
+  'src/cash/**/*.tsx',
+  'src/cash/**/*.ts',
 ];
 
 export default defineConfig(

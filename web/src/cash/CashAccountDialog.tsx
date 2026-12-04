@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router';
 
 import { useCreateCashAccount } from '../api/hooks/accounts';
 import { useMainCurrency } from '../api/hooks/currency';
-import { t } from '../i18n/core';
+import { t, tx } from '../i18n/core';
 import { currencyOptions } from '../lib/currencies';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
@@ -25,7 +25,8 @@ export function CashAccountDialog() {
 }
 
 function Form({ onClose }: { onClose: () => void }) {
-  const [name, setName] = useState('Cash');
+  // a name to start from, in the person's language; once saved it is the account's name (data)
+  const [name, setName] = useState(() => tx('the name a new cash account starts with', 'Cash'));
   // the person's main currency until they choose another here
   const main = useMainCurrency();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -39,7 +40,7 @@ function Form({ onClose }: { onClose: () => void }) {
       { name: name.trim(), currency },
       {
         onSuccess: (a) => {
-          toast(`Created the cash account ${a.name}`);
+          toast(t('Created the cash account {name}', { name: a.name }));
           onClose();
           void navigate(txPath(a.id));
         },
@@ -53,13 +54,13 @@ function Form({ onClose }: { onClose: () => void }) {
     <Modal
       open
       onClose={onClose}
-      title="New cash account"
+      title={t('New cash account')}
       size="sm"
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" disabled={!name.trim() || create.isPending} onClick={submit}>
-            Create
+            {t('Create')}
           </Button>
         </>
       }
@@ -72,11 +73,12 @@ function Form({ onClose }: { onClose: () => void }) {
         }}
       >
         <p className="hint">
-          For money that never reaches a bank file: you add its expenses by hand. Bank statements go into a bank
-          account.
+          {t(
+            'For money that never reaches a bank file: you add its expenses by hand. Bank statements go into a bank account.',
+          )}
         </p>
         <label className="st-col">
-          Name
+          {t('Name')}
           <TextInput
             value={name}
             maxLength={80}

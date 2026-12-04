@@ -2,6 +2,7 @@
 // small dots. The current group is outlined; clicking it removes the label.
 
 import type { Group } from '../api/hooks/groups';
+import { t, tx } from '../i18n/core';
 import { Icon } from '../ui/Icon';
 import { colorVar } from './colors';
 
@@ -27,8 +28,8 @@ export function GroupDots({ groups, current, small, disabled, onPick, onNew }: P
             type="button"
             className={`gdot${size}${on ? ' on' : ''}`}
             style={colorVar(g.color)}
-            title={on ? `${g.name} — click to remove` : g.name}
-            aria-label={small ? `Add to ${g.name}` : g.name}
+            title={on ? t('{name} — click to remove', { name: g.name }) : g.name}
+            aria-label={small ? t('Add to {name}', { name: g.name }) : g.name}
             aria-pressed={small ? undefined : on}
             disabled={disabled}
             onClick={() => {
@@ -43,15 +44,15 @@ export function GroupDots({ groups, current, small, disabled, onPick, onNew }: P
       <button
         type="button"
         className={`gdot add${size}`}
-        title="New group…"
-        aria-label="New group"
+        title={t('New group…')}
+        aria-label={t('New group')}
         disabled={disabled}
         onClick={(e) => {
           onNew(e.currentTarget);
         }}
       >
         <Icon name="plus" />
-        {!small && <span>New</span>}
+        {!small && <span>{tx('a button that makes a new group', 'New')}</span>}
       </button>
     </>
   );

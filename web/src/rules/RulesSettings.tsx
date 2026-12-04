@@ -4,6 +4,8 @@
 import { useState, type DragEvent } from 'react';
 
 import { useApplyRules, useDeleteRule, useReorderRules, useRules, useUpdateRule, type Rule } from '../api/hooks/rules';
+import { t } from '../i18n/core';
+import { T } from '../i18n/T';
 import { moved } from '../insights/ChartsMenu';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
@@ -57,14 +59,14 @@ export function RulesSettings() {
     <>
       <div className="set-card">
         <div className="set-row">
-          <div className="lbl grow">Rules</div>
+          <div className="lbl grow">{t('Rules')}</div>
           <Button
             disabled={!list.length || apply.isPending}
-            title="Apply every rule again and look for transfers between your accounts"
+            title={t('Apply every rule again and look for transfers between your accounts')}
             onClick={() => {
               apply.mutate(undefined, {
                 onSuccess: () => {
-                  toast('Applying rules…');
+                  toast(t('Applying rules…'));
                 },
                 onError: (e) => {
                   toast(errorMessage(e), { kind: 'error' });
@@ -72,7 +74,7 @@ export function RulesSettings() {
               });
             }}
           >
-            Apply rules now
+            {t('Apply rules now')}
           </Button>
           <Button
             variant="primary"
@@ -81,17 +83,18 @@ export function RulesSettings() {
               setEditing({});
             }}
           >
-            New rule
+            {t('New rule')}
           </Button>
         </div>
         <p className="hint">
-          Rules set a category or mark transfers, on every account and all time. They apply from top to bottom, so a
-          lower rule wins over a higher one; categories you set by hand are never changed. Rules run again after every
-          import. Tip: filter the table and use <b>Save filters as rule…</b> in the toolbar.
+          <T
+            text="Rules set a category or mark transfers, on every account and all time. They apply from top to bottom, so a lower rule wins over a higher one; categories you set by hand are never changed. Rules run again after every import. Tip: filter the table and use <b>Save filters as rule…</b> in the toolbar."
+            b={<b />}
+          />
         </p>
         {rules.isError && <p className="set-err">{errorMessage(rules.error)}</p>}
-        {rules.isSuccess && !list.length && <p className="hint">No rules yet.</p>}
-        <ul className="set-list rules-list" aria-label="Rules">
+        {rules.isSuccess && !list.length && <p className="hint">{t('No rules yet.')}</p>}
+        <ul className="set-list rules-list" aria-label={t('Rules')}>
           {list.map((r, j) => (
             <li
               key={r.id}
@@ -117,12 +120,12 @@ export function RulesSettings() {
                 setDrag(null);
               }}
             >
-              <span className="grip" title="Drag to reorder" aria-hidden="true">
+              <span className="grip" title={t('Drag to reorder')} aria-hidden="true">
                 ⠿
               </span>
               <input
                 type="checkbox"
-                aria-label={`Enable ${r.name}`}
+                aria-label={t('Enable {name}', { name: r.name })}
                 checked={r.enabled}
                 onChange={(e) => {
                   toggle(r, e.target.checked);
@@ -135,7 +138,7 @@ export function RulesSettings() {
               <IconButton
                 icon="up"
                 size="sm"
-                title={`Move ${r.name} up`}
+                title={t('Move {name} up', { name: r.name })}
                 disabled={j === 0 || reorder.isPending}
                 onClick={() => {
                   setOrder(moved(ids, r.id, j - 1));
@@ -144,7 +147,7 @@ export function RulesSettings() {
               <IconButton
                 icon="down"
                 size="sm"
-                title={`Move ${r.name} down`}
+                title={t('Move {name} down', { name: r.name })}
                 disabled={j === list.length - 1 || reorder.isPending}
                 onClick={() => {
                   setOrder(moved(ids, r.id, j + 1));
@@ -152,22 +155,22 @@ export function RulesSettings() {
               />
               <Button
                 size="sm"
-                aria-label={`Edit ${r.name}`}
+                aria-label={t('Edit {name}', { name: r.name })}
                 onClick={() => {
                   setEditing({ rule: r });
                 }}
               >
-                Edit
+                {t('Edit')}
               </Button>
               <Button
                 size="sm"
                 variant="ghost"
-                aria-label={`Delete ${r.name}`}
+                aria-label={t('Delete {name}', { name: r.name })}
                 onClick={() => {
                   setDeleting(r);
                 }}
               >
-                Delete
+                {t('Delete')}
               </Button>
             </li>
           ))}
@@ -175,7 +178,7 @@ export function RulesSettings() {
       </div>
       {editing && (
         <RuleEditor
-          title={editing.rule ? 'Edit rule' : 'New rule'}
+          title={editing.rule ? t('Edit rule') : t('New rule')}
           initial={editing.rule ? draftOf(editing.rule) : emptyDraft()}
           {...(editing.rule ? { rule: editing.rule } : {})}
           onClose={() => {
@@ -198,21 +201,24 @@ export function RulesSettings() {
 function DeleteRule({ rule, onClose }: { rule: Rule; onClose: () => void }) {
   const del = useDeleteRule();
   return (
-    <Modal open onClose={onClose} title="Delete rule" size="sm">
+    <Modal open onClose={onClose} title={t('Delete rule')} size="sm">
       <div className="modal-form">
         <p>
-          Delete the rule <b>{rule.name}</b>? The transactions it categorised go back to the bank&apos;s category (or
-          another matching rule&apos;s).
+          <T
+            text="Delete the rule <b>{name}</b>? The transactions it categorised go back to the bank's category (or another matching rule's)."
+            params={{ name: rule.name }}
+            b={<b />}
+          />
         </p>
         <div className="set-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="danger"
             disabled={del.isPending}
             onClick={() => {
               del.mutate(rule.id, {
                 onSuccess: () => {
-                  toast(`Rule “${rule.name}” deleted`);
+                  toast(t('Rule “{name}” deleted', { name: rule.name }));
                   onClose();
                 },
                 onError: (e) => {
@@ -221,7 +227,7 @@ function DeleteRule({ rule, onClose }: { rule: Rule; onClose: () => void }) {
               });
             }}
           >
-            Delete rule
+            {t('Delete rule')}
           </Button>
         </div>
       </div>

@@ -14,6 +14,7 @@ import {
   useTransaction,
   type TransactionDetail,
 } from '../api/hooks/transactions';
+import { t } from '../i18n/core';
 import { todayISO } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { moneyInputText, parseMoneyInput } from '../lib/format';
@@ -68,11 +69,9 @@ function Form({
   const parsed = parseMoneyInput(amount, currency);
   const minor = parsed === null ? null : Math.abs(parsed) * (kind === 'out' ? -1 : 1);
   const valid = minor !== null && minor !== 0 && payee.trim() !== '' && /^\d{4}-\d{2}-\d{2}$/.test(bookedOn);
+  // an amount to show how one is typed, with the decimal mark in force and the currency's decimals
+  const example = moneyInputText(2450, currency);
 
-  const done = (verb: string) => {
-    toast(`${verb} ${payee.trim()}`);
-    onClose();
-  };
   const fail = (e: unknown) => {
     setError(errorMessage(e));
   };
@@ -80,10 +79,10 @@ function Form({
     if (!valid) {
       setError(
         minor === null || minor === 0
-          ? 'Type the amount, like 24,50.'
+          ? t('Type the amount, like {example}.', { example })
           : payee.trim()
-            ? 'Pick a date.'
-            : 'Say who was paid (or who paid you).',
+            ? t('Pick a date.')
+            : t('Say who was paid (or who paid you).'),
       );
       return;
     }
@@ -101,9 +100,10 @@ function Form({
           ...(note.trim() ? { note: note.trim() } : {}),
         },
         {
-          onSuccess: (t) => {
-            useViews.getState().patch(dialog.pick ? 'all' : accountId, { selectedId: t.id });
-            done('Added');
+          onSuccess: (added) => {
+            useViews.getState().patch(dialog.pick ? 'all' : accountId, { selectedId: added.id });
+            toast(t('Added {payee}', { payee: payee.trim() }));
+            onClose();
           },
           onError: fail,
         },
@@ -124,7 +124,8 @@ function Form({
       },
       {
         onSuccess: () => {
-          done('Saved');
+          toast(t('Saved {payee}', { payee: payee.trim() }));
+          onClose();
         },
         onError: fail,
       },
@@ -141,13 +142,13 @@ function Form({
     <Modal
       open
       onClose={onClose}
-      title={detail ? 'Change the transaction' : 'Add a transaction'}
+      title={detail ? t('Change the transaction') : t('Add a transaction')}
       size="sm"
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" disabled={pending} onClick={submit}>
-            {detail ? 'Save' : 'Add'}
+            {detail ? t('Save') : t('Add')}
           </Button>
         </>
       }
@@ -161,21 +162,25 @@ function Form({
       >
         {dialog.pick && !detail && accounts.length > 0 && (
           <label className="st-col">
-            Account
+            {t('Account')}
             <Select
               value={accountId}
-              options={accounts.map((a) => ({ value: a.id, label: a.kind === 'cash' ? `${a.name} (cash)` : a.name }))}
+              options={accounts.map((a) => ({
+                value: a.id,
+                label: a.kind === 'cash' ? t('{name} (cash)', { name: a.name }) : a.name,
+              }))}
               onChange={setAccountId}
             />
           </label>
         )}
         {!detail && account?.kind === 'bank' && (
           <p className="hint">
-            For a payment the bank’s file doesn’t have yet. When an import brings the bank’s own row, you are offered to
-            merge the two.
+            {t(
+              'For a payment the bank’s file doesn’t have yet. When an import brings the bank’s own row, you are offered to merge the two.',
+            )}
           </p>
         )}
-        <div className="cash-kind" role="radiogroup" aria-label="Kind">
+        <div className="cash-kind" role="radiogroup" aria-label={t('Kind')}>
           {(['out', 'in'] as const).map((k) => (
             <label key={k} className={kind === k ? 'on' : undefined}>
               <input
@@ -186,18 +191,18 @@ function Form({
                   setKind(k);
                 }}
               />
-              {k === 'out' ? 'Money out' : 'Money in'}
+              {k === 'out' ? t('Money out') : t('Money in')}
             </label>
           ))}
         </div>
         <div className="form-row">
           {field(
-            `Amount (${currency})`,
+            t('Amount ({currency})', { currency }),
             <TextInput
               mono
               inputMode="decimal"
               autoFocus
-              placeholder="24,50"
+              placeholder={example}
               value={amount}
               onChange={(e) => {
                 setAmount(e.target.value);
@@ -205,7 +210,7 @@ function Form({
             />,
           )}
           {field(
-            'Date',
+            t('Date'),
             <TextInput
               type="date"
               value={bookedOn}
@@ -216,7 +221,7 @@ function Form({
           )}
         </div>
         {field(
-          kind === 'out' ? 'Paid to' : 'Received from',
+          kind === 'out' ? t('Paid to') : t('Received from'),
           <TextInput
             maxLength={200}
             value={payee}
@@ -226,7 +231,7 @@ function Form({
           />,
         )}
         {field(
-          'Description',
+          t('Description'),
           <TextInput
             maxLength={500}
             value={description}
@@ -237,11 +242,11 @@ function Form({
         )}
         <div className="form-row">
           {field(
-            'Category',
+            t('Category'),
             <TextInput
               list="cash-categories"
               maxLength={80}
-              placeholder="Uncategorised"
+              placeholder={t('Uncategorised')}
               value={category}
               onChange={(e) => {
                 setCategory(e.target.value);
@@ -251,10 +256,10 @@ function Form({
           {!detail && // a group is changed with the group tools afterwards
             groups.length > 0 &&
             field(
-              'Group',
+              t('Group'),
               <Select
                 value={groupId}
-                options={[{ value: '', label: 'No group' }, ...groups.map((g) => ({ value: g.id, label: g.name }))]}
+                options={[{ value: '', label: t('No group') }, ...groups.map((g) => ({ value: g.id, label: g.name }))]}
                 onChange={setGroupId}
               />,
             )}
@@ -265,7 +270,7 @@ function Form({
           ))}
         </datalist>
         {field(
-          'Note',
+          t('Note'),
           <TextInput
             maxLength={2000}
             value={note}
