@@ -28,6 +28,9 @@ const TRANSLATED = [
   'src/shell/**/*.tsx',
   'src/auth/**/*.tsx',
   'src/ui/**/*.tsx',
+  // (c) the import: the window, its queue's toasts and the column meanings
+  'src/import/**/*.tsx',
+  'src/import/**/*.ts',
 ];
 
 export default defineConfig(

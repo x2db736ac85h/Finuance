@@ -19,9 +19,10 @@ import {
   type ImportDetail,
   type ImportPreview,
 } from '../api/hooks/imports';
+import { t, tn, tx } from '../i18n/core';
 import { fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
-import { fmtInt, fmtSize, plural } from '../lib/format';
+import { fmtSize } from '../lib/format';
 import { TableView } from '../shell/Views';
 import { Button } from '../ui/Button';
 import { Checkbox } from '../ui/inputs';
@@ -32,7 +33,7 @@ import { delimiterLabel, ImportBar } from './ImportBar';
 import { MappingEditor } from './MappingEditor';
 import { useImportModel } from './model';
 import { PreviewTable } from './PreviewTable';
-import { committedMessage, settle, stepOf, useImportQueue, waitForCommit } from './queue';
+import { committedMessage, reprocessedMessage, settle, stepOf, useImportQueue, waitForCommit } from './queue';
 import { RawLines } from './RawLines';
 import { requiredChecks } from './roles';
 import { txPath } from '../lib/paths';
@@ -73,13 +74,14 @@ export function ImportWindow({ id }: { id: string }) {
   const finish = (imp: ImportDetail | null, verb: 'Imported' | 'Reprocessed') => {
     if (imp?.status === 'committed') {
       invalidateData(qc);
-      toast(verb === 'Imported' ? committedMessage(imp) : committedMessage(imp).replace(/^Imported/, 'Reprocessed:'));
+      toast(verb === 'Imported' ? committedMessage(imp) : reprocessedMessage(imp));
       settle(id, 'done');
       leave(imp.accountId);
       return;
     }
     void qc.invalidateQueries({ queryKey: ['import', id] });
-    setFailure(imp?.error ?? 'The import did not finish in time. Try again.');
+    // the server's own words when it has them (task 30.16)
+    setFailure(imp?.error ?? t('The import did not finish in time. Try again.'));
     setBusy(null);
   };
 
@@ -131,12 +133,12 @@ export function ImportWindow({ id }: { id: string }) {
     leave(eff?.accountId);
   };
 
-  const title = mode === 'stored' ? 'Import settings' : 'Import';
+  const title = mode === 'stored' ? t('Import settings') : tx('a noun: the window that reads a file in', 'Import');
   const sub = (
     <>
       {detail.data?.filename}
       {detail.data && ` · ${fmtSize(detail.data.sizeBytes)}`}
-      {step && ` · file ${step}`}
+      {step && ` · ${step}`}
     </>
   );
 
@@ -161,9 +163,9 @@ export function ImportWindow({ id }: { id: string }) {
           <div className="imp-b">
             {failed && (
               <div className="conn-err" role="alert">
-                {failure ?? detail.data?.error ?? 'The import failed.'}{' '}
+                {failure ?? detail.data?.error ?? t('The import failed.')}{' '}
                 <Button size="sm" onClick={() => void commit()} disabled={busy !== null || status === 'committed'}>
-                  Try again
+                  {t('Try again')}
                 </Button>
               </div>
             )}
@@ -174,6 +176,7 @@ export function ImportWindow({ id }: { id: string }) {
                   : (state.problem.detail ?? state.problem.title)}
               </div>
             )}
+            {/* the server writes the warnings' words (task 30.16) */}
             {p.warnings.map((w) => (
               <div key={w.code} className="conn-err">
                 {w.message}
@@ -181,7 +184,7 @@ export function ImportWindow({ id }: { id: string }) {
             ))}
             {mode === 'stored' && status === 'committed' && (
               <div className="hint">
-                Changes apply when you reprocess. Manual edits survive wherever a transaction stays the same.
+                {t('Changes apply when you reprocess. Manual edits survive wherever a transaction stays the same.')}
               </div>
             )}
             <RawLines
@@ -203,7 +206,7 @@ export function ImportWindow({ id }: { id: string }) {
                     setMapOpen(!mapOpen);
                   }}
                 >
-                  {mapOpen || p.missing.length > 0 ? '▾' : '▸'} Column meanings
+                  {mapOpen || p.missing.length > 0 ? '▾' : '▸'} {t('Column meanings')}
                 </button>
               </div>
               {(mapOpen || p.missing.length > 0) && (
@@ -250,7 +253,7 @@ export function ImportWindow({ id }: { id: string }) {
         !detail.isError && (
           <div className="imp-b">
             <p className="muted">
-              {state.problem ? (state.problem.detail ?? state.problem.title) : 'Reading the file…'}
+              {state.problem ? (state.problem.detail ?? state.problem.title) : t('Reading the file…')}
             </p>
           </div>
         )
@@ -288,15 +291,16 @@ function Footer({
   const imp = p.import;
   const importable = Math.max(0, s.rows - s.errors);
   const ready = !!eff.accountId && p.missing.length === 0 && importable > 0;
+  // the file's facts, each a phrase of its own; the encoding's name is the same in every language
   const facts = [
     imp.encoding,
     delimiterLabel(imp.delimiter),
-    s.headerAt ? `header at row ${String(s.headerAt)}` : 'no header row',
-    plural(s.rows, 'row'),
-    ...(s.dropped ? [`${plural(s.dropped, 'summary row')} skipped`] : []),
-    ...(s.errors ? [plural(s.errors, 'error')] : []),
+    s.headerAt ? t('header at row {n}', { n: s.headerAt }) : t('no header row'),
+    tn(s.rows, '{n} row', '{n} rows'),
+    ...(s.dropped ? [tn(s.dropped, '{n} summary row skipped', '{n} summary rows skipped')] : []),
+    ...(s.errors ? [tn(s.errors, '{n} error', '{n} errors')] : []),
     ...(mode === 'preview' && eff.accountId
-      ? [`${fmtInt(s.newEstimate)} new`, plural(s.duplicatesEstimate, 'duplicate')]
+      ? [tn(s.newEstimate, '{n} new', '{n} new'), tn(s.duplicatesEstimate, '{n} duplicate', '{n} duplicates')]
       : []),
     ...(s.dateFrom && s.dateTo ? [`${fmtDay(s.dateFrom)} – ${fmtDay(s.dateTo)}`] : []),
   ];
@@ -314,10 +318,10 @@ function Footer({
       </span>
       <span className="spacer" />
       {mode === 'preview' && (
-        <Checkbox checked={remember} onChange={onRemember} label="Remember this mapping for files like this" />
+        <Checkbox checked={remember} onChange={onRemember} label={t('Remember this mapping for files like this')} />
       )}
       <Button variant="ghost" onClick={onCancel} disabled={busy !== null}>
-        {status === 'previewed' ? 'Cancel' : 'Close'}
+        {status === 'previewed' ? t('Cancel') : t('Close')}
       </Button>
       {mode === 'preview' && (
         <Button
@@ -328,16 +332,18 @@ function Footer({
             ready
               ? undefined
               : !eff.accountId
-                ? 'Choose or create an account first'
-                : 'Map the date and amount columns first'
+                ? t('Choose or create an account first')
+                : t('Map the date and amount columns first')
           }
         >
-          {busy === 'committing' ? 'Importing…' : `Import ${plural(importable, 'transaction')}`}
+          {busy === 'committing'
+            ? t('Importing…')
+            : tn(importable, 'Import {n} transaction', 'Import {n} transactions')}
         </Button>
       )}
       {mode === 'stored' && status === 'committed' && (
         <Button variant="primary" onClick={onReprocess} disabled={busy !== null || !ready}>
-          {busy === 'reprocessing' ? 'Reprocessing…' : 'Reprocess'}
+          {busy === 'reprocessing' ? t('Reprocessing…') : t('Reprocess')}
         </Button>
       )}
     </div>
