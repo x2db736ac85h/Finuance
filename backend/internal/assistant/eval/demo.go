@@ -140,8 +140,35 @@ func SetupDemo(ctx context.Context, st *store.Store, csvPath string) (uuid.UUID,
 		TargetMinor: &target, StartsOn: &start, Deadline: platform.MustDate(2025, 8, 31)}); err != nil {
 		return uuid.Nil, err
 	}
+	// a card in a second currency (ADR 0054): the demo year stays the person's main currency, and
+	// every question is asked beside money that must not be added to it
+	card, err := l.CreateAccount(ctx, u, ledger.AccountInput{Name: TravelCard, Currency: "USD"})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	p, err = l.CreatePreview(ctx, u, ledger.Upload{Filename: "travel-card.csv", Content: []byte(travelCardCSV), AccountID: &card.ID})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if _, err := l.StartCommit(ctx, u, p.Import.ID, func(context.Context, pgx.Tx) error { return nil }); err != nil {
+		return uuid.Nil, err
+	}
+	if _, err := l.CommitImport(ctx, u, p.Import.ID); err != nil {
+		return uuid.Nil, err
+	}
 	return u, nil
 }
+
+// TravelCard is the eval user's account in dollars; its statement has a business trip in February
+// 2025 and two subscriptions in March (invented names, amounts no row of the demo year has).
+const TravelCard = "Travel card"
+
+const travelCardCSV = "Date;Payee;Category;Amount\n" +
+	"2025-02-10;HARBOR HOTEL BOSTON;Travel;-412.60\n" +
+	"2025-02-11;LOBSTER SHACK;Restaurants;-58.40\n" +
+	"2025-02-12;CITY TRANSIT PASS;Transport;-23.50\n" +
+	"2025-03-05;CLOUD HOSTING INC;Software;-19.99\n" +
+	"2025-03-12;BOOKSHOP ONLINE;Books;-34.10\n"
 
 // publishStarter adds the advice library's starter articles and publishes them (the advice table is
 // the instance's; an eval runs on its own database).

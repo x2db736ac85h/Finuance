@@ -20,6 +20,16 @@ The model never gets a dump of your data. It gets a short description (date rang
 
 Every lookup is shown under the answer, with exactly what went back to the model and a *Show in table* link.
 
+### Accounts in more than one currency
+
+An answer is about one currency, and no figure adds two (ADR 0054; there are no exchange rates). Asked about all accounts, the assistant looks at the accounts of your main currency; asked about a view, at that view's. With accounts in more than one currency the prompt tells the model which currencies there are, with the accounts of each, which one the data it describes is about and which is your main one. Every lookup tool takes a `currency` argument for another of those currencies, and every result names its own currency and, in `other_currencies`, the ones it left out. So "how much did I spend in dollars in February?" is one lookup in USD, "in each currency" is one lookup per currency reported side by side, and a plain "how much did I spend?" is answered for the main currency with a line that the other accounts are not included. *Show in table* opens the "All accounts" of the currency the lookup was about.
+
+A proposal follows the same rule: transactions are selected among one currency's accounts, a budget is the category's budget in one currency (the view's, or the one the model names), and a goal made without an account is in the view's currency, or your main one from a question about all accounts.
+
+### The language of an answer
+
+When you chose a language in Settings → General, the assistant answers in it, whatever language the question or your bank's texts are in. When you chose none ("Automatic"), it answers in the language of your question, as before. A digest's question is written by the server in English, so a digest is in the language you chose, else in the instance's default language.
+
 ### Proposed changes
 
 The assistant never changes your data. When you ask it to ("put these in Groceries", "make a rule for ŻABKA", "label these as Italy trip"), it proposes the change and the panel shows a card: what would change, why, a few of the affected transactions and *Show in table*. Nothing happens until you click **Apply**; the change then goes through the same requests as when you make it yourself. A proposal changes exactly the transactions it listed when it was made (at most 1,000), and a new category or group is created first. Applied proposals are logged without any content (ADR 0019).
@@ -394,7 +404,7 @@ It lists each connection's chat models with their detected capabilities. Then it
 
 ## Measuring quality: `make eval-assistant`
 
-`make eval-assistant CONNECTION=… MODEL=… [THINK=…]` runs the 78 golden questions in `evals/assistant/` against a real model and rebuilds `docs/evals.md`. See `evals/assistant/README.md`.
+`make eval-assistant CONNECTION=… MODEL=… [THINK=…]` runs the 82 golden questions in `evals/assistant/` against a real model and rebuilds `docs/evals.md`. See `evals/assistant/README.md`.
 
 Against Vertex AI (synthetic demo data, your own Google login, no key anywhere):
 

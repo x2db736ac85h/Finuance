@@ -48,6 +48,7 @@ import { blanksOf, markBlanks, QuestionField } from './QuestionField';
 import { ThinkButton } from './ThinkButton';
 import { TurnView } from './Turn';
 import { txPath } from '../lib/paths';
+import { ALL_VIEW, allViewId, isAllView } from '../lib/views';
 import { cloudWhere, cloudWho } from './cloud';
 
 const SUGGEST = [
@@ -119,7 +120,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
     if (ai.open && !showCfg) input.current?.focus();
   }, [ai.open, showCfg]);
 
-  const scoped = useViewScope(viewId).accounts;
+  const { accounts: scoped, currencies } = useViewScope(viewId);
   const rows = (ai.scope === 'view' ? scoped : accounts).reduce((n, a) => n + a.txCount, 0);
 
   /** `replaceFrom`: ask again from that question of the chat (a retry, or an edited question). */
@@ -289,7 +290,11 @@ export function ChatPanel({ viewId }: { viewId: string }) {
   // legacy showAiSelection: the lookup's filter in the table, as a removable "✦" chip
   const showInTable = (s: Step, t: AiTurn) => {
     if (!s.toolFilter) return;
-    const target = t.scope.view ? t.scope.viewId : 'all';
+    const asked = t.scope.view ? t.scope.viewId : ALL_VIEW;
+    // a lookup is about one currency (ADR 0054): from a question about all accounts its rows are
+    // in that currency's "All accounts", which need not be the one the question was asked from
+    const target =
+      s.currency && isAllView(asked) && currencies.includes(s.currency) ? allViewId(s.currency, currencies) : asked;
     useViews.getState().patch(target, { toolFilter: s.toolFilter, period: 'all', custom: null, search: '' });
     void navigate(txPath(target));
     if (s.matched !== undefined) toast(`Showing ${plural(s.matched, 'matching row')}`);

@@ -18,6 +18,15 @@ notes of their version.
   shows in English until the rest follows in this release. An administrator sets the language of
   the instance in Administration → Defaults and features: the sign-in pages and everyone who has
   not chosen one follow it, and a person's own choice wins. English stays the default (ADR 0053).
+- **The assistant and currencies.** With accounts in more than one currency the assistant knows
+  which currencies you have and answers about one at a time: your main currency (or the view's)
+  unless you ask about another ("in dollars", "in each currency"), and it says which accounts an
+  answer leaves out. It never adds or converts amounts of different currencies. *Show in table*
+  opens the "All accounts" of the currency a lookup was about. A budget or a goal it proposes
+  names its currency.
+- **The assistant answers in your language.** When you chose a language in Settings → General,
+  answers and digests are written in it. With "Automatic" an answer follows the language of your
+  question, as before, and a digest the instance's language.
 - **Date format and number format** in Settings → General, chosen from examples (`31.12.2026`,
   `31/12/2026`, `12/31/2026`, `2026-12-31`; `1 234,56`, `1,234.56`, `1.234,56`).
 
@@ -74,7 +83,8 @@ notes of their version.
   budget's currency.
 - The API's `QueryContext` has `currency`, the one currency of the view; `ColumnStats` says which
   currency its figures are in, `TransactionPage.otherCurrencies` counts the rows that are in none,
-  `IdAmount` has `currency`, and `GET /categories` takes `currency`.
+  `IdAmount` has `currency`, and `GET /categories` takes `currency`. An `AssistantStep` has
+  `currency`, the one its lookup was about.
 - **A new account, shared group or goal starts in your main currency** instead of PLN: the currency
   most of your accounts have; for someone without accounts the instance's default, else EUR.
 - **An administrator can set the instance's default currency** in Defaults and features. Without
@@ -83,6 +93,8 @@ notes of their version.
 
 ### Fixed
 
+- **A goal the assistant proposed was in the currency of the account made first**, whatever your
+  main currency was. It is now in the currency of the view you ask from, or your main one.
 - **Changing an account through the API reset its currency to PLN** when the request named none
   (`PATCH /accounts/{id}`). The currency now stays; another one is refused once the account has
   transactions.
