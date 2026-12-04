@@ -137,8 +137,8 @@ func importsUntouched(t *testing.T, s *Sample, st Statement) {
 		t.Fatal(err)
 	}
 	if stats.Valid != st.Rows || stats.Errors != 0 || len(rows) != st.Rows {
-		for _, x := range rows {
-			if x.Error != "" {
+		for i := range rows {
+			if x := &rows[i]; x.Error != "" {
 				t.Errorf("row %d: %s", x.RowIndex, x.Error)
 				break
 			}
@@ -156,7 +156,8 @@ func importsUntouched(t *testing.T, s *Sample, st Statement) {
 	}
 	var sum int64
 	first, last := rows[0].BookedOn, rows[0].BookedOn
-	for _, x := range rows {
+	for i := range rows {
+		x := &rows[i]
 		sum += x.AmountMinor
 		if x.BookedOn.Before(first) {
 			first = x.BookedOn

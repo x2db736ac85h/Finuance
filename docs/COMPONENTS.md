@@ -246,6 +246,7 @@ Namespaces on the reference cluster: `finuance` (web, api, worker, database), `f
 | `tools/check-private.sh`, `check-env-details.sh`, gitleaks | No private data, no environment details, no secrets |
 | `tools/check-toolchain.sh`, `check-no-float.sh`, `check-compose-prod.sh`, `check-db-bootstrap.sh`, `check-sealed.sh`, `check-port-forwards.sh`, `check-helm.sh`, `check-observability.sh` | One Go version; no floats for money; the copies of the bootstrap SQL agree; sealed secrets hold no plain values; ports, charts, dashboards and rules are consistent |
 | `tools/fixtures/` | Writes the synthetic CSV fixtures byte for byte (`make fixtures`) |
+| `backend/internal/demo/banks/` | The sample banks: `make samples` writes `samples/` and the three in `web/public/samples/`; the unit tests fail on drift and import each file untouched |
 | `tools/rehearsal.sh`, `homelab-drill.sh` | The deployment rehearsal on kind; backup and restore drills |
 | `make sim-up`, `tools/check-lab.sh`, `tools/lab-follow.sh` | The lab on one machine; a check of its actions, Prometheus and Loki from outside; a git hook that rebuilds a running lab after a pull moves `main` (`make sim-follow`, `sim-unfollow`) |
 | `tools/observe.sh` | The administration tools' port-forwards in one command |

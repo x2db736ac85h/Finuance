@@ -59,4 +59,5 @@ fi
 echo
 echo "Finuance runs at https://${CODESPACE_NAME}-8000.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}"
 echo "Sign in as admin@example.com with the password in ~/finuance/admin-password, then press Load demo data."
+echo "For testing, use the sample statements in samples/."
 echo "Stop: docker compose -f ~/finuance/compose.prod.yaml --env-file ~/finuance/.env stop"

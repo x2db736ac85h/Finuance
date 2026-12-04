@@ -86,12 +86,12 @@ Batch B, currencies (`v0.10.0-rc.1`)
 - [x] 30.7 The accounts menu (pull request 187): with accounts in more than one currency an "All accounts" line per currency, the main one first, each a view of its own (`all`, `all-USD`), every account with its currency and the note "Currencies stay separate"; "Main currency" in Settings → General. `web/src/lib/views.ts` says what a view covers. 4 unit tests of the rules, 3 new web tests, the E2E spec extended with the menu and its accessibility check (which found a contrast and a role fault in the new menu, both fixed).
 - [x] 30.8 The assistant (pull request 188): a run is about one currency and the prompt names the others with their accounts and the main one; every lookup takes `currency` and its result says which currencies it left out; a budget, a goal and a group summary take one too, and a goal no longer takes the first account's currency; "Show in table" opens the currency a lookup was about; the prompt asks for the language the person chose (a digest: else the instance's). Go tests of the facts, every tool and a run in two currencies, 4 new unit tests of the prompt, 2 new web tests, the E2E spec asks about dollars; the eval user has a dollar card and 4 new questions (82).
 - [x] 30.9 Statements of other countries (pull request 189): the decimal mark decided per amount column for the cells that cannot say it (`1,234`), with *Decimal mark* in the import's settings; the 22 currencies' codes and signs, a trailing or real minus and brackets in an amount; two-digit years and English month names; the order of day and month, the two columns of money out and in, and Windows-1251 and -1254 worked out from the file (the maintainer's four answers); column names in nine more languages. Go tests of nine countries' statements read untouched, of the pipeline and the API, a fuzz target for the amount reader; 2 new web tests; three E2E tests. Two rows in `ALLOWED_DIFFS.md` (one fixture's amount column, two-digit years).
-- [ ] `v0.10.0-rc.1` (the maintainer's OK of 2026-12-04): the changelog's `[0.10.0]` heading with its upgrade notes (pull request 191); the tag, the release and the homelab follow.
+- [x] `v0.10.0-rc.1` (the maintainer's OK of 2026-12-04): the changelog's `[0.10.0]` heading with its upgrade notes (pull request 191), the tag at `560cd73`, both digests' provenance checked from outside; on the homelab since 16:15 UTC (pull request 193): migrations 00042–00044 applied, `0.10.0-rc.1` running, no error line, no alert besides `Watchdog`.
 
 Batch C, neutral sample data
-- [ ] 30.10 The new demo year with region packs; ADR 0055.
+- [x] 30.10 The demo data from region packs (pull request 192): a main account by the main currency's pack (Europe in EUR, the United States in USD) and a travel card in the other when the account limit has room; ADR 0055. Every pack's statements imported untouched in a test (twelve end dates, a trip for every day of a year), Go tests of the seeding, the rollback, the limit and demo mode, two E2E specs (the shell, demo mode).
 - [ ] 30.11 The simulator and the lab on neutral data (touches `deploy/`; also bumps the phase number in `deploy/environments/demo/README.md`, left out of 30.0 for that reason).
-- [ ] 30.12 Sample bank statements in `samples/`, offered in the README, the import window and the Codespaces greeting.
+- [x] 30.12 Ten sample bank statements in `samples/` (pull request 194), made by the demo generator from invented banks (`make samples`), three offered on the start screen, in the README and the Codespaces greeting; the importer learned Japanese column names. `TestSamples` checks the files and imports each untouched; a web test of the links; an E2E spec downloads one and imports it into a new account in pounds.
 - [ ] 30.13 The remaining Polish references; the assistant's time zone from the browser.
 - [ ] 30.14 Screenshots retaken; `make screenshots`.
 
@@ -207,6 +207,8 @@ Still ideas
 ## Session log
 
 Older entries are in [the archive](archive/PROGRESS-phases-21-29.md).
+
+- 2026-12-04 (evening, later) — `v0.10.0-rc.1` released and on the homelab (191, 193; the maintainer approved the release and the deploy), 30.10 merged (192), 30.12 built: pull request 194. The maintainer chose on the way: the old demo kept for tests, the demo by the main currency's region with a travel card, the samples made in Go like the demo, served from the web image, in each bank's language. Next: 30.13, the remaining Polish references.
 
 - 2026-12-04 (evening) — 30.9 merged (189). A fix between tasks, the maintainer's choice of approach and timing: the overview and transfer detection read every row once per row for a person the statistics don't know yet, which made the overview's E2E tests time out now and then (pull request 190; `TestBeforeAutoanalyze`: 5.6 s and 17.5 s before, 55 and 26 ms after, at 5,000 rows). The table's window, found by the same survey, is in the follow-ups.
 

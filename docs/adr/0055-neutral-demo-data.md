@@ -52,6 +52,24 @@ crosses currencies; the demo is the first place a visitor sees that rule, and on
   2026-12-04): its byte-for-byte test against `testdata/fixtures/demo/demo-legacy.csv` is kept, and
   so are the benchmarks and performance tests built on it. Nobody sees it.
 
+### The sample statements (task 30.12)
+
+- **The same generator makes the sample statements** in `samples/`: ten invented banks
+  (`internal/demo/banks/*.json`), each a statement as a bank of its country writes it, in that
+  country's language with invented names and no city. A bank's layout adds what the demo's packs
+  don't need: an encoding (a byte order mark, Windows-1250, -1251 or -1254), preamble and footer
+  lines, money-out and money-in columns, a running balance, a currency sign before or after the
+  amount, the year first or a month's name.
+- **The files are written by a test** (`TestSamples`, `make samples` runs it with `-update`) and
+  checked by it on every run of the unit tests: a file that differs from its bank fails, and every
+  file is imported untouched (encoding, columns, order of day and month and decimal mark worked out;
+  the currency found in the file, so a new account takes it; every row valid with the generator's
+  sum; the balance never below zero).
+- **Three are offered on the start screen** (the maintainer's choice of 2026-12-04): copies in
+  `web/public/samples/`, served by the web image like its icon, offline too, with no new endpoint and
+  no change to the image's build; the same test keeps the copies equal.
+- **The importer learned what the samples needed:** the Japanese column names.
+
 ## Consequences (positive, negative, follow-ups)
 
 - A visitor from anywhere meets data in their currency (EUR or USD) and in English; the separation of
