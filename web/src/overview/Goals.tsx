@@ -11,9 +11,10 @@ import { useCreateGoal, useDeleteGoal, useGoals, useUpdateGoal, type Goal } from
 import { useCategories } from '../api/hooks/transactions';
 import { money, whole } from '../charts/lib/money';
 import { Empty, partsOf, type ChartDef, type ChartParts } from '../charts/types';
+import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { fmtDayMedium, todayISO } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
-import { moneyInputText, parseMoneyInput, plural } from '../lib/format';
+import { moneyInputText, parseMoneyInput } from '../lib/format';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { Select, TextInput } from '../ui/inputs';
@@ -23,14 +24,18 @@ import { toast } from '../ui/toastStore';
 type State = Goal['progress']['state'];
 
 /** Status icon, label and colour (the budgets card's look). */
-export const GOAL_STATE: Record<State, [icon: string, label: string, color: string]> = {
-  on_track: ['✓', 'On track', 'var(--st-good)'],
-  behind: ['!', 'Behind', 'var(--st-warn)'],
-  done: ['✓', 'Done', 'var(--st-good)'],
-  missed: ['▲', 'Missed', 'var(--st-crit)'],
-  not_started: ['·', 'Not started', 'var(--muted)'],
-  needs_attention: ['?', 'Needs attention', 'var(--st-warn)'],
+export const GOAL_STATE: Record<State, [icon: string, label: Msg, color: string]> = {
+  on_track: ['✓', msg('On track'), 'var(--st-good)'],
+  behind: ['!', msg('Behind'), 'var(--st-warn)'],
+  done: ['✓', msg('Done'), 'var(--st-good)'],
+  missed: ['▲', msg('Missed'), 'var(--st-crit)'],
+  not_started: ['·', msg('Not started'), 'var(--muted)'],
+  needs_attention: ['?', msg('Needs attention'), 'var(--st-warn)'],
 };
+
+/** A goal's status as the card and its table say it: its progress while active. */
+const statusOf = (g: Goal) =>
+  g.status === 'active' ? tm(GOAL_STATE[g.progress.state][1]) : g.status === 'done' ? t('Closed') : t('Archived');
 
 const pct = (v: number) => `${Math.max(0, Math.min(100, v * 100)).toFixed(1)}%`;
 const ratio = (a = 0, b = 0) => (b > 0 ? a / b : 0);
@@ -43,24 +48,33 @@ function soFar(g: Goal): [now: number, of: number, pace: number] {
     : [p.thisMonthMinor ?? 0, p.monthlyLimitMinor ?? 0, p.allowedSoFarMinor ?? 0];
 }
 
+/** The goal's facts, each a phrase of its own, joined by " · " as the card shows them. */
 function detail(g: Goal): string {
   const p = g.progress;
-  const left = p.daysLeft > 0 ? `${plural(p.daysLeft, 'day')} left` : `until ${fmtDayMedium(g.deadline)}`;
-  if (g.kind === 'save') return `${g.account ? `on ${g.account.name} · ` : ''}${left}`;
-  if (!g.category) return 'its category was deleted — pick another';
-  const kept = p.monthsPast ? ` · ${p.monthsKept ?? 0} of ${p.monthsPast} months kept` : '';
-  return `${g.reducePct ?? 0} % less on ${g.category.name}${kept} · ${left}`;
+  const left =
+    p.daysLeft > 0
+      ? tn(p.daysLeft, '{n} day left', '{n} days left')
+      : t('until {date}', { date: fmtDayMedium(g.deadline) });
+  if (g.kind === 'save') return g.account ? [t('on {account}', { account: g.account.name }), left].join(' · ') : left;
+  if (!g.category) return t('its category was deleted — pick another');
+  return [
+    t('{pct} % less on {category}', { pct: g.reducePct ?? 0, category: g.category.name }),
+    ...(p.monthsPast
+      ? [tn(p.monthsPast, '{kept} of {n} month kept', '{kept} of {n} months kept', { kept: p.monthsKept ?? 0 })]
+      : []),
+    left,
+  ].join(' · ');
 }
 
 function GoalRow({ g, onEdit }: { g: Goal; onEdit: () => void }) {
-  const [icon, label, col] = GOAL_STATE[g.progress.state];
+  const [icon, , col] = GOAL_STATE[g.progress.state];
   const [now, of, pace] = soFar(g);
   const started = g.progress.state !== 'not_started';
   return (
     <div className={g.status === 'active' ? 'gr' : 'gr closed'}>
       <span className="gn">
         {g.ai && (
-          <span className="tag ai" title="Set by the assistant (Settings → Activity lists it, with Revert)">
+          <span className="tag ai" title={t('Set by the assistant (Settings → Activity lists it, with Revert)')}>
             ✦
           </span>
         )}{' '}
@@ -72,14 +86,14 @@ function GoalRow({ g, onEdit }: { g: Goal; onEdit: () => void }) {
         {started && g.status === 'active' && <span className="bpace" style={{ left: pct(ratio(pace, of)) }} />}
       </span>
       <span className="bv">
-        {whole(now, g.currency)} / {whole(of, g.currency)}
-        {g.kind === 'reduce' && ' this month'}
+        {g.kind === 'reduce'
+          ? t('{spent} / {limit} this month', { spent: whole(now, g.currency), limit: whole(of, g.currency) })
+          : `${whole(now, g.currency)} / ${whole(of, g.currency)}`}
       </span>
       <span className="bst">
-        <b style={{ color: col }}>{icon}</b>{' '}
-        {g.status === 'active' ? label : g.status === 'done' ? 'Closed' : 'Archived'}
+        <b style={{ color: col }}>{icon}</b> {statusOf(g)}
       </span>
-      <IconButton icon="pen" size="sm" title={`Change ${g.name}`} onClick={onEdit} />
+      <IconButton icon="pen" size="sm" title={t('Change {name}', { name: g.name })} onClick={onEdit} />
     </div>
   );
 }
@@ -89,7 +103,7 @@ function GoalsBody({ goals }: { goals: Goal[] }) {
   const shown = goals.filter((g) => g.status !== 'archived');
   return (
     <div className="bud goals">
-      {shown.length === 0 && <Empty>No goals yet — save for something, or spend less on a category.</Empty>}
+      {shown.length === 0 && <Empty>{t('No goals yet — save for something, or spend less on a category.')}</Empty>}
       {shown.map((g) => (
         <GoalRow
           key={g.id}
@@ -107,7 +121,7 @@ function GoalsBody({ goals }: { goals: Goal[] }) {
             setEdit('new');
           }}
         >
-          New goal
+          {t('New goal')}
         </Button>
       </div>
       {edit && (
@@ -129,21 +143,26 @@ export function goalsParts(goals: Goal[]): ChartParts {
     loading: false,
     error: false,
     sub: goals.length
-      ? `${open} active${archived ? ` · ${archived} archived` : ''}`
-      : 'save for something or spend less',
+      ? [
+          tn(open, '{n} active', '{n} active'),
+          ...(archived ? [tn(archived, '{n} archived', '{n} archived')] : []),
+        ].join(' · ')
+      : t('save for something or spend less'),
     body: <GoalsBody goals={goals} />,
     table: {
-      cols: ['Goal', 'Kind', 'So far', 'Target', 'Deadline', 'Status'],
+      cols: [t('Goal'), t('Kind'), t('So far'), t('Target'), t('Deadline'), t('Status')],
       num: [false, false, true, true, false, false],
       rows: goals.map((g) => {
         const [now, of] = soFar(g);
         return [
           g.name,
-          g.kind === 'save' ? 'Save' : `Spend ${g.reducePct ?? 0} % less on ${g.category?.name ?? '?'}`,
+          g.kind === 'save'
+            ? tx('a kind of goal: put money aside', 'Save')
+            : t('Spend {pct} % less on {category}', { pct: g.reducePct ?? 0, category: g.category?.name ?? '?' }),
           money(now, g.currency),
-          g.kind === 'save' ? money(of, g.currency) : `${money(of, g.currency)} a month`,
+          g.kind === 'save' ? money(of, g.currency) : t('{amount} a month', { amount: money(of, g.currency) }),
           g.deadline,
-          g.status === 'active' ? GOAL_STATE[g.progress.state][1] : g.status === 'done' ? 'Closed' : 'Archived',
+          statusOf(g),
         ];
       }),
     },
@@ -152,7 +171,7 @@ export function goalsParts(goals: Goal[]): ChartParts {
 
 export const goalsChart: ChartDef = {
   key: 'o_goals',
-  title: 'Goals',
+  title: msg('Goals'),
   use: () => partsOf(useGoals(), goalsParts),
 };
 
@@ -185,15 +204,15 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
     const targetMinor = parseMoneyInput(target, currency);
     const pctN = Number(reducePct.replace('%', '').trim());
     const problem = !n
-      ? 'Give the goal a name.'
+      ? t('Give the goal a name.')
       : kind === 'save' && (targetMinor === null || targetMinor <= 0)
-        ? 'Type the amount to put aside, like 10 000.'
+        ? t('Type the amount to put aside, like 10 000.')
         : kind === 'reduce' && !categoryId
-          ? 'Pick the category to spend less on.'
+          ? t('Pick the category to spend less on.')
           : kind === 'reduce' && !(Number.isInteger(pctN) && pctN >= 1 && pctN <= 100)
-            ? 'Type how much less to spend, a whole percentage from 1 to 100.'
+            ? t('Type how much less to spend, a whole percentage from 1 to 100.')
             : !/^\d{4}-\d{2}-\d{2}$/.test(deadline)
-              ? 'Pick the last day of the goal.'
+              ? t('Pick the last day of the goal.')
               : '';
     if (problem) {
       setError(problem);
@@ -211,7 +230,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
         { name: n, kind, deadline, startsOn, ...fields, ...(kind === 'save' && !accountId ? { currency } : {}) },
         {
           onSuccess: () => {
-            toast(`Added the goal ${n}`);
+            toast(t('Added the goal {name}', { name: n }));
             onClose();
           },
           onError: fail,
@@ -223,7 +242,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
       { id: goal.id, body: { name: n, deadline, status, version: goal.version, ...fields } },
       {
         onSuccess: () => {
-          toast(`Saved ${n}`);
+          toast(t('Saved {name}', { name: n }));
           onClose();
         },
         onError: fail,
@@ -241,7 +260,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
     <Modal
       open
       onClose={onClose}
-      title={goal ? 'Change the goal' : 'New goal'}
+      title={goal ? t('Change the goal') : t('New goal')}
       size="sm"
       actions={
         <>
@@ -252,7 +271,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
               onClick={() => {
                 remove.mutate(goal.id, {
                   onSuccess: () => {
-                    toast(`Deleted the goal ${goal.name}`);
+                    toast(t('Deleted the goal {name}', { name: goal.name }));
                     onClose();
                   },
                   onError: (e) => {
@@ -261,13 +280,13 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
                 });
               }}
             >
-              Delete
+              {t('Delete')}
             </Button>
           )}
           <span className="spacer" />
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" disabled={pending} onClick={submit}>
-            {goal ? 'Save' : 'Add'}
+            {goal ? t('Save') : t('Add')}
           </Button>
         </>
       }
@@ -280,7 +299,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
         }}
       >
         {!goal && (
-          <div className="cash-kind" role="radiogroup" aria-label="Kind">
+          <div className="cash-kind" role="radiogroup" aria-label={t('Kind')}>
             {(['save', 'reduce'] as const).map((k) => (
               <label key={k} className={kind === k ? 'on' : undefined}>
                 <input
@@ -291,17 +310,17 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
                     setKind(k);
                   }}
                 />
-                {k === 'save' ? 'Save an amount' : 'Spend less on a category'}
+                {k === 'save' ? t('Save an amount') : t('Spend less on a category')}
               </label>
             ))}
           </div>
         )}
         {field(
-          'Name',
+          t('Name'),
           <TextInput
             autoFocus
             maxLength={80}
-            placeholder={kind === 'save' ? 'Holiday in Greece' : 'Less eating out'}
+            placeholder={kind === 'save' ? t('Holiday in Greece') : t('Less eating out')}
             value={name}
             onChange={(e) => {
               setName(e.target.value);
@@ -311,7 +330,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
         {kind === 'save' ? (
           <div className="form-row">
             {field(
-              `Amount (${currency})`,
+              t('Amount ({currency})', { currency }),
               <TextInput
                 mono
                 inputMode="decimal"
@@ -323,11 +342,11 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
               />,
             )}
             {field(
-              'Counted on',
+              t('Counted on'),
               <Select
                 value={accountId}
                 options={[
-                  { value: '', label: 'Every account (income − spending)' },
+                  { value: '', label: t('Every account (income − spending)') },
                   ...accounts.map((a) => ({ value: a.id, label: a.name })),
                 ]}
                 onChange={setAccountId}
@@ -337,11 +356,11 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
         ) : (
           <>
             {field(
-              'Category',
+              t('Category'),
               <Select
                 value={categoryId}
                 options={[
-                  { value: '', label: 'Pick a category' },
+                  { value: '', label: t('Pick a category') },
                   ...cats.map((c) => ({ value: c.id, label: c.name })),
                 ]}
                 onChange={setCategoryId}
@@ -349,7 +368,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
             )}
             <div className="form-row">
               {field(
-                'Spend less by (%)',
+                t('Spend less by (%)'),
                 <TextInput
                   mono
                   inputMode="numeric"
@@ -360,10 +379,13 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
                 />,
               )}
               {field(
-                'Than the average of',
+                t('Than the average of'),
                 <Select
                   value={baseline}
-                  options={BASELINES.map((m) => ({ value: String(m), label: `the last ${plural(m, 'month')}` }))}
+                  options={BASELINES.map((m) => ({
+                    value: String(m),
+                    label: tn(m, 'the last {n} month', 'the last {n} months'),
+                  }))}
                   onChange={setBaseline}
                 />,
               )}
@@ -373,7 +395,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
         <div className="form-row">
           {!goal &&
             field(
-              'Starts',
+              t('Starts'),
               <TextInput
                 type="date"
                 value={startsOn}
@@ -383,7 +405,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
               />,
             )}
           {field(
-            'Deadline',
+            t('Deadline'),
             <TextInput
               type="date"
               value={deadline}
@@ -394,13 +416,13 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
           )}
           {goal &&
             field(
-              'Status',
+              t('Status'),
               <Select
                 value={status}
                 options={[
-                  { value: 'active', label: 'Active' },
-                  { value: 'done', label: 'Closed' },
-                  { value: 'archived', label: 'Archived' },
+                  { value: 'active', label: t('Active') },
+                  { value: 'done', label: t('Closed') },
+                  { value: 'archived', label: t('Archived') },
                 ]}
                 onChange={setStatus}
               />,

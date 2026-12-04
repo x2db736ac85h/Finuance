@@ -34,6 +34,9 @@ const TRANSLATED = [
   // (c) the import: the window, its queue's toasts and the column meanings
   'src/import/**/*.tsx',
   'src/import/**/*.ts',
+  // (d) the overview and goals
+  'src/overview/**/*.tsx',
+  'src/api/hooks/overview.ts',
 ];
 
 export default defineConfig(

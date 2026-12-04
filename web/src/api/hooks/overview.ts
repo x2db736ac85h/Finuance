@@ -5,6 +5,7 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { t } from '../../i18n/core';
 import { api, ApiError, data, type Schemas } from '../client';
 import { withoutTransfers } from '../../table/context';
 import { keys } from '../keys';
@@ -146,13 +147,14 @@ export function useEditInvestments() {
         } catch (e) {
           if (e instanceof StaleInvestments) {
             qc.setQueryData(investmentsKey, e.current);
-            toast('Your investments were changed in another window — showing the saved values', { kind: 'error' });
+            toast(t('Your investments were changed in another window — showing the saved values'), { kind: 'error' });
           } else {
             await qc.invalidateQueries({ queryKey: investmentsKey });
             toast(
+              // the server's reason is its own text (task 30.16)
               e instanceof ApiError && e.status === 422
-                ? `Not saved: ${e.message}`
-                : 'Could not save your investments — try again',
+                ? t('Not saved: {reason}', { reason: e.message })
+                : t('Could not save your investments — try again'),
               {
                 kind: 'error',
               },

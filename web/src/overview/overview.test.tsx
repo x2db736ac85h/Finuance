@@ -208,6 +208,23 @@ export function overviewData(over: Partial<Data> = {}): Data {
   };
 }
 
+/** The no-spend days highlight. */
+const noSpendDays = (days: number): Schemas['Highlight'] => ({
+  kind: 'noSpendDays',
+  tone: 'good',
+  amountMinor: 0,
+  otherMinor: 0,
+  pct: 0,
+  avgPct: 0,
+  days,
+  of: 0,
+  months: 0,
+  count: 0,
+  category: '',
+  payee: '',
+  sameDays: false,
+});
+
 function env(over: Partial<ChartEnv> = {}): ChartEnv {
   return {
     viewId: 'all',
@@ -509,6 +526,19 @@ describe('overview page', () => {
     expect(await screen.findByText(/changed in another window/)).toBeTruthy();
   });
 
+  it('the highlights of a month that is over count its no-spend days without "so far"', async () => {
+    db.overview = {
+      currency: 'PLN',
+      data: overviewData({ month: '2025-02', partial: false, highlights: [noSpendDays(5)] }),
+    };
+    renderApp('/overview/all');
+    const highlights = await screen.findByRole('region', { name: 'Highlights' });
+    expect((await within(highlights).findByText(/that month/)).closest('li')?.textContent).toContain(
+      '5 no-spend days that month.',
+    );
+    expect(highlights.textContent).not.toContain('so far');
+  });
+
   it('without dated rows: the filters message with Clear', async () => {
     db.overview = { currency: 'PLN' };
     renderApp('/overview/all');
@@ -582,6 +612,18 @@ describe('overview cards (fixed data)', () => {
     expect(text(h({ kind: 'largest', amountMinor: -285000, payee: 'WSPÓLNOTA' }))).toBe(
       'Largest expense: -2,850.00 PLN at WSPÓLNOTA.',
     );
+  });
+
+  it('no-spend days are "so far" only in a month in progress', () => {
+    const noSpend = (days: number, month?: { partial: boolean }) =>
+      render(<p>{sentence(noSpendDays(days), 'PLN', month)}</p>).container;
+    expect(noSpend(4, { partial: true }).textContent).toBe('4 no-spend days so far this month.');
+    expect(noSpend(4, { partial: false }).textContent).toBe('4 no-spend days that month.');
+    expect(noSpend(1, { partial: false }).textContent).toBe('1 no-spend day that month.');
+    // without the month, the sentence is the one of a month in progress; the number is bold
+    const p = noSpend(12);
+    expect(p.textContent).toBe('12 no-spend days so far this month.');
+    expect(p.querySelector('b')?.textContent).toBe('12');
   });
 
   it('budget twin, total row and statuses', () => {

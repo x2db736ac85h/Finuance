@@ -7,19 +7,20 @@ import type { Schemas } from '../api/client';
 import { useSetBudget } from '../api/hooks/overview';
 import { money, whole } from '../charts/lib/money';
 import { Empty, type ChartDef, type ChartParts } from '../charts/types';
+import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { currencyExponent, minorToDecimal, parseMoneyInput } from '../lib/format';
 import { toast } from '../ui/toastStore';
-import { colorsOf, useOverviewParts, type OverviewData } from './data';
+import { categoryName, colorsOf, useOverviewParts, type OverviewData } from './data';
 
 type Row = Schemas['BudgetRow'];
 type Status = Row['status'];
 
 /** Status icon, label and colour (legacy STATUS). */
-export const STATUS: Record<Status, [icon: string, label: string, color: string]> = {
-  ok: ['✓', 'On track', 'var(--st-good)'],
-  ahead: ['!', 'Ahead of pace', 'var(--st-warn)'],
-  over: ['▲', 'Over budget', 'var(--st-crit)'],
-  none: ['?', 'No budget', 'var(--st-warn)'],
+export const STATUS: Record<Status, [icon: string, label: Msg, color: string]> = {
+  ok: ['✓', msg('On track'), 'var(--st-good)'],
+  ahead: ['!', msg('Ahead of pace'), 'var(--st-warn)'],
+  over: ['▲', msg('Over budget'), 'var(--st-crit)'],
+  none: ['?', msg('No budget'), 'var(--st-warn)'],
 };
 
 const pct = (v: number) => `${Math.max(0, Math.min(100, v * 100)).toFixed(1)}%`;
@@ -48,7 +49,7 @@ function BudgetInput({ row, cur }: { row: Row; cur: string }) {
       { categoryId: id, amountMinor, currency: cur },
       {
         onError: () => {
-          toast('Could not save the budget — try again', { kind: 'error' });
+          toast(t('Could not save the budget — try again'), { kind: 'error' });
         },
       },
     );
@@ -60,8 +61,8 @@ function BudgetInput({ row, cur }: { row: Row; cur: string }) {
       className="bud-in"
       defaultValue={text}
       inputMode="decimal"
-      aria-label={`Budget for ${row.name}`}
-      title="Click to change this budget"
+      aria-label={t('Budget for {category}', { category: categoryName(row.name) })}
+      title={t('Click to change this budget')}
       onBlur={(e) => {
         commit(e.currentTarget);
       }}
@@ -96,7 +97,7 @@ function BudgetRow({
     <div className={total ? 'br tot' : 'br'}>
       <span className="bn">
         {!total && <i className="sw" style={{ background: color }} />}
-        <span>{row.name}</span>
+        <span>{total ? row.name : categoryName(row.name)}</span>
       </span>
       <span className="bbar">
         <span className="bfill" style={{ width: pct(fill), background: col }} />
@@ -108,28 +109,34 @@ function BudgetRow({
       </span>
       <span className="bst">
         <b style={{ color: col }}>{icon}</b>{' '}
-        {status === 'over' ? `over ${whole(-left, cur)}` : status === 'none' ? label : `${whole(left, cur)} left`}
+        {status === 'over'
+          ? t('over {amount}', { amount: whole(-left, cur) })
+          : status === 'none'
+            ? tm(label)
+            : t('{amount} left', { amount: whole(left, cur) })}
       </span>
     </div>
   );
 }
 
 export function budgetsParts(d: OverviewData, cur: string): ChartParts {
-  const sub = d.avgMonths ? `default = ${d.avgMonths}-month average` : 'set your own limits';
+  const sub = d.avgMonths
+    ? tn(d.avgMonths, 'default = {n}-month average', 'default = {n}-month average')
+    : t('set your own limits');
   const legend = (
     <span>
-      <i className="pace-k" /> expected by today
+      <i className="pace-k" /> {t('expected by today')}
     </span>
   );
   const rows = d.categories;
   if (!rows.length)
-    return { loading: false, error: false, sub, legend, body: <Empty>No spending yet</Empty>, table: null };
+    return { loading: false, error: false, sub, legend, body: <Empty>{t('No spending yet')}</Empty>, table: null };
   const pace = d.elapsedDays / d.daysInMonth;
   const color = colorsOf(d);
   const tb = rows.reduce((a, r) => a + r.budgetMinor, 0);
   const ts = rows.reduce((a, r) => a + r.curMinor, 0);
   const totalRow: Row = {
-    name: 'All categories',
+    name: t('All categories'),
     curMinor: ts,
     prevMinor: 0,
     avg3Minor: 0,
@@ -143,14 +150,14 @@ export function budgetsParts(d: OverviewData, cur: string): ChartParts {
     sub,
     legend,
     table: {
-      cols: ['Category', 'Spent', 'Budget', 'Left', 'Status'],
+      cols: [t('Category'), t('Spent'), t('Budget'), tx('what is still to spend', 'Left'), t('Status')],
       num: [false, true, true, true, false],
       rows: rows.map((r) => [
-        r.name,
+        categoryName(r.name),
         money(r.curMinor, cur),
         money(r.budgetMinor, cur),
         money(r.budgetMinor - r.curMinor, cur),
-        STATUS[r.status][1],
+        tm(STATUS[r.status][1]),
       ]),
     },
     body: (
@@ -174,6 +181,6 @@ export function budgetsParts(d: OverviewData, cur: string): ChartParts {
 
 export const budgetsChart: ChartDef = {
   key: 'o_budget',
-  title: 'Budgets',
+  title: msg('Budgets'),
   use: (q, env) => useOverviewParts(q, env, budgetsParts),
 };

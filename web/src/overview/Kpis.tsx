@@ -7,33 +7,44 @@ import type { ReactNode } from 'react';
 import { EXPENSE, INCOME, PREVIOUS, PRIMARY } from '../charts/lib/colors';
 import { spark } from '../charts/lib/geom';
 import { divRound, plain, whole } from '../charts/lib/money';
+import { t, tn } from '../i18n/core';
+import { T } from '../i18n/T';
 import { fmtMonthShort } from '../lib/dates';
 import { uiScale } from '../styles/scale';
 import { rateOf, type OverviewData } from './data';
 
-/** The change line (legacy deltaHtml): no data, "same as" under half a percent, else ▲/▼ n%. */
+/**
+ * The change line (legacy deltaHtml): no data, "same as" under half a percent, else ▲/▼ n%, against
+ * `month`, or against its same days when the month shown is in progress.
+ */
 export function Delta({
   cur,
   prev,
   goodWhenUp,
-  label,
+  month,
+  sameDays = false,
 }: {
   cur: number;
   prev: number;
   goodWhenUp: boolean;
-  label: string;
+  month: string;
+  sameDays?: boolean;
 }) {
-  if (!prev) return <span className="muted">no data for {label}</span>;
+  if (!prev)
+    return (
+      <span className="muted">
+        {sameDays ? t('no data for {month} (same days)', { month }) : t('no data for {month}', { month })}
+      </span>
+    );
   const d = ((cur - prev) / Math.abs(prev)) * 100;
-  if (Math.abs(d) < 0.5) return <>same as {label}</>;
-  const good = d > 0 === goodWhenUp;
-  return (
-    <>
-      <span className={good ? 'gd' : 'bd'}>
-        {d > 0 ? '▲' : '▼'} {Math.abs(d).toFixed(0)}%
-      </span>{' '}
-      vs {label}
-    </>
+  if (Math.abs(d) < 0.5)
+    return <>{sameDays ? t('same as {month} (same days)', { month }) : t('same as {month}', { month })}</>;
+  const params = { change: `${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(0)}%`, month };
+  const c = <span className={d > 0 === goodWhenUp ? 'gd' : 'bd'} />;
+  return sameDays ? (
+    <T text="<c>{change}</c> vs {month} (same days)" params={params} c={c} />
+  ) : (
+    <T text="<c>{change}</c> vs {month}" params={params} c={c} />
   );
 }
 
@@ -77,44 +88,45 @@ export function Kpis({ d, cur }: { d: OverviewData; cur: string }) {
   return (
     <>
       <Kpi
-        label={`Income${cl}`}
+        label={t('Income') + cl}
         n={plain(c.incomeMinor, cur)}
-        d={<Delta cur={c.incomeMinor} prev={p.incomeMinor} goodWhenUp label={mon} />}
+        d={<Delta cur={c.incomeMinor} prev={p.incomeMinor} goodWhenUp month={mon} />}
         sp={<Spark vals={s((m) => m.incomeMinor)} color={INCOME} />}
       />
       <Kpi
-        label={`Spending${cl}`}
+        label={t('Spending') + cl}
         n={plain(c.expenseMinor, cur)}
-        d={<Delta cur={c.expenseMinor} prev={cmp} goodWhenUp={false} label={mon + (d.partial ? ' (same days)' : '')} />}
+        d={<Delta cur={c.expenseMinor} prev={cmp} goodWhenUp={false} month={mon} sameDays={d.partial} />}
         sp={<Spark vals={s((m) => m.expenseMinor)} color={EXPENSE} />}
       />
       <Kpi
-        label={`Net saved${cl}`}
+        label={t('Net saved') + cl}
         n={(net > 0 ? '+' : '') + plain(net, cur)}
         neg={net < 0}
         d={
           r === null ? (
-            'no income this month'
+            t('no income this month')
           ) : (
-            <>
-              savings rate <b>{r.toFixed(0)}%</b>
-            </>
+            <T text="savings rate <b>{pct}%</b>" params={{ pct: r.toFixed(0) }} b={<b />} />
           )
         }
         sp={<Spark vals={s((m) => m.incomeMinor - m.expenseMinor)} color={PRIMARY} />}
       />
       {d.partial && d.projectedMinor !== undefined ? (
         <Kpi
-          label={`Projected spend${cl}`}
+          label={t('Projected spend') + cl}
           n={plain(d.projectedMinor, cur)}
-          d={`${d.elapsedDays} of ${d.daysInMonth} days · avg ${whole(divRound(c.expenseMinor, d.elapsedDays), cur)}/day`}
+          d={tn(d.daysInMonth, '{elapsed} of {n} day · avg {amount}/day', '{elapsed} of {n} days · avg {amount}/day', {
+            elapsed: d.elapsedDays,
+            amount: whole(divRound(c.expenseMinor, d.elapsedDays), cur),
+          })}
           sp={<Spark vals={s((m) => m.expenseMinor)} color={PREVIOUS} />}
         />
       ) : (
         <Kpi
-          label={`Avg / day${cl}`}
+          label={t('Avg / day') + cl}
           n={plain(divRound(c.expenseMinor, d.daysInMonth), cur)}
-          d={`over ${d.daysInMonth} days`}
+          d={tn(d.daysInMonth, 'over {n} day', 'over {n} days')}
           sp={<Spark vals={s((m) => m.expenseMinor)} color={PREVIOUS} />}
         />
       )}
