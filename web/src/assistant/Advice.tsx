@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { api, data } from '../api/client';
+import { t } from '../i18n/core';
 import { errorMessage } from '../lib/errors';
 import { Modal } from '../ui/Modal';
 import { Markdown } from './md';
@@ -35,13 +36,13 @@ export function AdviceWindow({ article, onClose }: { article: AdviceRef; onClose
       open
       onClose={onClose}
       title={q.data?.title ?? article.title}
-      sub="Advice library · general information, not financial advice"
+      sub={t('Advice library · general information, not financial advice')}
     >
       <div className="advice-body">
         {q.data ? (
           <Markdown text={q.data.body} />
         ) : (
-          <p className="hint">{q.isError ? errorMessage(q.error) : 'Loading…'}</p>
+          <p className="hint">{q.isError ? errorMessage(q.error) : t('Loading…')}</p>
         )}
       </div>
     </Modal>

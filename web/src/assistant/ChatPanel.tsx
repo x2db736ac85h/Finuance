@@ -24,8 +24,10 @@ import {
 import { keys } from '../api/keys';
 import { browserTimeZone, fmtDateTime } from '../lib/dates';
 import { ApiError } from '../api/client';
+import { msg, t, tm, tn, tx } from '../i18n/core';
+import { T } from '../i18n/T';
 import { errorMessage } from '../lib/errors';
-import { plural } from '../lib/format';
+import { fmtInt } from '../lib/format';
 import { useUi } from '../stores/uiStore';
 import { useViews, viewOf } from '../stores/viewStore';
 import { uiScale } from '../styles/scale';
@@ -49,15 +51,19 @@ import { ThinkButton } from './ThinkButton';
 import { TurnView } from './Turn';
 import { txPath } from '../lib/paths';
 import { ALL_VIEW, allViewId, isAllView } from '../lib/views';
-import { cloudWhere, cloudWho } from './cloud';
+import { cloudWhere, CloudWho } from './cloud';
 
+/** Questions to start with; one is asked in the language of the interface. */
 const SUGGEST = [
-  'How much did I spend last month, by category?',
-  'Find my Amazon purchases from the last 30 days',
-  'Which subscriptions or regular bills do I pay?',
-  'What were my 5 biggest expenses this year?',
-  'Compare my restaurant spending this month vs last month',
+  msg('How much did I spend last month, by category?'),
+  msg('Find my Amazon purchases from the last 30 days'),
+  msg('Which subscriptions or regular bills do I pay?'),
+  msg('What were my 5 biggest expenses this year?'),
+  msg('Compare my restaurant spending this month vs last month'),
 ];
+
+/** A note about a file ends with its full stop, whoever wrote it (the server's words may have none). */
+const sentence = (text: string) => (/[.!?…]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
 
 const MIN_W = 300;
 /** The widest the panel is dragged to: half the room beside it (Phase 28; it was 85 %). Maximise is apart. */
@@ -126,7 +132,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
   /** `replaceFrom`: ask again from that question of the chat (a retry, or an edited question). */
   const ask = (typed: string, withPhotos: Attachment[] = photos, replaceFrom?: number) => {
     // a photo alone asks about the receipt
-    const q = typed.trim() || (vision && withPhotos.length > 0 ? 'Here is a receipt.' : '');
+    const q = typed.trim() || (vision && withPhotos.length > 0 ? t('Here is a receipt.') : '');
     if (!q || busy) return;
     if (!conn) {
       setShowCfg(true);
@@ -177,10 +183,17 @@ export function ChatPanel({ viewId }: { viewId: string }) {
     if (!picked.length) return;
     let room = Math.max(0, MAX_PHOTOS - photos.length - uploading);
     if (!room) {
-      toast(`A question takes ${String(MAX_PHOTOS)} pictures at most. Remove one first.`, { kind: 'error' });
+      toast(
+        tn(
+          MAX_PHOTOS,
+          'A question takes {n} picture at most. Remove one first.',
+          'A question takes {n} pictures at most. Remove one first.',
+        ),
+        { kind: 'error' },
+      );
       return;
     }
-    // what went wrong or was left out, said once at the end (toasts come one at a time)
+    // what went wrong or was left out, a sentence each, said once at the end (toasts come one at a time)
     const notes: string[] = [];
     let failed = false;
     setUploading((n) => n + 1);
@@ -188,13 +201,20 @@ export function ChatPanel({ viewId }: { viewId: string }) {
       const id = await ensureChat({ onChanged: () => void qc.invalidateQueries({ queryKey: keys.chats }) });
       for (const f of picked) {
         const kind = dropKind(f);
+        const file = f.name;
         let problem = '';
-        if (!room) problem = `left out, a question takes ${String(MAX_PHOTOS)} pictures at most`;
-        else if (f.size > MAX_CHAT_FILE_BYTES) problem = 'larger than 10 MB';
-        else if (kind !== 'photo' && kind !== 'pdf') problem = 'not a picture or a PDF';
+        if (!room)
+          problem = tn(
+            MAX_PHOTOS,
+            '{file}: left out, a question takes {n} picture at most.',
+            '{file}: left out, a question takes {n} pictures at most.',
+            { file },
+          );
+        else if (f.size > MAX_CHAT_FILE_BYTES) problem = t('{file}: larger than 10 MB.', { file });
+        else if (kind !== 'photo' && kind !== 'pdf') problem = t('{file}: not a picture or a PDF.', { file });
         if (problem) {
           failed = true;
-          notes.push(`${f.name}: ${problem}`);
+          notes.push(problem);
           continue;
         }
         try {
@@ -203,7 +223,14 @@ export function ChatPanel({ viewId }: { viewId: string }) {
             const pdf = await pdfToImages(f, Math.min(MAX_PDF_PAGES, room));
             pictures = pdf.images;
             if (pdf.pages > pictures.length)
-              notes.push(`${f.name}: the first ${plural(pictures.length, 'page')} of ${String(pdf.pages)} attached`);
+              notes.push(
+                tn(
+                  pictures.length,
+                  '{file}: the first {n} page of {pages} attached.',
+                  '{file}: the first {n} pages of {pages} attached.',
+                  { file, pages: fmtInt(pdf.pages) },
+                ),
+              );
           } else pictures = [await reencodePhoto(f)];
           for (const picture of pictures) {
             const a = await uploadAttachment(id, picture);
@@ -215,26 +242,33 @@ export function ChatPanel({ viewId }: { viewId: string }) {
           // the server's words for a refused upload; the file's own problem otherwise (a PDF that
           // can't be read, a picture the browser can't decode)
           notes.push(
-            `${f.name}: ${e instanceof ApiError ? errorMessage(e) : e instanceof Error ? e.message : 'could not be read'}`,
+            e instanceof ApiError || e instanceof Error
+              ? t('{file}: {problem}', {
+                  file,
+                  problem: sentence(e instanceof ApiError ? errorMessage(e) : e.message),
+                })
+              : t('{file}: could not be read.', { file }),
           );
         }
       }
     } catch (e) {
       failed = true;
-      notes.push(errorMessage(e));
+      notes.push(sentence(errorMessage(e)));
     } finally {
       setUploading((n) => Math.max(0, n - 1));
     }
-    if (notes.length) toast(`${notes.join('. ')}.`, { kind: failed ? 'error' : 'ok', ms: 6000 });
+    if (notes.length) toast(notes.join(' '), { kind: failed ? 'error' : 'ok', ms: 6000 });
   };
   // pictures and PDFs dropped on the transactions list or on this panel (Phase 27)
   const dropped = useChatDrops((d) => d.files);
   const attachDropped = useEffectEvent(() => {
     const files = useChatDrops.getState().take();
     if (!files.length) return;
-    if (!enabled) toast('The assistant is not set up, so it can’t read files.', { kind: 'error' });
+    if (!enabled) toast(t('The assistant is not set up, so it can’t read files.'), { kind: 'error' });
     else if (!vision)
-      toast('This model can’t read pictures. Choose one that can in the assistant’s settings.', { kind: 'error' });
+      toast(t('This model can’t read pictures. Choose one that can in the assistant’s settings.'), {
+        kind: 'error',
+      });
     else void attach(files);
   });
   useEffect(() => {
@@ -269,8 +303,8 @@ export function ChatPanel({ viewId }: { viewId: string }) {
       document.removeEventListener('keydown', listener);
     };
   }, [ai.open]);
-  const autoApply = async (t: AiTurn, chatId: string) => {
-    for (const s of t.steps) {
+  const autoApply = async (turn: AiTurn, chatId: string) => {
+    for (const s of turn.steps) {
       const p = s.proposal;
       if (!p) continue;
       // a line to remember goes in by itself when automatic memories are on (its own switch)
@@ -280,9 +314,9 @@ export function ChatPanel({ viewId }: { viewId: string }) {
       try {
         await apply.mutateAsync({ proposal: p, chatId, auto: true });
         markApplied(p.key);
-        toast(`Applied automatically: ${proposalTitle(p)}`);
+        toast(t('Applied automatically: {change}', { change: proposalTitle(p) }));
       } catch (e) {
-        toast(`Not applied automatically: ${errorMessage(e)}`, { kind: 'error' });
+        toast(t('Not applied automatically: {error}', { error: errorMessage(e) }), { kind: 'error' });
       }
     }
   };
@@ -297,7 +331,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
       s.currency && isAllView(asked) && currencies.includes(s.currency) ? allViewId(s.currency, currencies) : asked;
     useViews.getState().patch(target, { toolFilter: s.toolFilter, period: 'all', custom: null, search: '' });
     void navigate(txPath(target));
-    if (s.matched !== undefined) toast(`Showing ${plural(s.matched, 'matching row')}`);
+    if (s.matched !== undefined) toast(tn(s.matched, 'Showing {n} matching row', 'Showing {n} matching rows'));
   };
 
   // Run a failed question again (Phase 27): it and its failed answer leave the chat, here and on
@@ -376,13 +410,13 @@ export function ChatPanel({ viewId }: { viewId: string }) {
       ref={setPanelEl}
       className="chat"
       id="chat"
-      aria-label="Assistant"
+      aria-label={t('Assistant')}
       data-drop="chat"
       style={width ? { width } : undefined}
     >
       <div
         className="chat-rz"
-        title="Drag to resize · double-click to reset"
+        title={t('Drag to resize · double-click to reset')}
         onPointerDown={startResize}
         onDoubleClick={() => {
           setAi({ width: 0 });
@@ -392,20 +426,20 @@ export function ChatPanel({ viewId }: { viewId: string }) {
         <ChatMenu enabled={enabled} />
         <span
           className={`dot ${dot}`}
-          title={conn?.reachable ? 'Connected' : conn ? 'Not connected' : 'Not configured'}
+          title={conn?.reachable ? t('Connected') : conn ? t('Not connected') : t('Not configured')}
         />
         <span className="chat-model">
-          {conn ? model || conn.label : enabled ? '' : 'not configured'}
+          {conn ? model || conn.label : enabled ? '' : t('not configured')}
           {conn?.cloud && (
-            <span className="badge cloud" title={cloudWhere(conn) || 'A cloud service'}>
-              cloud{conn.location ? ` · ${conn.location}` : ''}
+            <span className="badge cloud" title={cloudWhere(conn) || t('A cloud service')}>
+              {conn.location ? t('cloud · {location}', { location: conn.location }) : t('cloud')}
             </span>
           )}
         </span>
         <span className="spacer" />
         <IconButton
           icon="plus"
-          title="New chat"
+          title={t('New chat')}
           disabled={!enabled}
           onClick={() => {
             void newChat();
@@ -414,7 +448,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
         />
         <IconButton
           icon={ai.max ? 'shrink' : 'expand'}
-          title={ai.max ? 'Restore panel size' : 'Maximise'}
+          title={ai.max ? t('Restore panel size') : t('Maximise')}
           on={ai.max}
           onClick={() => {
             setAi({ max: !ai.max });
@@ -422,7 +456,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
         />
         <IconButton
           icon="notepad"
-          title="Assistant settings"
+          title={t('Assistant settings')}
           on={showCfg}
           disabled={!enabled}
           onClick={() => {
@@ -431,7 +465,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
         />
         <IconButton
           icon="x"
-          title="Close (⌘J)"
+          title={t('Close (⌘J)')}
           onClick={() => {
             setAi({ open: false });
           }}
@@ -448,11 +482,12 @@ export function ChatPanel({ viewId }: { viewId: string }) {
         {!status.isLoading && !enabled ? (
           <div className="chat-empty">
             <Icon name="ai" />
-            <h3>The assistant isn’t available</h3>
+            <h3>{t('The assistant isn’t available')}</h3>
             <p className="hint">
-              No model server is connected and switched on. Your admin connects one (LM Studio, Ollama or a cloud
-              service) with FINUANCE_AI_BASE_URL, a connections file or Administration → Assistant, where it is also
-              switched on and off. See docs/assistant.md.
+              {t(
+                'No model server is connected and switched on. Your admin connects one (LM Studio, Ollama or a cloud service) with {variable}, a connections file or Administration → Assistant, where it is also switched on and off. See {document}.',
+                { variable: 'FINUANCE_AI_BASE_URL', document: 'docs/assistant.md' },
+              )}
             </p>
           </div>
         ) : cfgShown ? (
@@ -466,9 +501,11 @@ export function ChatPanel({ viewId }: { viewId: string }) {
         ) : turns.length === 0 ? (
           <div className="chat-empty">
             <Icon name="ai" />
-            <h3>Ask about your money</h3>
+            <h3>{t('Ask about your money')}</h3>
             <p className="hint">
-              {rows > 0 ? 'The model only receives what it looks up — never a full dump.' : 'Import CSV files first.'}
+              {rows > 0
+                ? t('The model only receives what it looks up — never a full dump.')
+                : t('Import CSV files first.')}
             </p>
             {conn && !conn.reachable && conn.error && (
               <div className="conn-err">
@@ -480,7 +517,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
                     setShowCfg(true);
                   }}
                 >
-                  Assistant settings
+                  {t('Assistant settings')}
                 </button>
               </div>
             )}
@@ -490,10 +527,10 @@ export function ChatPanel({ viewId }: { viewId: string }) {
                   type="button"
                   key={q}
                   onClick={() => {
-                    ask(q);
+                    ask(tm(q));
                   }}
                 >
-                  {q}
+                  {tm(q)}
                 </button>
               ))}
               {/* more to ask, to be filled in first (Phase 27) */}
@@ -505,7 +542,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
                 }}
               >
                 <Icon name="book" />
-                Prompt gallery
+                {t('Prompt gallery')}
               </button>
             </div>
           </div>
@@ -553,22 +590,22 @@ export function ChatPanel({ viewId }: { viewId: string }) {
         }}
       >
         {photos.length + uploading > 0 && (
-          <div className="photos waiting" aria-label="Photos for the next question">
+          <div className="photos waiting" aria-label={t('Photos for the next question')}>
             {chatId &&
               photos.map((a) => (
                 <span key={a.id} className="photo">
-                  <img src={attachmentUrl(chatId, a.id)} width={a.width} height={a.height} alt="Photo to send" />
+                  <img src={attachmentUrl(chatId, a.id)} width={a.width} height={a.height} alt={t('Photo to send')} />
                   <IconButton
                     icon="x"
                     size="sm"
-                    title="Don't send this photo"
+                    title={t("Don't send this photo")}
                     onClick={() => {
                       setPhotos((p) => p.filter((x) => x.id !== a.id));
                     }}
                   />
                 </span>
               ))}
-            {uploading > 0 && <span className="photo busy">Preparing…</span>}
+            {uploading > 0 && <span className="photo busy">{t('Preparing…')}</span>}
           </div>
         )}
         {/* the mode changes are applied in, above the question field and always in view (Phase 28) */}
@@ -579,26 +616,28 @@ export function ChatPanel({ viewId }: { viewId: string }) {
             disabled={!applyMode.ready}
             title={
               applyMode.locked
-                ? 'The administrator set the mode for everyone'
+                ? t('The administrator set the mode for everyone')
                 : applyMode.mode === 'auto'
-                  ? 'The assistant applies its changes itself, and you can undo them. Switch to manual (Alt+A)'
-                  : 'Each change waits for your Apply. Switch to auto (Alt+A)'
+                  ? t('The assistant applies its changes itself, and you can undo them. Switch to manual (Alt+A)')
+                  : t('Each change waits for your Apply. Switch to auto (Alt+A)')
             }
             onClick={applyMode.toggle}
           >
-            {applyMode.mode}
+            {applyMode.mode === 'auto'
+              ? tx('the mode in which the assistant applies its changes by itself', 'auto')
+              : tx('the mode in which each change of the assistant waits for a click', 'manual')}
           </button>{' '}
           {applyMode.mode === 'auto'
-            ? 'changes are applied right away, undo any time'
-            : 'nothing changes until you click Apply'}
-          {applyMode.locked ? ' · set by the administrator' : ''}
+            ? t('changes are applied right away, undo any time')
+            : t('nothing changes until you click Apply')}
+          {applyMode.locked && ` · ${t('set by the administrator')}`}
         </div>
         <div className="chat-in">
           {vision && (
             <>
               <IconButton
                 icon="camera"
-                title="Attach a photo or a PDF of a receipt"
+                title={t('Attach a photo or a PDF of a receipt')}
                 disabled={busy || photos.length + uploading >= MAX_PHOTOS}
                 onClick={() => picker.current?.click()}
               />
@@ -608,7 +647,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
                 accept="image/*,application/pdf,.pdf"
                 multiple
                 hidden
-                aria-label="Photo of a receipt"
+                aria-label={t('Photo of a receipt')}
                 onChange={(e) => {
                   void attach(e.currentTarget.files);
                   e.currentTarget.value = '';
@@ -620,7 +659,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
             inputRef={input}
             value={text}
             blanks={blanks}
-            placeholder={editing === null ? 'Ask about your transactions…' : 'Change your question…'}
+            placeholder={editing === null ? t('Ask about your transactions…') : t('Change your question…')}
             onChange={setText}
             onKeyDown={onKey}
           />
@@ -634,7 +673,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
           />
           <IconButton
             icon={busy ? 'stop' : 'send'}
-            title={busy ? 'Stop' : 'Send (Enter; Shift+Enter for a new line)'}
+            title={busy ? t('Stop') : t('Send (Enter; Shift+Enter for a new line)')}
             type="submit"
           />
         </div>
@@ -642,7 +681,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
         {editing !== null && (
           <div className="chat-hint">
             <span className="chat-editing" role="status">
-              Editing your question: sending it replaces it and what followed.{' '}
+              {t('Editing your question: sending it replaces it and what followed.')}{' '}
               <button
                 type="button"
                 className="adm-link"
@@ -651,7 +690,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
                   setQuestion('');
                 }}
               >
-                Cancel
+                {t('Cancel')}
               </button>
             </span>
           </div>
@@ -660,47 +699,53 @@ export function ChatPanel({ viewId }: { viewId: string }) {
       <Modal
         open={gallery}
         within={panelEl}
-        title="Prompt gallery"
+        title={t('Prompt gallery')}
         onClose={() => {
           setGallery(false);
         }}
       >
         <div className="modal-form prompt-gallery">
           <p className="hint pg-intro">
-            Choose a prompt, then replace its <span className="blank">[highlighted]</span> words.
+            <T
+              text="Choose a prompt, then replace its <blank>[highlighted]</blank> words."
+              blank={<span className="blank" />}
+            />
           </p>
           {PROMPT_GALLERY.map((g) => (
-            <section key={g.id} aria-label={g.title}>
-              <h3>{g.title}</h3>
-              <p className="hint">{g.about}</p>
+            <section key={g.id} aria-label={tm(g.title)}>
+              <h3>{tm(g.title)}</h3>
+              <p className="hint">{tm(g.about)}</p>
               <ul>
-                {g.prompts.map((pr) => (
-                  <li key={pr.title}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGallery(false);
-                        setEditing(null);
-                        setQuestion(pr.text, blanksOf(pr.text));
-                        // after the window has given the focus back
-                        setTimeout(() => input.current?.focus(), 0);
-                      }}
-                    >
-                      <b>{pr.title}</b>
-                      <span>
-                        {markBlanks(pr.text, blanksOf(pr.text)).map((part, k) =>
-                          part.blank ? (
-                            <span key={k} className="blank">
-                              {part.text}
-                            </span>
-                          ) : (
-                            part.text
-                          ),
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                {g.prompts.map((pr) => {
+                  const text = tm(pr.text);
+                  return (
+                    <li key={pr.title}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGallery(false);
+                          setEditing(null);
+                          setQuestion(text, blanksOf(text));
+                          // after the window has given the focus back
+                          setTimeout(() => input.current?.focus(), 0);
+                        }}
+                      >
+                        <b>{tm(pr.title)}</b>
+                        <span>
+                          {markBlanks(text, blanksOf(text)).map((part, k) =>
+                            part.blank ? (
+                              <span key={k} className="blank">
+                                {part.text}
+                              </span>
+                            ) : (
+                              part.text
+                            ),
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ))}
@@ -709,7 +754,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
       <Modal
         open={!!consentFor}
         size="sm"
-        title="Send data to a cloud service?"
+        title={t('Send data to a cloud service?')}
         onClose={() => {
           setConsentFor(null);
         }}
@@ -717,17 +762,21 @@ export function ChatPanel({ viewId }: { viewId: string }) {
         {consentFor && (
           <div className="modal-form conn">
             <p>
-              <b>{consentFor.label}</b> {cloudWho(consentFor)} Your questions, the photos you attach (receipts), your
-              memory files a question uses, and the transactions the model looks up (payees, amounts, dates, titles and
-              your notes on them) will be sent there. Long numbers such as account numbers are shortened first; photos
-              are sent as they are.
+              <CloudWho c={consentFor} />{' '}
+              {t(
+                'Your questions, the photos you attach (receipts), your memory files a question uses, and the transactions the model looks up (payees, amounts, dates, titles and your notes on them) will be sent there. Long numbers such as account numbers are shortened first; photos are sent as they are.',
+              )}
             </p>
             {status.data?.cloudNote && (
               <p className="cloud-note">
-                <b>What it keeps, from your administrator:</b> {status.data.cloudNote}
+                <T
+                  text="<b>What it keeps, from your administrator:</b> {note}"
+                  params={{ note: status.data.cloudNote }}
+                  b={<b />}
+                />
               </p>
             )}
-            <p className="hint">You can withdraw this in the assistant settings at any time.</p>
+            <p className="hint">{t('You can withdraw this in the assistant settings at any time.')}</p>
             <div className="row2">
               <Button
                 variant="primary"
@@ -750,7 +799,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
                   );
                 }}
               >
-                Allow {consentFor.label}
+                {t('Allow {label}', { label: consentFor.label })}
               </Button>
               <Button
                 variant="ghost"
@@ -758,7 +807,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
                   setConsentFor(null);
                 }}
               >
-                Cancel
+                {t('Cancel')}
               </Button>
             </div>
           </div>
@@ -787,8 +836,8 @@ function ChatMenu({ enabled }: { enabled: boolean }) {
       <button
         type="button"
         className="chat-ttl"
-        title={title ? `Recent chats · this one: ${title}` : 'Recent chats'}
-        aria-label="History: recent chats"
+        title={title ? t('Recent chats · this one: {title}', { title }) : t('Recent chats')}
+        aria-label={t('History: recent chats')}
         aria-expanded={state === 'open'}
         onClick={() => {
           setState(state === 'open' ? 'shut' : 'open');
@@ -796,13 +845,13 @@ function ChatMenu({ enabled }: { enabled: boolean }) {
       >
         <Icon name="ai" />
         {/* always the same word, never cut: the chat's own title is in the list (Phase 27) */}
-        <span>History</span>
+        <span>{t('History')}</span>
         <Icon name="chev" className="chev" />
       </button>
       <div className="chat-menu">
         <div className="cm">
           <div className="cm-h">
-            Recent chats{' '}
+            {t('Recent chats')}{' '}
             <span>
               {list.length}/{max}
             </span>
@@ -818,7 +867,7 @@ function ChatMenu({ enabled }: { enabled: boolean }) {
                 onClick={() => {
                   setState('shut');
                   void open(c.id).catch(() => {
-                    toast('This chat is gone (expired or deleted)', { kind: 'error' });
+                    toast(t('This chat is gone (expired or deleted)'), { kind: 'error' });
                   });
                 }}
                 onKeyDown={(e) => {
@@ -827,12 +876,15 @@ function ChatMenu({ enabled }: { enabled: boolean }) {
               >
                 {/* what it was about on top, when underneath */}
                 <div className="cm-t">
-                  {c.kind === 'digest' && <span className="tag">digest</span>} {c.title || '…'}
+                  {c.kind === 'digest' && (
+                    <span className="tag">{tx('a chat the assistant wrote by itself', 'digest')}</span>
+                  )}{' '}
+                  {c.title || '…'}
                 </div>
                 <IconButton
                   icon="x"
                   size="sm"
-                  title="Delete this chat"
+                  title={t('Delete this chat')}
                   onClick={(e) => {
                     e.stopPropagation();
                     del.mutate(c.id, {
@@ -846,7 +898,7 @@ function ChatMenu({ enabled }: { enabled: boolean }) {
               </div>
             ))
           ) : (
-            <div className="cm-e">No chats yet — they appear here after the first question.</div>
+            <div className="cm-e">{t('No chats yet — they appear here after the first question.')}</div>
           )}
           <button
             type="button"
@@ -857,7 +909,7 @@ function ChatMenu({ enabled }: { enabled: boolean }) {
             }}
           >
             <Icon name="plus" />
-            New chat
+            {t('New chat')}
           </button>
         </div>
       </div>

@@ -7,7 +7,7 @@ import { useId, useState } from 'react';
 
 import { usePutInstanceSettings, useInstanceSettings, type InstanceSettings as Doc } from '../api/hooks/admin';
 import { useMeta } from '../api/hooks/me';
-import { t } from '../i18n/core';
+import { msg, t, tm, type Msg } from '../i18n/core';
 import { currencyLabel, currencyOptions } from '../lib/currencies';
 import { errorMessage } from '../lib/errors';
 import { languageName, languageOptions } from '../settings/Language';
@@ -20,25 +20,30 @@ import { SearchSelect } from '../ui/SearchSelect';
 import { toast } from '../ui/toastStore';
 import { LimitFields, limitShown, parseLimits } from './Users';
 
-const CARD_LABEL: Record<(typeof CARD_KEYS)[number], string> = {
-  sum: 'Summary',
-  cat: 'Spending by category',
-  flow: 'Cash flow by month',
-  pace: 'Month pace',
-  payee: 'Top payees',
-  heat: 'Daily spending',
+/** The chart cards' names, as the charts call them (shown with tm()). */
+const CARD_LABEL: Record<(typeof CARD_KEYS)[number], Msg> = {
+  sum: msg('Summary'),
+  cat: msg('Spending by category'),
+  flow: msg('Cash flow by month'),
+  pace: msg('Month pace'),
+  payee: msg('Top payees'),
+  heat: msg('Daily spending'),
 };
 
 const FEATURES: {
   key: 'overview' | 'assistant' | 'assistantDigests' | 'friends' | 'sharedGroups';
-  label: string;
-  hint: string;
+  label: Msg;
+  hint: Msg;
 }[] = [
-  { key: 'overview', label: 'Overview', hint: 'The monthly overview page' },
-  { key: 'assistant', label: 'Assistant', hint: 'The AI assistant panel (also needs a connection)' },
-  { key: 'assistantDigests', label: 'Assistant digests', hint: 'Daily or weekly summaries written in the background' },
-  { key: 'friends', label: 'Friends', hint: 'Friend codes and the friends list' },
-  { key: 'sharedGroups', label: 'Shared groups', hint: 'Sharing expenses with friends' },
+  { key: 'overview', label: msg('Overview'), hint: msg('The monthly overview page') },
+  { key: 'assistant', label: msg('Assistant'), hint: msg('The AI assistant panel (also needs a connection)') },
+  {
+    key: 'assistantDigests',
+    label: msg('Assistant digests'),
+    hint: msg('Daily or weekly summaries written in the background'),
+  },
+  { key: 'friends', label: msg('Friends'), hint: msg('Friend codes and the friends list') },
+  { key: 'sharedGroups', label: msg('Shared groups'), hint: msg('Sharing expenses with friends') },
 ];
 
 /** obj without key (an unset default or switch is absent, not undefined). */
@@ -49,7 +54,7 @@ function without<T extends object, K extends keyof T>(obj: T, key: K): Omit<T, K
 export function InstanceSettings() {
   const settings = useInstanceSettings();
   if (!settings.data)
-    return <div className="set-card">{settings.isError ? errorMessage(settings.error) : 'Loading…'}</div>;
+    return <div className="set-card">{settings.isError ? errorMessage(settings.error) : t('Loading…')}</div>;
   return <SettingsForm key={settings.data.version} doc={settings.data} />;
 }
 
@@ -76,10 +81,12 @@ function SettingsForm({ doc }: { doc: Doc }) {
   const languages = languageOptions({ value: '', label: languageName('en'), words: 'en' }).filter(
     (o) => o.value !== 'en',
   );
+  // the built-in themes' names are names, the same in every language
+  const builtIn = (name: string) => t('{name} (built in)', { name });
   const themes: Option<string>[] = [
-    { value: '', label: 'Indigo (built in)' },
-    ...BUILTIN_THEMES.filter((t) => t.id !== 'indigo').map((t) => ({ value: t.id, label: `${t.name} (built in)` })),
-    ...(meta?.themes ?? []).map((t) => ({ value: t.id, label: t.name })),
+    { value: '', label: builtIn('Indigo') },
+    ...BUILTIN_THEMES.filter((th) => th.id !== 'indigo').map((th) => ({ value: th.id, label: builtIn(th.name) })),
+    ...(meta?.themes ?? []).map((th) => ({ value: th.id, label: th.name })),
   ];
   const save = () => {
     const parsed = parseLimits(limits);
@@ -98,7 +105,7 @@ function SettingsForm({ doc }: { doc: Doc }) {
       })
       .then(
         () => {
-          toast('Saved the instance settings');
+          toast(t('Saved the instance settings'));
         },
         (e: unknown) => {
           toast(errorMessage(e), { kind: 'error' });
@@ -108,10 +115,10 @@ function SettingsForm({ doc }: { doc: Doc }) {
   return (
     <>
       <div className="set-card">
-        <div className="lbl">Where a new user's view starts</div>
-        <p className="hint">People can change all of this for themselves; their own choices always win.</p>
+        <div className="lbl">{t("Where a new user's view starts")}</div>
+        <p className="hint">{t('People can change all of this for themselves; their own choices always win.')}</p>
         <label className="st-col">
-          Colour theme
+          {t('Colour theme')}
           <Select
             value={d.themeId ?? ''}
             options={themes}
@@ -153,30 +160,30 @@ function SettingsForm({ doc }: { doc: Doc }) {
           </span>
         </div>
         <Segmented
-          label="Mode"
+          label={t('Mode')}
           value={d.theme ?? 'system'}
           options={[
-            { value: 'system', label: 'System', title: 'Follow the system' },
-            { value: 'dark', label: 'Dark' },
-            { value: 'light', label: 'Light' },
+            { value: 'system', label: t('System'), title: t('Follow the system') },
+            { value: 'dark', label: t('Dark') },
+            { value: 'light', label: t('Light') },
           ]}
           onChange={(v) => {
             setD({ ...d, theme: v });
           }}
         />
         <Switch
-          label="Show the charts above the table"
+          label={t('Show the charts above the table')}
           checked={d.noViz !== true}
           onChange={(on) => {
             setD({ ...d, noViz: !on });
           }}
         />
-        <div className="ctl-group" role="group" aria-label="Charts shown">
-          <span className="ctl-group-h">Charts shown</span>
+        <div className="ctl-group" role="group" aria-label={t('Charts shown')}>
+          <span className="ctl-group-h">{t('Charts shown')}</span>
           {CARD_KEYS.map((k) => (
             <Switch
               key={k}
-              label={CARD_LABEL[k]}
+              label={tm(CARD_LABEL[k])}
               checked={cards.includes(k)}
               onChange={(on) => {
                 setD({
@@ -189,13 +196,15 @@ function SettingsForm({ doc }: { doc: Doc }) {
         </div>
       </div>
       <div className="set-card">
-        <div className="lbl">Features</div>
-        <p className="hint">A feature that is off disappears for everyone, and its parts of the API answer 404.</p>
+        <div className="lbl">{t('Features')}</div>
+        <p className="hint">
+          {t('A feature that is off disappears for everyone, and its parts of the API answer 404.')}
+        </p>
         {FEATURES.map((x) => (
           <Switch
             key={x.key}
-            label={x.label}
-            hint={x.hint}
+            label={tm(x.label)}
+            hint={tm(x.hint)}
             checked={f[x.key] !== false}
             onChange={(on) => {
               setF(on ? without(f, x.key) : { ...f, [x.key]: false });
@@ -204,18 +213,18 @@ function SettingsForm({ doc }: { doc: Doc }) {
         ))}
         {/* who makes colour themes (28.33): only administrators (the default), or everyone for themselves */}
         <Segmented
-          label="Colour themes"
+          label={t('Colour themes')}
           value={f.personalThemes === true ? 'personal' : 'central'}
           options={[
             {
               value: 'central',
-              label: 'Centrally managed themes',
-              title: 'Only administrators create themes, and approve them for everyone',
+              label: t('Centrally managed themes'),
+              title: t('Only administrators create themes, and approve them for everyone'),
             },
             {
               value: 'personal',
-              label: 'Allow to create/edit themes',
-              title: 'Everyone can create themes in Settings → General; each sees only their own',
+              label: t('Allow to create/edit themes'),
+              title: t('Everyone can create themes in Settings → General; each sees only their own'),
             },
           ]}
           onChange={(v) => {
@@ -224,37 +233,44 @@ function SettingsForm({ doc }: { doc: Doc }) {
         />
         <p className="hint">
           {f.personalThemes === true
-            ? 'Everyone can create themes in Settings → General; each sees only their own.'
-            : 'Only administrators create themes, and approve them for everyone.'}
+            ? t('Everyone can create themes in Settings → General; each sees only their own.')
+            : t('Only administrators create themes, and approve them for everyone.')}
         </p>
       </div>
       <div className="set-card">
-        <div className="lbl">Signing in</div>
+        <div className="lbl">{t('Signing in')}</div>
         <Switch
-          label="Administrators must use two-step sign-in"
-          hint="Until they set it up, Administration stays closed to them. Set it up yourself first (Settings → Security)."
+          label={t('Administrators must use two-step sign-in')}
+          hint={t(
+            'Until they set it up, Administration stays closed to them. Set it up yourself first (Settings → Security).',
+          )}
           checked={adminsNeedSecondFactor}
           onChange={setAdminsNeedSecondFactor}
         />
       </div>
       <div className="set-card">
-        <div className="lbl">Default limits</div>
+        <div className="lbl">{t('Default limits')}</div>
         <p className="hint">
-          For every account without its own limits. Empty means no limit; for file size and the assistant it means the
-          server's own value, shown in the field. File size and questions an hour can only be lowered from there (“the
-          most”); assistant tokens a day can be set higher or lower than the server's default, and the number here is
-          what applies.
+          {t(
+            "For every account without its own limits. Empty means no limit; for file size and the assistant it means the server's own value, shown in the field. File size and questions an hour can only be lowered from there (“the most”); assistant tokens a day can be set higher or lower than the server's default, and the number here is what applies.",
+          )}
         </p>
         <LimitFields
           text={limits}
           onChange={setLimits}
-          placeholder="no limit"
+          placeholder={t('no limit')}
           {...(doc.serverLimits
             ? {
                 placeholders: {
-                  maxUploadBytes: `${limitShown('maxUploadBytes', doc.serverLimits.maxUploadBytes)} (the most)`,
-                  assistantPerHour: `${limitShown('assistantPerHour', doc.serverLimits.assistantPerHour)} (the most)`,
-                  assistantTokensPerDay: `${limitShown('assistantTokensPerDay', doc.serverLimits.assistantTokensPerDay)} (the default)`,
+                  maxUploadBytes: t('{value} (the most)', {
+                    value: limitShown('maxUploadBytes', doc.serverLimits.maxUploadBytes),
+                  }),
+                  assistantPerHour: t('{value} (the most)', {
+                    value: limitShown('assistantPerHour', doc.serverLimits.assistantPerHour),
+                  }),
+                  assistantTokensPerDay: t('{value} (the default)', {
+                    value: limitShown('assistantTokensPerDay', doc.serverLimits.assistantTokensPerDay),
+                  }),
                 },
               }
             : {})}
@@ -262,7 +278,7 @@ function SettingsForm({ doc }: { doc: Doc }) {
       </div>
       <div className="set-actions">
         <Button variant="primary" disabled={put.isPending} onClick={save}>
-          Save
+          {t('Save')}
         </Button>
       </div>
     </>

@@ -17,6 +17,8 @@ import {
 } from '../api/hooks/friends';
 import { useMe } from '../api/hooks/me';
 import { pictureUrl, usePictures } from '../api/hooks/pictures';
+import { T } from '../i18n/T';
+import { t } from '../i18n/core';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
@@ -28,13 +30,15 @@ import { toast } from '../ui/toastStore';
 export function FriendsPanel() {
   const me = useMe().data;
   return (
-    <section id="friends" className="sh-friends" aria-label="Friends">
+    <section id="friends" className="sh-friends" aria-label={t('Friends')}>
       {me && !me.displayName.trim() ? (
         <div className="set-card">
-          <div className="lbl">A display name first</div>
+          <div className="lbl">{t('A display name first')}</div>
           <p className="hint">
-            Friends see each other by display name, never by e-mail address.{' '}
-            <Link to="/settings/profile">Set yours in Profile</Link>, then come back.
+            <T
+              text="Friends see each other by display name, never by e-mail address. <a>Set yours in Profile</a>, then come back."
+              a={<Link to="/settings/profile" />}
+            />
           </p>
         </div>
       ) : (
@@ -84,43 +88,47 @@ function MyCode() {
   };
   return (
     <div className="fr-part">
-      <div className="lbl">Your friend code</div>
+      <div className="lbl">{t('Your friend code')}</div>
       <p className="hint">
-        Give it to someone you want as a friend. It works once, until the end of this hour plus 10 minutes. A new code
-        replaces the previous one.
+        {t(
+          'Give it to someone you want as a friend. It works once, until the end of this hour plus 10 minutes. A new code replaces the previous one.',
+        )}
       </p>
       {code && !expired ? (
         <div className="fr-code">
-          <code aria-label="Your friend code">{code.code}</code>
+          <code aria-label={t('Your friend code')}>{code.code}</code>
           <span className="hint" role="timer" aria-live="off">
-            {left} left
+            {t('{time} left', { time: left })}
           </span>
           <Button
             icon="copy"
             onClick={() => {
               void navigator.clipboard.writeText(code.code).then(
                 () => {
-                  toast('Copied the code');
+                  toast(t('Copied the code'));
                 },
                 () => {
-                  toast('Copying failed; select the code instead', { kind: 'error' });
+                  toast(t('Copying failed; select the code instead'), { kind: 'error' });
                 },
               );
             }}
           >
-            Copy
+            {t('Copy')}
           </Button>
         </div>
       ) : (
         <div className="set-actions">
           <Button variant="primary" disabled={make.isPending} onClick={show}>
-            {expired ? 'Generate a new code' : 'Generate my friend code'}
+            {expired ? t('Generate a new code') : t('Generate my friend code')}
           </Button>
         </div>
       )}
     </div>
   );
 }
+
+/** What a code looks like, as the field's example: the same in every language. */
+const SAMPLE_CODE = 'K7Q4-9MZD';
 
 function AddFriend() {
   const add = useAddFriend();
@@ -135,7 +143,7 @@ function AddFriend() {
         add.mutate(code, {
           onSuccess: (f) => {
             setCode('');
-            toast(`You and ${f.displayName} are friends now`);
+            toast(t('You and {name} are friends now', { name: f.displayName }));
           },
           onError: (err) => {
             setError(errorMessage(err));
@@ -143,13 +151,13 @@ function AddFriend() {
         });
       }}
     >
-      <div className="lbl">Add a friend</div>
+      <div className="lbl">{t('Add a friend')}</div>
       <label className="st-col">
-        Their code
+        {t('Their code')}
         <TextInput
           mono
           autoComplete="off"
-          placeholder="K7Q4-9MZD"
+          placeholder={SAMPLE_CODE}
           maxLength={20}
           value={code}
           onChange={(e) => {
@@ -162,7 +170,7 @@ function AddFriend() {
       </p>
       <div className="set-actions">
         <Button variant="primary" type="submit" disabled={!code.trim() || add.isPending}>
-          Add friend
+          {t('Add friend')}
         </Button>
       </div>
     </form>
@@ -177,13 +185,13 @@ function FriendList() {
   const list = friends.data ?? [];
   return (
     <div className="set-card fr-list">
-      <div className="lbl">Friends</div>
+      <div className="lbl">{t('Friends')}</div>
       {friends.isError ? (
         <p className="set-err">{errorMessage(friends.error)}</p>
       ) : !list.length ? (
-        <p className="hint">{friends.isLoading ? 'Loading…' : 'No friends yet.'}</p>
+        <p className="hint">{friends.isLoading ? t('Loading…') : t('No friends yet.')}</p>
       ) : (
-        <ul className="set-list" aria-label="Friends">
+        <ul className="set-list" aria-label={t('Friends')}>
           {list.map((f) => (
             <li key={f.id}>
               <span className="fr-initial" aria-hidden="true">
@@ -195,14 +203,14 @@ function FriendList() {
               </span>
               <span className="set-li-main">
                 <b>{f.displayName}</b>
-                <span className="hint">Friends since {fmtDateTime(f.since)}</span>
+                <span className="hint">{t('Friends since {date}', { date: fmtDateTime(f.since) })}</span>
               </span>
               <Button
                 onClick={() => {
                   setRemoving(f);
                 }}
               >
-                Remove
+                {t('Remove')}
               </Button>
             </li>
           ))}
@@ -213,7 +221,7 @@ function FriendList() {
         onClose={() => {
           setRemoving(null);
         }}
-        title={`Remove ${removing?.displayName ?? ''}?`}
+        title={t('Remove {name}?', { name: removing?.displayName ?? '' })}
         size="sm"
         actions={
           <>
@@ -222,7 +230,7 @@ function FriendList() {
                 setRemoving(null);
               }}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button
               variant="primary"
@@ -233,7 +241,7 @@ function FriendList() {
                 remove.mutate(removing.id, {
                   onSuccess: () => {
                     setRemoving(null);
-                    toast(`Removed ${name}`);
+                    toast(t('Removed {name}', { name }));
                   },
                   onError: (e) => {
                     toast(errorMessage(e), { kind: 'error' });
@@ -241,12 +249,12 @@ function FriendList() {
                 });
               }}
             >
-              Remove
+              {t('Remove')}
             </Button>
           </>
         }
       >
-        <p>They'll get a notification. To be friends again, one of you shows a new code.</p>
+        <p>{t("They'll get a notification. To be friends again, one of you shows a new code.")}</p>
       </Modal>
     </div>
   );

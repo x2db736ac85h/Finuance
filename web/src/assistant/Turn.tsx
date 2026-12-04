@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 
-import { fmtInt, plural } from '../lib/format';
+import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { attachmentUrl, type Step } from '../api/hooks/assistant';
@@ -14,19 +14,37 @@ import { Markdown } from './md';
 import { ProposalCard } from './Proposal';
 import { ProposalBar } from './ProposalBar';
 
-const NICE: Record<string, string> = {
-  search_transactions: 'Searched transactions',
-  aggregate_transactions: 'Summarised transactions',
-  find_values: 'Looked up names',
-  month_overview: 'Read the month overview',
-  recurring_payments: 'Looked for recurring payments',
-  budget_status: 'Checked the budgets',
-  group_summary: 'Summarised the group',
-  goal_status: 'Checked the goals',
-  find_receipt_match: 'Looked for the receipt’s payment',
-  search_advice: 'Searched the advice library',
-  propose_action: 'Proposed a change',
+/** What each of the server's tools did, by its name; a tool this app doesn't know shows its name. */
+const NICE: Record<string, Msg> = {
+  search_transactions: msg('Searched transactions'),
+  aggregate_transactions: msg('Summarised transactions'),
+  find_values: msg('Looked up names'),
+  month_overview: msg('Read the month overview'),
+  recurring_payments: msg('Looked for recurring payments'),
+  budget_status: msg('Checked the budgets'),
+  group_summary: msg('Summarised the group'),
+  goal_status: msg('Checked the goals'),
+  find_receipt_match: msg('Looked for the receipt’s payment'),
+  search_advice: msg('Searched the advice library'),
+  propose_action: msg('Proposed a change'),
 };
+
+function toolName(tool: string): string {
+  const nice = NICE[tool];
+  return nice ? tm(nice) : tool;
+}
+
+/**
+ * The mark the server (and the panel, when it closes the connection) puts at the end of an answer
+ * that was stopped (assistant/history.go). It is shown in the interface's words.
+ */
+const STOPPED = '_Stopped._';
+
+/** An answer's text without the stopped mark, and whether it had one. */
+function stoppedOf(content: string): { text: string; stopped: boolean } {
+  if (!content.endsWith(STOPPED)) return { text: content, stopped: false };
+  return { text: content.slice(0, -STOPPED.length).trimEnd(), stopped: true };
+}
 
 function pretty(json: string): string {
   try {
@@ -69,24 +87,24 @@ export function StepView({ step, onShow }: { step: Step; onShow?: (s: Step) => v
         <summary>
           <Icon name="search" />
           <span className="st-t">
-            <b>{NICE[step.tool] ?? step.tool}</b> · {step.summary}
+            <b>{toolName(step.tool)}</b> · {step.summary}
           </span>
           {step.toolFilter && onShow && (
             <button
               type="button"
               className="link"
-              title="Show the matching rows in the table"
+              title={t('Show the matching rows in the table')}
               onClick={(e) => {
                 e.preventDefault();
                 onShow(step);
               }}
             >
-              Show in table
+              {t('Show in table')}
             </button>
           )}
         </summary>
         <div className="step-b">
-          <div className="lbl">Sent to the model</div>
+          <div className="lbl">{t('Sent to the model')}</div>
           <pre>{pretty(step.result) + (step.truncated ? '\n…' : '')}</pre>
         </div>
       </details>
@@ -95,16 +113,16 @@ export function StepView({ step, onShow }: { step: Step; onShow?: (s: Step) => v
 }
 
 /** The legacy meta line: "2.4 s · ~1,830 tokens sent · 1 lookup · plan mode". */
-export function metaLine(t: AiTurn): string {
-  const m = t.meta;
+export function metaLine(turn: AiTurn): string {
+  const m = turn.meta;
   if (!m) return '';
   const parts = [
-    `${(m.durationMs / 1000).toFixed(1)} s`,
-    `~${fmtInt(m.approxTokensSent)} tokens sent`,
-    plural(m.lookups, 'lookup'),
+    t('{seconds} s', { seconds: (m.durationMs / 1000).toFixed(1) }),
+    tn(m.approxTokensSent, '~{n} token sent', '~{n} tokens sent'),
+    tn(m.lookups, '{n} lookup', '{n} lookups'),
   ];
-  if (m.mode === 'plan') parts.push('plan mode');
-  if (m.stopped) parts.push('stopped');
+  if (m.mode === 'plan') parts.push(t('plan mode'));
+  if (m.stopped) parts.push(tx('an answer the person stopped', 'stopped'));
   parts.push(m.model);
   return parts.join(' · ');
 }
@@ -141,7 +159,7 @@ export function TurnView({
                 src={attachmentUrl(chatId, a.id)}
                 width={a.width}
                 height={a.height}
-                alt="Attached photo"
+                alt={t('Attached photo')}
               />
             ))}
           </div>
@@ -151,7 +169,7 @@ export function TurnView({
           <IconButton
             icon="pen"
             size="sm"
-            title="Edit this question (↑ in the empty field edits the last one)"
+            title={t('Edit this question (↑ in the empty field edits the last one)')}
             onClick={onEdit}
           />
         )}
@@ -159,11 +177,12 @@ export function TurnView({
     );
   }
   const thinking = turn.reasoning.trim();
+  const answer = stoppedOf(turn.content);
   return (
     <div className="msg ai">
       {thinking && (
         <details className="think">
-          <summary>Thinking{turn.pending && last && !turn.content ? '…' : ''}</summary>
+          <summary>{turn.pending && last && !turn.content ? t('Thinking…') : t('Thinking')}</summary>
           <div>{thinking}</div>
         </details>
       )}
@@ -198,20 +217,26 @@ export function TurnView({
           ),
       )}
       <div className="bub md">
-        {turn.content ? (
-          <Markdown text={turn.content} />
+        {answer.text ? (
+          <Markdown text={answer.text} />
         ) : turn.pending ? (
-          <span className="typing" aria-label="Writing">
+          <span className="typing" aria-label={t('Writing')}>
             <i />
             <i />
             <i />
           </span>
         ) : null}
+        {/* as the markdown drew the mark: a paragraph in italics */}
+        {answer.stopped && (
+          <p>
+            <i>{t('Stopped.')}</i>
+          </p>
+        )}
       </div>
       {turn.error && (
         <div className="conn-err" role="alert">
           <span>{errorText(turn.error.message, turn.error.code)}</span>
-          {onRetry && <IconButton icon="retry" title="Ask again" onClick={onRetry} />}
+          {onRetry && <IconButton icon="retry" title={t('Ask again')} onClick={onRetry} />}
         </div>
       )}
       {turn.meta && <div className="meta">{metaLine(turn)}</div>}

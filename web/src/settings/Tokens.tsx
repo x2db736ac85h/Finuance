@@ -5,6 +5,8 @@ import { useState } from 'react';
 
 import { useMeta } from '../api/hooks/me';
 import { useAccessTokens, useCreateAccessToken, useRevokeAccessToken, type AccessToken } from '../api/hooks/tokens';
+import { t, tn } from '../i18n/core';
+import { T } from '../i18n/T';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
@@ -12,21 +14,21 @@ import { Segmented, StepSlider, type Step } from '../ui/Controls';
 import { TextInput } from '../ui/inputs';
 import { toast } from '../ui/toastStore';
 
-const LIFETIMES: Step<string>[] = [
-  { value: '7', label: '7 days' },
-  { value: '30', label: '30 days' },
-  { value: '90', label: '90 days' },
-  { value: '365', label: 'A year' },
+/** How long a new token lives, in the language in force. */
+const lifetimes = (): Step<string>[] => [
+  ...(['7', '30', '90'] as const).map((value) => ({ value, label: tn(Number(value), '{n} day', '{n} days') })),
+  { value: '365', label: t('A year') },
 ];
-const SCOPES = [
-  { value: 'read', label: 'Read only', title: 'Looks things up; changes nothing' },
-  { value: 'write', label: 'Read and change', title: 'Looks things up and changes data' },
-] as const;
+const scopes = () =>
+  [
+    { value: 'read', label: t('Read only'), title: t('Looks things up; changes nothing') },
+    { value: 'write', label: t('Read and change'), title: t('Looks things up and changes data') },
+  ] as const;
 
-function state(t: AccessToken, now: number): string {
-  if (t.revokedAt) return `revoked ${fmtDateTime(t.revokedAt)}`;
-  if (Date.parse(t.expiresAt) <= now) return `expired ${fmtDateTime(t.expiresAt)}`;
-  return `expires ${fmtDateTime(t.expiresAt)}`;
+function state(token: AccessToken, now: number): string {
+  if (token.revokedAt) return t('revoked {date}', { date: fmtDateTime(token.revokedAt) });
+  if (Date.parse(token.expiresAt) <= now) return t('expired {date}', { date: fmtDateTime(token.expiresAt) });
+  return t('expires {date}', { date: fmtDateTime(token.expiresAt) });
 }
 
 export function TokensSettings() {
@@ -48,7 +50,7 @@ export function TokensSettings() {
     <>
       <form
         className="set-card"
-        aria-label="New access token"
+        aria-label={t('New access token')}
         onSubmit={(e) => {
           e.preventDefault();
           create.mutate(
@@ -64,21 +66,23 @@ export function TokensSettings() {
           );
         }}
       >
-        <div className="lbl">Access tokens</div>
+        <div className="lbl">{t('Access tokens')}</div>
         <p className="hint">
-          For the <code>fin</code> command line and your own scripts: send a token as{' '}
-          <code>Authorization: Bearer fin_…</code>. A read-only token can look things up; neither kind can sign in,
-          change the password, or reach Administration. A new password ends every token.
+          <T
+            text="For the <code>{cli}</code> command line and your own scripts: send a token as <code>{header}</code>. A read-only token can look things up; neither kind can sign in, change the password, or reach Administration. A new password ends every token."
+            params={{ cli: 'fin', header: 'Authorization: Bearer fin_…' }}
+            code={<code />}
+          />
         </p>
-        <Segmented label="Allows" value={scope} options={SCOPES} onChange={setScope} />
-        <StepSlider label="Valid for" steps={LIFETIMES} value={days} onChange={setDays} />
+        <Segmented label={t('Allows')} value={scope} options={scopes()} onChange={setScope} />
+        <StepSlider label={t('Valid for')} steps={lifetimes()} value={days} onChange={setDays} />
         <div className="form-row">
           <label className="st-col">
-            Name
+            {t('Name')}
             <TextInput
               value={name}
               maxLength={60}
-              placeholder="laptop CLI"
+              placeholder={t('laptop CLI')}
               onChange={(e) => {
                 setName(e.target.value);
               }}
@@ -86,14 +90,14 @@ export function TokensSettings() {
           </label>
           {!confirm && (
             <Button type="submit" variant="primary" disabled={!name.trim() || create.isPending}>
-              Make a token
+              {t('Make a token')}
             </Button>
           )}
         </div>
         {confirm && (
           <div className="form-row">
             <label className="st-col">
-              Your password
+              {t('Your password')}
               <TextInput
                 type="password"
                 autoComplete="current-password"
@@ -104,58 +108,58 @@ export function TokensSettings() {
               />
             </label>
             <Button type="submit" variant="primary" disabled={!name.trim() || !password || create.isPending}>
-              Make a token
+              {t('Make a token')}
             </Button>
           </div>
         )}
         {secret && (
           <div className="conn-err" role="status">
-            Copy it now; it isn't shown again:{' '}
-            <code className="token-secret" aria-label="The new token">
+            {t("Copy it now; it isn't shown again:")}{' '}
+            <code className="token-secret" aria-label={t('The new token')}>
               {secret}
             </code>{' '}
             <Button
               size="sm"
               onClick={() => {
                 void navigator.clipboard.writeText(secret).then(() => {
-                  toast('Copied the token');
+                  toast(t('Copied the token'));
                 });
               }}
             >
-              Copy
+              {t('Copy')}
             </Button>
           </div>
         )}
       </form>
       <div className="set-card">
-        <div className="lbl">Your tokens</div>
+        <div className="lbl">{t('Your tokens')}</div>
         {tokens.isError && <p className="set-err">{errorMessage(tokens.error)}</p>}
-        {tokens.data?.length === 0 && <p className="hint">None yet.</p>}
+        {tokens.data?.length === 0 && <p className="hint">{t('None yet.')}</p>}
         <ul className="set-list">
-          {tokens.data?.map((t) => (
-            <li key={t.id}>
+          {tokens.data?.map((token) => (
+            <li key={token.id}>
               <div className="set-li-main">
-                <b>{t.name}</b>
-                <span className="tag src">{t.scope === 'write' ? 'read and write' : 'read only'}</span>
+                <b>{token.name}</b>
+                <span className="tag src">{token.scope === 'write' ? t('read and write') : t('read only')}</span>
                 <span className="hint">
-                  <code>{t.prefix}…</code> · {state(t, now)}
-                  {t.lastUsedAt ? ` · last used ${fmtDateTime(t.lastUsedAt)}` : ' · never used'}
+                  <code>{token.prefix}…</code> · {state(token, now)} ·{' '}
+                  {token.lastUsedAt ? t('last used {date}', { date: fmtDateTime(token.lastUsedAt) }) : t('never used')}
                 </span>
               </div>
-              {!t.revokedAt && Date.parse(t.expiresAt) > now && (
+              {!token.revokedAt && Date.parse(token.expiresAt) > now && (
                 <Button
                   size="sm"
                   disabled={revoke.isPending}
                   onClick={() => {
-                    revoke.mutate(t.id, {
+                    revoke.mutate(token.id, {
                       onSuccess: () => {
-                        toast(`Revoked ${t.name}`);
+                        toast(t('Revoked {name}', { name: token.name }));
                       },
                       onError: fail,
                     });
                   }}
                 >
-                  Revoke
+                  {t('Revoke')}
                 </Button>
               )}
             </li>

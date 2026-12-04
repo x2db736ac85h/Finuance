@@ -18,6 +18,7 @@ import {
 import { money } from '../charts/lib/money';
 import { todayISO } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
+import { t, tm, tn, tx } from '../i18n/core';
 import { moneyInputText, parseMoneyInput } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Checkbox, Select, TextInput } from '../ui/inputs';
@@ -27,7 +28,8 @@ import { KIND_LABEL } from './text';
 import { sharedPath } from '../lib/paths';
 import { ColorSwatches } from '../groups/ColorSwatches';
 
-const KINDS = (Object.keys(KIND_LABEL) as SharedKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }));
+/** The kinds as options, in the language in force when drawn. */
+const kinds = () => (Object.keys(KIND_LABEL) as SharedKind[]).map((k) => ({ value: k, label: tm(KIND_LABEL[k]) }));
 
 type SettleProps = { detail: SharedGroupDetail; onClose: () => void };
 
@@ -44,19 +46,22 @@ export function SettleDialog({ detail, onClose }: SettleProps) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const settle = useSettle();
-  const options = people.map((m) => ({ value: m.id, label: m.isMe ? `${m.displayName} (you)` : m.displayName }));
+  const options = people.map((m) => ({
+    value: m.id,
+    label: m.isMe ? t('{name} (you)', { name: m.displayName }) : m.displayName,
+  }));
   const submit = () => {
     const minor = parseMoneyInput(amount, cur);
     if (!minor || minor <= 0) {
-      setError('Type the amount paid, like 24,50.');
+      setError(t('Type the amount paid, like {example}.', { example: moneyInputText(2450, cur) }));
       return;
     }
     if (from === to) {
-      setError('Pick two different people.');
+      setError(t('Pick two different people.'));
       return;
     }
     if (from !== me?.id && to !== me?.id) {
-      setError('You can record a payment you made or received.');
+      setError(t('You can record a payment you made or received.'));
       return;
     }
     settle.mutate(
@@ -66,7 +71,7 @@ export function SettleDialog({ detail, onClose }: SettleProps) {
       },
       {
         onSuccess: () => {
-          toast(`Recorded ${money(minor, cur)}`);
+          toast(t('Recorded {amount}', { amount: money(minor, cur) }));
           onClose();
         },
         onError: (e) => {
@@ -79,14 +84,14 @@ export function SettleDialog({ detail, onClose }: SettleProps) {
     <Modal
       open
       onClose={onClose}
-      title="Settle up"
+      title={t('Settle up')}
       sub={detail.group.name}
       size="sm"
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" disabled={settle.isPending} onClick={submit}>
-            Record payment
+            {t('Record payment')}
           </Button>
         </>
       }
@@ -100,17 +105,17 @@ export function SettleDialog({ detail, onClose }: SettleProps) {
       >
         <div className="form-row">
           <label className="st-col">
-            Paid by
+            {t('Paid by')}
             <Select value={from} options={options} onChange={setFrom} />
           </label>
           <label className="st-col">
-            To
+            {tx('the person a payment went to', 'To')}
             <Select value={to} options={options} onChange={setTo} />
           </label>
         </div>
         <div className="form-row">
           <label className="st-col">
-            Amount ({cur})
+            {t('Amount ({currency})', { currency: cur })}
             <TextInput
               mono
               inputMode="decimal"
@@ -122,7 +127,7 @@ export function SettleDialog({ detail, onClose }: SettleProps) {
             />
           </label>
           <label className="st-col">
-            Date
+            {t('Date')}
             <TextInput
               type="date"
               value={settledOn}
@@ -133,7 +138,7 @@ export function SettleDialog({ detail, onClose }: SettleProps) {
           </label>
         </div>
         <label className="st-col">
-          Note
+          {t('Note')}
           <TextInput
             maxLength={500}
             value={note}
@@ -142,7 +147,7 @@ export function SettleDialog({ detail, onClose }: SettleProps) {
             }}
           />
         </label>
-        <p className="hint">Record the payment once the money has moved; Finuance doesn't send money.</p>
+        <p className="hint">{t("Record the payment once the money has moved; Finuance doesn't send money.")}</p>
         {error && (
           <p className="set-err" role="alert">
             {error}
@@ -172,7 +177,7 @@ export function ShareDialog({ from, onClose }: ShareProps) {
   const pending = create.isPending || invite.isPending;
   const submit = () => {
     if (!name.trim()) {
-      setError('Give the group a name.');
+      setError(t('Give the group a name.'));
       return;
     }
     create.mutate(
@@ -201,7 +206,11 @@ export function ShareDialog({ from, onClose }: ShareProps) {
         toast(errorMessage(e), { kind: 'error' });
       }
     }
-    toast(invited ? `Shared ${g.name} with ${String(invited)} friend${invited === 1 ? '' : 's'}` : `Created ${g.name}`);
+    toast(
+      invited
+        ? tn(invited, 'Shared {name} with {n} friend', 'Shared {name} with {n} friends', { name: g.name })
+        : t('Created {name}', { name: g.name }),
+    );
     onClose();
     void navigate(sharedPath(g.id));
   };
@@ -209,13 +218,13 @@ export function ShareDialog({ from, onClose }: ShareProps) {
     <Modal
       open
       onClose={onClose}
-      title={from ? `Share ${from.name}` : 'New shared group'}
+      title={from ? t('Share {name}', { name: from.name }) : t('New shared group')}
       size="sm"
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" disabled={pending} onClick={submit}>
-            {from ? 'Share' : 'Create'}
+            {from ? tx('verb: share a group with friends', 'Share') : t('Create')}
           </Button>
         </>
       }
@@ -229,13 +238,14 @@ export function ShareDialog({ from, onClose }: ShareProps) {
       >
         {from && (
           <p className="hint">
-            Friends you invite see a copy of each transaction in this group — date, amount, payee, category and note —
-            never your accounts or the bank's description. New transactions you put in the group are shared too.
+            {t(
+              "Friends you invite see a copy of each transaction in this group — date, amount, payee, category and note — never your accounts or the bank's description. New transactions you put in the group are shared too.",
+            )}
           </p>
         )}
         <div className="form-row">
           <label className="st-col">
-            Name
+            {t('Name')}
             <TextInput
               maxLength={60}
               autoFocus
@@ -246,12 +256,12 @@ export function ShareDialog({ from, onClose }: ShareProps) {
             />
           </label>
           <label className="st-col">
-            Kind
-            <Select value={kind} options={KINDS} onChange={setKind} />
+            {t('Kind')}
+            <Select value={kind} options={kinds()} onChange={setKind} />
           </label>
         </div>
         <fieldset className="split-ed">
-          <legend>Invite friends</legend>
+          <legend>{t('Invite friends')}</legend>
           {friends.length ? (
             <ul className="split-rows">
               {friends.map((f) => (
@@ -268,7 +278,7 @@ export function ShareDialog({ from, onClose }: ShareProps) {
             </ul>
           ) : (
             <p className="hint">
-              No friends yet: add them under Friends on the Shared page, then invite them from the group.
+              {t('No friends yet: add them under Friends on the Shared page, then invite them from the group.')}
             </p>
           )}
         </fieldset>
@@ -295,7 +305,7 @@ export function GroupSettingsDialog({ group, onClose }: { group: SharedGroup; on
   const submit = () => {
     const b = budget.trim() ? parseMoneyInput(budget, group.currency) : null;
     if (budget.trim() && (!b || b <= 0)) {
-      setError('Type the budget as an amount, like 3000, or leave it empty.');
+      setError(t('Type the budget as an amount, like 3000, or leave it empty.'));
       return;
     }
     update.mutate(
@@ -313,7 +323,7 @@ export function GroupSettingsDialog({ group, onClose }: { group: SharedGroup; on
       },
       {
         onSuccess: () => {
-          toast('Saved');
+          toast(t('Saved'));
           onClose();
         },
         onError: (e) => {
@@ -326,14 +336,14 @@ export function GroupSettingsDialog({ group, onClose }: { group: SharedGroup; on
     <Modal
       open
       onClose={onClose}
-      title="Group settings"
+      title={t('Group settings')}
       sub={group.name}
       size="sm"
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" disabled={update.isPending} onClick={submit}>
-            Save
+            {t('Save')}
           </Button>
         </>
       }
@@ -347,7 +357,7 @@ export function GroupSettingsDialog({ group, onClose }: { group: SharedGroup; on
       >
         <div className="form-row">
           <label className="st-col">
-            Name
+            {t('Name')}
             <TextInput
               maxLength={60}
               value={name}
@@ -357,13 +367,13 @@ export function GroupSettingsDialog({ group, onClose }: { group: SharedGroup; on
             />
           </label>
           <label className="st-col">
-            Kind
-            <Select value={kind} options={KINDS} onChange={setKind} />
+            {t('Kind')}
+            <Select value={kind} options={kinds()} onChange={setKind} />
           </label>
         </div>
         <div className="form-row">
           <label className="st-col">
-            From
+            {tx('the first day of a shared group', 'From')}
             <TextInput
               type="date"
               value={startsOn}
@@ -373,7 +383,7 @@ export function GroupSettingsDialog({ group, onClose }: { group: SharedGroup; on
             />
           </label>
           <label className="st-col">
-            To
+            {tx('the last day of a shared group', 'To')}
             <TextInput
               type="date"
               value={endsOn}
@@ -384,15 +394,15 @@ export function GroupSettingsDialog({ group, onClose }: { group: SharedGroup; on
           </label>
         </div>
         <div className="st-col">
-          <span>Colour</span>
+          <span>{t('Colour')}</span>
           <ColorSwatches value={color} onChange={setColor} />
         </div>
         <label className="st-col">
-          Budget ({group.currency})
+          {t('Budget ({currency})', { currency: group.currency })}
           <TextInput
             mono
             inputMode="decimal"
-            placeholder="none"
+            placeholder={tx('an empty budget field: no budget', 'none')}
             value={budget}
             onChange={(e) => {
               setBudget(e.target.value);

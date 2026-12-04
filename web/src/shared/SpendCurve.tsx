@@ -4,6 +4,7 @@
 import { Svg } from '../charts/lib/Svg';
 import type { TimelineGroup } from '../api/hooks/shared';
 import { money } from '../charts/lib/money';
+import { t } from '../i18n/core';
 import { fmtDay } from '../lib/dates';
 
 export type CurvePoint = { on: string; totalMinor: number };
@@ -52,7 +53,11 @@ export function SpendCurve({ groups, currency }: { groups: readonly TimelineGrou
       <Svg
         w={w}
         h={h}
-        label={`Spent in all groups over time: ${money(last.totalMinor, currency)} from ${fmtDay(first.on)} to ${fmtDay(last.on)}`}
+        label={t('Spent in all groups over time: {amount} from {from} to {to}', {
+          amount: money(last.totalMinor, currency),
+          from: fmtDay(first.on),
+          to: fmtDay(last.on),
+        })}
       >
         <path className="sh-curve-area" d={area} />
         <path className="sh-curve-line" d={d} />
@@ -62,7 +67,7 @@ export function SpendCurve({ groups, currency }: { groups: readonly TimelineGrou
       </Svg>
       <figcaption>
         <span>{fmtDay(first.on)}</span>
-        <b>{money(last.totalMinor, currency)} in all</b>
+        <b>{t('{amount} in all', { amount: money(last.totalMinor, currency) })}</b>
         <span>{fmtDay(last.on)}</span>
       </figcaption>
     </figure>

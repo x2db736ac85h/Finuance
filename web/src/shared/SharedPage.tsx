@@ -12,7 +12,8 @@ import { money } from '../charts/lib/money';
 import { groupColor } from '../groups/colors';
 import { fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
-import { fmtInt, fmtShare, plural } from '../lib/format';
+import { fmtInt, fmtShare } from '../lib/format';
+import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
@@ -43,8 +44,8 @@ function FriendsOnly() {
     <div className="sh-page">
       <header className="sh-head">
         <div className="sh-title">
-          <h1>Shared</h1>
-          <span className="muted">Your friends on this instance</span>
+          <h1>{t('Shared')}</h1>
+          <span className="muted">{t('Your friends on this instance')}</span>
         </div>
       </header>
       <FriendsPanel />
@@ -54,15 +55,17 @@ function FriendsOnly() {
 
 /** The timeline's three positions (Phase 27): everything, your own groups, the ones shared with friends. */
 type Show = 'all' | TimelineGroup['source'];
-const SHOW: readonly { id: Show; label: string; icon: IconName }[] = [
-  { id: 'all', label: 'All', icon: 'layers' },
-  { id: 'personal', label: 'Personal', icon: 'tag' },
-  { id: 'shared', label: 'Shared', icon: 'users' },
+const SHOW: readonly { id: Show; label: Msg; icon: IconName }[] = [
+  { id: 'all', label: msg('All'), icon: 'layers' },
+  { id: 'personal', label: msg('Personal'), icon: 'tag' },
+  { id: 'shared', label: msg('Shared'), icon: 'users' },
 ];
 
 function span(g: TimelineGroup): string {
-  if (!g.firstOn || !g.lastOn) return 'no expenses yet';
-  return g.firstOn === g.lastOn ? fmtDay(g.firstOn) : `${fmtDay(g.firstOn)} – ${fmtDay(g.lastOn)}`;
+  if (!g.firstOn || !g.lastOn) return t('no expenses yet');
+  return g.firstOn === g.lastOn
+    ? fmtDay(g.firstOn)
+    : t('{from} – {to}', { from: fmtDay(g.firstOn), to: fmtDay(g.lastOn) });
 }
 
 function Timeline({ friends }: { friends: boolean }) {
@@ -99,8 +102,8 @@ function Timeline({ friends }: { friends: boolean }) {
     <div className="sh-page">
       <header className="sh-head">
         <div className="sh-title">
-          <h1>Shared</h1>
-          <span className="muted">Trips and groups, yours and shared with friends</span>
+          <h1>{t('Shared')}</h1>
+          <span className="muted">{t('Trips and groups, yours and shared with friends')}</span>
           <span className="sh-tools">
             <Button
               size="sm"
@@ -109,7 +112,7 @@ function Timeline({ friends }: { friends: boolean }) {
                 setCreating(true);
               }}
             >
-              New shared group
+              {t('New shared group')}
             </Button>
           </span>
         </div>
@@ -117,8 +120,8 @@ function Timeline({ friends }: { friends: boolean }) {
       {tl.isError && <p className="set-err">{errorMessage(tl.error)}</p>}
       {friends && <FriendsPanel />}
       {invites.length > 0 && (
-        <section className="sh-invite" aria-label="Invitations">
-          <h2>Invitations</h2>
+        <section className="sh-invite" aria-label={t('Invitations')}>
+          <h2>{t('Invitations')}</h2>
           <ul>
             {invites.map((g) => (
               <li key={g.id}>
@@ -129,7 +132,7 @@ function Timeline({ friends }: { friends: boolean }) {
                     void navigate(sharedPath(g.id));
                   }}
                 >
-                  Open
+                  {tx('verb', 'Open')}
                 </Button>
               </li>
             ))}
@@ -137,8 +140,8 @@ function Timeline({ friends }: { friends: boolean }) {
         </section>
       )}
       {data && data.hints.length > 0 && (
-        <section className="sh-hints" aria-label="Next time">
-          <h2>Next time</h2>
+        <section className="sh-hints" aria-label={t('Next time')}>
+          <h2>{t('Next time')}</h2>
           <ul>
             {data.hints.map((h) => (
               <li key={`${h.groupId}-${h.kind}`}>{hintText(h, byId.get(h.groupId))}</li>
@@ -147,16 +150,16 @@ function Timeline({ friends }: { friends: boolean }) {
         </section>
       )}
       {data && data.years.length > 0 && (
-        <section className="sh-years" aria-label="Per year">
-          <h2>Per year</h2>
+        <section className="sh-years" aria-label={t('Per year')}>
+          <h2>{t('Per year')}</h2>
           <div className="sh-years-in">
             <table className="adm-table">
               <thead>
                 <tr>
-                  <th>Year</th>
-                  <th className="num">Groups</th>
-                  <th className="num">Days</th>
-                  <th className="num">Spent</th>
+                  <th>{t('Year')}</th>
+                  <th className="num">{t('Groups')}</th>
+                  <th className="num">{t('Days')}</th>
+                  <th className="num">{t('Spent')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -174,11 +177,11 @@ function Timeline({ friends }: { friends: boolean }) {
           </div>
         </section>
       )}
-      <section className="sh-timeline" aria-label="Timeline">
+      <section className="sh-timeline" aria-label={t('Timeline')}>
         <div className="sh-bal-h">
-          <h2>Timeline</h2>
+          <h2>{t('Timeline')}</h2>
           {both && (
-            <span className="seg seg-l sh-show" role="radiogroup" aria-label="Show">
+            <span className="seg seg-l sh-show" role="radiogroup" aria-label={t('Show')}>
               {SHOW.map((o) => (
                 <button
                   key={o.id}
@@ -191,7 +194,7 @@ function Timeline({ friends }: { friends: boolean }) {
                   }}
                 >
                   <Icon name={o.icon} />
-                  {o.label}
+                  {tm(o.label)}
                 </button>
               ))}
             </span>
@@ -199,20 +202,21 @@ function Timeline({ friends }: { friends: boolean }) {
         </div>
         {data && !data.groups.length && (
           <p className="hint">
-            No groups yet. Make a group in the table (Groups → New group), put a trip's transactions in it, then share
-            it here or from the group menu — or start an empty shared group and add expenses as you go.
+            {t(
+              "No groups yet. Make a group in the table (Groups → New group), put a trip's transactions in it, then share it here or from the group menu — or start an empty shared group and add expenses as you go.",
+            )}
           </p>
         )}
         {groups.length > 0 && (
           <table className="adm-table sh-table">
             <thead>
               <tr>
-                <th>Group</th>
-                <th>Dates</th>
-                <th className="num">Days</th>
-                <th className="num">Spent</th>
-                <th className="num">Per day</th>
-                <th>Largest category</th>
+                <th>{t('Group')}</th>
+                <th>{t('Dates')}</th>
+                <th className="num">{t('Days')}</th>
+                <th className="num">{t('Spent')}</th>
+                <th className="num">{t('Per day')}</th>
+                <th>{t('Largest category')}</th>
               </tr>
             </thead>
             <tbody>
@@ -223,14 +227,18 @@ function Timeline({ friends }: { friends: boolean }) {
                     <button
                       type="button"
                       className="adm-link"
-                      title={g.source === 'shared' ? 'Open the shared group' : "Show this group's transactions"}
+                      title={g.source === 'shared' ? t('Open the shared group') : t("Show this group's transactions")}
                       onClick={() => {
                         open(g);
                       }}
                     >
                       {g.name}
                     </button>{' '}
-                    <span className="sh-badge">{g.source === 'shared' ? 'shared' : TIMELINE_KIND_LABEL[g.kind]}</span>
+                    <span className="sh-badge">
+                      {g.source === 'shared'
+                        ? tx('a tag: the group is shared with friends', 'shared')
+                        : tm(TIMELINE_KIND_LABEL[g.kind])}
+                    </span>
                   </td>
                   <td>{span(g)}</td>
                   <td className="num">{fmtInt(g.days)}</td>
@@ -238,7 +246,7 @@ function Timeline({ friends }: { friends: boolean }) {
                   <td className="num">{money(g.perDayMinor, g.currency)}</td>
                   <td>
                     {g.topCategory
-                      ? `${g.topCategory.name || '(uncategorised)'} · ${fmtShare(g.topCategoryShare ?? 0)}`
+                      ? `${g.topCategory.name || t('(uncategorised)')} · ${fmtShare(g.topCategoryShare ?? 0)}`
                       : ''}
                   </td>
                 </tr>
@@ -248,7 +256,11 @@ function Timeline({ friends }: { friends: boolean }) {
         )}
         {data && (
           <p className="hint">
-            {plural(data.groups.length, 'group')}; a shared group's totals are everyone's expenses in it.
+            {tn(
+              data.groups.length,
+              "{n} group; a shared group's totals are everyone's expenses in it.",
+              "{n} groups; a shared group's totals are everyone's expenses in it.",
+            )}
           </p>
         )}
       </section>
