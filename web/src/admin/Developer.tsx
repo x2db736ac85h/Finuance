@@ -6,6 +6,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { useDeveloperInfo, type DeveloperInfo } from '../api/hooks/admin';
+import { t, tx } from '../i18n/core';
+import { T } from '../i18n/T';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
@@ -14,10 +16,13 @@ import { toast } from '../ui/toastStore';
 
 type Link = DeveloperInfo['links'][number];
 
+/** The programming language's name, the same in every language. */
+const GO = 'Go';
+
 export function DeveloperAdmin() {
   const dev = useDeveloperInfo();
   const d = dev.data;
-  if (!d) return <div className="set-card">{dev.isError ? errorMessage(dev.error) : 'Loading…'}</div>;
+  if (!d) return <div className="set-card">{dev.isError ? errorMessage(dev.error) : t('Loading…')}</div>;
   const b = d.build;
   const built = Number.isNaN(Date.parse(b.date)) ? b.date : fmtDateTime(b.date);
   const behind = b.schemaVersion < b.expectedSchemaVersion;
@@ -26,32 +31,36 @@ export function DeveloperAdmin() {
   return (
     <>
       <div className="set-card">
-        <div className="lbl">Build</div>
+        <div className="lbl">{t('Build')}</div>
         <dl className="dev-facts">
-          <dt>Version</dt>
+          <dt>{t('Version')}</dt>
           <dd>
             {d.source?.releaseUrl ? <ExternalLink href={d.source.releaseUrl}>{b.version}</ExternalLink> : b.version}
           </dd>
-          <dt>Commit</dt>
+          <dt>{tx('a change recorded in the source code', 'Commit')}</dt>
           <dd className="mono">
             {d.source?.commitUrl ? <ExternalLink href={d.source.commitUrl}>{b.commit}</ExternalLink> : b.commit}
           </dd>
-          <dt>Built</dt>
+          <dt>{t('Built')}</dt>
           <dd>{built}</dd>
-          <dt>Go</dt>
+          <dt>{GO}</dt>
           <dd className="mono">{b.goVersion}</dd>
-          <dt>Environment</dt>
+          <dt>{t('Environment')}</dt>
           <dd>{b.environment}</dd>
-          <dt>Answered by</dt>
+          <dt>{t('Answered by')}</dt>
           <dd className="mono">{b.instance}</dd>
-          <dt>Database schema</dt>
+          <dt>{t('Database schema')}</dt>
           <dd className={behind ? 'dev-warn' : undefined}>
-            {b.schemaVersion}
-            {behind ? ` (behind: the build expects ${b.expectedSchemaVersion})` : ''}
+            {behind
+              ? t('{version} (behind: the build expects {expected})', {
+                  version: b.schemaVersion,
+                  expected: b.expectedSchemaVersion,
+                })
+              : b.schemaVersion}
           </dd>
           {d.source && (
             <>
-              <dt>Source</dt>
+              <dt>{tx('the source code', 'Source')}</dt>
               <dd>
                 <ExternalLink href={d.source.url}>{d.source.url}</ExternalLink>
               </dd>
@@ -75,8 +84,11 @@ export function DeveloperAdmin() {
       ))}
       {d.links.length === 0 && (
         <p className="hint">
-          No links configured: list them in the developer links file (<span className="mono">developer.links</span> in
-          the Helm chart; docs/admin.md).
+          <T
+            text="No links configured: list them in the developer links file (<m>{key}</m> in the Helm chart; {doc})."
+            params={{ key: 'developer.links', doc: 'docs/admin.md' }}
+            m={<span className="mono" />}
+          />
         </p>
       )}
     </>
@@ -146,7 +158,7 @@ function HowToGetIn({ link }: { link: Link }) {
       <button
         type="button"
         className="ib sm"
-        aria-label={`How to get into ${link.name}`}
+        aria-label={t('How to get into {name}', { name: link.name })}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => {
@@ -157,7 +169,7 @@ function HowToGetIn({ link }: { link: Link }) {
         <Icon name="info" />
       </button>
       {open && (
-        <span id={id} className="dev-pop" role="group" aria-label={`How to get into ${link.name}`}>
+        <span id={id} className="dev-pop" role="group" aria-label={t('How to get into {name}', { name: link.name })}>
           {link.note && <span className="dev-note">{link.note}</span>}
           {link.commands?.map((command, i) => (
             <span key={i} className="dev-cmd">
@@ -165,14 +177,14 @@ function HowToGetIn({ link }: { link: Link }) {
               <Button
                 size="sm"
                 icon="copy"
-                aria-label={`Copy command ${i + 1} for ${link.name}`}
+                aria-label={t('Copy command {n} for {name}', { n: i + 1, name: link.name })}
                 onClick={() => {
                   void navigator.clipboard.writeText(command).then(() => {
-                    toast('Copied the command');
+                    toast(t('Copied the command'));
                   });
                 }}
               >
-                Copy
+                {t('Copy')}
               </Button>
             </span>
           ))}

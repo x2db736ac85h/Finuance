@@ -20,8 +20,10 @@ import {
   type InstanceSettings,
 } from '../api/hooks/admin';
 import { Markdown } from '../assistant/md';
+import { t, tn, tx } from '../i18n/core';
 import { Connections, Tuning } from './AssistantConnections';
 import { fmtDateTime } from '../lib/dates';
+import { PRODUCT } from '../lib/product';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { Segmented, Switch } from '../ui/Controls';
@@ -47,7 +49,7 @@ export function AssistantAdmin() {
 function ModelChoice() {
   const settings = useInstanceSettings();
   if (!settings.data)
-    return <div className="set-card">{settings.isError ? errorMessage(settings.error) : 'Loading…'}</div>;
+    return <div className="set-card">{settings.isError ? errorMessage(settings.error) : t('Loading…')}</div>;
   return <ModelChoiceForm key={settings.data.version} doc={settings.data} />;
 }
 
@@ -72,49 +74,57 @@ function ModelChoiceForm({ doc }: { doc: InstanceSettings }) {
     applyMode === (doc.assistant?.applyMode ?? '');
   return (
     <div className="set-card">
-      <div className="lbl">Models and changes</div>
+      <div className="lbl">{t('Models and changes')}</div>
       <Segmented
-        label="Who picks the model"
+        label={t('Who picks the model')}
         value={choice}
         options={[
           {
             value: 'admin',
-            label: 'Administrator',
-            title: 'Everyone uses the default connection and its default model; people see which one',
+            label: t('Administrator'),
+            title: t('Everyone uses the default connection and its default model; people see which one'),
           },
-          { value: 'people', label: 'Each person', title: 'People pick among the connections that are on' },
+          { value: 'people', label: t('Each person'), title: t('People pick among the connections that are on') },
         ]}
         onChange={setChoice}
       />
       <label className="st-col">
-        Default connection
+        {t('Default connection')}
         <Select
           value={conn}
           options={[
-            { value: '', label: 'The first one that is on' },
+            { value: '', label: t('The first one that is on') },
             ...on.map((c) => ({ value: c.name, label: c.label })),
           ]}
           onChange={setConn}
         />
       </label>
       <Switch
-        label="People may change the thinking level"
-        hint="Off: every question runs at the model’s default (set per model under a connection’s Models)."
+        label={t('People may change the thinking level')}
+        hint={t('Off: every question runs at the model’s default (set per model under a connection’s Models).')}
         checked={freeThinking}
         onChange={setFreeThinking}
       />
       <Segmented
-        label="Applying changes"
+        label={t('Applying changes')}
         value={applyMode}
         options={[
-          { value: '', label: 'Each person', title: 'Each person chooses auto or manual' },
-          { value: 'manual', label: 'Manual', title: 'Every change waits for a click' },
-          { value: 'auto', label: 'Auto', title: 'Changes are applied when the answer is complete' },
+          { value: '', label: t('Each person'), title: t('Each person chooses auto or manual') },
+          {
+            value: 'manual',
+            label: tx("how the assistant's changes are applied", 'Manual'),
+            title: t('Every change waits for a click'),
+          },
+          {
+            value: 'auto',
+            label: tx("how the assistant's changes are applied", 'Auto'),
+            title: t('Changes are applied when the answer is complete'),
+          },
         ]}
         onChange={setApplyMode}
       />
       <p className="hint">
-        Sharing, splits and removals always wait for a click; in manual the server refuses an automatic change.
+        {t('Sharing, splits and removals always wait for a click; in manual the server refuses an automatic change.')}
       </p>
       <div className="set-actions">
         <Button
@@ -135,7 +145,7 @@ function ModelChoiceForm({ doc }: { doc: InstanceSettings }) {
               })
               .then(
                 () => {
-                  toast(choice === 'admin' ? 'Saved: you pick the model' : 'Saved: each person picks the model');
+                  toast(choice === 'admin' ? t('Saved: you pick the model') : t('Saved: each person picks the model'));
                 },
                 (e: unknown) => {
                   toast(errorMessage(e), { kind: 'error' });
@@ -143,7 +153,7 @@ function ModelChoiceForm({ doc }: { doc: InstanceSettings }) {
               );
           }}
         >
-          Save
+          {t('Save')}
         </Button>
       </div>
     </div>
@@ -161,7 +171,7 @@ function withoutLock(a: InstanceSettings['assistant']): NonNullable<InstanceSett
 function Instructions() {
   const settings = useInstanceSettings();
   if (!settings.data)
-    return <div className="set-card">{settings.isError ? errorMessage(settings.error) : 'Loading…'}</div>;
+    return <div className="set-card">{settings.isError ? errorMessage(settings.error) : t('Loading…')}</div>;
   return (
     <>
       <InstructionsForm key={settings.data.version} doc={settings.data} />
@@ -178,18 +188,20 @@ function CloudNoteForm({ doc }: { doc: InstanceSettings }) {
   const [text, setText] = useState(doc.assistant?.cloudNote ?? '');
   return (
     <div className="set-card">
-      <div className="lbl">What a cloud provider keeps</div>
+      <div className="lbl">{t('What a cloud provider keeps')}</div>
       <p className="hint">
-        One paragraph shown where a person agrees to a cloud connection: how long the provider keeps questions, whether
-        it logs them, what you switched off. Finuance can't know this; you can. Empty: nothing is shown.
+        {t(
+          "One paragraph shown where a person agrees to a cloud connection: how long the provider keeps questions, whether it logs them, what you switched off. {product} can't know this; you can. Empty: nothing is shown.",
+          { product: PRODUCT },
+        )}
       </p>
       <textarea
         className="adm-text"
-        aria-label="What a cloud provider keeps"
+        aria-label={t('What a cloud provider keeps')}
         rows={3}
         maxLength={MAX_CLOUD_NOTE}
         value={text}
-        placeholder="e.g. Google keeps prompts for up to 30 days for abuse monitoring; caching is switched off."
+        placeholder={t('e.g. Google keeps prompts for up to 30 days for abuse monitoring; caching is switched off.')}
         onChange={(e) => {
           setText(e.target.value.replace(/[\r\n]+/g, ' '));
         }}
@@ -204,7 +216,7 @@ function CloudNoteForm({ doc }: { doc: InstanceSettings }) {
           onClick={() => {
             void put.mutateAsync({ ...doc, assistant: { ...doc.assistant, cloudNote: text.trim() } }).then(
               () => {
-                toast('Saved the note');
+                toast(t('Saved the note'));
               },
               (e: unknown) => {
                 toast(errorMessage(e), { kind: 'error' });
@@ -212,7 +224,7 @@ function CloudNoteForm({ doc }: { doc: InstanceSettings }) {
             );
           }}
         >
-          Save
+          {t('Save')}
         </Button>
       </div>
     </div>
@@ -224,14 +236,15 @@ function InstructionsForm({ doc }: { doc: InstanceSettings }) {
   const [text, setText] = useState(doc.assistant?.instructions ?? '');
   return (
     <div className="set-card">
-      <div className="lbl">Instructions for the assistant</div>
+      <div className="lbl">{t('Instructions for the assistant')}</div>
       <p className="hint">
-        Added to every question's instructions on this instance, after the app's own rules (which they can't change): a
-        tone, a language, articles to point to. Every user's model reads them.
+        {t(
+          "Added to every question's instructions on this instance, after the app's own rules (which they can't change): a tone, a language, articles to point to. Every user's model reads them.",
+        )}
       </p>
       <textarea
         className="adm-text"
-        aria-label="Instructions for the assistant"
+        aria-label={t('Instructions for the assistant')}
         rows={5}
         maxLength={MAX_INSTRUCTIONS}
         value={text}
@@ -249,7 +262,7 @@ function InstructionsForm({ doc }: { doc: InstanceSettings }) {
           onClick={() => {
             void put.mutateAsync({ ...doc, assistant: { ...doc.assistant, instructions: text.trim() } }).then(
               () => {
-                toast('Saved the instructions');
+                toast(t('Saved the instructions'));
               },
               (e: unknown) => {
                 toast(errorMessage(e), { kind: 'error' });
@@ -257,7 +270,7 @@ function InstructionsForm({ doc }: { doc: InstanceSettings }) {
             );
           }}
         >
-          Save
+          {t('Save')}
         </Button>
       </div>
     </div>
@@ -269,22 +282,27 @@ function Library({ editing, onEdit }: { editing: string | null; onEdit: (id: str
   const starter = useAddStarterAdvice();
   return (
     <div className="set-card">
-      <div className="lbl">Advice library</div>
+      <div className="lbl">{t('Advice library')}</div>
       <p className="hint">
-        Short articles the assistant searches for general money questions and names in its answer. Only published ones
-        are found. They are general information, not financial advice; the starter articles say so at the end.
+        {t(
+          'Short articles the assistant searches for general money questions and names in its answer. Only published ones are found. They are general information, not financial advice; the starter articles say so at the end.',
+        )}
       </p>
       {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
-      {list.data?.length === 0 && <p className="hint">No articles yet.</p>}
+      {list.data?.length === 0 && <p className="hint">{t('No articles yet.')}</p>}
       <ul className="set-list">
         {list.data?.map((a) => (
           <li key={a.id} className={editing === a.id ? 'on' : undefined}>
             <div className="set-li-main">
               <b>{a.title}</b>
               <span className="tag">{a.language}</span>
-              <span className="tag src">{a.status === 'published' ? 'Published' : 'Draft'}</span>
+              <span className="tag src">{a.status === 'published' ? t('Published') : t('Draft')}</span>
               <span className="hint">
-                {a.slug} · {a.bodyLength.toLocaleString()} characters · changed {fmtDateTime(a.updatedAt)}
+                {[
+                  a.slug,
+                  tn(a.bodyLength, '{n} character', '{n} characters'),
+                  t('changed {time}', { time: fmtDateTime(a.updatedAt) }),
+                ].join(' · ')}
               </span>
             </div>
             <Button
@@ -293,7 +311,7 @@ function Library({ editing, onEdit }: { editing: string | null; onEdit: (id: str
                 onEdit(a.id);
               }}
             >
-              Edit
+              {t('Edit')}
             </Button>
           </li>
         ))}
@@ -306,8 +324,8 @@ function Library({ editing, onEdit }: { editing: string | null; onEdit: (id: str
               onSuccess: (r) => {
                 toast(
                   r.added
-                    ? `Added ${String(r.added)} starter articles as drafts`
-                    : 'Every starter article is in the library already',
+                    ? tn(r.added, 'Added {n} starter article as a draft', 'Added {n} starter articles as drafts')
+                    : t('Every starter article is in the library already'),
                 );
               },
               onError: (e) => {
@@ -316,7 +334,7 @@ function Library({ editing, onEdit }: { editing: string | null; onEdit: (id: str
             });
           }}
         >
-          Add the starter articles
+          {t('Add the starter articles')}
         </Button>
         <Button
           variant="primary"
@@ -324,7 +342,7 @@ function Library({ editing, onEdit }: { editing: string | null; onEdit: (id: str
             onEdit('new');
           }}
         >
-          New article
+          {t('New article')}
         </Button>
       </div>
     </div>
@@ -336,7 +354,7 @@ const EMPTY: AdviceInput = { slug: '', language: 'en', title: '', body: '', tags
 function ArticleEditor({ id, onDone }: { id: string | null; onDone: (id: string | null) => void }) {
   const article = useAdviceArticle(id);
   if (id && !article.data)
-    return <div className="set-card">{article.isError ? errorMessage(article.error) : 'Loading…'}</div>;
+    return <div className="set-card">{article.isError ? errorMessage(article.error) : t('Loading…')}</div>;
   return <ArticleForm article={article.data} onDone={onDone} />;
 }
 
@@ -370,7 +388,7 @@ function ArticleForm({ article, onDone }: { article: AdviceArticle | undefined; 
       status: a.status,
       tags: tags
         .split(',')
-        .map((t) => t.trim())
+        .map((tag) => tag.trim())
         .filter(Boolean),
     };
     if (article) {
@@ -378,7 +396,7 @@ function ArticleForm({ article, onDone }: { article: AdviceArticle | undefined; 
         { id: article.id, version: article.version, ...body },
         {
           onSuccess: () => {
-            toast(`Saved ${body.title}`);
+            toast(t('Saved {name}', { name: body.title }));
             onDone(null);
           },
           onError: fail,
@@ -387,7 +405,7 @@ function ArticleForm({ article, onDone }: { article: AdviceArticle | undefined; 
     } else {
       create.mutate(body, {
         onSuccess: () => {
-          toast(`Saved ${body.title}`);
+          toast(t('Saved {name}', { name: body.title }));
           onDone(null);
         },
         onError: fail,
@@ -397,15 +415,15 @@ function ArticleForm({ article, onDone }: { article: AdviceArticle | undefined; 
   return (
     <form
       className="set-card"
-      aria-label="Article"
+      aria-label={t('Article')}
       onSubmit={(e) => {
         e.preventDefault();
         save();
       }}
     >
-      <div className="lbl">{article ? `Edit ${article.title}` : 'New article'}</div>
+      <div className="lbl">{article ? t('Edit {name}', { name: article.title }) : t('New article')}</div>
       <label className="st-col">
-        Title
+        {t('Title')}
         <TextInput
           value={a.title}
           maxLength={200}
@@ -416,7 +434,7 @@ function ArticleForm({ article, onDone }: { article: AdviceArticle | undefined; 
       </label>
       <div className="form-row">
         <label className="st-col">
-          Address (slug)
+          {t('Address (slug)')}
           <TextInput
             mono
             value={a.slug}
@@ -428,7 +446,7 @@ function ArticleForm({ article, onDone }: { article: AdviceArticle | undefined; 
           />
         </label>
         <label className="st-col">
-          Language
+          {t('Language')}
           <TextInput
             value={a.language}
             maxLength={2}
@@ -438,12 +456,12 @@ function ArticleForm({ article, onDone }: { article: AdviceArticle | undefined; 
           />
         </label>
         <label className="st-col">
-          Status
+          {t('Status')}
           <Select
             value={a.status}
             options={[
-              { value: 'draft', label: 'Draft' },
-              { value: 'published', label: 'Published' },
+              { value: 'draft', label: t('Draft') },
+              { value: 'published', label: t('Published') },
             ]}
             onChange={(status) => {
               setA({ ...a, status });
@@ -452,7 +470,7 @@ function ArticleForm({ article, onDone }: { article: AdviceArticle | undefined; 
         </label>
       </div>
       <label className="st-col">
-        Tags <span className="hint">(comma-separated, searched like the title)</span>
+        {t('Tags')} <span className="hint">{t('(comma-separated, searched like the title)')}</span>
         <TextInput
           value={tags}
           onChange={(e) => {
@@ -461,13 +479,13 @@ function ArticleForm({ article, onDone }: { article: AdviceArticle | undefined; 
         />
       </label>
       <div className="set-actions adm-toolbar">
-        <span className="lbl">Text (markdown)</span>
+        <span className="lbl">{t('Text (markdown)')}</span>
         <Button
           onClick={() => {
             setPreview(!preview);
           }}
         >
-          {preview ? 'Edit the text' : 'Preview'}
+          {preview ? t('Edit the text') : t('Preview')}
         </Button>
       </div>
       {preview ? (
@@ -477,7 +495,7 @@ function ArticleForm({ article, onDone }: { article: AdviceArticle | undefined; 
       ) : (
         <textarea
           className="adm-text"
-          aria-label="Text (markdown)"
+          aria-label={t('Text (markdown)')}
           rows={14}
           maxLength={20000}
           value={a.body}
@@ -494,14 +512,14 @@ function ArticleForm({ article, onDone }: { article: AdviceArticle | undefined; 
             onClick={() => {
               del.mutate(article.id, {
                 onSuccess: () => {
-                  toast(`Deleted ${article.title}`);
+                  toast(t('Deleted {name}', { name: article.title }));
                   onDone(null);
                 },
                 onError: fail,
               });
             }}
           >
-            Delete
+            {t('Delete')}
           </Button>
         )}
         <Button
@@ -509,10 +527,10 @@ function ArticleForm({ article, onDone }: { article: AdviceArticle | undefined; 
             onDone(null);
           }}
         >
-          Cancel
+          {t('Cancel')}
         </Button>
         <Button type="submit" variant="primary" disabled={busy || !a.title.trim()}>
-          Save
+          {t('Save')}
         </Button>
       </div>
     </form>

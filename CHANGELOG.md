@@ -148,6 +148,8 @@ and `/meta`); nothing is removed.
   recurring payments and the transfer detection after each import read every row once per row.
   With 5,000 rows the overview took 5 seconds and the detection 17; both now take tens of
   milliseconds either way.
+- **Deleting a draft colour theme said nothing** in Administration → Colour themes: the list reloaded
+  without the theme and its confirmation was lost with the row. It now says *Deleted the draft …*.
 - **A statement with dates month first and a sign before the currency** (`11/30/2026`, `-$17.46`)
   could have one of its rows taken for the column names, when it has no balance column and a payment
   out came just before the first payment in dated before the 13th. Finding the header now reads dates

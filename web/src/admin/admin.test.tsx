@@ -212,7 +212,7 @@ describe('administration', () => {
     renderApp('/admin/users');
     const row = await screen.findByRole('button', { name: 'sam@example.com' });
     expect(screen.getByText('917')).toBeTruthy();
-    expect(screen.getByText(/2 accounts · 1 administrator ·/)).toBeTruthy();
+    expect(screen.getByText(/2 people · 1 administrator ·/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('E-mail'), 'new@example.com');

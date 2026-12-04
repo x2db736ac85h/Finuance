@@ -5,6 +5,7 @@
 import { Navigate, useOutletContext, useParams } from 'react-router';
 
 import { useDeveloperInfo } from '../api/hooks/admin';
+import { msg, t, tm, type Msg } from '../i18n/core';
 import type { ShellContext } from '../shell/AppShell';
 import type { IconName } from '../ui/icons';
 import { Icon } from '../ui/Icon';
@@ -17,14 +18,14 @@ import { UsageAdmin } from './Usage';
 import { UsersAdmin } from './Users';
 
 const SECTIONS = [
-  { id: 'users', label: 'Users', icon: 'idcard', Body: UsersAdmin },
-  { id: 'instance', label: 'Defaults and features', icon: 'toggles', Body: InstanceSettings },
-  { id: 'themes', label: 'Colour themes', icon: 'palette', Body: ThemesAdmin },
-  { id: 'assistant', label: 'Assistant', icon: 'robot', Body: AssistantAdmin },
-  { id: 'usage', label: 'Usage', icon: 'meter', Body: UsageAdmin },
+  { id: 'users', label: msg('Users'), icon: 'idcard', Body: UsersAdmin },
+  { id: 'instance', label: msg('Defaults and features'), icon: 'toggles', Body: InstanceSettings },
+  { id: 'themes', label: msg('Colour themes'), icon: 'palette', Body: ThemesAdmin },
+  { id: 'assistant', label: msg('Assistant'), icon: 'robot', Body: AssistantAdmin },
+  { id: 'usage', label: msg('Usage'), icon: 'meter', Body: UsageAdmin },
   // only while FINUANCE_DEVELOPER_MODE is on: GET /admin/developer answers 404 otherwise
-  { id: 'developer', label: 'Developer', icon: 'terminal', Body: DeveloperAdmin },
-] as const satisfies readonly { id: string; label: string; icon: IconName; Body: () => React.JSX.Element }[];
+  { id: 'developer', label: msg('Developer'), icon: 'terminal', Body: DeveloperAdmin },
+] as const satisfies readonly { id: string; label: Msg; icon: IconName; Body: () => React.JSX.Element }[];
 
 export function AdminPage() {
   const { user } = useOutletContext<ShellContext>();
@@ -43,16 +44,16 @@ export function AdminPage() {
   return (
     <div className="settings">
       <SectionNav
-        label="Administration"
+        label={t('Administration')}
         items={[
-          ...sections.map((s) => ({ to: `/admin/${s.id}`, icon: s.icon, label: s.label })),
-          { to: '/settings/general', icon: 'cog', label: 'Settings' },
+          ...sections.map((s) => ({ to: `/admin/${s.id}`, icon: s.icon, label: tm(s.label) })),
+          { to: '/settings/general', icon: 'cog', label: t('Settings') },
         ]}
       />
       <div className="set-body">
         <h1>
           <Icon name={current.icon} />
-          {current.label}
+          {tm(current.label)}
         </h1>
         <Body />
       </div>

@@ -2,54 +2,57 @@
 // wire format (`api`), its address and whether it is a cloud service; the provider is a way to
 // fill those in without knowing them, and is read back from them for the list.
 
+import { msg, t, tx, type Msg } from '../i18n/core';
+
 export type ProviderId = 'anthropic' | 'openai' | 'google' | 'local' | 'other';
 
 export type Provider = {
   id: ProviderId;
+  /** The provider's name, which is data; "Local server" and "Other" are words: show it with providerLabel(). */
   label: string;
   /** One line under the name on its card. */
-  about: string;
+  about: Msg;
   /** What choosing it fills in. */
   preset: { api: 'openai' | 'anthropic'; baseUrl: string; cloud: boolean; name: string; label: string };
   /** The address is the provider's own: shown under "More options", not asked for. */
   fixedAddress: boolean;
   /** Not offered yet, with the reason. */
-  later?: string;
+  later?: Msg;
 };
 
 export const PROVIDERS: readonly Provider[] = [
   {
     id: 'anthropic',
     label: 'Anthropic',
-    about: 'Claude models, with an API key',
+    about: msg('Claude models, with an API key'),
     preset: { api: 'anthropic', baseUrl: 'https://api.anthropic.com', cloud: true, name: 'anthropic', label: 'Claude' },
     fixedAddress: true,
   },
   {
     id: 'openai',
     label: 'OpenAI',
-    about: 'GPT models, with an API key',
+    about: msg('GPT models, with an API key'),
     preset: { api: 'openai', baseUrl: 'https://api.openai.com/v1', cloud: true, name: 'openai', label: 'OpenAI' },
     fixedAddress: true,
   },
   {
     id: 'google',
     label: 'Google',
-    about: 'Gemini, or Claude, on Vertex AI, without a stored key',
+    about: msg('Gemini, or Claude, on Vertex AI, without a stored key'),
     preset: { api: 'openai', baseUrl: '', cloud: true, name: 'vertex', label: 'Gemini' },
     fixedAddress: true,
   },
   {
     id: 'local',
     label: 'Local server',
-    about: 'Ollama, LM Studio or another server on your network',
+    about: msg('Ollama, LM Studio or another server on your network'),
     preset: { api: 'openai', baseUrl: '', cloud: false, name: 'local', label: 'Local models' },
     fixedAddress: false,
   },
   {
     id: 'other',
     label: 'Other',
-    about: 'Any OpenAI- or Anthropic-compatible address',
+    about: msg('Any OpenAI- or Anthropic-compatible address'),
     preset: { api: 'openai', baseUrl: '', cloud: false, name: '', label: '' },
     fixedAddress: false,
   },
@@ -57,6 +60,13 @@ export const PROVIDERS: readonly Provider[] = [
 
 export const providerById = (id: ProviderId): Provider =>
   PROVIDERS.find((p) => p.id === id) ?? (PROVIDERS[4] as Provider);
+
+/** What a provider is called on screen: its name, or in words for a local server and "other". */
+export function providerLabel(id: ProviderId): string {
+  if (id === 'local') return t('Local server');
+  if (id === 'other') return tx('a model provider that is not in the list', 'Other');
+  return providerById(id).label;
+}
 
 /**
  * Google's hosts for model APIs, whole names only: Vertex AI (`aiplatform.googleapis.com`, a
@@ -88,8 +98,8 @@ export function providerOf(c: { api: string; baseUrl: string; cloud: boolean; au
 /** The words for a connection's provider in the list ("Other" says which wire format). */
 export function providerTag(c: { api: string; baseUrl: string; cloud: boolean; auth?: string }): string {
   const id = providerOf(c);
-  if (id === 'other') return c.api === 'anthropic' ? 'Anthropic-compatible' : 'OpenAI-compatible';
-  return providerById(id).label;
+  if (id === 'other') return c.api === 'anthropic' ? t('Anthropic-compatible') : t('OpenAI-compatible');
+  return providerLabel(id);
 }
 
 /** A name nobody has yet: the provider's, then `-2`, `-3`, … */
@@ -122,14 +132,16 @@ export function mayOffer(patterns: readonly string[], model: string): boolean {
 /**
  * Vertex AI locations offered first when adding a Google connection: the ones inside the EU, where
  * the data is then processed. Any other location can be typed; "global" gives no say over where.
+ * Each is listed as its id and its country (shown with tm()), where the data is processed:
+ * "europe-west4 — Netherlands".
  */
-export const GOOGLE_LOCATIONS: readonly { value: string; label: string }[] = [
-  { value: 'eu', label: 'eu — European Union (multi-region)' },
-  { value: 'europe-west4', label: 'europe-west4 — Netherlands' },
-  { value: 'europe-west1', label: 'europe-west1 — Belgium' },
-  { value: 'europe-west3', label: 'europe-west3 — Frankfurt' },
-  { value: 'europe-central2', label: 'europe-central2 — Warsaw' },
-  { value: 'europe-north1', label: 'europe-north1 — Finland' },
+export const GOOGLE_LOCATIONS: readonly { value: string; place: Msg }[] = [
+  { value: 'eu', place: msg('European Union (multi-region)') },
+  { value: 'europe-west4', place: msg('Netherlands') },
+  { value: 'europe-west1', place: msg('Belgium') },
+  { value: 'europe-west3', place: msg('Germany') },
+  { value: 'europe-central2', place: msg('Poland') },
+  { value: 'europe-north1', place: msg('Finland') },
 ];
 
 /**
@@ -150,14 +162,14 @@ export function googleBaseUrl(project: string, location: string, api: 'openai' |
 export const GOOGLE_PROJECT = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 export const GOOGLE_LOCATION = /^(global|[a-z]{2,12}|[a-z]+(-[a-z]+)*[0-9]+)$/;
 
-/** A model a provider is known to have, offered by name when a connection is added. */
-export type KnownModel = { id: string; label: string; about: string };
+/** A model a provider is known to have, offered by name (data) when a connection is added. */
+export type KnownModel = { id: string; label: string; about: Msg };
 
 const CLAUDE: readonly KnownModel[] = [
-  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', about: 'the fastest and cheapest' },
-  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', about: 'the balanced one' },
-  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', about: 'for the hardest questions' },
-  { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', about: 'the most capable, the most expensive' },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5', about: msg('the fastest and cheapest') },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', about: msg('the balanced one') },
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', about: msg('for the hardest questions') },
+  { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', about: msg('the most capable, the most expensive') },
 ];
 
 /**
@@ -172,15 +184,19 @@ export function knownModels(provider: ProviderId, api: 'openai' | 'anthropic'): 
       return CLAUDE;
     case 'openai':
       return [
-        { id: 'gpt-5-mini', label: 'GPT-5 mini', about: 'fast and cheap' },
-        { id: 'gpt-5', label: 'GPT-5', about: 'the larger one' },
+        { id: 'gpt-5-mini', label: 'GPT-5 mini', about: msg('fast and cheap') },
+        { id: 'gpt-5', label: 'GPT-5', about: msg('the larger one') },
       ];
     case 'google':
       return api === 'anthropic'
         ? CLAUDE
         : [
-            { id: 'google/gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', about: 'the fastest and cheapest' },
-            { id: 'google/gemini-3.8-flash', label: 'Gemini 3.8 Flash', about: 'the balanced one' },
+            {
+              id: 'google/gemini-3.5-flash-lite',
+              label: 'Gemini 3.5 Flash-Lite',
+              about: msg('the fastest and cheapest'),
+            },
+            { id: 'google/gemini-3.8-flash', label: 'Gemini 3.8 Flash', about: msg('the balanced one') },
           ];
     default:
       return [];
