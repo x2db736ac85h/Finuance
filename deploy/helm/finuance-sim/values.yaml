@@ -20,8 +20,8 @@ simulator:
   target: ""
   # The Origin to send when target names the lab otherwise (empty: the target's own).
   origin: ""
-  # The lab's time zone, for the characters' daily hours.
-  timeZone: Europe/Warsaw
+  # The lab's time zone, for the characters' daily hours and the assistant's questions.
+  timeZone: UTC
   # Where it starts; the tuning page changes it, held to the ceilings in the code.
   personas: 10
   intensity: 1000

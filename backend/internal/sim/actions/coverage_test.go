@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -17,6 +18,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/app"
 	"github.com/x2db736ac85h/finuance/backend/internal/client/gen"
@@ -312,7 +315,7 @@ var script = []step{
 // twoOwnCategories makes sure two of the categories personas make exist, for a merge.
 func twoOwnCategories(t *testing.T, ctx context.Context, a *sim.Actor) {
 	t.Helper()
-	for _, name := range []string{"Hobby", "Podróże"} {
+	for _, name := range []string{"Hobby", "Trips"} {
 		r, err := a.API.CreateCategoryWithResponse(ctx, nil, gen.CreateCategoryJSONRequestBody{Name: name})
 		if err != nil || (r.StatusCode() != http.StatusCreated && r.StatusCode() != http.StatusConflict) {
 			t.Fatalf("make %s: %v %v", name, r.StatusCode(), err)
@@ -363,7 +366,9 @@ func TestEmptyStatementIsNotCommitted(t *testing.T) {
 
 // TestHistoryRebuildAndSeed (ADR 0044): seeding rebuilds each persona's history under the
 // configured profile (its label in the accounts' names, about as many transactions as the page
-// estimates); seeding again imports nothing new; another profile rebuilds again.
+// estimates), in the persona's currency; seeding again imports nothing new; another profile
+// rebuilds again. Accounts of the time before currencies (PLAN 30.11) are not the persona's: a
+// rebuild leaves them as they are.
 func TestHistoryRebuildAndSeed(t *testing.T) {
 	l := startLab(t)
 	ctx := context.Background()
@@ -382,8 +387,10 @@ func TestHistoryRebuildAndSeed(t *testing.T) {
 		}
 		return events
 	}
+	otterP := identity.Nth(0)
+	old := map[string]bool{} // the accounts of before, by name
 	accounts := func() (names []string, txs int) {
-		otter, err := e.Actor(ctx, identity.Nth(0))
+		otter, err := e.Actor(ctx, otterP)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -392,8 +399,15 @@ func TestHistoryRebuildAndSeed(t *testing.T) {
 			t.Fatal(err, r.StatusCode())
 		}
 		for _, acc := range *r.JSON200 {
+			if old[acc.Name] {
+				old[acc.Name] = acc.TxCount == 0 && acc.Currency == "PLN" // still there, untouched
+				continue
+			}
 			if acc.Kind == gen.AccountKindBank {
 				names, txs = append(names, acc.Name), txs+int(acc.TxCount)
+				if acc.Currency != statements.Currency(otterP) {
+					t.Errorf("%s is in %s", acc.Name, acc.Currency)
+				}
 			}
 		}
 		slices.Sort(names)
@@ -406,8 +420,24 @@ func TestHistoryRebuildAndSeed(t *testing.T) {
 	}
 	h := cfg.History.Normal()
 	names, txs := accounts()
-	if want := []string{statements.AccountNameFor(statements.Current, h), statements.AccountNameFor(statements.Savings, h)}; !slices.Equal(names, want) {
+	if want := []string{statements.AccountNameFor(otterP, statements.Current, h), statements.AccountNameFor(otterP, statements.Savings, h)}; !slices.Equal(names, want) {
 		t.Errorf("accounts %q, want %q", names, want)
+	}
+	otter, err := e.Actor(ctx, otterP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Current account", "Savings · d3 s100 v1 y1", "Cash"} { // as a lab of before has them
+		kind := gen.AccountKindBank
+		if name == "Cash" {
+			kind = gen.AccountKindCash
+		}
+		pln := "PLN"
+		r, err := otter.API.CreateAccountWithResponse(ctx, gen.CreateAccountJSONRequestBody{Name: name, Kind: &kind, Currency: &pln})
+		if err != nil || r.StatusCode() != http.StatusCreated {
+			t.Fatalf("make %s: %v %v", name, r.StatusCode(), err)
+		}
+		old[name] = true
 	}
 	if est := statements.Estimate(h); txs < est*6/10 || txs > est*14/10 {
 		t.Errorf("%d transactions, the estimate is %d", txs, est)
@@ -427,7 +457,53 @@ func TestHistoryRebuildAndSeed(t *testing.T) {
 			t.Errorf("seed with the default profile: %+v", ev)
 		}
 	}
-	if names, _ := accounts(); !slices.Equal(names, []string{statements.AccountName(statements.Current), statements.AccountName(statements.Savings)}) {
+	if names, _ := accounts(); !slices.Equal(names, []string{statements.AccountName(otterP, statements.Current), statements.AccountName(otterP, statements.Savings)}) {
 		t.Errorf("after the default profile: %q", names)
+	}
+	for name, kept := range old {
+		if !kept {
+			t.Errorf("the account of before %q was changed or deleted", name)
+		}
+	}
+}
+
+// TestMonthFirstStatement: a dollar persona's current account is written month first (the United
+// States pack's layout). A statement of the first twelve days of a month reads both ways; Import
+// chooses "Month first" in its settings, as a person whose bank writes dates so does, and every
+// row lands on its day and in the persona's currency.
+func TestMonthFirstStatement(t *testing.T) {
+	l := startLab(t)
+	ctx := context.Background()
+	e, err := sim.New(sim.Options{Target: l.url, Seed: []byte(seed), Version: "test", Actions: actions.All(), Config: repeatable()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owl, err := e.Actor(ctx, identity.Nth(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !statements.MonthFirst(owl.Persona, statements.Current) || owl.Currency() != "USD" {
+		t.Fatalf("owl's current account: month first %v, in %s", statements.MonthFirst(owl.Persona, statements.Current), owl.Currency())
+	}
+	from, to := platform.MustDate(2026, time.March, 1), platform.MustDate(2026, time.March, 12)
+	if err := actions.Import(ctx, owl, statements.Current, from, to); err != nil {
+		t.Fatal(err)
+	}
+	ids := []openapi_types.UUID{owl.Account(statements.Current)}
+	r, err := owl.API.QueryTransactionsWithResponse(ctx, gen.QueryTransactionsJSONRequestBody{Context: gen.QueryContext{AccountIds: &ids}, Limit: 500})
+	if err != nil || r.JSON200 == nil {
+		t.Fatal(err, r.StatusCode())
+	}
+	var got, want []string
+	for _, row := range r.JSON200.Rows {
+		got = append(got, fmt.Sprintf("%s %d %s %s", row.BookedOn, row.Amount.AmountMinor, row.Amount.Currency, row.Payee))
+	}
+	for _, row := range statements.Rows(owl.Persona, statements.Current, from, to) {
+		want = append(want, fmt.Sprintf("%s %d %s %s", row.Booked, row.Amount, owl.Currency(), row.Payee))
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if len(want) == 0 || !slices.Equal(got, want) {
+		t.Errorf("the transactions:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }

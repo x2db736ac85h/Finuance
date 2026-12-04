@@ -88,7 +88,7 @@ func labelCategory(ctx context.Context, a *sim.Actor) error {
 	return sim.Expect("set a category", r.HTTPResponse, http.StatusOK)
 }
 
-var notes = []string{"zwrot dla Ani", "do rozliczenia", "prezent", "służbowe", "na wakacje", "sprawdzić", ""}
+var notes = []string{"pay Sam back", "to settle", "a gift", "work expense", "for the holidays", "check this", ""}
 
 func labelNote(ctx context.Context, a *sim.Actor) error {
 	row, err := someRow(ctx, a)

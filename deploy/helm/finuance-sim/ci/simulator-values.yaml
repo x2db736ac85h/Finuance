@@ -3,7 +3,7 @@
 simulator:
   enabled: true
   target: https://lab.example
-  timeZone: Europe/Warsaw
+  timeZone: UTC
   personas: 10
   intensity: 1000
   activeHours: true

@@ -2,7 +2,6 @@ package actions
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -129,7 +128,7 @@ func sharingGroup(ctx context.Context, a *sim.Actor) error {
 	}
 	kind := gen.SharedGroupKindTrip
 	g, err := a.API.CreateSharedGroupWithResponse(ctx, gen.CreateSharedGroupJSONRequestBody{
-		Name: fmt.Sprintf("%s z przyjaciółmi", sim.Pick(a, places...)), Kind: &kind})
+		Name: sim.Pick(a, places...) + " with friends", Kind: &kind})
 	if err != nil {
 		return err
 	}
@@ -204,7 +203,7 @@ func sharingExpense(ctx context.Context, a *sim.Actor) error {
 	mode := gen.SharedSplitModeEqual
 	day := openapi_types.Date{Time: a.DataDay().Time()}
 	r, err := a.API.AddSharedExpenseWithResponse(ctx, g.Group.Id, gen.AddSharedExpenseJSONRequestBody{
-		Payee:       ptr(sim.Pick(a, "NOCLEG POD SOSNAMI", "KOLACJA W PORCIE", "BILETY KOLEJOWE", "ZAKUPY NA DROGĘ")),
+		Payee:       ptr(sim.Pick(a, "Cabin by the pines", "Dinner at the harbour", "Train tickets", "Snacks for the road")),
 		AmountMinor: ptr(int64(4_000 + a.IntN(40)*1_000)), BookedOn: &day,
 		Split: &gen.SharedSplit{Mode: &mode, Members: &members}})
 	if err != nil {

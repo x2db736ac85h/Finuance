@@ -346,8 +346,11 @@ func (a *Actor) start(ctx context.Context) error {
 	return a.discover(ctx)
 }
 
-// discover finds the persona's two accounts by name, makes the missing ones, and whether it has
-// transactions.
+// discover finds the persona's two accounts and its cash account by their names, makes the
+// missing bank accounts, and whether they hold transactions. Only the names of the persona's
+// currency are its own: the accounts of the time before currencies ("Current account", "Savings",
+// "Cash") stay as they are, and a persona that has only those opens new ones with a new history
+// (PLAN 30.11).
 func (a *Actor) discover(ctx context.Context) error {
 	list, err := a.API.ListAccountsWithResponse(ctx)
 	if err != nil {
@@ -361,7 +364,7 @@ func (a *Actor) discover(ctx context.Context) error {
 	history := cfg.History // a persona without accounts starts with the configured profile
 	for i := range *list.JSON200 {
 		acc := &(*list.JSON200)[i]
-		if n, h, ok := statements.ParseAccountName(acc.Name); ok && acc.Kind == gen.AccountKindBank {
+		if n, h, ok := statements.ParseAccountName(a.Persona, acc.Name); ok && acc.Kind == gen.AccountKindBank {
 			if _, dup := found[n]; dup {
 				continue
 			}
@@ -373,26 +376,31 @@ func (a *Actor) discover(ctx context.Context) error {
 				d := platform.DateOf(acc.LastOn.Time, time.UTC)
 				lastOn[n] = &d
 			}
+			data = data || acc.TxCount > 0
 		}
-		if acc.Kind == gen.AccountKindCash && acc.Name == CashAccount {
+		if acc.Kind == gen.AccountKindCash && acc.Name == a.CashAccountName() {
 			a.mu.Lock()
 			a.cash = acc.Id
 			a.mu.Unlock()
+			data = data || acc.TxCount > 0
 		}
-		data = data || acc.TxCount > 0
+	}
+	if len(found) < 2 {
+		// a person who moves to another currency says so first: "All accounts", budgets, goals and
+		// a new shared group follow the main currency, and the old accounts are left out of it
+		if err := a.setMainCurrency(ctx); err != nil {
+			return err
+		}
 	}
 	for _, n := range []int{statements.Current, statements.Savings} {
 		if _, ok := found[n]; ok {
 			continue
 		}
-		made, err := a.API.CreateAccountWithResponse(ctx, gen.CreateAccountJSONRequestBody{Name: statements.AccountNameFor(n, history)})
+		id, err := a.MakeAccount(ctx, n, history)
 		if err != nil {
 			return err
 		}
-		if err := Expect("make an account", made.HTTPResponse, http.StatusCreated); err != nil {
-			return err
-		}
-		found[n] = made.JSON201.Id
+		found[n] = id
 	}
 	a.mu.Lock()
 	a.accounts, a.hasData, a.history = found, data, history
@@ -401,8 +409,44 @@ func (a *Actor) discover(ctx context.Context) error {
 	return nil
 }
 
-// CashAccount is the name of the account a persona types its cash into.
+// setMainCurrency makes the persona's currency its main one (Settings → General).
+func (a *Actor) setMainCurrency(ctx context.Context) error {
+	cur := a.Currency()
+	r, err := a.API.UpdateMeWithResponse(ctx, gen.UpdateMeJSONRequestBody{MainCurrency: &cur})
+	if err != nil {
+		return err
+	}
+	return Expect("choose the main currency", r.HTTPResponse, http.StatusOK)
+}
+
+// MakeAccount makes one of the persona's bank accounts (statements.Current or Savings), in its
+// currency, named for it and for the history profile h. It does not record it (SetAccount does).
+func (a *Actor) MakeAccount(ctx context.Context, account int, h statements.History) (uuid.UUID, error) {
+	cur := a.Currency()
+	made, err := a.API.CreateAccountWithResponse(ctx, gen.CreateAccountJSONRequestBody{Name: statements.AccountNameFor(a.Persona, account, h),
+		Currency: &cur})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := Expect("make an account", made.HTTPResponse, http.StatusCreated); err != nil {
+		return uuid.Nil, err
+	}
+	return made.JSON201.Id, nil
+}
+
+// Currency is the currency of the persona's accounts (its region's, statements.Currency).
+func (a *Actor) Currency() string { return statements.Currency(a.Persona) }
+
+// TimeZone is the name of the instance's time zone (Options.Location), which the web app sends with
+// a question to the assistant.
+func (a *Actor) TimeZone() string { return a.engine.o.Location.String() }
+
+// CashAccount is the start of the name of the account a persona types its cash into.
 const CashAccount = "Cash"
+
+// CashAccountName is the name of the persona's cash account: in its currency, like its bank
+// accounts ("Cash · EUR"); a cash account of the time before ("Cash") is not its own.
+func (a *Actor) CashAccountName() string { return CashAccount + " · " + a.Currency() }
 
 // CashAccountID is the persona's cash account, or the zero id before it has one.
 func (a *Actor) CashAccountID() uuid.UUID {

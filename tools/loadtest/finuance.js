@@ -114,7 +114,7 @@ const FILTERS = [
   [{ column: 'category', cond: '=Transport' }],
   [{ column: 'payee', cond: 'market' }],
   [{ column: 'amount', cond: '>0' }],
-  [{ column: 'category', cond: '!=Artykuły spożywcze' }],
+  [{ column: 'category', cond: '!=Groceries' }],
 ];
 const SORTS = [undefined, { column: 'amount', dir: 'asc' }, { column: 'bookedOn', dir: 'desc' }, { column: 'payee', dir: 'asc' }];
 const PERIODS = [undefined, undefined, { preset: 'l3m' }, { preset: 'l12m' }, { preset: 'ytd' }];
@@ -178,16 +178,17 @@ export function overview(data) {
 }
 
 // A 5,000-row file (unique per iteration, so it isn't a duplicate file) uploaded, committed and
-// waited for, like the import window does.
+// waited for, like the import window does. It names no currency, so its rows are read in the
+// account's, whichever that is (an account takes no rows in another, ADR 0054).
 function csv(n, salt) {
-  const lines = ['Data księgowania;Nadawca / Odbiorca;Tytułem;Kwota operacji;Waluta;Kategoria'];
+  const lines = ['Booking date;Payee;Description;Amount;Category'];
   const day = 24 * 3600 * 1000;
   const start = Date.UTC(2020, 0, 1);
   for (let i = 0; i < n; i++) {
     const d = new Date(start + (i % 1500) * day);
     const date = `${String(d.getUTCDate()).padStart(2, '0')}.${String(d.getUTCMonth() + 1).padStart(2, '0')}.${d.getUTCFullYear()}`;
     const amount = (-(1 + ((i * 7919) % 50000) / 100)).toFixed(2).replace('.', ',');
-    lines.push(`${date};SKLEP ${i % 97};Zakupy ${salt} ${i};${amount};PLN;Zakupy`);
+    lines.push(`${date};Shop ${i % 97};Shopping ${salt} ${i};${amount};Shopping`);
   }
   return lines.join('\n');
 }

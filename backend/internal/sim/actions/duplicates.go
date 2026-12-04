@@ -4,8 +4,11 @@ import (
 	"context"
 	"net/http"
 
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
 	"github.com/x2db736ac85h/finuance/backend/internal/client/gen"
 	"github.com/x2db736ac85h/finuance/backend/internal/sim"
+	"github.com/x2db736ac85h/finuance/backend/internal/sim/statements"
 )
 
 // Duplicates: the duplicates window (rows that overlapping exports brought twice), preferring one
@@ -20,7 +23,9 @@ func duplicates() []sim.Action {
 }
 
 func duplicatePage(ctx context.Context, a *sim.Actor) (*gen.DuplicatePage, error) {
-	r, err := a.API.ListDuplicatesWithResponse(ctx, &gen.ListDuplicatesParams{Limit: ptr(50)})
+	// the persona's own bank accounts: the duplicates of accounts it left behind stay as they are
+	mine := []openapi_types.UUID{a.Account(statements.Current), a.Account(statements.Savings)}
+	r, err := a.API.ListDuplicatesWithResponse(ctx, &gen.ListDuplicatesParams{AccountIds: &mine, Limit: ptr(50)})
 	if err != nil {
 		return nil, err
 	}

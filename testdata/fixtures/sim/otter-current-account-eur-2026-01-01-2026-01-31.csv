@@ -1,0 +1,56 @@
+Booking date;Value date;Payee;Description;Amount;Currency;Reference;Transaction type;Category
+31.01.2026;31.01.2026;Shopnest;Online payment;-23,42;EUR;S394571352220006;Online payment;Online shopping
+31.01.2026;31.01.2026;Fuel Point;Mobile payment;-45,65;EUR;S626364004615584;Mobile payment;Transport
+29.01.2026;29.01.2026;Daily Bread Bakery;Card payment;-12,63;EUR;S315281138698426;Card payment;Groceries
+28.01.2026;28.01.2026;City Pool;Card payment;-8,89;EUR;S050389719410660;Card payment;Sport
+28.01.2026;28.01.2026;Shopnest;Online payment;-10,81;EUR;S678051277809097;Online payment;Online shopping
+28.01.2026;27.01.2026;Fresh Fields;Card payment;-4,82;EUR;S844724935954978;Card payment;Groceries
+26.01.2026;26.01.2026;Bean There Café;Card payment;-4,86;EUR;S993809774179372;Card payment;Restaurants & cafés
+26.01.2026;26.01.2026;Own transfer;Savings January 2026;-100,00;EUR;S965259144880060;Transfer;Transfers
+25.01.2026;24.01.2026;Green Bistro;Card payment;-18,16;EUR;S921661832491123;Card payment;Restaurants & cafés
+25.01.2026;25.01.2026;Pixelbarn Cloud;200 GB plan;-2,99;EUR;S401359254225572;Card payment;Bills
+25.01.2026;25.01.2026;Northwind Analytics;Salary January 2026;2.428,71;EUR;S669510393051456;Incoming transfer;Salary
+24.01.2026;24.01.2026;Quick Cab;Mobile payment;-3,32;EUR;S667852971015834;Mobile payment;Transport
+24.01.2026;23.01.2026;Bean There Café;Card payment;-12,61;EUR;S288054524738093;Card payment;Restaurants & cafés
+24.01.2026;23.01.2026;Fresh Fields;Card payment;-30,86;EUR;S189306471843205;Card payment;Groceries
+22.01.2026;22.01.2026;Cash withdrawal;Other;-3,56;EUR;S326621359563117;Other;Other
+22.01.2026;22.01.2026;Green Cross Pharmacy;Card payment;-14,27;EUR;S358802802609501;Card payment;Health & beauty
+22.01.2026;22.01.2026;Fresh Fields;Card payment;-6,38;EUR;S021236087828378;Card payment;Groceries
+22.01.2026;22.01.2026;Oakstride Gym;Monthly membership;-39,00;EUR;S037367044622781;Card payment;Sport
+21.01.2026;21.01.2026;Corner Market;Card payment;-22,07;EUR;S405247549371289;Card payment;Groceries
+20.01.2026;20.01.2026;Quick Cab;Mobile payment;-7,20;EUR;S414385155717446;Mobile payment;Transport
+20.01.2026;20.01.2026;Skyline Telecom;Internet and phone;-29,99;EUR;S270433765810957;Direct debit;Bills
+19.01.2026;19.01.2026;Fresh Fields;Card payment;-9,51;EUR;S155754848093184;Card payment;Groceries
+18.01.2026;18.01.2026;Bean There Café;Card payment;-6,54;EUR;S669191988178706;Card payment;Restaurants & cafés
+18.01.2026;18.01.2026;Corner Market;Card payment;-5,75;EUR;S887911001142932;Card payment;Groceries
+17.01.2026;17.01.2026;Green Cross Pharmacy;Card payment;-16,10;EUR;S614340946002722;Card payment;Health & beauty
+17.01.2026;16.01.2026;Corner Market;Card payment;-5,01;EUR;S915093595250173;Card payment;Groceries
+16.01.2026;16.01.2026;Shopnest;Online payment;-29,41;EUR;S360338466393445;Online payment;Online shopping
+16.01.2026;15.01.2026;Corner Market;Card payment;-5,62;EUR;S815413253344149;Card payment;Groceries
+15.01.2026;15.01.2026;Quick Cab;Mobile payment;-4,98;EUR;S147912226234180;Mobile payment;Transport
+15.01.2026;15.01.2026;Fresh Fields;Card payment;-5,44;EUR;S472506374499381;Card payment;Groceries
+14.01.2026;13.01.2026;Daily Bread Bakery;Card payment;-22,63;EUR;S888483665954089;Card payment;Groceries
+14.01.2026;14.01.2026;Brightwave Energy;Electricity;-42,55;EUR;S385384543673486;Direct debit;Bills
+13.01.2026;13.01.2026;Quick Cab;Mobile payment;-19,62;EUR;S403307114061605;Mobile payment;Transport
+13.01.2026;12.01.2026;Corner Market;Card payment;-3,93;EUR;S176718994460941;Card payment;Groceries
+12.01.2026;11.01.2026;Corner Market;Card payment;-13,60;EUR;S405733631490263;Card payment;Groceries
+12.01.2026;12.01.2026;Quillnest Reader;E-book club;-8,99;EUR;S321250339160995;Card payment;Entertainment
+11.01.2026;10.01.2026;City Transit;Mobile payment;-7,92;EUR;S756775334406308;Mobile payment;Transport
+10.01.2026;10.01.2026;Daily Bread Bakery;Card payment;-12,20;EUR;S291795324278171;Card payment;Groceries
+09.01.2026;09.01.2026;Fresh Fields;Card payment;-10,70;EUR;S192841559597592;Card payment;Groceries
+08.01.2026;08.01.2026;Bean There Café;Card payment;-5,00;EUR;S000776220793582;Card payment;Restaurants & cafés
+08.01.2026;08.01.2026;Daily Bread Bakery;Card payment;-25,00;EUR;S248778086248399;Card payment;Groceries
+08.01.2026;08.01.2026;Tunemoss Music;Subscription;-9,99;EUR;S811982666617431;Card payment;Entertainment
+07.01.2026;07.01.2026;Corner Market;Card payment;-11,83;EUR;S482477038797898;Card payment;Groceries
+06.01.2026;06.01.2026;City Transit;Mobile payment;-18,00;EUR;S613392651474015;Mobile payment;Transport
+05.01.2026;05.01.2026;Fresh Fields;Card payment;-10,76;EUR;S401764133608977;Card payment;Groceries
+04.01.2026;03.01.2026;Bean There Café;Card payment;-4,50;EUR;S330195851617076;Card payment;Restaurants & cafés
+04.01.2026;04.01.2026;Daily Bread Bakery;Card payment;-27,09;EUR;S089382081425589;Card payment;Groceries
+03.01.2026;03.01.2026;City Transit;Mobile payment;-15,17;EUR;S482847011802115;Mobile payment;Transport
+03.01.2026;03.01.2026;Green Bistro;Card payment;-13,22;EUR;S045296631318696;Card payment;Restaurants & cafés
+03.01.2026;03.01.2026;Daily Bread Bakery;Card payment;-7,85;EUR;S694540868061284;Card payment;Groceries
+02.01.2026;01.01.2026;Fuel Point;Mobile payment;-2,08;EUR;S303304448137144;Mobile payment;Transport
+02.01.2026;01.01.2026;Fresh Fields;Card payment;-14,46;EUR;S958070733634354;Card payment;Groceries
+01.01.2026;01.01.2026;Bean There Café;Card payment;-4,66;EUR;S211784466069680;Card payment;Restaurants & cafés
+01.01.2026;01.01.2026;Daily Bread Bakery;Card payment;-20,71;EUR;S167125663734005;Card payment;Groceries
+01.01.2026;01.01.2026;Harbourside Apartments;Rent January 2026;-1.062,50;EUR;S408141741394638;Standing order;Housing

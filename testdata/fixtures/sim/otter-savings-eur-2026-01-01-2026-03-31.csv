@@ -1,0 +1,10 @@
+﻿Lindenbank – Umsatzanzeige Girokonto
+Zeitraum: 01.01.2026 bis 31.03.2026
+
+Buchungstag;Wertstellung;Auftraggeber/Empfänger;Umsatzart;Verwendungszweck;Soll;Haben;Währung
+31.03.2026;31.03.2026;Savings interest;Interest;Interest March 2026;;7,99;EUR
+26.03.2026;26.03.2026;Own transfer;Transfer;Savings March 2026;;100,00;EUR
+28.02.2026;28.02.2026;Savings interest;Interest;Interest February 2026;;6,74;EUR
+26.02.2026;26.02.2026;Own transfer;Transfer;Savings February 2026;;100,00;EUR
+31.01.2026;31.01.2026;Savings interest;Interest;Interest January 2026;;6,29;EUR
+26.01.2026;26.01.2026;Own transfer;Transfer;Savings January 2026;;100,00;EUR

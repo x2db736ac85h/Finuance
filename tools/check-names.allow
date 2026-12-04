@@ -39,15 +39,12 @@ tools/perf/grid.mjs blik warszawa
 tools/perf/grid.mjs MARKET NA ROGU WARSZAWA
 tools/query-smoke.sh płatność blik
 
-# The check that the demo year contains none of these words
+# The checks that the demo year and the simulator's statements contain none of these words
 backend/internal/demo/demo_test.go "WARSZAWA", "Warsaw", "BLIK"
+backend/internal/sim/statements/statements_test.go PLN|zł|warszaw|blik
 
 # The anonymiser reads real exports on purpose
 backend/cmd/anonymize/
-
-# The simulator: task 30.11 moves it to neutral data
-backend/internal/sim/
-backend/cmd/finuance-sim/
 
 # The README's screenshots: task 30.14 retakes them on the new demo year
 web/e2e/screenshots.spec.ts

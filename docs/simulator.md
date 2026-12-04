@@ -10,8 +10,9 @@ Design: [ADR 0043](adr/0043-traffic-simulator.md); the label: [ADR 0041](adr/004
 
 ## The animals
 
-Ten personas, each with a character, habits, a daily curve in the instance's time zone and think
-times (`backend/internal/sim/personas.go`). Above ten they repeat as `otter-2`, `owl-2`, … (50 at most).
+Ten personas, each with a character, habits, a daily curve in the instance's time zone (`-tz`, the
+chart's `simulator.timeZone`; UTC unless set, and the zone their questions to the assistant are
+sent with) and think times (`backend/internal/sim/personas.go`). Above ten they repeat as `otter-2`, `owl-2`, … (50 at most).
 Each signs in as `<animal>@sim.invalid`.
 
 | Animal | Character | Mostly does |
@@ -29,7 +30,21 @@ Each signs in as `<animal>@sim.invalid`.
 
 Their bank statements are made on demand (`backend/internal/sim/statements`): a day's rows are a
 pure function of the animal and the date, so overlapping statements de-duplicate like real exports.
-Two accounts each, in the two bank layouts, with salaries, rent, subscriptions and transfers.
+They belong to no country (PLAN 30.11): an animal with an even index (otter, badger, heron, fox,
+mole, …) banks in **euros** with the demo's Europe pack, the others in **dollars** with its United
+States pack (`backend/internal/demo`, ADR 0055): its shops and daily spending, its salary, rent and
+bills, and the simulator's own payday, saving transfer, interest and four of six invented
+subscriptions. Two accounts each, `Current account · EUR` and `Savings · EUR` (or `· USD`), in
+two layouts of their currency: the pack's own and a sample bank's from [`samples/`](../samples)
+(euros: the German bank's, with debit and credit columns; dollars: the credit union's, without its
+balance column and its dollar sign), every other pair of animals the other way round. Each animal
+makes its currency its main one. Samples of what they upload: [`testdata/fixtures/sim/`](../testdata/fixtures/sim/).
+
+**A lab of before 0.10** has the animals' accounts under their old names (`Current account`,
+`Savings`, `Cash`, in PLN). Those are no longer theirs: at its next start each animal opens its new
+accounts beside them, makes its currency its main one, and imports a new history; it never reads,
+changes or deletes the old ones. Delete them by hand, or start the lab afresh (`SIM_RESET=1 make
+sim-down`), when they are in the way.
 
 ## Running it
 
@@ -107,12 +122,12 @@ The control API is [`api/sim.openapi.yaml`](../api/sim.openapi.yaml).
 ## How much data the animals have
 
 The **history profile** (the page's *History* section, ADR 0044) says how much a new or rebuilt
-history holds: the day's spending drawn up to 20 times (about 1.7 rows each), the amounts' spread,
+history holds: the day's spending drawn up to 20 times (about two rows each), the amounts' spread,
 how many shops each merchant has, and how many years back it reaches. The page estimates the
-transactions per animal (density 11 over three years is about 20,000, the size the load test used
-before). The default profile writes the statements the simulator always wrote.
+transactions per animal (density 9 over three years is about 20,000, the load test's size). The
+default profile writes the statements without a profile.
 
-A profile is written into the accounts' names (`Current account · d11 s100 v1 y3`), so a restarted
+A profile is written into the accounts' names (`Current account · EUR · d11 s100 v1 y3`), so a restarted
 simulator reads it back and overlapping statements still de-duplicate. New animals start with the
 configured profile; the others keep theirs until *Rebuild history*: each animal that plays deletes
 its two bank accounts at its next turn, makes them again and imports the history through the normal

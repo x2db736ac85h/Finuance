@@ -53,7 +53,7 @@ func budgetSet(ctx context.Context, a *sim.Actor) error {
 	if err != nil {
 		return err
 	}
-	amount := ptr(int64(20_000 + a.IntN(20)*10_000)) // 200 … 2 100 zł
+	amount := ptr(int64(20_000 + a.IntN(20)*10_000)) // 200 … 2,100 in the main currency
 	if a.IntN(10) == 0 {
 		amount = nil // remove the budget
 	}
@@ -88,14 +88,14 @@ func goalCreate(ctx context.Context, a *sim.Actor) error {
 		return sim.Expect("drop a goal", d.HTTPResponse, http.StatusNoContent)
 	}
 	deadline := platform.DateOf(a.Now().AddDate(0, 3+a.IntN(9), 0), time.UTC)
-	in := gen.CreateGoalJSONRequestBody{Name: "Na " + sim.Pick(a, places...), Kind: gen.GoalInputKindSave,
+	in := gen.CreateGoalJSONRequestBody{Name: sim.Pick(a, places...) + " fund", Kind: gen.GoalInputKindSave,
 		TargetMinor: ptr(int64(100_000 + a.IntN(50)*10_000)), Deadline: openapi_types.Date{Time: deadline.Time()}}
 	if a.IntN(2) == 0 {
 		cat, err := someCategory(ctx, a)
 		if err != nil {
 			return err
 		}
-		in = gen.CreateGoalJSONRequestBody{Name: "Mniej na " + cat.Name, Kind: gen.GoalInputKindReduce, CategoryId: &cat.Id,
+		in = gen.CreateGoalJSONRequestBody{Name: "Less on " + cat.Name, Kind: gen.GoalInputKindReduce, CategoryId: &cat.Id,
 			ReducePct: ptr(10 + 5*a.IntN(5)), Deadline: openapi_types.Date{Time: deadline.Time()}}
 	}
 	r, err := a.API.CreateGoalWithResponse(ctx, nil, in)
