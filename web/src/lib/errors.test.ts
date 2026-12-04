@@ -115,6 +115,15 @@ describe('errorMessage in a translated interface (task 30.16)', () => {
     expect(errorMessage(limit)).toBe('Twoje konto pozwala na 5 kont.');
   });
 
+  it("keeps the server's words for a code this app doesn't know (a newer server)", () => {
+    setCatalog('pl', pl);
+    const code = 'a_newer_code' as Problem['code'];
+    expect(errorMessage(new ApiError(problem({ status: 422, code, detail: 'the file has no rows' })))).toBe(
+      'the file has no rows',
+    );
+    expect(errorMessage(new ApiError(problem({ status: 422, code, title: 'No rows' })))).toBe('No rows');
+  });
+
   it('falls back to English for a sentence the language file lacks', () => {
     setCatalog('pl', {});
     const busy = new ApiError(problem({ status: 409, code: 'account_busy', detail: 'another change is running' }));
