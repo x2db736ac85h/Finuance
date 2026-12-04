@@ -166,22 +166,23 @@ type Roles struct {
 // The role regexes of the legacy detectRoles (case-insensitive), plus the new roles of PLAN §4.2.
 // Each starts with the legacy app's Polish and English words; after them come the words of other
 // languages' statements (German, French, Spanish, Italian, Dutch, Swedish, Turkish, Ukrainian,
-// Russian; task 30.9). A name only proposes a role in the preview: the person can change every one.
+// Russian; task 30.9; Japanese, task 30.12). A name only proposes a role in the preview: the person
+// can change every one.
 var (
 	reBookedOn = regexp.MustCompile(`(?i)ksi[eę]gow|booking|posted|transakcji|operacji|transaction` +
-		`|buchung|comptab|date d.op[eé]ration|fecha (de )?operaci|data operazione|data contabile|boekdatum|transactiedatum|bokf[oö]ring|i[sş]lem tarihi|дата операц|дата трансак|дата провед`)
+		`|buchung|comptab|date d.op[eé]ration|fecha (de )?operaci|data operazione|data contabile|boekdatum|transactiedatum|bokf[oö]ring|i[sş]lem tarihi|дата операц|дата трансак|дата провед|日付|取引日`)
 	reAmount = regexp.MustCompile(`(?i)kwota|amount|warto|value|suma|betrag|montant` +
-		`|umsatz|importe|importo|bedrag|belopp|bel[oø]p|tutar|сума|сумма`)
-	reBalance     = regexp.MustCompile(`(?i)saldo|balance` + `|kontostand|solde|bakiye|залишок|баланс|остаток`)
-	reBalanceRole = regexp.MustCompile(`(?i)saldo|balance|stan konta` + `|kontostand|solde|bakiye|залишок|баланс|остаток`)
+		`|umsatz|importe|importo|bedrag|belopp|bel[oø]p|tutar|сума|сумма|金額`)
+	reBalance     = regexp.MustCompile(`(?i)saldo|balance` + `|kontostand|solde|bakiye|залишок|баланс|остаток|残高`)
+	reBalanceRole = regexp.MustCompile(`(?i)saldo|balance|stan konta` + `|kontostand|solde|bakiye|залишок|баланс|остаток|残高`)
 	reCategory    = regexp.MustCompile(`(?i)kategor|category|categor` + `|cat[eé]gor|категор`)
 	rePayee       = regexp.MustCompile(`(?i)nadawca|odbiorca|kontrahent|payee|merchant|counterpart|recipient|beneficiar` +
 		`|empf[aä]nger|auftraggeber|beg[uü]nstigt|b[eé]n[eé]ficiaire|destinataire|tegenpartij|mottagare|al[ıi]c[ıi]|отримувач|одержувач|контрагент|получатель`)
 	rePayeeAlt = regexp.MustCompile(`(?i)opis|description|tytu|title|name|nazwa` +
-		`|buchungstext|verwendungszweck|beschreibung|libell|concepto|descripci|descrizione|causale|omschrijving|naam|beskrivning|a[cç][ıi]klama|опис|призначення|назначение|деталі|детали|^te(x|ks)t$`)
-	reCurrency    = regexp.MustCompile(`(?i)^waluta$|currency` + `|^valuta$|w[aä]hrung|devise|divisa|moneda|^munt$|para birimi|валюта`)
+		`|buchungstext|verwendungszweck|beschreibung|libell|concepto|descripci|descrizione|causale|omschrijving|naam|beskrivning|a[cç][ıi]klama|опис|призначення|назначение|деталі|детали|^te(x|ks)t$|摘要|内容`)
+	reCurrency    = regexp.MustCompile(`(?i)^waluta$|currency` + `|^valuta$|w[aä]hrung|devise|divisa|moneda|^munt$|para birimi|валюта|通貨`)
 	reDescription = regexp.MustCompile(`(?i)tytu|title|opis|description|memo` +
-		`|buchungstext|verwendungszweck|beschreibung|libell|concepto|descripci|descrizione|causale|omschrijving|beskrivning|meddelande|a[cç][ıi]klama|призначення|назначение|деталі|детали`)
+		`|buchungstext|verwendungszweck|beschreibung|libell|concepto|descripci|descrizione|causale|omschrijving|beskrivning|meddelande|a[cç][ıi]klama|призначення|назначение|деталі|детали|摘要|内容`)
 	reReference = regexp.MustCompile(`(?i)referenc|^ref\b|transaction id|id transakcji|numer transakcji` +
 		`|r[eé]f[eé]rence|referenz|referentie|референс|номер операц|номер документ`)
 	reValueOn     = regexp.MustCompile(`(?i)walut|value date|valuta` + `|wertstellung|date de valeur|fecha valor|val[oö]r|rentedatum|дата валют`)
@@ -189,8 +190,8 @@ var (
 	reCounterAcct = regexp.MustCompile(`(?i)rachunek docelowy|rachunek (nadawcy|odbiorcy)|counterparty account|iban` + `|gegenkonto|tegenrekening|рахунок (отримувача|контрагента)`)
 	reOwnAccount  = regexp.MustCompile(`(?i)rachunek [źz]r[oó]d[lł]owy|own account|account number|numer rachunku` + `|auftragskonto|num[eé]ro de compte|номер рахунку`)
 	// money out and money in as two columns
-	reDebit  = regexp.MustCompile(`(?i)debit|d[eé]bit|\bsoll\b|belastung|withdraw|paid out|money out|obci[aą][zż]eni|wydatki|cargo|adeudo|addebit|uscite|^af$|bor[cç]|списан|витрат|расход`)
-	reCredit = regexp.MustCompile(`(?i)credit|cr[eé]dit|\bhaben\b|gutschrift|deposit|paid in|money in|uznani|wp[lł]yw|abono|accredit|entrate|^bij$|alacak|зарахуван|надходжен|приход`)
+	reDebit  = regexp.MustCompile(`(?i)debit|d[eé]bit|\bsoll\b|belastung|withdraw|paid out|money out|obci[aą][zż]eni|wydatki|cargo|adeudo|addebit|uscite|^af$|bor[cç]|списан|витрат|расход|引出|支払|出金`)
+	reCredit = regexp.MustCompile(`(?i)credit|cr[eé]dit|\bhaben\b|gutschrift|deposit|paid in|money in|uznani|wp[lł]yw|abono|accredit|entrate|^bij$|alacak|зарахуван|надходжен|приход|預入|預り|入金`)
 )
 
 // DetectRoles guesses the meaning of each column (legacy `detectRoles` + PLAN §4.2):

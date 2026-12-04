@@ -10,6 +10,7 @@ package demo
 import (
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"slices"
@@ -35,18 +36,29 @@ type Pack struct {
 	Trip     Trip      `json:"trip"`    // a visit to this region
 }
 
-// Layout is how a bank of the region writes a statement.
+// Layout is how a bank writes a statement.
 type Layout struct {
 	Delimiter string   `json:"delimiter"` // one character
-	Date      string   `json:"date"`      // dd.mm.yyyy, mm/dd/yyyy, dd/mm/yyyy or yyyy-mm-dd
+	Date      string   `json:"date"`      // a key of dateLayouts: dd.mm.yyyy, mm/dd/yyyy, dd mon yyyy, …
 	Decimal   string   `json:"decimal"`   // "," or "."
-	Thousands string   `json:"thousands"` // the group separator of amounts ("" for none)
+	Thousands string   `json:"thousands"` // the group separator of amounts: "", ",", ".", " ", a no-break space or "'"
 	Columns   []Column `json:"columns"`
+
+	// What else a bank does; the sample statements show it (task 30.12), the demo's packs don't.
+	Encoding    string   `json:"encoding,omitempty"` // "" (UTF-8), "utf-8-bom", "windows-1250", "windows-1251", "windows-1254"
+	CRLF        bool     `json:"crlf,omitempty"`
+	OldestFirst bool     `json:"oldestFirst,omitempty"`
+	Preamble    []string `json:"preamble,omitempty"` // lines before the header: {from} and {to} are the first and last day
+	Footer      []string `json:"footer,omitempty"`   // lines after the rows: {opening} and {closing} are balances
+	Prefix      string   `json:"prefix,omitempty"`   // before every amount: "£", "$"
+	Suffix      string   `json:"suffix,omitempty"`   // after every amount: " kr", " TL"
 }
 
 // Column is one column of a statement: what it holds and its name in the header.
 type Column struct {
-	Field string `json:"field"` // bookedOn, valueOn, payee, description, amount, currency, reference, type, category
+	// Field is bookedOn, valueOn, payee, description, amount (signed), debit and credit (money out
+	// and in, without a sign), balance (after the row), currency, reference, type or category.
+	Field string `json:"field"`
 	Name  string `json:"name"`
 }
 
@@ -133,54 +145,18 @@ func load(files fs.FS) (map[string]Pack, error) {
 	return out, nil
 }
 
-var fields = []string{"bookedOn", "valueOn", "payee", "description", "amount", "currency", "reference", "type", "category"}
+var fields = []string{"bookedOn", "valueOn", "payee", "description", "amount", "debit", "credit", "balance",
+	"currency", "reference", "type", "category"}
 
 func (p *Pack) check() error {
 	if _, ok := money.Exponent(p.Currency); !ok {
 		return fmt.Errorf("currency %q is not one the server knows", p.Currency)
 	}
-	l := p.Layout
-	if len(l.Delimiter) != 1 || dateLayouts[l.Date] == "" || (l.Decimal != "," && l.Decimal != ".") || l.Thousands == l.Decimal ||
-		(l.Thousands != "" && l.Thousands != "," && l.Thousands != "." && l.Thousands != " ") {
-		return fmt.Errorf("layout %+v", l)
+	if err := p.Layout.check(); err != nil {
+		return err
 	}
-	seen := map[string]bool{}
-	for _, c := range l.Columns {
-		if !slices.Contains(fields, c.Field) || seen[c.Field] || c.Name == "" {
-			return fmt.Errorf("column %+v", c)
-		}
-		seen[c.Field] = true
-	}
-	for _, f := range []string{"bookedOn", "payee", "amount"} {
-		if !seen[f] {
-			return fmt.Errorf("no %s column", f)
-		}
-	}
-	payment := func(x Payment, maxDay int) error {
-		if x.Day < 0 || x.Day > maxDay || x.Payee == "" || x.Amount[0] <= 0 || x.Amount[0] > x.Amount[1] || x.Type == "" {
-			return fmt.Errorf("payment %+v", x)
-		}
-		return nil
-	}
-	spend := func(s Spend) error {
-		if s.Category == "" || len(s.Payees) == 0 || s.PerMille <= 0 || s.PerMille > 1000 || s.Amount[0] <= 0 || s.Amount[0] > s.Amount[1] || s.Type == "" {
-			return fmt.Errorf("spending %+v", s)
-		}
-		return nil
-	}
-	for _, x := range p.Monthly {
-		// every month has the day: no 29th to 31st
-		if err := payment(x, 28); err != nil {
-			return err
-		}
-		if x.Day == 0 {
-			return fmt.Errorf("monthly payment on day 0: %+v", x)
-		}
-	}
-	for _, s := range p.Daily {
-		if err := spend(s); err != nil {
-			return err
-		}
+	if err := checkLife(p.Monthly, p.Daily); err != nil {
+		return err
 	}
 	t := p.Trip
 	// a trip of 14 days or more has a day after the 12th in any month, so a statement that writes
@@ -189,14 +165,72 @@ func (p *Pack) check() error {
 		return fmt.Errorf("trip of %d days starting %d days before the end", t.Days, t.StartsBefore)
 	}
 	for _, x := range t.Once {
-		if err := payment(x, t.Days-1); err != nil {
+		if err := checkPayment(x, t.Days-1); err != nil {
 			return err
 		}
 	}
 	for _, s := range t.Daily {
-		if err := spend(s); err != nil {
+		if err := checkSpend(s); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func (l *Layout) check() error {
+	if len(l.Delimiter) != 1 || dateLayouts[l.Date] == "" || (l.Decimal != "," && l.Decimal != ".") || l.Thousands == l.Decimal ||
+		!slices.Contains([]string{"", ",", ".", " ", "\u00a0", "'"}, l.Thousands) {
+		return fmt.Errorf("layout: delimiter %q, date %q, decimal %q, thousands %q", l.Delimiter, l.Date, l.Decimal, l.Thousands)
+	}
+	if _, ok := encodings[l.Encoding]; !ok && l.Encoding != "" && l.Encoding != "utf-8-bom" {
+		return fmt.Errorf("layout: encoding %q", l.Encoding)
+	}
+	seen := map[string]bool{}
+	for _, c := range l.Columns {
+		if !slices.Contains(fields, c.Field) || seen[c.Field] || c.Name == "" {
+			return fmt.Errorf("column %+v", c)
+		}
+		seen[c.Field] = true
+	}
+	if !seen["bookedOn"] || !seen["payee"] && !seen["description"] {
+		return errors.New("no date or no payee and description column")
+	}
+	// one signed amount column, or money out and money in
+	if seen["amount"] == (seen["debit"] || seen["credit"]) || seen["debit"] != seen["credit"] {
+		return errors.New("an amount column, or a debit and a credit column")
+	}
+	return nil
+}
+
+// checkLife checks a region's or a bank's monthly payments and everyday spending.
+func checkLife(monthly []Payment, daily []Spend) error {
+	for _, x := range monthly {
+		// every month has the day: no 29th to 31st
+		if err := checkPayment(x, 28); err != nil {
+			return err
+		}
+		if x.Day == 0 {
+			return fmt.Errorf("monthly payment on day 0: %+v", x)
+		}
+	}
+	for _, s := range daily {
+		if err := checkSpend(s); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkPayment(x Payment, maxDay int) error {
+	if x.Day < 0 || x.Day > maxDay || x.Payee == "" || x.Amount[0] <= 0 || x.Amount[0] > x.Amount[1] || x.Type == "" {
+		return fmt.Errorf("payment %+v", x)
+	}
+	return nil
+}
+
+func checkSpend(s Spend) error {
+	if s.Category == "" || len(s.Payees) == 0 || s.PerMille <= 0 || s.PerMille > 1000 || s.Amount[0] <= 0 || s.Amount[0] > s.Amount[1] || s.Type == "" {
+		return fmt.Errorf("spending %+v", s)
 	}
 	return nil
 }

@@ -105,6 +105,11 @@ func TestStatementsOfOtherCountries(t *testing.T) {
 			text:     "Date,Description,Amount,Balance\n2026-12-03,Grocer,\"-¥1,234\",\"¥250,000\"\n2026-12-04,Rail pass,\"-¥15,000\",\"¥235,000\"\n2026-12-05,Coffee,-¥480,\"¥234,520\"\n",
 			currency: "JPY", dates: []string{"2026-12-03", "2026-12-04", "2026-12-05"}, amounts: []int64{-1234, -15000, -480},
 			payee: "Grocer", order: DateOrderDMY, decimal: money.DecimalDot},
+		{name: "Japan: column names in Japanese, withdrawals and deposits, the yen sign after the amount",
+			text: "日付,摘要,お引出し,お預入れ,残高\n" +
+				"2026/12/03,ひまわりマート,\"1,234円\",,\"250,000円\"\n2026/12/25,給与,,\"312,000円\",\"562,000円\"\n",
+			currency: "JPY", dates: []string{"2026-12-03", "2026-12-25"}, amounts: []int64{-1234, 312000},
+			payee: "ひまわりマート", order: DateOrderDMY, decimal: money.DecimalDot},
 		{name: "Sweden: kronor, a real minus sign",
 			text:     "Bokföringsdag;Text;Belopp;Saldo;Valuta\n2026-12-03;Matbutik;−412,60 kr;10 000,00 kr;SEK\n2026-12-04;Lön;25 000,00 kr;35 000,00 kr;SEK\n",
 			currency: "SEK", dates: []string{"2026-12-03", "2026-12-04"}, amounts: []int64{-41260, 2500000},

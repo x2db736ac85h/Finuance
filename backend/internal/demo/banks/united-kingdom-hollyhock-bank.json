@@ -1,0 +1,41 @@
+{
+  "file": "united-kingdom-hollyhock-bank.csv",
+  "bank": "Hollyhock Bank",
+  "country": "United Kingdom",
+  "shows": "Commas; *Paid out* and *Paid in* with a pound sign, `£1,234.56`; month names, `03 Dec 2026`; a balance column; oldest first.",
+  "offered": true,
+  "currency": "GBP",
+  "seed": 3012003,
+  "from": "2026-09-01",
+  "to": "2026-12-01",
+  "opening": 252075,
+  "layout": {
+    "delimiter": ",",
+    "date": "dd mon yyyy",
+    "decimal": ".",
+    "thousands": ",",
+    "prefix": "£",
+    "oldestFirst": true,
+    "columns": [
+      { "field": "bookedOn", "name": "Date" },
+      { "field": "type", "name": "Transaction type" },
+      { "field": "payee", "name": "Description" },
+      { "field": "debit", "name": "Paid out" },
+      { "field": "credit", "name": "Paid in" },
+      { "field": "balance", "name": "Balance" }
+    ]
+  },
+  "monthly": [
+    { "day": 26, "payee": "KESTREL DESIGN LTD", "description": "SALARY", "amount": [268000, 268000], "income": true, "type": "BGC", "category": "Salary" },
+    { "day": 1, "payee": "OAKWOOD LETTINGS", "description": "RENT", "amount": [112500, 112500], "type": "SO", "category": "Housing" },
+    { "day": 8, "payee": "BRIGHTLINE ENERGY", "description": "ENERGY", "amount": [8800, 8800], "type": "DD", "category": "Bills" },
+    { "day": 18, "payee": "COUNCIL TAX", "description": "COUNCIL TAX", "amount": [14600, 14600], "type": "DD", "category": "Bills" }
+  ],
+  "daily": [
+    { "category": "Groceries", "payees": ["CORNER GROCER", "FARMHOUSE BAKERY", "GREENGATE FOODS"], "perMille": 750, "amount": [180, 5200], "type": "DEB" },
+    { "category": "Eating out", "payees": ["THE RED LANTERN", "KETTLE & CRUMB CAFE"], "perMille": 260, "amount": [320, 3800], "type": "DEB" },
+    { "category": "Transport", "payees": ["RAILCARD TICKETS", "SWIFT CABS"], "perMille": 200, "amount": [260, 5400], "type": "DEB" },
+    { "category": "Shopping", "payees": ["PARCELPOST ONLINE"], "perMille": 90, "amount": [799, 7900], "type": "DEB" },
+    { "category": "Cash", "payees": ["CASH MACHINE"], "perMille": 40, "amount": [2000, 6000], "type": "CPT" }
+  ]
+}

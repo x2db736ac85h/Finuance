@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/text/encoding/charmap"
+
 	"github.com/x2db736ac85h/finuance/backend/internal/money"
 )
 
@@ -17,10 +19,12 @@ import (
 const Days = 442
 
 var dateLayouts = map[string]string{
-	"dd.mm.yyyy": "02.01.2006",
-	"mm/dd/yyyy": "01/02/2006",
-	"dd/mm/yyyy": "02/01/2006",
-	"yyyy-mm-dd": "2006-01-02",
+	"dd.mm.yyyy":  "02.01.2006",
+	"mm/dd/yyyy":  "01/02/2006",
+	"dd/mm/yyyy":  "02/01/2006",
+	"yyyy-mm-dd":  "2006-01-02",
+	"yyyy/mm/dd":  "2006/01/02",
+	"dd mon yyyy": "02 Jan 2006",
 }
 
 // row is one line of a demo statement before it is written in a layout.
@@ -47,7 +51,7 @@ func (p Pack) Year(start, end time.Time) Statement {
 	for t := day(start); t.Before(day(end)); t = t.AddDate(0, 0, 1) {
 		for _, x := range p.Monthly {
 			if t.Day() == x.Day {
-				rows = append(rows, payment(r, t, x))
+				rows = append(rows, payment(r, t, x, nil))
 			}
 		}
 		rows = append(rows, spending(r, t, p.Daily)...)
@@ -70,7 +74,7 @@ func (p Pack) TripStatement(start time.Time) Statement {
 		t := day(start).AddDate(0, 0, i)
 		for _, x := range p.Trip.Once {
 			if x.Day == i {
-				rows = append(rows, payment(r, t, x))
+				rows = append(rows, payment(r, t, x, nil))
 			}
 		}
 		rows = append(rows, spending(r, t, p.Trip.Daily)...)
@@ -85,13 +89,18 @@ func (p Pack) RecentTrip(today time.Time) Statement {
 
 func day(t time.Time) time.Time { return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC) }
 
-// payment draws a fixed day's payment: its amount evenly from the range.
-func payment(r *rand.Rand, t time.Time, x Payment) row {
+// payment draws a fixed day's payment: its amount evenly from the range. "{month}" in its
+// description becomes the month and year, the month named by months (twelve names) or in English.
+func payment(r *rand.Rand, t time.Time, x Payment, months []string) row {
 	minor := x.Amount[0] + r.Int64N(x.Amount[1]-x.Amount[0]+1)
 	if !x.Income {
 		minor = -minor
 	}
-	desc := strings.ReplaceAll(x.Description, "{month}", t.Format("January 2006"))
+	month := t.Format("January 2006")
+	if len(months) == 12 {
+		month = months[t.Month()-1] + " " + strconv.Itoa(t.Year())
+	}
+	desc := strings.ReplaceAll(x.Description, "{month}", month)
 	return finish(r, row{bookedOn: t, payee: x.Payee, description: desc, typ: x.Type, category: x.Category, minor: minor})
 }
 
@@ -123,53 +132,105 @@ func finish(r *rand.Rand, x row) row {
 	return x
 }
 
-// write is the statement in the pack's layout: a header row, then the rows newest first.
+// write is the statement in the pack's layout.
 func (p Pack) write(rows []row) Statement {
-	l := p.Layout
-	exp, _ := money.Exponent(p.Currency)
+	st, err := p.Layout.write(p.Currency, rows, 0, time.Time{}, time.Time{})
+	if err != nil {
+		panic(err) // a pack is UTF-8 and checked when it loads: nothing in it can fail to write
+	}
+	return st
+}
+
+// write is the statement of rows (oldest first) in the layout: the preamble, a header row, the
+// rows (newest first unless OldestFirst), the footer, in the layout's encoding. opening is the
+// balance before the first row; from and last are the statement's period for the preamble (zero:
+// the first and last row's day).
+func (l Layout) write(currency string, rows []row, opening int64, from, last time.Time) (Statement, error) {
+	exp, _ := money.Exponent(currency)
+	st := Statement{Rows: len(rows)}
+	balances := make([]int64, len(rows))
+	bal := opening
+	for i := range rows {
+		bal += rows[i].minor
+		balances[i] = bal
+		st.Sum += rows[i].minor
+		if i == 0 || rows[i].bookedOn.Before(st.First) {
+			st.First = rows[i].bookedOn
+		}
+		if rows[i].bookedOn.After(st.Last) {
+			st.Last = rows[i].bookedOn
+		}
+	}
+	if from.IsZero() {
+		from, last = st.First, st.Last
+	}
 	var buf bytes.Buffer
+	lines := func(raw []string) {
+		r := strings.NewReplacer("{from}", from.Format(dateLayouts[l.Date]), "{to}", last.Format(dateLayouts[l.Date]),
+			"{opening}", l.amount(opening, exp), "{closing}", l.amount(bal, exp))
+		for _, x := range raw {
+			buf.WriteString(r.Replace(x))
+			buf.WriteString(l.newline())
+		}
+	}
+	lines(l.Preamble)
 	w := csv.NewWriter(&buf)
 	w.Comma = rune(l.Delimiter[0])
+	w.UseCRLF = l.CRLF
 	header := make([]string, len(l.Columns))
 	for i, c := range l.Columns {
 		header[i] = c.Name
 	}
 	_ = w.Write(header) // a bytes.Buffer doesn't fail
-	st := Statement{Rows: len(rows)}
-	for i := len(rows) - 1; i >= 0; i-- {
-		x := &rows[i]
+	for k := range rows {
+		i := len(rows) - 1 - k
+		if l.OldestFirst {
+			i = k
+		}
 		rec := make([]string, len(l.Columns))
-		for i, c := range l.Columns {
-			rec[i] = p.cell(x, c.Field, exp)
+		for j, c := range l.Columns {
+			rec[j] = l.cell(&rows[i], c.Field, currency, balances[i], exp)
 		}
 		_ = w.Write(rec)
-		st.Sum += x.minor
-		if st.First.IsZero() || x.bookedOn.Before(st.First) {
-			st.First = x.bookedOn
-		}
-		if x.bookedOn.After(st.Last) {
-			st.Last = x.bookedOn
-		}
 	}
 	w.Flush()
-	st.CSV = buf.String()
-	return st
+	lines(l.Footer)
+	text, err := encode(buf.String(), l.Encoding)
+	st.CSV = text
+	return st, err
 }
 
-func (p Pack) cell(x *row, field string, exp int) string {
+func (l Layout) newline() string {
+	if l.CRLF {
+		return "\r\n"
+	}
+	return "\n"
+}
+
+func (l Layout) cell(x *row, field, currency string, balance int64, exp int) string {
 	switch field {
 	case "bookedOn":
-		return x.bookedOn.Format(dateLayouts[p.Layout.Date])
+		return x.bookedOn.Format(dateLayouts[l.Date])
 	case "valueOn":
-		return x.valueOn.Format(dateLayouts[p.Layout.Date])
+		return x.valueOn.Format(dateLayouts[l.Date])
 	case "payee":
 		return x.payee
 	case "description":
 		return x.description
 	case "amount":
-		return p.amount(x.minor, exp)
+		return l.amount(x.minor, exp)
+	case "debit":
+		if x.minor < 0 {
+			return l.amount(-x.minor, exp)
+		}
+	case "credit":
+		if x.minor >= 0 {
+			return l.amount(x.minor, exp)
+		}
+	case "balance":
+		return l.amount(balance, exp)
 	case "currency":
-		return p.Currency
+		return currency
 	case "reference":
 		return x.reference
 	case "type":
@@ -180,18 +241,18 @@ func (p Pack) cell(x *row, field string, exp int) string {
 	return ""
 }
 
-// amount writes minor units as the layout does: "-1.150,00", "-1,650.00".
-func (p Pack) amount(minor int64, exp int) string {
-	sign := ""
-	if minor < 0 {
-		sign, minor = "-", -minor
+// amount writes minor units as the layout does: "-1.150,00", "-1,650.00", "-£12.50", "1 234,56 kr".
+func (l Layout) amount(minor int64, exp int) string {
+	neg := minor < 0
+	if neg {
+		minor = -minor
 	}
 	unit := int64(1)
 	for range exp {
 		unit *= 10
 	}
 	whole := strconv.FormatInt(minor/unit, 10)
-	if t := p.Layout.Thousands; t != "" {
+	if t := l.Thousands; t != "" {
 		var b strings.Builder
 		for i, c := range whole {
 			if i > 0 && (len(whole)-i)%3 == 0 {
@@ -201,9 +262,41 @@ func (p Pack) amount(minor int64, exp int) string {
 		}
 		whole = b.String()
 	}
-	if exp == 0 {
-		return sign + whole
+	n := whole
+	if exp > 0 {
+		frac := strconv.FormatInt(minor%unit, 10)
+		n += l.Decimal + strings.Repeat("0", exp-len(frac)) + frac
 	}
-	frac := strconv.FormatInt(minor%unit, 10)
-	return sign + whole + p.Layout.Decimal + strings.Repeat("0", exp-len(frac)) + frac
+	n = l.Prefix + n + l.Suffix
+	if neg {
+		return "-" + n
+	}
+	return n
+}
+
+// encode writes UTF-8 text in a layout's encoding.
+func encode(text, encoding string) (string, error) {
+	switch encoding {
+	case "":
+		return text, nil
+	case "utf-8-bom":
+		return "\ufeff" + text, nil
+	}
+	cm, ok := encodings[encoding]
+	if !ok {
+		return "", fmt.Errorf("encoding %q", encoding)
+	}
+	out, err := cm.NewEncoder().String(text)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", encoding, err)
+	}
+	return out, nil
+}
+
+// encodings are the code pages a layout can be written in besides UTF-8: the ones the importer
+// works out by itself (ingest.Decode).
+var encodings = map[string]*charmap.Charmap{
+	"windows-1250": charmap.Windows1250,
+	"windows-1251": charmap.Windows1251,
+	"windows-1254": charmap.Windows1254,
 }

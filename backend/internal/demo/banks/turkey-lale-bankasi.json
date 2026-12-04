@@ -1,0 +1,39 @@
+{
+  "file": "turkey-lale-bankasi.csv",
+  "bank": "Lale Bankası",
+  "country": "Turkey",
+  "shows": "Windows-1254 (Turkish), the import works it out; semicolons; one signed amount with *TL* after it, `-1.234,56 TL`; a balance.",
+  "currency": "TRY",
+  "seed": 3012009,
+  "from": "2026-09-01",
+  "to": "2026-12-01",
+  "opening": 4120000,
+  "months": ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"],
+  "layout": {
+    "delimiter": ";",
+    "date": "dd.mm.yyyy",
+    "decimal": ",",
+    "thousands": ".",
+    "suffix": " TL",
+    "encoding": "windows-1254",
+    "crlf": true,
+    "columns": [
+      { "field": "bookedOn", "name": "Tarih" },
+      { "field": "payee", "name": "Açıklama" },
+      { "field": "type", "name": "İşlem Türü" },
+      { "field": "amount", "name": "Tutar" },
+      { "field": "balance", "name": "Bakiye" }
+    ]
+  },
+  "monthly": [
+    { "day": 15, "payee": "MAAŞ YILDIZ YAZILIM A.Ş.", "description": "Maaş {month}", "amount": [8650000, 8650000], "income": true, "type": "Gelen havale", "category": "Maaş" },
+    { "day": 3, "payee": "KİRA ÖDEMESİ", "description": "Kira {month}", "amount": [2800000, 2800000], "type": "Giden havale", "category": "Konut" },
+    { "day": 18, "payee": "ELEKTRİK FATURASI GÜNIŞIĞI ENERJİ", "description": "Elektrik", "amount": [95000, 168000], "type": "Otomatik ödeme", "category": "Faturalar" }
+  ],
+  "daily": [
+    { "category": "Market", "payees": ["BAKKAL GÜNEŞ", "MAHALLE FIRINI", "MANAV YEŞİLBAHÇE"], "perMille": 800, "amount": [4500, 210000], "type": "Kart harcaması" },
+    { "category": "Kafe", "payees": ["KAHVE DURAĞI ÇINAR", "LOKANTA ÇİÇEK"], "perMille": 260, "amount": [9000, 95000], "type": "Kart harcaması" },
+    { "category": "Ulaşım", "payees": ["ŞEHİR İÇİ ULAŞIM KARTI", "AKARYAKIT İSTASYONU ÖZGÜR"], "perMille": 200, "amount": [2700, 240000], "type": "Kart harcaması" },
+    { "category": "Sağlık", "payees": ["ECZANE PAPATYA"], "perMille": 60, "amount": [8000, 70000], "type": "Kart harcaması" }
+  ]
+}

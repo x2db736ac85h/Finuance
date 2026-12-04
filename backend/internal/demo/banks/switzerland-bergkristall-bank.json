@@ -1,0 +1,37 @@
+{
+  "file": "switzerland-bergkristall-bank.csv",
+  "bank": "Bergkristall Bank",
+  "country": "Switzerland",
+  "shows": "An apostrophe between thousands, `1'234.56`; *Belastung* and *Gutschrift* columns; a value date, a currency column and a balance.",
+  "currency": "CHF",
+  "seed": 3012010,
+  "from": "2026-09-01",
+  "to": "2026-12-01",
+  "opening": 1295540,
+  "months": ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
+  "layout": {
+    "delimiter": ";",
+    "date": "dd.mm.yyyy",
+    "decimal": ".",
+    "thousands": "'",
+    "columns": [
+      { "field": "bookedOn", "name": "Buchungsdatum" },
+      { "field": "valueOn", "name": "Valutadatum" },
+      { "field": "payee", "name": "Beschreibung" },
+      { "field": "debit", "name": "Belastung" },
+      { "field": "credit", "name": "Gutschrift" },
+      { "field": "currency", "name": "Währung" },
+      { "field": "balance", "name": "Saldo" }
+    ]
+  },
+  "monthly": [
+    { "day": 25, "payee": "Lohn Murmeltier Engineering AG", "description": "Lohn {month}", "amount": [742500, 742500], "income": true, "type": "Gutschrift", "category": "Lohn" },
+    { "day": 1, "payee": "Miete Liegenschaften Arve", "description": "Miete {month}", "amount": [198000, 198000], "type": "Dauerauftrag", "category": "Wohnen" },
+    { "day": 20, "payee": "Krankenkasse Enzian", "description": "Prämie {month}", "amount": [41250, 41250], "type": "Lastschrift", "category": "Versicherung" }
+  ],
+  "daily": [
+    { "category": "Lebensmittel", "payees": ["Dorfladen Edelweiss", "Bäckerei Zopf & Co"], "perMille": 700, "amount": [480, 9800], "type": "Karte" },
+    { "category": "Restaurants", "payees": ["Café Gletscherblick", "Beizli zum Steinbock"], "perMille": 250, "amount": [650, 7800], "type": "Karte" },
+    { "category": "Verkehr", "payees": ["Bahnbillett", "Tankstelle Alpenblitz"], "perMille": 200, "amount": [340, 9500], "type": "Karte" }
+  ]
+}

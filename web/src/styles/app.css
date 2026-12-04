@@ -1111,6 +1111,14 @@ table.grid {
   gap: 0.5rem;
   justify-content: center;
 }
+.dz p.dz-samples {
+  margin: 1rem 0 0;
+  font-size: 0.75rem;
+}
+.dz-samples a {
+  color: var(--accent);
+  white-space: nowrap;
+}
 .tips {
   margin-top: 1.75rem;
   display: grid;
