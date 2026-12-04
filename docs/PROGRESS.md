@@ -96,8 +96,8 @@ Batch C, neutral sample data
 - [x] 30.14 The README's pictures retaken on the new demo year, the German sample and a new English pair of overlapping statements (`dup-versions-en`, the maintainer's choice), both themes; `make screenshots` takes them on a fresh stack and copies them into `docs/screenshots/` (pull request 198). Every picture looked at; found on the way: the dark drop zone looked light because the picture was taken during the theme's colour fade (the spec now waits for it).
 
 Batch D, the interface's text and the languages (`v0.10.0-rc.2`)
-- [ ] 30.15 The text moved, area by area: (a) shell and sign-in (pull request 199: the guard on for `shell`, `auth`, `ui`; a long-language test of every screen, `test/untranslated.ts`), (b) table and filters, (c) import, (d) overview and goals, (e) charts, (f) settings, (g) administration, (h) assistant, (i) shared groups and friends, (j) rules, groups, duplicates, cash.
-- [ ] 30.16 Text from the server (error codes, period labels, "Source").
+- [ ] 30.15 The text moved, area by area: (a) shell and sign-in (pull request 199: the guard on for `shell`, `auth`, `ui`; a long-language test of every screen, `test/untranslated.ts`), (b) table and filters, (c) import, (d) overview and goals (the follow-up "so far this month" fixed), (e) charts (pull requests 204 to 207, stacked: a long-language test per area, each shown to fail on a text put back plain; 794 web tests; chart titles typed `Msg`), (f) settings, (g) administration, (h) assistant, (i) shared groups and friends, (j) rules, groups, duplicates, cash. Settings is a chunk of its own since pull request 202 (the first download was 9 bytes under its limit; 234.2 of 250 KB with (b) to (e)).
+- [x] 30.16 Text from the server (pull requests 200 and 208): the 28 error codes' sentences with the server's English detail on a second line (the maintainer's choice), a code without a sentence keeps the server's words; periods named by the web app (`lib/periods`), the Source values, the import preview's warnings from its own numbers. Unit tests in Polish, the long-language tests of (b), (c) and (e) extended.
 - [ ] 30.17 The glossary, then Polish, German, French, Ukrainian.
 - [ ] 30.18 Fit and proof (the long language, an E2E in Polish, axe).
 - [ ] 30.19 `docs/translating.md`, coverage, "Help translate".
@@ -208,6 +208,8 @@ Still ideas
 ## Session log
 
 Older entries are in [the archive](archive/PROGRESS-phases-21-29.md).
+
+- 2026-12-04 (late night) — 30.15 (b) to (e) built by four agents and reviewed, opened as a stack (204 to 207); 30.16 in two parts (200 merged, 208); 30.11 built (201, waiting for the maintainer's OK: `deploy/`). Small changes on the way: Settings as a chunk of its own (202, the bundle limit), the importer's header search on month-first dates and `-$17.46` (203, found by 30.11's dollar statements). 203's guardrails job failed once installing Renovate's validator: `@aws-sdk/core@3.981.3` was published during the install (19:45:02 UTC), which `npx` takes without a lockfile; run again with the cause on the pull request. `make check` in a worktree needs `FINUANCE_ENV_DIR` for the private patterns (else a recorded skip). The maintainer chose the simulator's data (demo packs and samples, new accounts beside the old) and the error sentences (code sentence plus English detail).
 
 - 2026-12-04 (night) — 30.12 merged (194), 30.13 built as three pull requests (195 and 196 merged, 197). The maintainer chose: every real name replaced, with a check; the web mock's fallback follows the product, PLN stays a test currency; UTC and EUR with a migration. 195's CI failed once on the 00044 migration test, which went down one step assuming it was the last migration; run locally only for the new test, fixed in 195. Next: 30.14, the screenshots; 30.11 needs the maintainer's OK (`deploy/`).
 
