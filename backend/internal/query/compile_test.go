@@ -58,7 +58,7 @@ func TestCompileConditions(t *testing.T) {
 		{"bookedOn", ">garbage", "(coalesce(" + columns["bookedOn"].Norm + ", '') LIKE $2)", []any{"%>garbage%"}},
 		{"payee", "KINO", "(coalesce(t.payee_n, '') LIKE $2)", []any{"%kino%"}},
 		{"payee", "lipą", "(coalesce(t.payee_n, '') LIKE $2)", []any{"%lipa%"}},
-		{"payee", "=KINO POD GWIAZDAMI   WARSZAWA", "(coalesce(t.payee_n, '') = $2)", []any{"kino pod gwiazdami warszawa"}},
+		{"payee", "=KINO POD GWIAZDAMI   NADRZECZE", "(coalesce(t.payee_n, '') = $2)", []any{"kino pod gwiazdami nadrzecze"}},
 		{"payee", "!=", "NOT coalesce((coalesce(t.payee_n, '') = $2), false)", []any{""}},
 		{"payee", "!", "NOT coalesce((coalesce(t.payee_n, '') LIKE $2), false)", []any{"%%"}},
 		{"payee", "a..b", "(coalesce(t.payee_n, '') LIKE $2)", []any{"%a..b%"}},
@@ -86,14 +86,14 @@ func equalArgs(a, b []any) bool {
 
 func TestCompileContext(t *testing.T) {
 	acc := uuid.MustParse("00000000-0000-0000-0000-000000000001")
-	out := compile(t, Context{AccountIDs: []uuid.UUID{acc}, Search: "  Płatność   BLIK ",
+	out := compile(t, Context{AccountIDs: []uuid.UUID{acc}, Search: "  Płatność   TAPKA ",
 		Filters: []Filter{{Column: "category", Excluded: []string{"Bez kategorii", ""}}, {Column: "payee", Cond: "   "}}})
 	want := []string{"t.user_id = $1", "t.account_id = ANY($2::uuid[])", "NOT t.is_transfer",
 		"t.search_text LIKE $3", "t.search_text LIKE $4", "coalesce(c.name, '') <> ALL($5::text[])"}
 	if strings.Join(out.Where, " AND ") != strings.Join(want, " AND ") {
 		t.Errorf("where = %q", out.Where)
 	}
-	if out.Args[2] != "%platnosc%" || out.Args[3] != "%blik%" || !out.Joins[JoinCategories] || out.Joins[JoinGroups] {
+	if out.Args[2] != "%platnosc%" || out.Args[3] != "%tapka%" || !out.Joins[JoinCategories] || out.Joins[JoinGroups] {
 		t.Errorf("args %v joins %v", out.Args, out.Joins)
 	}
 	if strings.Join(out.Scope, " AND ") != "t.user_id = $1 AND t.account_id = ANY($2::uuid[])" {
@@ -118,7 +118,7 @@ func asValidation(err error, ve **platform.ValidationError) bool {
 func TestToolFilter(t *testing.T) {
 	from, to := platform.MustDate(2024, 6, 1), platform.MustDate(2024, 6, 30)
 	minA, maxA, bad := "-100", "1e3", "abc"
-	out := compile(t, Context{ToolFilter: &ToolFilter{Query: "kino warszawa", Payee: "KAWIARNIA  PODWÓRKO", Category: "rachunki",
+	out := compile(t, Context{ToolFilter: &ToolFilter{Query: "kino nadrzecze", Payee: "KAWIARNIA  PODWÓRKO", Category: "rachunki",
 		Group: "Wakacje", DateFrom: &from, DateTo: &to, Type: "expense", MinAmount: &minA, MaxAmount: &maxA}})
 	got := strings.Join(out.Where[2:], " AND ")
 	for _, want := range []string{"t.search_text LIKE $2", "t.search_text LIKE $3", "t.booked_on >= $4::date", "t.booked_on < $5::date",

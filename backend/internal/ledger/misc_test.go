@@ -196,7 +196,7 @@ func TestProfiles(t *testing.T) {
 	sig := [32]byte{1, 2, 3}
 	_, err := e.l.GetProfile(e.ctx, u, sig)
 	isErr(t, err, ledger.ErrNotFound)
-	p := ledger.Profile{HeaderSignature: sig, Name: "Pekao", Mapping: json.RawMessage(`{"bookedOn":{"index":0}}`), Options: json.RawMessage(`{"dateOrder":"dmy"}`)}
+	p := ledger.Profile{HeaderSignature: sig, Name: "Lipa", Mapping: json.RawMessage(`{"bookedOn":{"index":0}}`), Options: json.RawMessage(`{"dateOrder":"dmy"}`)}
 	if err := e.l.SaveProfile(e.ctx, u, p); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestProfiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := e.l.GetProfile(e.ctx, u, sig)
-	if err != nil || got.Name != "Pekao" || string(got.Options) != `{"dateOrder": "mdy"}` || got.HeaderSignature != sig {
+	if err != nil || got.Name != "Lipa" || string(got.Options) != `{"dateOrder": "mdy"}` || got.HeaderSignature != sig {
 		t.Errorf("profile = %+v (%s), %v", got, got.Options, err)
 	}
 	isErr(t, e.l.SaveProfile(e.ctx, u, ledger.Profile{HeaderSignature: sig, Mapping: json.RawMessage(`{`), Options: json.RawMessage(`{}`)}), ledger.ErrInvalid)

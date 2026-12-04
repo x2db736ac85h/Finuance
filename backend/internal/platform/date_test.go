@@ -66,12 +66,12 @@ func TestArithmetic(t *testing.T) {
 }
 
 func TestDateOfUsesLocation(t *testing.T) {
-	warsaw, err := time.LoadLocation("Europe/Warsaw")
+	zone, err := time.LoadLocation("Europe/Warsaw")
 	if err != nil {
 		t.Skip("no tzdata")
 	}
-	instant := time.Date(2025, 3, 31, 22, 30, 0, 0, time.UTC) // 00:30 on 1 April in Warsaw (CEST)
-	if got := DateOf(instant, warsaw); got != MustDate(2025, 4, 1) {
+	instant := time.Date(2025, 3, 31, 22, 30, 0, 0, time.UTC) // 00:30 on 1 April in Europe/Warsaw (CEST)
+	if got := DateOf(instant, zone); got != MustDate(2025, 4, 1) {
 		t.Errorf("DateOf = %v", got)
 	}
 	if got := DateOf(instant, time.UTC); got != MustDate(2025, 3, 31) {

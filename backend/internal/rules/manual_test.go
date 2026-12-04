@@ -29,16 +29,16 @@ func TestRulesAndTransfersOnManualRows(t *testing.T) {
 	}
 	mine := "Moje"
 	add(3, 20000, "Wypłata z bankomatu", nil)
-	add(4, -1250, "BIEDRONKA", nil)
-	add(5, -900, "BIEDRONKA", &mine)
+	add(4, -1250, "SIKORKA", nil)
+	add(5, -900, "SIKORKA", &mine)
 	groceries := e.category("Zakupy")
-	e.rule("Biedronka", rules.Match{Filters: []query.Filter{{Column: "payee", Cond: "biedronka"}}}, &groceries, false)
+	e.rule("Sikorka", rules.Match{Filters: []query.Filter{{Column: "payee", Cond: "sikorka"}}}, &groceries, false)
 	if res := e.reclassify(); res.Pairs != 1 {
 		t.Errorf("pairs = %d, want 1", res.Pairs)
 	}
 	rows := e.rows()
-	want(t, rows["BIEDRONKA/-1250"], "Zakupy", "rule")
-	want(t, rows["BIEDRONKA/-900"], "Moje", "manual")
+	want(t, rows["SIKORKA/-1250"], "Zakupy", "rule")
+	want(t, rows["SIKORKA/-900"], "Moje", "manual")
 	out, in := rows["BANKOMAT/-20000"], rows["Wypłata z bankomatu/20000"]
 	if !out.transfer || !in.transfer || in.peer == nil || *in.peer != out.id {
 		t.Errorf("the withdrawal and the cash top-up aren't a pair: %+v %+v", out, in)

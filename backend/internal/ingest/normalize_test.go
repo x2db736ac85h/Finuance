@@ -30,13 +30,13 @@ func TestPayeeNameCorpus(t *testing.T) {
 
 func TestNormExamples(t *testing.T) {
 	for in, want := range map[string]string{
-		"PŁATNOŚĆ BLIK": "platnosc blik",
-		"Zażółć Gęślą":  "zazolc gesla",
-		"ŁÓDŹ":          "lodz",
-		"ΟΔΟΣ":          "οδος", // final sigma: ς, then NFD keeps it
-		"İstanbul":      "istanbul",
-		"  Tab\tKept  ": "  tab\tkept  ", // Norm never trims or collapses
-		"":              "",
+		"PŁATNOŚĆ TAPKA": "platnosc tapka",
+		"Zażółć Gęślą":   "zazolc gesla",
+		"ŁĄKA ŹRÓDŁO":    "laka zrodlo", // Ł, Ą, Ź, Ó in capitals
+		"ΟΔΟΣ":           "οδος",        // final sigma: ς, then NFD keeps it
+		"İstanbul":       "istanbul",
+		"  Tab\tKept  ":  "  tab\tkept  ", // Norm never trims or collapses
+		"":               "",
 	} {
 		if got := Norm(in); got != want {
 			t.Errorf("Norm(%q) = %q, want %q", in, got, want)
@@ -60,7 +60,7 @@ func TestCollapseAndHelpers(t *testing.T) {
 
 // The fast paths of Norm must equal the full NFD implementation on every input.
 func TestNormFastPathsMatchFull(t *testing.T) {
-	inputs := []string{"PŁATNOŚĆ BLIK", "Zażółć gęślą jaźń", "ŁÓDŹ", "Ἀθῆναι", "ǅemal", "한국어", "é", "ą́",
+	inputs := []string{"PŁATNOŚĆ TAPKA", "Zażółć gęślą jaźń", "ŁĄKA ŹRÓDŁO", "Ἀθῆναι", "ǅemal", "한국어", "é", "ą́",
 		"İstanbul", "ΟΔΟΣ ΣΑΣ", "ﬁnance", "Ⅻ ①", "café crème", "Øre Æble œuvre", "ẞ ß", "emoji 💸 ok", "x\u200by"}
 	for _, c := range loadCorpus(t, "norm") {
 		var s string

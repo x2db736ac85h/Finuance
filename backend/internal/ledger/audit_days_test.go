@@ -13,14 +13,14 @@ import (
 )
 
 // TestGroupAuditDays: events are grouped per kind and per day of the person's time zone, not of
-// UTC: two sign-ins an hour apart around a Warsaw midnight are two days, though one UTC day.
+// UTC: two sign-ins an hour apart around a midnight in Europe/Warsaw are two days, though one UTC day.
 func TestGroupAuditDays(t *testing.T) {
-	warsaw, err := time.LoadLocation("Europe/Warsaw")
+	zone, err := time.LoadLocation("Europe/Warsaw")
 	if err != nil {
 		t.Fatal(err)
 	}
 	at := func(s string) time.Time {
-		tm, err := time.ParseInLocation("2006-01-02 15:04", s, warsaw)
+		tm, err := time.ParseInLocation("2006-01-02 15:04", s, zone)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -35,7 +35,7 @@ func TestGroupAuditDays(t *testing.T) {
 		{ID: 2, At: at("2026-11-24 08:00"), Action: ledger.AuditLogin},
 		{ID: 1, At: at("2026-11-20 12:00"), Action: ledger.AuditExportData},
 	}
-	kinds := ledger.GroupAuditDays(entries, warsaw)
+	kinds := ledger.GroupAuditDays(entries, zone)
 	if len(kinds) != 3 || kinds[0].Action != ledger.AuditLogin || kinds[1].Action != ledger.AuditLoginFailed || kinds[2].Action != ledger.AuditExportData {
 		t.Fatalf("kinds = %+v, want sign-ins, failed sign-ins, exports (by their newest event)", kinds)
 	}
@@ -50,12 +50,12 @@ func TestGroupAuditDays(t *testing.T) {
 	if d := in.Days[1]; d.Date != (platform.Date{Y: 2026, M: 11, D: 25}) || d.Count != 2 || d.Latest.ID != 6 {
 		t.Errorf("the 25th = %+v", d)
 	}
-	// the same events counted in UTC: 23:30 and 00:30 Warsaw are 22:30 and 23:30 of the 24th
+	// the same events counted in UTC: 23:30 and 00:30 in Europe/Warsaw are 22:30 and 23:30 of the 24th
 	utc := ledger.GroupAuditDays(entries, time.UTC)[0]
 	if len(utc.Days) != 2 || utc.Days[0].Count != 3 || utc.Days[1].Count != 1 {
 		t.Errorf("in UTC the sign-ins fall on %+v, want three on the 24th and one on the 25th", utc.Days)
 	}
-	if got := ledger.GroupAuditDays(nil, warsaw); len(got) != 0 {
+	if got := ledger.GroupAuditDays(nil, zone); len(got) != 0 {
 		t.Errorf("no events = %v", got)
 	}
 }
@@ -66,7 +66,7 @@ func TestAuditDays(t *testing.T) {
 	e := newEnv(t)
 	a, b := e.user(), e.user()
 	l := ledger.New(e.st, platform.SystemClock{}) // the events' time is the database's, so the span is real time too
-	warsaw, err := time.LoadLocation("Europe/Warsaw")
+	zone, err := time.LoadLocation("Europe/Warsaw")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,9 +76,9 @@ func TestAuditDays(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer super.Close()
-	now := time.Now().In(warsaw)
+	now := time.Now().In(zone)
 	day := func(ago, hour, minute int) time.Time {
-		return time.Date(now.Year(), now.Month(), now.Day()-ago, hour, minute, 0, 0, warsaw)
+		return time.Date(now.Year(), now.Month(), now.Day()-ago, hour, minute, 0, 0, zone)
 	}
 	record := func(user any, action string, at time.Time) {
 		t.Helper()
@@ -96,30 +96,30 @@ func TestAuditDays(t *testing.T) {
 	record(a, ledger.AuditExportData, day(40, 12, 0))
 	record(b, ledger.AuditLogin, day(1, 12, 0))
 
-	kinds, from, to, err := l.AuditDays(e.ctx, a, 7, warsaw)
+	kinds, from, to, err := l.AuditDays(e.ctx, a, 7, zone)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := platform.DateOf(day(6, 12, 0), warsaw); from != want || to != platform.DateOf(now, warsaw) {
+	if want := platform.DateOf(day(6, 12, 0), zone); from != want || to != platform.DateOf(now, zone) {
 		t.Errorf("the span = %s to %s, want %s to today", from, to, want)
 	}
 	if len(kinds) != 2 || kinds[0].Action != ledger.AuditLogin || kinds[0].Total != 3 || len(kinds[0].Days) != 2 ||
 		kinds[0].Days[1].Count != 2 || kinds[1].Action != ledger.AuditLoginFailed || kinds[1].Total != 1 {
 		t.Fatalf("a week = %+v", kinds)
 	}
-	month, _, _, err := l.AuditDays(e.ctx, a, 30, warsaw)
+	month, _, _, err := l.AuditDays(e.ctx, a, 30, zone)
 	if err != nil || len(month) != 2 || month[0].Total != 4 {
 		t.Errorf("30 days = %+v (%v), want the sign-in of eight days ago too and no export", month, err)
 	}
-	quarter, _, _, err := l.AuditDays(e.ctx, a, 90, warsaw)
+	quarter, _, _, err := l.AuditDays(e.ctx, a, 90, zone)
 	if err != nil || len(quarter) != 3 {
 		t.Errorf("90 days = %d kinds (%v), want the export too", len(quarter), err)
 	}
-	if _, _, _, err := l.AuditDays(e.ctx, a, 14, warsaw); !errors.Is(err, ledger.ErrInvalid) {
+	if _, _, _, err := l.AuditDays(e.ctx, a, 14, zone); !errors.Is(err, ledger.ErrInvalid) {
 		t.Errorf("a span of 14 days: %v", err)
 	}
 	// nobody else's
-	other, _, _, err := l.AuditDays(e.ctx, b, 90, warsaw)
+	other, _, _, err := l.AuditDays(e.ctx, b, 90, zone)
 	if err != nil || len(other) != 1 || other[0].Total != 1 {
 		t.Errorf("B's days = %+v (%v)", other, err)
 	}

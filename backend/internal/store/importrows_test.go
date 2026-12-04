@@ -48,8 +48,8 @@ func TestInsertImportRowsRoundTrip(t *testing.T) {
 		rows[i] = store.ImportRow{
 			RowIndex: int32(i), Fingerprint: []byte{byte(i), byte(i >> 8)}, Occurrence: ptr(int32(1)),
 			BookedOn: platform.MustDate(2025, 1, 2), AmountMinor: ptr(int64(-i)), Currency: "PLN",
-			Payee: "Żabka", PayeeN: "zabka", PayeeGroup: "Żabka", Raw: []byte(`[{"h":"b","v":"2"},{"h":"a","v":"1"}]`),
-			SearchText: "zabka",
+			Payee: "Żurawik", PayeeN: "zurawik", PayeeGroup: "Żurawik", Raw: []byte(`[{"h":"b","v":"2"},{"h":"a","v":"1"}]`),
+			SearchText: "zurawik",
 		}
 	}
 	// Row 1 is an errored row: no canonical values, an error message.
@@ -78,7 +78,7 @@ func TestInsertImportRowsRoundTrip(t *testing.T) {
 		}
 		ok, bad := page[0], page[1]
 		if ok.BookedOn == nil || *ok.BookedOn != platform.MustDate(2025, 1, 2) || ok.ValueOn != nil || *ok.AmountMinor != 0 ||
-			*ok.Currency != "PLN" || *ok.PayeeN != "zabka" || ok.ParseError != nil || ok.SplitScope != uuid.Nil {
+			*ok.Currency != "PLN" || *ok.PayeeN != "zurawik" || ok.ParseError != nil || ok.SplitScope != uuid.Nil {
 			t.Errorf("valid row = %+v", ok)
 		}
 		var raw []map[string]string

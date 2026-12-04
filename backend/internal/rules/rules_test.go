@@ -152,7 +152,7 @@ func TestRulePrecedence(t *testing.T) {
 	acc := e.account("Konto")
 	e.importInto(acc, "jan", "02.01.2025;KAWIARNIA ZIARNO;Kawa;-12,00;Restauracje\n"+
 		"03.01.2025;KAWIARNIA ZIARNO;Kawa z ciastkiem;-18,00;Restauracje\n"+
-		"04.01.2025;ZABKA;Zakupy;-30,00;\n")
+		"04.01.2025;ZURAWIK;Zakupy;-30,00;\n")
 	coffee, snacks := e.category("Kawa"), e.category("Przekąski")
 	rows := e.rows()
 	manual := rows["KAWIARNIA ZIARNO/-1800"].id
@@ -170,7 +170,7 @@ func TestRulePrecedence(t *testing.T) {
 		t.Errorf("rule = %q, want Ziarno", rows["KAWIARNIA ZIARNO/-1200"].rule)
 	}
 	want(t, rows["KAWIARNIA ZIARNO/-1800"], "Przekąski", "manual")
-	want(t, rows["ZABKA/-3000"], "", "none")
+	want(t, rows["ZURAWIK/-3000"], "", "none")
 
 	if _, err := e.r.Reorder(e.ctx, e.u, []uuid.UUID{r2.ID, r1.ID}, noop); err != nil {
 		t.Fatal(err)
@@ -197,18 +197,18 @@ func TestRulePrecedence(t *testing.T) {
 func TestRulesSurviveReimport(t *testing.T) {
 	e := newEnv(t)
 	acc := e.account("Konto")
-	lines := "02.01.2025;ZABKA;Zakupy;-30,00;\n"
+	lines := "02.01.2025;ZURAWIK;Zakupy;-30,00;\n"
 	imp := e.importInto(acc, "jan", lines)
 	groceries := e.category("Spożywcze")
-	e.rule("Żabka", rules.Match{Filters: []query.Filter{{Column: "payee", Cond: "=zabka"}}}, &groceries, false)
+	e.rule("Żurawik", rules.Match{Filters: []query.Filter{{Column: "payee", Cond: "=zurawik"}}}, &groceries, false)
 	e.reclassify()
 	if _, err := e.l.DeleteImport(e.ctx, e.u, imp); err != nil {
 		t.Fatal(err)
 	}
 	e.importInto(acc, "jan", lines)
-	want(t, e.rows()["ZABKA/-3000"], "", "none") // before the job runs
+	want(t, e.rows()["ZURAWIK/-3000"], "", "none") // before the job runs
 	e.reclassify()
-	want(t, e.rows()["ZABKA/-3000"], "Spożywcze", "rule")
+	want(t, e.rows()["ZURAWIK/-3000"], "Spożywcze", "rule")
 }
 
 func TestRuleValidation(t *testing.T) {
@@ -253,13 +253,13 @@ func TestRuleValidation(t *testing.T) {
 func TestPreview(t *testing.T) {
 	e := newEnv(t)
 	acc := e.account("Konto")
-	e.importInto(acc, "jan", "02.01.2025;ZABKA;Zakupy;-30,00;\n03.01.2025;ZABKA;Zakupy;-31,00;\n04.01.2025;LIDL;Zakupy;-40,00;\n")
+	e.importInto(acc, "jan", "02.01.2025;ZURAWIK;Zakupy;-30,00;\n03.01.2025;ZURAWIK;Zakupy;-31,00;\n04.01.2025;MODRAK;Zakupy;-40,00;\n")
 	cat := e.category("A")
-	id := e.rows()["ZABKA/-3100"].id
+	id := e.rows()["ZURAWIK/-3100"].id
 	if _, err := e.l.Annotate(e.ctx, e.u, []uuid.UUID{id}, ledger.AnnotationPatch{SetCategory: true, CategoryID: &cat}); err != nil {
 		t.Fatal(err)
 	}
-	p, err := rules.Preview(e.ctx, e.q, e.u, rules.Match{Search: "zabka"})
+	p, err := rules.Preview(e.ctx, e.q, e.u, rules.Match{Search: "zurawik"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +385,7 @@ func TestManualTransfers(t *testing.T) {
 func TestRuleMarksTransfers(t *testing.T) {
 	e := newEnv(t)
 	acc := e.account("Konto")
-	e.importInto(acc, "jan", "02.01.2025;MAKLER;Wpłata na rachunek maklerski;-1000,00;\n03.01.2025;ZABKA;Zakupy;-30,00;\n")
+	e.importInto(acc, "jan", "02.01.2025;MAKLER;Wpłata na rachunek maklerski;-1000,00;\n03.01.2025;ZURAWIK;Zakupy;-30,00;\n")
 	r := e.rule("Makler", rules.Match{Filters: []query.Filter{{Column: "payee", Cond: "makler"}}}, nil, true)
 	if res := e.reclassify(); res.RuleTransfers != 1 {
 		t.Errorf("rule transfers = %d, want 1", res.RuleTransfers)
@@ -405,11 +405,11 @@ func TestRuleMarksTransfers(t *testing.T) {
 func TestReclassifyTenancy(t *testing.T) {
 	e, other := newEnv(t), newEnv(t)
 	acc := other.account("Konto")
-	other.importInto(acc, "jan", "02.01.2025;ZABKA;Zakupy;-30,00;\n")
+	other.importInto(acc, "jan", "02.01.2025;ZURAWIK;Zakupy;-30,00;\n")
 	cat := e.category("A")
-	e.rule("All Żabka", rules.Match{Search: "zabka"}, &cat, true)
+	e.rule("All Żurawik", rules.Match{Search: "zurawik"}, &cat, true)
 	e.reclassify()
-	if r := other.rows()["ZABKA/-3000"]; r.source != "none" || r.transfer {
+	if r := other.rows()["ZURAWIK/-3000"]; r.source != "none" || r.transfer {
 		t.Errorf("another user's rule changed this user's row: %+v", r)
 	}
 	if rs, err := other.r.List(other.ctx, other.u); err != nil || len(rs) != 0 {

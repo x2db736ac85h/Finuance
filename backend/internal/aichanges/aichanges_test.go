@@ -30,7 +30,7 @@ type env struct {
 	r   *rules.Service
 	s   *aichanges.Service
 	u   uuid.UUID
-	ids []uuid.UUID // the three transactions: Biedronka, Orlen, Kino
+	ids []uuid.UUID // the three transactions: Sikorka, Sokół, Kino
 }
 
 func newEnv(t *testing.T) *env {
@@ -50,7 +50,7 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	csv := "Data operacji;Kontrahent;Tytuł;Kwota;Kategoria\n" +
-		"2026-11-01;BIEDRONKA;zakupy;-50,00;Jedzenie\n2026-11-02;ORLEN;paliwo;-200,00;Transport\n2026-11-03;KINO;bilety;-40,00;\n"
+		"2026-11-01;SIKORKA;zakupy;-50,00;Jedzenie\n2026-11-02;STACJA SOKOL;paliwo;-200,00;Transport\n2026-11-03;KINO;bilety;-40,00;\n"
 	p, err := l.CreatePreview(e.ctx, e.u, ledger.Upload{Filename: "a.csv", Content: []byte(csv), AccountID: &acc.ID})
 	if err != nil {
 		t.Fatal(err)

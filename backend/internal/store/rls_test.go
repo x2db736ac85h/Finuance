@@ -425,8 +425,8 @@ func TestRLSCascadesStillWork(t *testing.T) {
 // by value ("Konto 2" before "Konto 10").
 func TestPolishNaturalCollation(t *testing.T) {
 	tdb := testutil.Require(t, testDB)
-	in := []string{"Żabka", "zebra", "Łódź", "Lodz", "ała", "Ala", "Konto 10", "Konto 2", "Ćma", "Cebula", "ąb", "az"}
-	want := []string{"Ala", "ała", "az", "ąb", "Cebula", "Ćma", "Konto 2", "Konto 10", "Lodz", "Łódź", "zebra", "Żabka"}
+	in := []string{"Żurawik", "zebra", "Łąka", "Laka", "ała", "Ala", "Konto 10", "Konto 2", "Ćma", "Cebula", "ąb", "az"}
+	want := []string{"Ala", "ała", "az", "ąb", "Cebula", "Ćma", "Konto 2", "Konto 10", "Laka", "Łąka", "zebra", "Żurawik"}
 	rows, err := tdb.App.Query(context.Background(), `SELECT s FROM unnest($1::text[]) AS s ORDER BY s COLLATE pl_natural`, in)
 	if err != nil {
 		t.Fatal(err)

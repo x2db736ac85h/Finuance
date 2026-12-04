@@ -260,7 +260,7 @@ func TestTransfersHTTP(t *testing.T) {
 	b := signedIn(t, e, testEmail(t))
 	accounts := []string{}
 	files := []string{
-		"Data operacji;Kontrahent;Tytuł;Kwota\n02.01.2025;PRZELEW WLASNY;Oszczędności;-500,00\n03.01.2025;ZABKA;Zakupy;-30,00\n",
+		"Data operacji;Kontrahent;Tytuł;Kwota\n02.01.2025;PRZELEW WLASNY;Oszczędności;-500,00\n03.01.2025;ZURAWIK;Zakupy;-30,00\n",
 		"Data operacji;Kontrahent;Tytuł;Kwota\n03.01.2025;PRZELEW WLASNY;Z konta;500,00\n",
 	}
 	for i, f := range files {
@@ -311,14 +311,14 @@ func TestTransfersHTTP(t *testing.T) {
 	expect(t, b.do("PATCH", "/transactions/"+peerID, map[string]any{"transfer": "auto"}), 200, "")
 	eventually(t, "the pair to come back", func() bool { return total(false) == 1 })
 	// marked by hand
-	zabka := idsWhere(t, b, map[string]any{"column": "payee", "cond": "=ZABKA"}, 1)[0]
-	yes := b.do("PATCH", "/transactions/"+zabka, map[string]any{"transfer": "yes"})
+	zurawik := idsWhere(t, b, map[string]any{"column": "payee", "cond": "=ZURAWIK"}, 1)[0]
+	yes := b.do("PATCH", "/transactions/"+zurawik, map[string]any{"transfer": "yes"})
 	if yes.body["isTransfer"] != true || yes.body["transferSource"] != "manual" {
 		t.Errorf("after yes = %s", yes.raw)
 	}
-	expect(t, b.do("PATCH", "/transactions/"+zabka, map[string]any{"transfer": "maybe"}), 422, "validation_failed")
+	expect(t, b.do("PATCH", "/transactions/"+zurawik, map[string]any{"transfer": "maybe"}), 422, "validation_failed")
 	other := signedIn(t, e, testEmail(t)+".other")
-	expect(t, other.do("PATCH", "/transactions/"+zabka, map[string]any{"transfer": "no"}), 404, "not_found")
+	expect(t, other.do("PATCH", "/transactions/"+zurawik, map[string]any{"transfer": "no"}), 404, "not_found")
 }
 
 func TestBulkClassifyHTTP(t *testing.T) {

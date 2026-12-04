@@ -24,7 +24,7 @@ func TestCanaryNothingOfAChatIsLoggedOrTraced(t *testing.T) {
 	const inQuestion, inSearch, inPayee = "CANARYQUESTION", "CANARYSEARCH", "CANARYPAYEE"
 	re := newRunEnv(t, 2)
 	re.importFile(re.user, "Canary", []byte("Data księgowania;Data waluty;Nadawca / Odbiorca;Adres nadawcy / odbiorcy;Rachunek źródłowy;Rachunek docelowy;Tytułem;Kwota operacji;Waluta;Numer referencyjny;Typ operacji;Kategoria\n"+
-		"17.03.2025;17.03.2025;"+inSearch+" "+inPayee+" WARSZAWA;;00000000000000000000000000;;DEMO 1;-12,34;PLN;DEMO0000000001;TRANSAKCJA KARTĄ PŁATNICZĄ;Inne\n"))
+		"17.03.2025;17.03.2025;"+inSearch+" "+inPayee+" NADRZECZE;;00000000000000000000000000;;DEMO 1;-12,34;PLN;DEMO0000000001;TRANSAKCJA KARTĄ PŁATNICZĄ;Inne\n"))
 
 	rec := tracetest.NewSpanRecorder() // the spans as recorded, before the exporter's redaction
 	var logs bytes.Buffer

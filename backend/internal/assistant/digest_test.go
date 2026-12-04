@@ -35,7 +35,7 @@ func TestNextDigest(t *testing.T) {
 		{"weekly on Monday after the hour: a week later", weekly, at(2026, 11, 9, 8, 0), at(2026, 11, 16, 7, 0)},
 		{"weekly on Sunday", DigestSettings{Schedule: DigestWeekly, Hour: 20, Weekday: 7, TimeZone: "Europe/Warsaw"},
 			at(2026, 11, 6, 12, 0), at(2026, 11, 8, 20, 0)},
-		// 29 March 2026: 02:00 doesn't exist in Warsaw (summer time starts), so 03:00 local
+		// 29 March 2026: 02:00 doesn't exist in Europe/Warsaw (summer time starts), so 03:00 local
 		{"an hour summer time skips", DigestSettings{Schedule: DigestDaily, Hour: 2, Weekday: 1, TimeZone: "Europe/Warsaw"},
 			at(2026, 3, 28, 12, 0), time.Date(2026, 3, 29, 1, 0, 0, 0, time.UTC)},
 		// 25 October 2026: the day is 25 hours long, the digest still comes at 07:00 local
@@ -105,7 +105,7 @@ func (f *fakeNotifier) Send(_ context.Context, u uuid.UUID, kind string, data ma
 // notifies; switched off, not allowed or over the budget, nothing is written (ADR 0033).
 func TestDigests(t *testing.T) {
 	re := newRunEnv(t, 1)
-	re.clock.t = time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC) // a Friday, 11:00 in Warsaw
+	re.clock.t = time.Date(2026, 11, 6, 10, 0, 0, 0, time.UTC) // a Friday, 11:00 in Europe/Warsaw
 	notes := &fakeNotifier{}
 	policy := DigestPolicy{Allowed: true, TokensPerDay: 200_000}
 	ai := &Assistant{Connections: re.runner.cfg.Connections, Chats: re.chats, Tools: re.runner.cfg.Tools, Runner: re.runner}
@@ -114,7 +114,7 @@ func TestDigests(t *testing.T) {
 
 	weekly := DigestSettings{Schedule: DigestWeekly, Hour: 7, Weekday: 1, TimeZone: "Europe/Warsaw", Connection: "mock", Model: "mock-tools"}
 	s, err := re.chats.SaveSettings(re.ctx, re.user, Settings{CloudConsent: []string{}, Digest: &weekly})
-	monday := time.Date(2026, 11, 9, 6, 0, 0, 0, time.UTC) // 07:00 in Warsaw
+	monday := time.Date(2026, 11, 9, 6, 0, 0, 0, time.UTC) // 07:00 in Europe/Warsaw
 	if err != nil || s.DigestNextAt == nil || !s.DigestNextAt.Equal(monday) || *s.Digest != weekly {
 		t.Fatalf("settings = %+v %v", s, err)
 	}

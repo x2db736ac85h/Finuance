@@ -24,7 +24,7 @@ func TestProposalsV2(t *testing.T) {
 	e := newEnv(t)
 	u := e.user()
 	e.importFile(u, "Konto", []byte("Data operacji;Kontrahent;Tytuł;Kwota;Kategoria\n"+
-		"2026-10-01;BIEDRONKA;zakupy;-50,00;Jedzenie\n2026-10-03;KINO;bilety;-40,00;Rozrywka\n2026-10-05;KINO;popcorn;-15,00;Rozrywka\n"))
+		"2026-10-01;SIKORKA;zakupy;-50,00;Jedzenie\n2026-10-03;KINO;bilety;-40,00;Rozrywka\n2026-10-05;KINO;popcorn;-15,00;Rozrywka\n"))
 	var jedzenie uuid.UUID
 	cats, err := e.q.CategoryRefs(e.ctx, u)
 	if err != nil {

@@ -51,7 +51,7 @@ func TestCategoryArchive(t *testing.T) {
 	acc := e.account("Konto")
 	e.importInto(acc, "jan",
 		"02.01.2025;BAR MLECZNY;obiad;-12,00;Restauracje\n"+
-			"03.01.2025;ZABKA;zakupy;-30,00;Zakupy\n"+
+			"03.01.2025;ZURAWIK;zakupy;-30,00;Zakupy\n"+
 			"04.01.2025;PIZZERIA;pizza;-40,00;\n"+
 			"05.01.2025;KEBAB;kebab;-20,00;\n"+
 			"06.01.2025;SUSHI;sushi;-50,00;\n")
@@ -66,7 +66,7 @@ func TestCategoryArchive(t *testing.T) {
 	e.reclassify()
 	before := map[string][2]string{
 		"BAR MLECZNY/-1200": {"Restauracje", "bank"},
-		"ZABKA/-3000":       {"Zakupy", "bank"},
+		"ZURAWIK/-3000":     {"Zakupy", "bank"},
 		"PIZZERIA/-4000":    {"Restauracje", "rule"},
 		"KEBAB/-2000":       {"Restauracje", "manual"},
 		"SUSHI/-5000":       {"Restauracje", "manual"},
@@ -78,7 +78,7 @@ func TestCategoryArchive(t *testing.T) {
 	}
 	gone := map[string][2]string{
 		"BAR MLECZNY/-1200": {"", "none"},
-		"ZABKA/-3000":       {"Zakupy", "bank"},
+		"ZURAWIK/-3000":     {"Zakupy", "bank"},
 		"PIZZERIA/-4000":    {"", "none"},
 		"KEBAB/-2000":       {"", "none"},
 		"SUSHI/-5000":       {"", "none"},

@@ -158,7 +158,7 @@ func TestOverviewCadences(t *testing.T) {
 		add(platform.Date{Y: 2025, M: 1, D: 5}.AddMonths(m), "-49,00", "NETFLIX", "Rozrywka")
 	}
 	for _, d := range []int{1, 2, 3, 15, 16, 28, 40, 41, 60, 75} {
-		add(start.AddDays(d), "-"+[]string{"12,00", "80,00", "7,50"}[d%3], "ZABKA", "Jedzenie")
+		add(start.AddDays(d), "-"+[]string{"12,00", "80,00", "7,50"}[d%3], "ZURAWIK", "Jedzenie")
 	}
 	e.importFile(e.u, "Konto", []byte(csv))
 

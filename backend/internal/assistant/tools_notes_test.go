@@ -21,7 +21,7 @@ func TestAssistantReadsNotesAndFindsWhatItAdded(t *testing.T) {
 	e := newEnv(t)
 	u := e.user()
 	e.importFile(u, "Konto", []byte("Data operacji;Kontrahent;Tytuł;Kwota;Kategoria\n"+
-		"2026-10-01;BIEDRONKA;zakupy;-50,00;Jedzenie\n2026-10-03;KINO;bilety;-40,00;Rozrywka\n"))
+		"2026-10-01;SIKORKA;zakupy;-50,00;Jedzenie\n2026-10-03;KINO;bilety;-40,00;Rozrywka\n"))
 	wallet, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "Portfel", Kind: ledger.KindCash, Currency: "PLN"})
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +95,7 @@ func TestAssistantReadsNotesAndFindsWhatItAdded(t *testing.T) {
 		t.Errorf("a person's note: %v", rows)
 	}
 	// rows without a note carry none
-	if rows := found(`{"payee":"BIEDRONKA"}`, all); len(rows) != 1 || rows[0]["note"] != nil {
+	if rows := found(`{"payee":"SIKORKA"}`, all); len(rows) != 1 || rows[0]["note"] != nil {
 		t.Errorf("a row without a note = %v", rows)
 	}
 	// for a cloud model the note is masked like every other text that leaves

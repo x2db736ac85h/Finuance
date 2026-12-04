@@ -16,7 +16,7 @@ import (
 func TestCommitAgainAfterFailure(t *testing.T) {
 	e := newEnv(t)
 	u := e.user()
-	a := e.account(u, "Pekao")
+	a := e.account(u, "Lipa")
 	p, err := e.l.CreatePreview(e.ctx, u, ledger.Upload{Filename: "a.csv", Content: fixture(t, fileA), AccountID: &a.ID})
 	if err != nil {
 		t.Fatal(err)
@@ -62,7 +62,7 @@ func TestFileNamesAreCleaned(t *testing.T) {
 		"zwykły plik.csv":            "zwykły plik.csv",
 	} {
 		u := e.user() // the same file again would be a duplicate for one user
-		a := e.account(u, "Pekao")
+		a := e.account(u, "Lipa")
 		p, err := e.l.CreatePreview(e.ctx, u, ledger.Upload{Filename: in, Content: fixture(t, fileA), AccountID: &a.ID})
 		if err != nil {
 			t.Fatal(err)
