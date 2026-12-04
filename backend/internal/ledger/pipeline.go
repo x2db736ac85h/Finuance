@@ -332,19 +332,19 @@ func (l *Ledger) UpdatePreview(ctx context.Context, userID, id uuid.UUID, ch Cha
 	case ch.Mapping != nil:
 		rd, err = l.read(ctx, userID, content, &opts, ch.Mapping, false, currency)
 	default:
-		// Try the stored mapping; if the new options changed the columns, detect again.
+		// Try the stored mapping; if the new options changed the columns, detect again. A stored
+		// reference that no longer fits says so (the columns of money out and money in are columns
+		// of the old layout too). A mapping that says little still resolves against other headers
+		// (a file read without its header row maps almost nothing), so the headers are compared.
 		rd, err = l.read(ctx, userID, content, &opts, &mapping, false, currency)
-		// (the columns of money out and money in are columns of the old layout as well)
 		var ve *platform.ValidationError
-		if errors.As(err, &ve) && slices.ContainsFunc(ve.Fields, func(f platform.FieldError) bool {
+		stale := errors.As(err, &ve) && slices.ContainsFunc(ve.Fields, func(f platform.FieldError) bool {
 			return strings.HasPrefix(f.Field, "mapping.") || f.Field == "options.debitColumn" || f.Field == "options.creditColumn"
-		}) {
+		})
+		switch {
+		case stale, err == nil && !slices.Equal(rd.res.Table.Headers, imp.Headers):
 			rd, err = l.read(ctx, userID, content, &opts, nil, false, currency)
-		} else if err == nil && !slices.Equal(rd.res.Table.Headers, imp.Headers) {
-			// The stored mapping still resolves against other headers only when it says little (a
-			// file read without its header row maps almost nothing): the columns changed, detect.
-			rd, err = l.read(ctx, userID, content, &opts, nil, false, currency)
-		} else if err == nil {
+		case err == nil:
 			rd.source = imp.MappingSource
 		}
 		if ch.Options != nil && rd.source == "profile" {

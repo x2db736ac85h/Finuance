@@ -34,9 +34,9 @@ func (e *env) amountsOf(u, account uuid.UUID) []int64 {
 
 func sampleAmounts(p ledger.Preview) []int64 {
 	var out []int64
-	for _, r := range p.SampleRows {
-		if r.AmountMinor != nil {
-			out = append(out, *r.AmountMinor)
+	for i := range p.SampleRows {
+		if a := p.SampleRows[i].AmountMinor; a != nil {
+			out = append(out, *a)
 		}
 	}
 	return out

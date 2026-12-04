@@ -61,10 +61,10 @@ func cleanAmount(s string) (body string, negative, ok bool) {
 				return "", false, false
 			}
 			signed, peeled = true, true
-			switch {
-			case s[0] == '(':
+			switch s[0] {
+			case '(':
 				negative, s = true, s[1:n-1]
-			case s[0] == '-' || s[0] == '+':
+			case '-', '+':
 				negative, s = s[0] == '-', s[1:]
 			default:
 				negative, s = s[n-1] == '-', s[:n-1]
@@ -94,7 +94,7 @@ func cleanAmount(s string) (body string, negative, ok bool) {
 			if i == n {
 				break // only marks: "12."
 			}
-			if token || !(isCurrency(s[i:]) || isCurrency(strings.TrimSuffix(s[i:], "."))) {
+			if token || (!isCurrency(s[i:]) && !isCurrency(strings.TrimSuffix(s[i:], "."))) {
 				return "", false, false
 			}
 			token, peeled, s = true, true, s[:i]
