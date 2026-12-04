@@ -22,8 +22,8 @@ func (a *api) LoadDemoData(ctx context.Context, _ gen.LoadDemoDataRequestObject)
 	return gen.LoadDemoData201JSONResponse{AccountId: seed.Account.ID, ImportId: seed.ImportID, Transactions: seed.Transactions()}, nil
 }
 
-// seedDemo seeds u's demo data. The demo account doesn't count against the account limit (it has
-// never); the travel card does: it comes only when the limit leaves room for two accounts.
+// seedDemo seeds u's demo data. The demo account is not held to the account limit (it never was),
+// though it counts afterwards; the travel card is: it comes only when the limit leaves room for both.
 func (a *api) seedDemo(ctx context.Context, u auth.User) (ledger.DemoSeed, error) {
 	trip := true
 	if a.admin != nil {
