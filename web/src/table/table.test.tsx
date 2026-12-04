@@ -86,7 +86,7 @@ describe('table', () => {
     await screen.findByText('Ramen');
     const status = document.getElementById('stR');
     // the fake endpoint adds every row up; what matters here is the label, which is not the first row's
-    expect(status?.textContent).toContain(fmtMoney({ amountMinor: -9900 - 1234, currency: 'JPY' }));
+    expect(status?.textContent).toContain(`${fmtMoney({ amountMinor: -9900 - 1234, currency: 'JPY' })}JPY`);
     expect(status?.textContent).not.toContain('GBP');
     const note = screen.getByText('1 transaction in GBP is not counted');
     expect(note.getAttribute('title')).toContain('The totals here are in JPY');

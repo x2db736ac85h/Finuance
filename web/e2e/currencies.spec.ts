@@ -37,17 +37,18 @@ test('accounts in two currencies: every total is in one of them', async ({ page 
 
   // "All accounts" is the view of the main currency: the euro rows and their sum
   await page.goto('/transactions/all');
-  await expect(page.getByText('Grocer')).toBeVisible();
-  await expect(page.getByText('Diner')).toBeHidden();
+  await expect(page.getByRole('cell', { name: 'Grocer' })).toBeVisible();
+  await expect(page.getByText('Diner')).toHaveCount(0); // not in the table and in no chart
   const totals = page.locator('#stR');
-  await expect(totals).toContainText(/Σ\s*20\.00\sEUR/);
+  await expect(totals).toContainText(/Σ\s*20\.00\s*EUR/);
   await expect(totals).not.toContainText('USD');
   await expect(page.locator('#stL')).toContainText('2 of 2 rows'); // not "of 4": nothing is filtered
 
   // the dollar account has its own
   await page.goto(`/transactions/${dollars}`);
-  await expect(page.getByText('Diner')).toBeVisible();
-  await expect(totals).toContainText(/Σ\s*-12\.00\sUSD/);
+  await expect(page.getByRole('cell', { name: 'Diner' })).toBeVisible();
+  await expect(page.getByText('Grocer')).toHaveCount(0);
+  await expect(totals).toContainText(/Σ\s*[-−]12\.00\s*USD/);
   await expect(totals).not.toContainText('EUR');
 
   // the same for the figures behind every chart and the overview

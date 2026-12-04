@@ -95,7 +95,9 @@ export function QuickBar({ viewId }: Props) {
         {[...sums].map(([currency, sum]) => (
           <span key={currency}>
             {' · '}
-            <span className={sum < 0 ? 'neg' : undefined}>{fmtMoney({ amountMinor: sum, currency })}</span>
+            <span className={sum < 0 ? 'neg' : undefined}>
+              {fmtMoney({ amountMinor: sum, currency }, { currency: sums.size > 1 })}
+            </span>
           </span>
         ))}
       </span>

@@ -96,9 +96,12 @@ describe('multi-selection and the quick bar', () => {
     for (const payee of ['Pizzeria', 'Hotel', 'Prom']) fireEvent.mouseDown(row(payee), { ctrlKey: true });
     await screen.findByRole('toolbar', { name: 'Selected transactions' });
     expect(within(qbar()).getByText('3')).toBeTruthy();
-    expect(within(qbar()).getByText(fmtMoney({ amountMinor: -1500, currency: 'EUR' }))).toBeTruthy();
-    expect(within(qbar()).getByText(fmtMoney({ amountMinor: -700, currency: 'USD' }))).toBeTruthy();
-    expect(within(qbar()).queryByText(fmtMoney({ amountMinor: -2200, currency: 'EUR' }))).toBeNull();
+    // each sum names its currency, and nothing shows the 22.00 of both
+    expect(
+      within(qbar()).getByText(fmtMoney({ amountMinor: -1500, currency: 'EUR' }, { currency: true })),
+    ).toBeTruthy();
+    expect(within(qbar()).getByText(fmtMoney({ amountMinor: -700, currency: 'USD' }, { currency: true }))).toBeTruthy();
+    expect(qbar().textContent).not.toContain(fmtMoney({ amountMinor: -2200, currency: 'EUR' }));
   });
 
   it('Shift-click selects a range from the anchor; ranges past the loaded rows come from the server', async () => {

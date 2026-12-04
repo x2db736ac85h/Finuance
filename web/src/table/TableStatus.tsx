@@ -145,6 +145,8 @@ export function TableStatus({ viewId, all }: Props) {
         )}
         <span className="st" title={`Totals of ${statLabel} for the rows shown`}>
           Σ <b className={(stats?.sum ?? 0) < 0 ? 'neg' : undefined}>{money(stats?.sum)}</b>
+          {/* the sum names its currency: with accounts in several, that is what says which view this is */}
+          {stats?.sum !== undefined && <span className="muted">{currency}</span>}
         </span>
         <span className="st">
           avg <b>{money(stats?.avg)}</b>
