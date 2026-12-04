@@ -87,7 +87,7 @@ test('a transfer between two accounts is badged, hidden on request, left out of 
     page,
     ida,
     'konto.csv',
-    `${head}02.01.2025;PRZELEW WLASNY;Na oszczędności;-500,00\n03.01.2025;ZABKA;Zakupy;-30,00\n`,
+    `${head}02.01.2025;PRZELEW WLASNY;Na oszczędności;-500,00\n03.01.2025;ZURAWIK;Zakupy;-30,00\n`,
   );
   await uploadCsv(page, idb, 'oszczednosci.csv', `${head}03.01.2025;PRZELEW WLASNY;Z konta;500,00\n`);
   await expect.poll(() => total(page, {}), { timeout: 20_000 }).toBe(1); // the pair is left out by default

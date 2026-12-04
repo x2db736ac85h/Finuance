@@ -41,7 +41,7 @@ var pool = []poolTx{
 	{"03.01.2025", "SIKORKA", "Zakupy", "-54,20"},
 	{"05.01.2025", "PRACODAWCA", "Wynagrodzenie", "8 500,00"},
 	{"07.01.2025", "STACJA SOKOL", "Paliwo", "-250,00"},
-	{"09.01.2025", "NETFLIX", "Subskrypcja", "-43,00"},
+	{"09.01.2025", "MOVIEBOX", "Subskrypcja", "-43,00"},
 	{"12.01.2025", "APTEKA", "Leki", "-31,99"},
 	{"15.01.2025", "WSPÓLNOTA", "Czynsz", "-2 850,00"},
 }

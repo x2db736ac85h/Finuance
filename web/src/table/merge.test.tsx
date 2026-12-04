@@ -23,7 +23,7 @@ const suggestion = (typedId: string) => ({
   typedOn: '2026-11-04',
   importedOn: '2026-11-05',
   typedPayee: `Kiosk ${typedId}`,
-  importedPayee: 'KIOSK RUCH',
+  importedPayee: 'KIOSK NA ROGU',
   amount: { amountMinor: -1200, currency: 'PLN' },
   account: { id: ACC, name: 'Konto' },
 });
@@ -31,7 +31,7 @@ const suggestion = (typedId: string) => ({
 beforeEach(() => {
   resetDb();
   db.accounts = [account({ id: ACC, name: 'Konto', txCount: 1 })];
-  db.transactions = [txRow(1, { payee: 'KIOSK RUCH' })];
+  db.transactions = [txRow(1, { payee: 'KIOSK NA ROGU' })];
   db.mergeSuggestions = [suggestion('t1'), suggestion('t2')];
   server.use(http.get(`${API}/categories`, () => HttpResponse.json([])));
 });
@@ -41,7 +41,7 @@ describe('merge suggestions (ADR 0032)', () => {
     renderApp(`/transactions/${ACC}`);
     const card = await screen.findByRole('region', { name: 'Merge suggestion' });
     expect(card.textContent).toContain('You typed Kiosk t1 (04.11.2026, 12.00');
-    expect(card.textContent).toContain('KIOSK RUCH');
+    expect(card.textContent).toContain('KIOSK NA ROGU');
     fireEvent.click(within(card).getByRole('button', { name: 'Merge' }));
     await waitFor(() => {
       expect(db.merges).toEqual([{ id: 't1', body: { into: 'i-t1', keepApart: false } }]);

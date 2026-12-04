@@ -13,14 +13,14 @@ function marked(text: string, search: string): string {
 
 describe('norm', () => {
   it('folds case, accents and ł like the legacy', () => {
-    expect(norm('PŁATNOŚĆ BLIK')).toBe('platnosc blik');
+    expect(norm('PŁATNOŚĆ TAPKA')).toBe('platnosc tapka');
     expect(norm('Zażółć gęślą jaźń')).toBe('zazolc gesla jazn');
   });
 });
 
 describe('hl', () => {
   it('marks accent-insensitive hits on the original characters', () => {
-    expect(marked('PŁATNOŚĆ BLIK', 'platnosc')).toBe('[PŁATNOŚĆ] BLIK');
+    expect(marked('PŁATNOŚĆ TAPKA', 'platnosc')).toBe('[PŁATNOŚĆ] TAPKA');
     expect(marked('Zażółć gęślą jaźń', 'zolc jazn')).toBe('Za[żółć] gęślą [jaźń]');
   });
 

@@ -117,10 +117,10 @@ func norm2(s string) string {
 }
 
 func TestSystemPromptPieces(t *testing.T) {
-	// the user's zone decides "today": 23:30 UTC on 19 March is 20 March in Warsaw
+	// the user's zone decides "today": 23:30 UTC on 19 March is 20 March in Europe/Warsaw
 	late := time.Date(2025, 3, 19, 23, 30, 0, 0, time.UTC)
 	if p := SystemPrompt(UserTime(late, "Europe/Warsaw"), nil, Scope{}, ToolsetFull, false); !strings.Contains(p, "Today is 2025-03-20 (Thursday)") {
-		t.Errorf("Warsaw: %s", p)
+		t.Errorf("Europe/Warsaw: %s", p)
 	}
 	if p := SystemPrompt(UserTime(late, "America/New_York"), nil, Scope{}, ToolsetFull, false); !strings.Contains(p, "Today is 2025-03-19 (Wednesday)") {
 		t.Errorf("New York: %s", p)

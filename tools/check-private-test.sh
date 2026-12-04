@@ -65,7 +65,7 @@ passes "reserved mail domains" docs/b.md "alex@example.com a@b.example.test demo
 passes "the no-reply addresses" docs/b.md "1+x@users.noreply.github.com noreply@anthropic.com"
 passes "a git remote and versions" docs/b.md "git@github.com:owner/repo.git actions/checkout@v7.0.1 yq/v4@v4.54.1 @types/react"
 passes "the tailnet placeholders" docs/b.md "finuance.example.ts.net machine.tailXXXXXX.ts.net"
-passes "an invented postcode in test data" testdata/b.csv "UL. FIRMOWA 1 00-002 WARSZAWA 2026-03-10 28.02-28.03"
+passes "an invented postcode in test data" testdata/b.csv "UL. FIRMOWA 1 00-002 NADRZECZE 2026-03-10 28.02-28.03"
 passes "a postcode-like number outside test data" docs/b.md "pages 12-345"
 passes "the card networks' test numbers" docs/b.md "4111 1111 1111 1111, 4242424242424242, 378282246310005"
 passes "a card-like number that fails the Luhn check" docs/b.md "ref $wrong"

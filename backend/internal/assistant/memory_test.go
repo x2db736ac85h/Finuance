@@ -23,8 +23,8 @@ func memoryFixture() []MemoryFile {
 			Body: "The car insurance renews every March. I track fuel under Transport."},
 		{Title: "Holidays", WhenToUse: "trips, travel, wakacje, wyjazd, urlop, hotel",
 			Body: "We save 500 a month for the summer trip. Flights go on the credit card."},
-		{Title: "Subscriptions", WhenToUse: "streaming, Netflix, Spotify, subskrypcje, abonament",
-			Body: "The family Spotify plan is shared with my brother, who pays me back."},
+		{Title: "Subscriptions", WhenToUse: "streaming, Moviebox, Tunewave, subskrypcje, abonament",
+			Body: "The family Tunewave plan is shared with my brother, who pays me back."},
 		{Title: "Empty", WhenToUse: "nothing", Body: ""},
 	}
 }
@@ -158,7 +158,7 @@ func TestMemoryFiles(t *testing.T) {
 			t.Errorf("the prompt lacks %q", want)
 		}
 	}
-	for _, not := range []string{"The rent is split with Kasia", "The car insurance renews", "family Spotify plan"} {
+	for _, not := range []string{"The rent is split with Kasia", "The car insurance renews", "family Tunewave plan"} {
 		if strings.Contains(got, not) {
 			t.Errorf("the prompt holds a file that doesn't fit the question: %q", not)
 		}

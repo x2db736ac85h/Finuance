@@ -64,7 +64,7 @@ check-begin:
 	@: > "$(FINUANCE_CHECK_SKIPS)"
 
 .PHONY: check
-check: check-begin lint typecheck test gen-check fixtures-check check-i18n check-secrets check-private check-env-details check-sealed check-toolchain check-no-float check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, interface texts, secrets, private-data, environment-details, sealed-secret, toolchain, float, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks; fails when a check could not run, unless ALLOW_SKIP=1
+check: check-begin lint typecheck test gen-check fixtures-check check-i18n check-secrets check-private check-names check-env-details check-sealed check-toolchain check-no-float check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, interface texts, secrets, private-data, real-name, environment-details, sealed-secret, toolchain, float, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks; fails when a check could not run, unless ALLOW_SKIP=1
 	@if [ -s "$(FINUANCE_CHECK_SKIPS)" ]; then \
 	  n=$$(grep -c . "$(FINUANCE_CHECK_SKIPS)"); echo; echo "check: $$n check(s) did not run:"; sed 's/^/  /' "$(FINUANCE_CHECK_SKIPS)"; \
 	  if [ -z "$(ALLOW_SKIP)" ]; then echo "check: FAILED because of them. Provide what is missing, or accept it for this run: ALLOW_SKIP=1 make check"; exit 1; fi; \
@@ -121,6 +121,11 @@ check-sealed: ## Every *.sealed.yaml is a SealedSecret without plain values (git
 .PHONY: check-env-details
 check-env-details: ## Fail on private environment details (patterns from the private environment repository; a recorded skip without it)
 	@tools/check-env-details.sh
+
+.PHONY: check-names
+check-names: ## Fail on real businesses and places as example data outside the frozen data (tools/check-names.allow says where they may stay)
+	@tools/check-names.sh
+	@tools/check-names-test.sh
 
 .PHONY: check-private
 check-private: ## Fail on account numbers, e-mail addresses, tailnet names, postcodes in test data, or files under testdata/private/

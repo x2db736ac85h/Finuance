@@ -163,7 +163,7 @@ async function importFamily(page: Page, rel: string): Promise<{ rows: number; er
   return { ...imp.stats, transactions: await txCount(page, accountId) };
 }
 
-// The bank look-alikes; for mBank and PKO BP the legacy picked a
+// The bank look-alikes; for the mbank-like and pko-bp-like files the legacy picked a
 // wrong header row (ALLOWED_DIFFS.md row 4), so only the others are compared with its row count.
 const FAMILIES: [string, boolean][] = [
   ['synthetic/banks/pekao-like.csv', true],

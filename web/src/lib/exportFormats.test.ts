@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { convertExport, parseDelimited, toJson, toText } from './exportFormats';
 
-const CSV = '﻿Date;Payee;Amount\r\n01.03.2025;"Kino; Helios";-34,00\r\n02.03.2025;"He said ""hi""\r\nagain";12,50\r\n';
+const CSV = '﻿Date;Payee;Amount\r\n01.03.2025;"Kino; Kometa";-34,00\r\n02.03.2025;"He said ""hi""\r\nagain";12,50\r\n';
 
 describe('the export in other formats', () => {
   it('reads the server’s CSV: the BOM, quoted delimiters, doubled quotes, a line break in a cell', () => {
     expect(parseDelimited(CSV)).toEqual([
       ['Date', 'Payee', 'Amount'],
-      ['01.03.2025', 'Kino; Helios', '-34,00'],
+      ['01.03.2025', 'Kino; Kometa', '-34,00'],
       ['02.03.2025', 'He said "hi"\r\nagain', '12,50'],
     ]);
     expect(parseDelimited('a;b')).toEqual([['a', 'b']]);
@@ -18,7 +18,7 @@ describe('the export in other formats', () => {
 
   it('writes JSON keyed by the header, values as the CSV has them', () => {
     expect(JSON.parse(toJson(parseDelimited(CSV)))).toEqual([
-      { Date: '01.03.2025', Payee: 'Kino; Helios', Amount: '-34,00' },
+      { Date: '01.03.2025', Payee: 'Kino; Kometa', Amount: '-34,00' },
       { Date: '02.03.2025', Payee: 'He said "hi"\r\nagain', Amount: '12,50' },
     ]);
     expect(toJson([['A']])).toBe('[]\n');
@@ -29,7 +29,7 @@ describe('the export in other formats', () => {
       [
         'Date        Payee               Amount',
         '----------  ------------------  ------',
-        '01.03.2025  Kino; Helios        -34,00',
+        '01.03.2025  Kino; Kometa        -34,00',
         '02.03.2025  He said "hi" again  12,50',
         '',
       ].join('\n'),

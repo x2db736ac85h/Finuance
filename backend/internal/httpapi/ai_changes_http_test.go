@@ -208,11 +208,11 @@ func TestProposalsV2HTTP(t *testing.T) {
 	}
 
 	// add_to_shared_group: copies in the shared group follow the rows in and out again
-	grp := b.do("POST", "/groups", map[string]any{"name": "Praga"})
+	grp := b.do("POST", "/groups", map[string]any{"name": "Góry"})
 	expect(t, grp, 201, "")
-	sg := b.do("POST", "/shared-groups", map[string]any{"name": "Wyjazd do Pragi", "fromGroupId": grp.body["id"]})
+	sg := b.do("POST", "/shared-groups", map[string]any{"name": "Wyjazd w góry", "fromGroupId": grp.body["id"]})
 	expect(t, sg, 201, "")
-	p = propose(`share "OPERATOR INTERNETU" with "wyjazd do pragi"`)
+	p = propose(`share "OPERATOR INTERNETU" with "wyjazd w góry"`)
 	if p["action"] != "add_to_shared_group" || p["groupId"] != grp.body["id"] || p["sharedGroupId"] != sg.body["id"] || num(p["matched"]) != 14 {
 		t.Fatalf("add_to_shared_group proposal = %v", p)
 	}
