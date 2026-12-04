@@ -267,7 +267,7 @@ const DataRow = memo(function DataRow({
     >
       <td className="gutter">{index + 1}</td>
       {columns.map((c) => {
-        const text = c.text(row);
+        const text = c.shown ? c.shown(c.text(row)) : c.text(row);
         const cls = c.negative?.(row) ? `${c.type} neg` : c.type;
         return (
           <td

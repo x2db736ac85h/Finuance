@@ -18,7 +18,7 @@ export function extraHidden(viewId: string, hidden: readonly string[]): string[]
 
 /**
  * The chips of a view, in the language in force (it is called while drawing). The period's label is
- * the server's (task 30.16); a search, a condition and the assistant's lookup are the person's data.
+ * built by the caller (lib/periods); a search, a condition and the assistant's lookup are the person's data.
  */
 export function chipsOf(viewId: string, v: ViewState, periodLabel: string | undefined): Chip[] {
   const out: Chip[] = [];

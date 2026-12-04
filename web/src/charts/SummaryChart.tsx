@@ -7,6 +7,7 @@ import { msg, t, tn } from '../i18n/core';
 import { T } from '../i18n/T';
 import { fmtDay } from '../lib/dates';
 import { fmtShare } from '../lib/format';
+import { periodLabel } from '../lib/periods';
 import type { ViewQuery } from '../table/context';
 import { money, plain } from './lib/money';
 import { partsOf, type ChartDef, type ChartEnv, type ChartParts } from './types';
@@ -20,7 +21,7 @@ export function deltaText(s: InsightSummary): { text: string; dir?: 'up' | 'dn' 
   return { text: `${d > 0 ? '▲' : '▼'} ${Math.abs(d * 100).toFixed(0)}%`, dir: d > 0 ? 'up' : 'dn' };
 }
 
-export function summaryParts(s: InsightSummary, env: Pick<ChartEnv, 'actions'>): ChartParts {
+export function summaryParts(s: InsightSummary, env: Pick<ChartEnv, 'actions' | 'period'>): ChartParts {
   const cur = s.currency;
   const cl = cur ? ` · ${cur}` : '';
   const delta = deltaText(s);
@@ -29,8 +30,7 @@ export function summaryParts(s: InsightSummary, env: Pick<ChartEnv, 'actions'>):
   return {
     loading: false,
     error: false,
-    // the server's period label is task 30.16's
-    sub: s.period ? s.period.label : t('All time'),
+    sub: s.period ? periodLabel(s.period, env.period) : t('All time'),
     table: {
       cols: [t('Metric'), t('Value')],
       num: [false, true],

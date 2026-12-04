@@ -9,6 +9,7 @@ import { chartOf } from '../charts/registry';
 import { Empty } from '../charts/types';
 import { t } from '../i18n/core';
 import { T } from '../i18n/T';
+import type { Resolved } from '../lib/periods';
 import { cardOrder } from '../stores/prefs';
 import { useUi } from '../stores/uiStore';
 import type { ViewQuery } from '../table/context';
@@ -24,7 +25,7 @@ import { PeriodPicker } from './PeriodPicker';
 type Props = {
   viewId: string;
   q: ViewQuery;
-  resolved: { from: string; to: string; label: string } | undefined;
+  resolved: Resolved | undefined;
   dataRange: { min: string; max: string } | undefined;
   /** The list's first window has arrived; the charts load after it so the table paints first. */
   ready: boolean;
