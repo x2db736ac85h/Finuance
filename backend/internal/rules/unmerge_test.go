@@ -2,6 +2,8 @@ package rules_test
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -29,7 +31,7 @@ func TestCategoryUnmerge(t *testing.T) {
 	e.label(rows["KEBAB/-2000"].id, food)
 	e.label(rows["SUSHI/-5000"].id, food)
 	e.label(rows["LIDL/-6000"].id, shop) // the target's own label: never touched
-	if err := e.l.SetBudget(e.ctx, e.u, food, 50000); err != nil {
+	if err := e.l.SetBudget(e.ctx, e.u, food, "", 50000); err != nil {
 		t.Fatal(err)
 	}
 	e.reclassify()
@@ -153,7 +155,7 @@ func TestCategoryUnmergeBudgetsAndNames(t *testing.T) {
 	}
 	set := func(cat uuid.UUID, amount int64) {
 		t.Helper()
-		if err := e.l.SetBudget(e.ctx, e.u, cat, amount); err != nil {
+		if err := e.l.SetBudget(e.ctx, e.u, cat, "", amount); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -239,5 +241,69 @@ func TestCategoryUnmergeBudgetsAndNames(t *testing.T) {
 	}
 	if !found {
 		t.Error("the target went with the merged category")
+	}
+}
+
+// TestCategoryBudgetsPerCurrency: a category has a budget per currency (ADR 0054), and a merge, its
+// undoing, an archive and a restore treat each currency on its own: a budget moves only where the
+// target has none in that currency, and each comes back in the currency it was in.
+func TestCategoryBudgetsPerCurrency(t *testing.T) {
+	e := newEnv(t)
+	mk := func(name string) uuid.UUID {
+		t.Helper()
+		c, err := e.l.CreateCategory(e.ctx, e.u, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c.ID
+	}
+	budgets := func(cat uuid.UUID) string {
+		t.Helper()
+		var out []string
+		for _, b := range must(e.l.ListBudgets(e.ctx, e.u)) {
+			if b.CategoryID == cat {
+				out = append(out, fmt.Sprintf("%s %d", b.Currency, b.AmountMinor))
+			}
+		}
+		return strings.Join(out, ", ")
+	}
+	set := func(cat uuid.UUID, currency string, amount int64) {
+		t.Helper()
+		if err := e.l.SetBudget(e.ctx, e.u, cat, currency, amount); err != nil {
+			t.Fatal(err)
+		}
+	}
+	coffee, food := mk("Kawa"), mk("Jedzenie")
+	set(coffee, "PLN", 10000)
+	set(coffee, "EUR", 2000)
+	set(food, "PLN", 80000)
+
+	if _, err := e.l.MergeCategory(e.ctx, e.u, coffee, food); err != nil {
+		t.Fatal(err)
+	}
+	if got := budgets(food); got != "EUR 2000, PLN 80000" || budgets(coffee) != "" {
+		t.Errorf("after the merge: target %q, merged %q; want its own zloty budget and the euro one moved over", got, budgets(coffee))
+	}
+	if _, err := e.l.UnmergeCategory(e.ctx, e.u, coffee); err != nil {
+		t.Fatal(err)
+	}
+	if budgets(coffee) != "EUR 2000, PLN 10000" || budgets(food) != "PLN 80000" {
+		t.Errorf("after unmerging: merged %q, target %q; want both of its budgets back and the target's own", budgets(coffee), budgets(food))
+	}
+
+	if err := e.l.ArchiveCategory(e.ctx, e.u, coffee); err != nil {
+		t.Fatal(err)
+	}
+	if budgets(coffee) != "" {
+		t.Errorf("an archived category keeps budgets: %q", budgets(coffee))
+	}
+	if a := must(e.l.ArchivedCategories(e.ctx, e.u)); len(a) != 1 || a[0].Budgets != 2 {
+		t.Errorf("archived = %+v, want one category with two budgets to put back", a)
+	}
+	if _, err := e.l.UnarchiveCategory(e.ctx, e.u, coffee); err != nil {
+		t.Fatal(err)
+	}
+	if budgets(coffee) != "EUR 2000, PLN 10000" {
+		t.Errorf("after the restore: %q, want each budget in its currency", budgets(coffee))
 	}
 }

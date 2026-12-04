@@ -170,10 +170,6 @@ func (l *Ledger) MergeCategory(ctx context.Context, userID, from, into uuid.UUID
 		if _, err := q.GetCategory(ctx, db.GetCategoryParams{UserID: userID, ID: into}); err != nil {
 			return err
 		}
-		targetHasBudget, err := q.CategoryHasBudget(ctx, db.CategoryHasBudgetParams{UserID: userID, ID: into})
-		if err != nil {
-			return err
-		}
 		now := l.clock.Now()
 		steps := []func() error{
 			// what it has, written down before anything moves
@@ -188,10 +184,8 @@ func (l *Ledger) MergeCategory(ctx context.Context, userID, from, into uuid.UUID
 			func() error {
 				return q.RecordMergeOwnName(ctx, db.RecordMergeOwnNameParams{UserID: userID, ID: from, NameN: &src.NameN})
 			},
+			// a budget is per currency: one in a currency the target has no budget in moves over
 			func() error {
-				if targetHasBudget { // the target keeps its own: this one is taken off and written down
-					return q.ArchiveCategoryBudget(ctx, db.ArchiveCategoryBudgetParams{UserID: userID, ID: from})
-				}
 				return q.RecordMergeMovedBudget(ctx, db.RecordMergeMovedBudgetParams{UserID: userID, ID: from, IntoID: into})
 			},
 			// then everything moves to the target
@@ -208,6 +202,10 @@ func (l *Ledger) MergeCategory(ctx context.Context, userID, from, into uuid.UUID
 			},
 			func() error {
 				return q.MergeCategoryBudget(ctx, db.MergeCategoryBudgetParams{UserID: userID, FromID: from, IntoID: into})
+			},
+			// where the target keeps its own, this category's is taken off and written down
+			func() error {
+				return q.ArchiveCategoryBudget(ctx, db.ArchiveCategoryBudgetParams{UserID: userID, ID: from})
 			},
 			func() error {
 				return q.MergeCategoryGoals(ctx, db.MergeCategoryGoalsParams{UserID: userID, FromID: from, IntoID: into})

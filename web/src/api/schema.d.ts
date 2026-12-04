@@ -1595,7 +1595,7 @@ export interface paths {
         };
         /**
          * A group's report (the group window)
-         * @description The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one most of the group's transactions are in.
+         * @description The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one asked for, else the one most of the group's transactions are in. `group.totals` lists the currencies the group has.
          */
         get: operations["groupReport"];
         put?: never;
@@ -1820,7 +1820,9 @@ export interface paths {
         };
         /**
          * The budgets set by hand
-         * @description Monthly limits per category (global per category, legacy). Categories without one use the default budget.
+         * @description Monthly limits per category and currency (ADR 0054): a category can have one in each
+         *     currency, and each is compared with the spending in its own currency. A category without
+         *     one in a view's currency uses the default budget there.
          */
         get: operations["listBudgets"];
         put?: never;
@@ -1841,7 +1843,9 @@ export interface paths {
         get?: never;
         /**
          * Set or reset a category's budget
-         * @description `amountMinor: null` removes the budget (back to the default); removing a budget that isn't set is not an error.
+         * @description Sets the category's budget in one currency (`currency`; the person's main currency when
+         *     omitted); its budgets in other currencies stay. `amountMinor: null` removes that budget
+         *     (back to the default); removing a budget that isn't set is not an error.
          */
         put: operations["putBudget"];
         post?: never;
@@ -4099,23 +4103,36 @@ export interface components {
             id: string;
             name: string;
             color: number;
+            /** @description Every transaction of the group, in whatever currency. */
             count: number;
+            /** @description Money out in the group's main currency (the first of `totals`). */
             spent: components["schemas"]["Money"];
+            /** @description Money in, in the group's main currency. */
             income: components["schemas"]["Money"];
+            /** @description The group's money per currency of its transactions, the currency with the most transactions first; amounts of two currencies are never added (ADR 0054). An empty group has one entry of nothing, in its budget's currency or the person's main one. */
+            totals: components["schemas"]["GroupTotal"][];
             /** Format: date */
             firstOn?: string;
             /** Format: date */
             lastOn?: string;
             /**
              * Format: int64
-             * @description The money out the group should stay under (e.g. a trip budget), in `spent`'s currency; absent without a budget.
+             * @description The money out the group should stay under (e.g. a trip budget), in `budgetCurrency`; absent without a budget.
              */
             budgetMinor?: number;
+            /** @description The currency of `budgetMinor`, present with it. The budget is compared with the money out in that currency only (the entry of `totals` in it). */
+            budgetCurrency?: string;
             /**
              * Format: uuid
              * @description The shared group this personal group is linked to (its transactions are copied there).
              */
             sharedGroupId?: string;
+        };
+        GroupTotal: {
+            /** @description The group's transactions in this currency. */
+            count: number;
+            spent: components["schemas"]["Money"];
+            income: components["schemas"]["Money"];
         };
         GroupInput: {
             name: string;
@@ -4125,11 +4142,14 @@ export interface components {
              * @description Sets the group budget; `0` removes it. Omitted on an update keeps it.
              */
             budgetMinor?: number;
+            /** @description The currency of the budget being set. Omitted: the budget's own when it has one, else the currency most of the group's transactions are in, else the person's main currency. */
+            budgetCurrency?: string;
         };
         GroupReport: {
             group: components["schemas"]["Group"];
+            /** @description The one currency of every figure below; `group.totals` has the group's money in it. */
             currency: string;
-            /** @description Days from the first to the last transaction, inclusive (1 for an empty group). */
+            /** @description Days from the first to the last transaction in `currency`, inclusive (1 when there is none). */
             days: number;
             /**
              * Format: int64
@@ -4671,6 +4691,8 @@ export interface components {
         };
         Budget: {
             category: components["schemas"]["NamedRef"];
+            /** @description The currency of the limit; a category can have a budget in each currency. */
+            currency: string;
             /** Format: int64 */
             amountMinor: number;
         };
@@ -4683,6 +4705,11 @@ export interface components {
              * @description The monthly limit; null resets to the default budget.
              */
             amountMinor: number | null;
+            /**
+             * @description The currency the budget is in, normally that of the view it was typed in
+             *     (`Overview.currency`). Omitted: the person's main currency.
+             */
+            currency?: string;
         };
         GoalList: {
             goals: components["schemas"]["Goal"][];
@@ -8597,7 +8624,10 @@ export interface operations {
     };
     groupReport: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The currency of the report, one of the group's `totals`. */
+                currency?: string;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["Id"];
@@ -8930,7 +8960,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Budgets, by category name. */
+            /** @description Budgets, by category name, a category's by currency. */
             200: {
                 headers: {
                     [name: string]: unknown;

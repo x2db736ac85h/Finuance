@@ -35,8 +35,8 @@ func (t *Tools) findCategory(ctx context.Context, userID uuid.UUID, name string)
 	return nil, nil
 }
 
-// mainCurrency is the currency budgets are kept in: that of the user's first account (budgets are
-// per category, in the currency the overview shows).
+// mainCurrency is the currency of a goal or a receipt's expense made without one: that of the
+// user's first account (task 30.8 gives the assistant the person's main currency).
 func (t *Tools) mainCurrency(ctx context.Context, userID uuid.UUID) (string, error) {
 	accs, err := t.eng.Accounts(ctx, userID)
 	if err != nil || len(accs) == 0 {
@@ -70,11 +70,10 @@ func (t *Tools) proposeBudget(ctx context.Context, userID uuid.UUID, sc Scope, a
 		return proposalError(fmt.Sprintf("There is no category %q; budgets are per existing category (find_values with field category lists them)", name)), nil
 	}
 	p.CategoryName, p.CategoryID = c.Name, &c.ID
-	if p.Currency, err = t.mainCurrency(ctx, userID); err != nil {
-		return Outcome{}, err
-	}
-	budgets, err := t.eng.Budgets(ctx, userID)
-	if err != nil {
+	// a category has a budget per currency (ADR 0054): this one is in the currency of the view the
+	// assistant looks at, the one budget_status reports
+	var budgets map[uuid.UUID]int64
+	if p.Currency, budgets, err = t.eng.ViewBudgets(ctx, userID, sc.Context); err != nil {
 		return Outcome{}, err
 	}
 	if v, ok := budgets[c.ID]; ok {

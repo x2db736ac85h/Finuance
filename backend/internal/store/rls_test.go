@@ -109,7 +109,7 @@ func seed(t *testing.T, s *store.Store, u uuid.UUID) tenantData {
 		if err := q.UpsertImportProfile(ctx, db.UpsertImportProfileParams{UserID: u, HeaderSignature: []byte{1}, Mapping: []byte(`{}`), Options: []byte(`{}`), Now: now}); err != nil {
 			return fmt.Errorf("profile: %w", err)
 		}
-		if err := q.SetBudget(ctx, db.SetBudgetParams{UserID: u, CategoryID: cat.ID, AmountMinor: 100, Now: now}); err != nil {
+		if err := q.SetBudget(ctx, db.SetBudgetParams{UserID: u, CategoryID: cat.ID, Currency: "PLN", AmountMinor: 100, Now: now}); err != nil {
 			return fmt.Errorf("budget: %w", err)
 		}
 		if err := q.UpsertAnnotation(ctx, db.UpsertAnnotationParams{AccountID: d.account, Fingerprint: []byte{7}, Occurrence: 1, UserID: u,

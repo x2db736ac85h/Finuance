@@ -5,7 +5,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { API_HEADERS as API, signUp } from './helpers';
 
 /** An account in a currency with one statement, through the API. */
-async function accountWith(page: Page, name: string, currency: string, rows: string[]): Promise<string> {
+async function accountWith(
+  page: Page,
+  name: string,
+  currency: string,
+  rows: string[],
+  header = 'Date;Payee;Amount',
+): Promise<string> {
   const acc = await page.request.post('/api/v1/accounts', { headers: API, data: { name, currency } });
   expect(acc.status()).toBe(201);
   const accountId = ((await acc.json()) as { id: string }).id;
@@ -16,7 +22,7 @@ async function accountWith(page: Page, name: string, currency: string, rows: str
       file: {
         name: `${name}.csv`,
         mimeType: 'text/csv',
-        buffer: Buffer.from(['Date;Payee;Amount', ...rows].join('\n') + '\n', 'utf8'),
+        buffer: Buffer.from([header, ...rows].join('\n') + '\n', 'utf8'),
       },
     },
   });
@@ -66,4 +72,75 @@ test('accounts in two currencies: every total is in one of them', async ({ page 
     ).json()) as { currency: string };
     expect(overview.currency).toBe(currency);
   }
+});
+
+test('a group and a budget in two currencies: a total, a report and a budget for each', async ({ page }) => {
+  await signUp(page);
+  const header = 'Date;Payee;Amount;Category';
+  await accountWith(page, 'Everyday', 'EUR', ['2026-10-01;Grocer;-10,00;Food', '2026-10-02;Bakery;-4,00;Food'], header);
+  const dollars = await accountWith(page, 'Travel card', 'USD', ['2026-10-03;Diner;-7.00;Food'], header);
+
+  // one group over the rows of both accounts
+  const group = await page.request.post('/api/v1/groups', { headers: API, data: { name: 'Journey' } });
+  expect(group.status()).toBe(201);
+  const groupId = ((await group.json()) as { id: string }).id;
+  const ids: string[] = [];
+  for (const currency of ['EUR', 'USD']) {
+    const rows = (await (
+      await page.request.post('/api/v1/transactions/query', {
+        headers: API,
+        data: { context: { currency }, limit: 50 },
+      })
+    ).json()) as { rows: { id: string }[] };
+    ids.push(...rows.rows.map((r) => r.id));
+  }
+  expect(ids).toHaveLength(3);
+  expect(
+    (await page.request.post('/api/v1/transactions/bulk', { headers: API, data: { ids, set: { groupId } } })).status(),
+  ).toBe(200);
+
+  // the menu: a sum per currency, each named, never the 21 of both
+  await page.goto('/transactions/all');
+  await expect(page.getByRole('cell', { name: 'Grocer' })).toBeVisible();
+  await page.getByRole('button', { name: /Groups/ }).click();
+  const menu = page.getByRole('dialog', { name: 'Groups' });
+  const row = menu.getByRole('button', { name: /^Journey/ });
+  await expect(row).toContainText('14 EUR');
+  await expect(row).toContainText('7 USD');
+  await expect(row).not.toContainText('21');
+
+  // the window: a report per currency
+  await menu.getByRole('button', { name: 'Report for Journey' }).click();
+  const win = page.getByRole('dialog', { name: 'Journey' });
+  const spent = win.getByRole('group', { name: 'Spent' });
+  await expect(spent).toContainText('14.00');
+  await expect(win.getByText('2 transactions in EUR. Currencies stay separate.')).toBeVisible();
+  await win.getByRole('group', { name: 'Currency' }).getByRole('button', { name: 'USD' }).click();
+  await expect(spent).toContainText('7.00');
+  await expect(spent).not.toContainText('14.00');
+  await expect(win.getByText('1 transaction in USD. Currencies stay separate.')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // a budget typed in the dollar account's overview is the category's budget in dollars
+  await page.goto(`/overview/${dollars}`);
+  const budget = page.getByRole('textbox', { name: 'Budget for Food' });
+  await expect(budget).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Investment' })).toHaveCount(0); // those cards are in zloty
+  await budget.fill('50');
+  await budget.press('Enter');
+  const budgets = async () =>
+    (
+      (await (await page.request.get('/api/v1/budgets')).json()) as {
+        budgets: { category: { name: string }; currency: string; amountMinor: number }[];
+      }
+    ).budgets.map((b) => `${b.category.name} ${b.currency} ${String(b.amountMinor)}`);
+  await expect.poll(budgets).toEqual(['Food USD 5000']);
+
+  // and one typed in the euro view is another: both stay
+  await page.goto('/overview/all');
+  const euro = page.getByRole('textbox', { name: 'Budget for Food' });
+  await expect(euro).not.toHaveValue('50'); // the dollar budget is not this view's
+  await euro.fill('200');
+  await euro.press('Enter');
+  await expect.poll(budgets).toEqual(['Food EUR 20000', 'Food USD 5000']);
 });

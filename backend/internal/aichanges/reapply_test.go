@@ -285,6 +285,9 @@ func TestReapplyAddedTransactions(t *testing.T) {
 }
 
 // TestReapplyRuleAndBudget: a rule the assistant created and a budget it set come back as they were.
+// The budget is the category's in one currency (ADR 0054): its budget in another currency is not
+// the assistant's and stays through the undo and the reapply. A change recorded before budgets had
+// a currency is about the person's main one.
 func TestReapplyRuleAndBudget(t *testing.T) {
 	e := newEnv(t)
 	cat := e.column(`SELECT id::text FROM categories WHERE name = 'Transport'`)[0]
@@ -294,15 +297,27 @@ func TestReapplyRuleAndBudget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.l.SetBudget(e.ai("set_budget", "00000000000000f2"), e.u, cat, 50000); err != nil {
+	if err := e.l.SetBudget(e.ctx, e.u, cat, "JPY", 7000); err != nil { // set by hand, in yen
 		t.Fatal(err)
 	}
+	if err := e.l.SetBudget(e.ai("set_budget", "00000000000000f2"), e.u, cat, "PLN", 50000); err != nil {
+		t.Fatal(err)
+	}
+	// the category's budget in zloty, the currency the assistant's change is about
 	budget := func() string {
-		var out string
+		var out, yen string
 		if err := e.st.WithUser(e.ctx, e.u, func(_ *db.Queries, tx pgx.Tx) error {
-			return tx.QueryRow(e.ctx, `SELECT coalesce((SELECT amount_minor::text FROM budgets WHERE category_id = $1), 'none')`, cat).Scan(&out)
+			if err := tx.QueryRow(e.ctx, `SELECT coalesce((SELECT amount_minor::text FROM budgets WHERE category_id = $1 AND currency = 'JPY'), 'none')`,
+				cat).Scan(&yen); err != nil {
+				return err
+			}
+			return tx.QueryRow(e.ctx, `SELECT coalesce((SELECT amount_minor::text FROM budgets WHERE category_id = $1 AND currency = 'PLN'), 'none')`,
+				cat).Scan(&out)
 		}); err != nil {
 			t.Fatal(err)
+		}
+		if yen != "7000" {
+			t.Errorf("the budget in yen, set by hand, is %s; want it untouched (7000)", yen)
 		}
 		return out
 	}
@@ -334,11 +349,29 @@ func TestReapplyRuleAndBudget(t *testing.T) {
 	if _, err := e.s.Revert(e.ctx, e.u, byAction["set_budget"], noop); err != nil || budget() != "none" {
 		t.Fatalf("undo after the reapply: %v, budget %s", err, budget())
 	}
-	if err := e.l.SetBudget(e.ctx, e.u, cat, 123); err != nil {
+	if err := e.l.SetBudget(e.ctx, e.u, cat, "PLN", 123); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.s.Reapply(e.ctx, e.u, byAction["set_budget"], enqueue); !errors.Is(err, platform.ErrChangedSince) || budget() != "123" {
 		t.Errorf("reapply over a budget set since: %v, budget %s", err, budget())
+	}
+	// a change recorded before 0.10 names no currency: it is about the main one (zloty here, the
+	// currency of the person's account)
+	if err := e.l.ClearBudget(e.ctx, e.u, cat, "PLN"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.WithUser(e.ctx, e.u, func(_ *db.Queries, tx pgx.Tx) error {
+		_, err := tx.Exec(e.ctx, `UPDATE ai_change_items SET before = before - 'currency', after = after - 'currency' WHERE change_id = $1`,
+			byAction["set_budget"])
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.Reapply(e.ctx, e.u, byAction["set_budget"], enqueue); err != nil || budget() != "50000" {
+		t.Errorf("reapply of a change without a currency: %v, budget %s", err, budget())
+	}
+	if _, err := e.s.Revert(e.ctx, e.u, byAction["set_budget"], noop); err != nil || budget() != "none" {
+		t.Errorf("undo of a change without a currency: %v, budget %s", err, budget())
 	}
 	if _, err := e.s.Revert(e.ctx, e.u, byAction["create_rule"], noop); err != nil {
 		t.Errorf("undo of the rule after its reapply: %v", err)

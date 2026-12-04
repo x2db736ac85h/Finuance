@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -168,4 +169,177 @@ func TestViewCurrencyHTTP(t *testing.T) {
 	expect(t, b.do("GET", "/categories?currency=USD", nil), 200, "")
 	expect(t, b.do("POST", "/transactions/query", map[string]any{"context": map[string]any{"currency": "XXX"}, "limit": 50}), 422, "validation_failed")
 	expect(t, b.do("POST", "/insights/summary", map[string]any{"context": map[string]any{"currency": "XXX"}}), 422, "validation_failed")
+}
+
+// TestGroupCurrenciesHTTP: a group with transactions in two currencies has a total for each and a
+// report for each, and its budget says which currency it is in (ADR 0054, task 30.6).
+func TestGroupCurrenciesHTTP(t *testing.T) {
+	e := newTestEnv(t, nil, true)
+	b := signedIn(t, e, testEmail(t))
+	account := func(name, currency, rows string) string {
+		t.Helper()
+		acc := b.do("POST", "/accounts", map[string]any{"name": name, "currency": currency})
+		expect(t, acc, 201, "")
+		id := acc.body["id"].(string)
+		up := b.upload("", name+".csv", []byte("Date;Payee;Amount\n"+rows), id)
+		expect(t, up, 201, "")
+		b.commit(obj(t, up.body, "import")["id"].(string))
+		return id
+	}
+	account("Euro", "EUR", "2026-10-01;Grocer;-10,00\n")
+	account("Dollar", "USD", "2026-10-03;Diner;-7.00\n2026-10-05;Motel;-50.00\n")
+
+	g := b.do("POST", "/groups", map[string]any{"name": "Journey", "budgetMinor": 100_00, "budgetCurrency": "EUR"})
+	expect(t, g, 201, "")
+	gid := g.body["id"].(string)
+	if g.body["budgetCurrency"] != "EUR" {
+		t.Errorf("a new group's budget is in %v, want EUR", g.body["budgetCurrency"])
+	}
+	var ids []string
+	for _, cur := range []string{"EUR", "USD"} {
+		page := b.do("POST", "/transactions/query", map[string]any{"context": map[string]any{"currency": cur}, "limit": 50})
+		expect(t, page, 200, "")
+		for _, r := range page.body["rows"].([]any) {
+			ids = append(ids, r.(map[string]any)["id"].(string))
+		}
+	}
+	expect(t, b.do("POST", "/transactions/bulk", map[string]any{"ids": ids, "set": map[string]any{"groupId": gid}}), 200, "")
+
+	list := b.do("GET", "/groups", nil)
+	expect(t, list, 200, "")
+	var groups []struct {
+		Count int `json:"count"`
+		Spent struct {
+			AmountMinor int64
+			Currency    string
+		}
+		Totals []struct {
+			Count int `json:"count"`
+			Spent struct {
+				AmountMinor int64  `json:"amountMinor"`
+				Currency    string `json:"currency"`
+			} `json:"spent"`
+		} `json:"totals"`
+		BudgetMinor    int64  `json:"budgetMinor"`
+		BudgetCurrency string `json:"budgetCurrency"`
+	}
+	if err := json.Unmarshal([]byte(list.raw), &groups); err != nil || len(groups) != 1 {
+		t.Fatalf("groups = %s (%v)", list.raw, err)
+	}
+	got := groups[0]
+	if got.Count != 3 || len(got.Totals) != 2 || got.Totals[0].Spent.Currency != "USD" || got.Totals[0].Spent.AmountMinor != 57_00 ||
+		got.Totals[0].Count != 2 || got.Totals[1].Spent.Currency != "EUR" || got.Totals[1].Spent.AmountMinor != 10_00 {
+		t.Errorf("the group's totals = %s", list.raw)
+	}
+	if got.Spent.Currency != "USD" || got.Spent.AmountMinor != 57_00 || got.BudgetMinor != 100_00 || got.BudgetCurrency != "EUR" {
+		t.Errorf("the group = %s", list.raw)
+	}
+
+	for query, want := range map[string]struct {
+		currency string
+		days     float64
+		perDay   float64
+	}{
+		"":              {"USD", 3, 19_00}, // the currency most of its transactions are in
+		"?currency=EUR": {"EUR", 1, 10_00},
+		"?currency=USD": {"USD", 3, 19_00},
+		"?currency=CHF": {"CHF", 1, 0}, // nothing in it
+	} {
+		rep := b.do("GET", "/groups/"+gid+"/report"+query, nil)
+		expect(t, rep, 200, "")
+		if rep.body["currency"] != want.currency || rep.body["days"] != want.days || rep.body["avgPerDayMinor"] != want.perDay {
+			t.Errorf("report%s: %v, %v days, %v a day; want %s, %v, %v", query, rep.body["currency"], rep.body["days"], rep.body["avgPerDayMinor"],
+				want.currency, want.days, want.perDay)
+		}
+	}
+	expect(t, b.do("GET", "/groups/"+gid+"/report?currency=XXX", nil), 422, "validation_failed")
+
+	// a rename keeps the budget and its currency; an unknown currency is refused
+	ren := b.do("PATCH", "/groups/"+gid, map[string]any{"name": "Journey 2026"})
+	expect(t, ren, 200, "")
+	if ren.body["budgetCurrency"] != "EUR" || num(ren.body["budgetMinor"]) != 100_00 {
+		t.Errorf("renamed = %s", ren.raw)
+	}
+	expect(t, b.do("PATCH", "/groups/"+gid, map[string]any{"name": "Journey 2026", "budgetMinor": 5, "budgetCurrency": "XXX"}), 422, "validation_failed")
+	gone := b.do("PATCH", "/groups/"+gid, map[string]any{"name": "Journey 2026", "budgetMinor": 0})
+	expect(t, gone, 200, "")
+	if _, has := gone.body["budgetCurrency"]; has || gone.body["budgetMinor"] != nil {
+		t.Errorf("without a budget = %s", gone.raw)
+	}
+}
+
+// TestBudgetCurrenciesHTTP: a category has a budget per currency (ADR 0054, task 30.6). PUT sets or
+// removes the one in the named currency and leaves the others, the list names each one's currency,
+// and the overview of a view shows the budget of the view's currency.
+func TestBudgetCurrenciesHTTP(t *testing.T) {
+	e := newTestEnv(t, nil, true)
+	b := signedIn(t, e, testEmail(t))
+	for name, c := range map[string]struct{ currency, rows string }{
+		"Euro":   {"EUR", "2026-10-01;Grocer;-10,00;Food\n2026-09-01;Grocer;-30,00;Food\n"},
+		"Dollar": {"USD", "2026-10-03;Diner;-7.00;Food\n"},
+	} {
+		acc := b.do("POST", "/accounts", map[string]any{"name": name, "currency": c.currency})
+		expect(t, acc, 201, "")
+		up := b.upload("", name+".csv", []byte("Date;Payee;Amount;Category\n"+c.rows), acc.body["id"].(string))
+		expect(t, up, 201, "")
+		b.commit(obj(t, up.body, "import")["id"].(string))
+	}
+	food := categoryID(t, b, "Food")
+	budgets := func() string {
+		t.Helper()
+		list := b.do("GET", "/budgets", nil)
+		expect(t, list, 200, "")
+		var out []string
+		for _, x := range list.body["budgets"].([]any) {
+			x := x.(map[string]any)
+			out = append(out, fmt.Sprintf("%s %s %v", x["category"].(map[string]any)["name"], x["currency"], x["amountMinor"]))
+		}
+		return strings.Join(out, "; ")
+	}
+	put := func(body map[string]any) resp {
+		t.Helper()
+		return b.do("PUT", "/budgets/"+food, body)
+	}
+	expect(t, put(map[string]any{"amountMinor": 50_00, "currency": "EUR"}), 204, "")
+	expect(t, put(map[string]any{"amountMinor": 20_00, "currency": "USD"}), 204, "")
+	if got := budgets(); got != "Food EUR 5000; Food USD 2000" {
+		t.Errorf("budgets = %q", got)
+	}
+	expect(t, put(map[string]any{"amountMinor": 1, "currency": "XXX"}), 422, "validation_failed")
+	expect(t, put(map[string]any{"amountMinor": 1, "currency": "eur"}), 422, "validation_failed")
+
+	// the overview of each view compares its spending with its own budget
+	budgetIn := func(currency string) (float64, bool) {
+		t.Helper()
+		ov := b.do("POST", "/overview", map[string]any{"context": map[string]any{"currency": currency}, "months": 12})
+		expect(t, ov, 200, "")
+		if ov.body["currency"] != currency {
+			t.Fatalf("the overview is in %v, want %s", ov.body["currency"], currency)
+		}
+		for _, c := range obj(t, ov.body, "data")["categories"].([]any) {
+			if c := c.(map[string]any); c["name"] == "Food" {
+				return c["budgetMinor"].(float64), c["budgetIsDefault"].(bool)
+			}
+		}
+		t.Fatalf("no Food row in the %s overview: %s", currency, ov.raw)
+		return 0, false
+	}
+	if v, def := budgetIn("EUR"); v != 50_00 || def {
+		t.Errorf("the euro view's Food budget = %v (default %v), want 5000 set by hand", v, def)
+	}
+	if v, def := budgetIn("USD"); v != 20_00 || def {
+		t.Errorf("the dollar view's Food budget = %v (default %v), want 2000 set by hand", v, def)
+	}
+	// removing the dollar one leaves the euro one, and the dollar view is back at its default
+	expect(t, put(map[string]any{"amountMinor": nil, "currency": "USD"}), 204, "")
+	expect(t, put(map[string]any{"amountMinor": nil, "currency": "USD"}), 204, "") // not an error twice
+	if got := budgets(); got != "Food EUR 5000" {
+		t.Errorf("budgets after removing the dollar one = %q", got)
+	}
+	if _, def := budgetIn("USD"); !def {
+		t.Error("the dollar view still has a budget set by hand")
+	}
+	if v, def := budgetIn("EUR"); v != 50_00 || def {
+		t.Errorf("the euro view's Food budget = %v (default %v) after the dollar one went", v, def)
+	}
 }

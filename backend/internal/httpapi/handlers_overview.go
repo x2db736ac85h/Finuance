@@ -147,7 +147,7 @@ func (a *api) ListBudgets(ctx context.Context, _ gen.ListBudgetsRequestObject) (
 	}
 	out := gen.BudgetList{Budgets: make([]gen.Budget, len(bs))}
 	for i, b := range bs {
-		out.Budgets[i] = gen.Budget{Category: gen.NamedRef{Id: b.CategoryID, Name: b.CategoryName}, AmountMinor: b.AmountMinor}
+		out.Budgets[i] = gen.Budget{Category: gen.NamedRef{Id: b.CategoryID, Name: b.CategoryName}, AmountMinor: b.AmountMinor, Currency: b.Currency}
 	}
 	return gen.ListBudgets200JSONResponse(out), nil
 }
@@ -160,9 +160,9 @@ func (a *api) PutBudget(ctx context.Context, req gen.PutBudgetRequestObject) (ge
 		return nil, err
 	}
 	if v := req.Body.AmountMinor; v != nil {
-		err = a.ledger.SetBudget(ctx, user, req.CategoryId, *v)
+		err = a.ledger.SetBudget(ctx, user, req.CategoryId, deref(req.Body.Currency), *v)
 	} else {
-		err = a.ledger.ClearBudget(ctx, user, req.CategoryId)
+		err = a.ledger.ClearBudget(ctx, user, req.CategoryId, deref(req.Body.Currency))
 	}
 	if err != nil {
 		return nil, err

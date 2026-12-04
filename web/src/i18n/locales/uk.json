@@ -1,6 +1,7 @@
 {
   "Automatic ({example})": "Автоматично ({example})",
   "Automatic formats follow the region your device is set to. Month names are always in the language of the interface.": "Автоматичні формати відповідають регіону, встановленому на вашому пристрої. Назви місяців завжди подаються мовою інтерфейсу.",
+  "Budget currency": "Валюта бюджету",
   "Currency": "Валюта",
   "Date format": "Формат дати",
   "For a new account of someone who has no account yet and has not chosen a main currency.": "Для нового рахунку людини, яка ще не має жодного рахунку і не вибрала основну валюту.",
@@ -12,6 +13,7 @@
   "No currency matches": "Немає відповідної валюти",
   "No language matches": "Немає відповідної мови",
   "Number format": "Формат чисел",
+  "The budget is compared with what the group spent in this currency.": "Бюджет порівнюється з тим, що група витратила в цій валюті.",
   "The currency of this file. An account without transactions takes it.": "Валюта цього файлу. Рахунок без операцій переймає її.",
   "The totals here are in {currency}. A transaction in another currency stays in the list and is in no total.": "Підсумки тут у {currency}. Операція в іншій валюті залишається у списку й не входить до жодного підсумку.",
   "This account has transactions in {currency}: its currency can no longer change.": "На цьому рахунку є операції в {currency}: його валюту вже не можна змінити.",
@@ -21,5 +23,11 @@
     "few": "{n} операції в {currencies} не враховуються",
     "many": "{n} операцій у {currencies} не враховуються",
     "other": "{n} операції в {currencies} не враховується"
+  },
+  "{n} transaction in {currency}. Currencies stay separate.": {
+    "one": "{n} транзакція в {currency}. Валюти залишаються окремо.",
+    "few": "{n} транзакції в {currency}. Валюти залишаються окремо.",
+    "many": "{n} транзакцій у {currency}. Валюти залишаються окремо.",
+    "other": "{n} транзакції в {currency}. Валюти залишаються окремо."
   }
 }

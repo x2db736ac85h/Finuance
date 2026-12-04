@@ -90,7 +90,7 @@ func groupReport(ctx context.Context, a *sim.Actor) error {
 	if err != nil {
 		return err
 	}
-	r, err := a.API.GroupReportWithResponse(ctx, g.Id)
+	r, err := a.API.GroupReportWithResponse(ctx, g.Id, nil)
 	if err != nil {
 		return err
 	}

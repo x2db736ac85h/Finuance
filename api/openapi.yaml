@@ -2207,8 +2207,16 @@ paths:
         The group's transactions over all accounts, ignoring filters and with transfers included
         (like its stats): the group with its totals and budget, the date span and money out per
         day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in
-        one currency (`currency`): the one most of the group's transactions are in.
+        one currency (`currency`): the one asked for, else the one most of the group's
+        transactions are in. `group.totals` lists the currencies the group has.
       tags: [groups]
+      parameters:
+        - name: currency
+          in: query
+          description: The currency of the report, one of the group's `totals`.
+          schema:
+            type: string
+            pattern: "^[A-Z]{3}$"
       responses:
         "200":
           description: The report.
@@ -2513,11 +2521,14 @@ paths:
     get:
       operationId: listBudgets
       summary: The budgets set by hand
-      description: Monthly limits per category (global per category, legacy). Categories without one use the default budget.
+      description: |
+        Monthly limits per category and currency (ADR 0054): a category can have one in each
+        currency, and each is compared with the spending in its own currency. A category without
+        one in a view's currency uses the default budget there.
       tags: [overview]
       responses:
         "200":
-          description: Budgets, by category name.
+          description: Budgets, by category name, a category's by currency.
           content:
             application/json:
               schema:
@@ -2528,7 +2539,10 @@ paths:
     put:
       operationId: putBudget
       summary: Set or reset a category's budget
-      description: "`amountMinor: null` removes the budget (back to the default); removing a budget that isn't set is not an error."
+      description: |
+        Sets the category's budget in one currency (`currency`; the person's main currency when
+        omitted); its budgets in other currencies stay. `amountMinor: null` removes that budget
+        (back to the default); removing a budget that isn't set is not an error.
       tags: [overview]
       parameters:
         - name: categoryId
@@ -6348,7 +6362,7 @@ components:
     Group:
       type: object
       additionalProperties: false
-      required: [id, name, color, count, spent, income]
+      required: [id, name, color, count, spent, income, totals]
       properties:
         id:
           type: string
@@ -6361,10 +6375,24 @@ components:
           maximum: 7
         count:
           type: integer
+          description: Every transaction of the group, in whatever currency.
         spent:
-          $ref: "#/components/schemas/Money"
+          allOf:
+            - $ref: "#/components/schemas/Money"
+          description: Money out in the group's main currency (the first of `totals`).
         income:
-          $ref: "#/components/schemas/Money"
+          allOf:
+            - $ref: "#/components/schemas/Money"
+          description: Money in, in the group's main currency.
+        totals:
+          type: array
+          minItems: 1
+          description: >-
+            The group's money per currency of its transactions, the currency with the most
+            transactions first; amounts of two currencies are never added (ADR 0054). An empty
+            group has one entry of nothing, in its budget's currency or the person's main one.
+          items:
+            $ref: "#/components/schemas/GroupTotal"
         firstOn:
           type: string
           format: date
@@ -6375,11 +6403,28 @@ components:
           type: integer
           format: int64
           minimum: 1
-          description: The money out the group should stay under (e.g. a trip budget), in `spent`'s currency; absent without a budget.
+          description: The money out the group should stay under (e.g. a trip budget), in `budgetCurrency`; absent without a budget.
+        budgetCurrency:
+          type: string
+          description: >-
+            The currency of `budgetMinor`, present with it. The budget is compared with the money
+            out in that currency only (the entry of `totals` in it).
         sharedGroupId:
           type: string
           format: uuid
           description: The shared group this personal group is linked to (its transactions are copied there).
+    GroupTotal:
+      type: object
+      additionalProperties: false
+      required: [count, spent, income]
+      properties:
+        count:
+          type: integer
+          description: The group's transactions in this currency.
+        spent:
+          $ref: "#/components/schemas/Money"
+        income:
+          $ref: "#/components/schemas/Money"
     GroupInput:
       type: object
       additionalProperties: false
@@ -6399,6 +6444,12 @@ components:
           minimum: 0
           maximum: 1000000000000
           description: Sets the group budget; `0` removes it. Omitted on an update keeps it.
+        budgetCurrency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          description: >-
+            The currency of the budget being set. Omitted: the budget's own when it has one, else the
+            currency most of the group's transactions are in, else the person's main currency.
     GroupReport:
       type: object
       additionalProperties: false
@@ -6408,9 +6459,10 @@ components:
           $ref: "#/components/schemas/Group"
         currency:
           type: string
+          description: The one currency of every figure below; `group.totals` has the group's money in it.
         days:
           type: integer
-          description: Days from the first to the last transaction, inclusive (1 for an empty group).
+          description: Days from the first to the last transaction in `currency`, inclusive (1 when there is none).
         avgPerDayMinor:
           type: integer
           format: int64
@@ -7338,10 +7390,13 @@ components:
     Budget:
       type: object
       additionalProperties: false
-      required: [category, amountMinor]
+      required: [category, currency, amountMinor]
       properties:
         category:
           $ref: "#/components/schemas/NamedRef"
+        currency:
+          type: string
+          description: The currency of the limit; a category can have a budget in each currency.
         amountMinor:
           type: integer
           format: int64
@@ -7366,6 +7421,12 @@ components:
           maximum: 1000000000000
           nullable: true
           description: The monthly limit; null resets to the default budget.
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          description: |
+            The currency the budget is in, normally that of the view it was typed in
+            (`Overview.currency`). Omitted: the person's main currency.
     GoalList:
       type: object
       additionalProperties: false

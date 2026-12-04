@@ -275,16 +275,12 @@ func (s *Service) unchanged(ctx context.Context, q *db.Queries, userID uuid.UUID
 			if err := json.Unmarshal(it.after, &after); err != nil {
 				return fmt.Errorf("ai change item: %w", err)
 			}
-			cur, err := q.BudgetAmountForUpdate(ctx, db.BudgetAmountForUpdateParams{UserID: userID, CategoryID: it.id})
-			if errors.Is(err, pgx.ErrNoRows) {
-				if after.AmountMinor != nil {
-					changed++
-				}
-				continue
-			} else if err != nil {
+			// the budget of the currency the change was about (a category has one per currency)
+			cur, err := s.led.BudgetNowTx(ctx, q, userID, it.id, after)
+			if err != nil {
 				return err
 			}
-			if after.AmountMinor == nil || *after.AmountMinor != cur {
+			if !sameAmount(cur, after.AmountMinor) {
 				changed++
 			}
 		case ledger.AIEntityGoal:
@@ -470,7 +466,7 @@ func (s *Service) undo(ctx context.Context, q *db.Queries, userID uuid.UUID, ite
 			if err := json.Unmarshal(it.before, &before); err != nil {
 				return res, fmt.Errorf("ai change item: %w", err)
 			}
-			if err := s.led.BudgetTx(ctx, q, userID, it.id, before.AmountMinor); err != nil {
+			if err := s.led.BudgetTx(ctx, q, userID, it.id, before); err != nil {
 				return res, err
 			}
 		}
@@ -583,4 +579,12 @@ func (s *Service) Export(ctx context.Context, userID uuid.UUID) ([]ExportChange,
 		return nil
 	})
 	return out, err
+}
+
+// sameAmount: two budgets are the same when both are none or both are the same amount.
+func sameAmount(a, b *int64) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }

@@ -57,10 +57,10 @@ func (q *Queries) ArchiveCategoryAnnotations(ctx context.Context, arg ArchiveCat
 
 const archiveCategoryBudget = `-- name: ArchiveCategoryBudget :exec
 WITH taken AS (
-  DELETE FROM budgets b WHERE b.user_id = $1 AND b.category_id = $2::uuid RETURNING b.amount_minor
+  DELETE FROM budgets b WHERE b.user_id = $1 AND b.category_id = $2::uuid RETURNING b.amount_minor, b.currency
 )
-INSERT INTO category_archive_items (user_id, category_id, kind, amount_minor)
-SELECT $1, $2::uuid, 'budget', amount_minor FROM taken
+INSERT INTO category_archive_items (user_id, category_id, kind, amount_minor, currency)
+SELECT $1, $2::uuid, 'budget', amount_minor, currency FROM taken
 `
 
 type ArchiveCategoryBudgetParams struct {
@@ -68,6 +68,7 @@ type ArchiveCategoryBudgetParams struct {
 	ID     uuid.UUID
 }
 
+// Every budget the category still has (one per currency), written down with its currency.
 func (q *Queries) ArchiveCategoryBudget(ctx context.Context, arg ArchiveCategoryBudgetParams) error {
 	_, err := q.db.Exec(ctx, archiveCategoryBudget, arg.UserID, arg.ID)
 	return err
@@ -184,22 +185,6 @@ func (q *Queries) ArchivedCategories(ctx context.Context, userID uuid.UUID) ([]A
 		return nil, err
 	}
 	return items, nil
-}
-
-const categoryHasBudget = `-- name: CategoryHasBudget :one
-SELECT EXISTS (SELECT 1 FROM budgets WHERE user_id = $1 AND category_id = $2::uuid)
-`
-
-type CategoryHasBudgetParams struct {
-	UserID uuid.UUID
-	ID     uuid.UUID
-}
-
-func (q *Queries) CategoryHasBudget(ctx context.Context, arg CategoryHasBudgetParams) (bool, error) {
-	row := q.db.QueryRow(ctx, categoryHasBudget, arg.UserID, arg.ID)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }
 
 const categoryNameTaken = `-- name: CategoryNameTaken :one
@@ -502,7 +487,8 @@ func (q *Queries) MergeCategoryAnnotations(ctx context.Context, arg MergeCategor
 const mergeCategoryBudget = `-- name: MergeCategoryBudget :exec
 UPDATE budgets b SET category_id = $1::uuid
 WHERE b.user_id = $2 AND b.category_id = $3::uuid
-  AND NOT EXISTS (SELECT 1 FROM budgets x WHERE x.user_id = $2 AND x.category_id = $1::uuid)
+  AND NOT EXISTS (SELECT 1 FROM budgets x
+                  WHERE x.user_id = $2 AND x.category_id = $1::uuid AND x.currency = b.currency)
 `
 
 type MergeCategoryBudgetParams struct {
@@ -511,7 +497,8 @@ type MergeCategoryBudgetParams struct {
 	FromID uuid.UUID
 }
 
-// The merged category's budget moves over when the target has none (else the target's stays).
+// The merged category's budget in a currency moves over when the target has none in that
+// currency (else the target's stays). A budget is per category and currency (ADR 0054).
 func (q *Queries) MergeCategoryBudget(ctx context.Context, arg MergeCategoryBudgetParams) error {
 	_, err := q.db.Exec(ctx, mergeCategoryBudget, arg.IntoID, arg.UserID, arg.FromID)
 	return err
@@ -679,9 +666,12 @@ func (q *Queries) RecordMergeGoals(ctx context.Context, arg RecordMergeGoalsPara
 }
 
 const recordMergeMovedBudget = `-- name: RecordMergeMovedBudget :exec
-INSERT INTO category_archive_items (user_id, category_id, kind, amount_minor, ref_id)
-SELECT b.user_id, $1::uuid, 'budget', b.amount_minor, $2::uuid
-FROM budgets b WHERE b.user_id = $3 AND b.category_id = $1::uuid
+INSERT INTO category_archive_items (user_id, category_id, kind, amount_minor, currency, ref_id)
+SELECT b.user_id, $1::uuid, 'budget', b.amount_minor, b.currency, $2::uuid
+FROM budgets b
+WHERE b.user_id = $3 AND b.category_id = $1::uuid
+  AND NOT EXISTS (SELECT 1 FROM budgets x
+                  WHERE x.user_id = $3 AND x.category_id = $2::uuid AND x.currency = b.currency)
 `
 
 type RecordMergeMovedBudgetParams struct {
@@ -690,9 +680,10 @@ type RecordMergeMovedBudgetParams struct {
 	UserID uuid.UUID
 }
 
-// The merged category's budget when it moves over to a target that has none (MergeCategoryBudget
-// runs next): ref_id says where it went. When the target keeps its own budget, the merged
-// category's is taken off and written down as archiving does (ArchiveCategoryBudget, no ref_id).
+// The merged category's budgets that move over to the target, which has none in their currency
+// (MergeCategoryBudget runs next): ref_id says where each went. In a currency where the target
+// keeps its own budget, the merged category's is taken off afterwards and written down as
+// archiving does (ArchiveCategoryBudget, no ref_id).
 func (q *Queries) RecordMergeMovedBudget(ctx context.Context, arg RecordMergeMovedBudgetParams) error {
 	_, err := q.db.Exec(ctx, recordMergeMovedBudget, arg.ID, arg.IntoID, arg.UserID)
 	return err
@@ -836,11 +827,11 @@ func (q *Queries) RestoreCategoryBankTransactions(ctx context.Context, arg Resto
 }
 
 const restoreCategoryBudget = `-- name: RestoreCategoryBudget :execrows
-INSERT INTO budgets (user_id, category_id, amount_minor, updated_at)
-SELECT i.user_id, i.category_id, i.amount_minor, $1
+INSERT INTO budgets (user_id, category_id, currency, amount_minor, updated_at)
+SELECT i.user_id, i.category_id, i.currency, i.amount_minor, $1
 FROM category_archive_items i
 WHERE i.user_id = $2 AND i.category_id = $3::uuid AND i.kind = 'budget'
-ON CONFLICT (user_id, category_id) DO NOTHING
+ON CONFLICT (user_id, category_id, currency) DO NOTHING
 `
 
 type RestoreCategoryBudgetParams struct {
@@ -1152,7 +1143,7 @@ const unmergeCategoryMovedBudget = `-- name: UnmergeCategoryMovedBudget :execrow
 UPDATE budgets b SET category_id = i.category_id, updated_at = $1
 FROM category_archive_items i
 WHERE i.user_id = $2 AND i.category_id = $3::uuid AND i.kind = 'budget' AND i.ref_id = $4::uuid
-  AND b.user_id = i.user_id AND b.category_id = $4::uuid AND b.amount_minor = i.amount_minor
+  AND b.user_id = i.user_id AND b.category_id = $4::uuid AND b.currency = i.currency AND b.amount_minor = i.amount_minor
 `
 
 type UnmergeCategoryMovedBudgetParams struct {
@@ -1162,7 +1153,8 @@ type UnmergeCategoryMovedBudgetParams struct {
 	IntoID uuid.UUID
 }
 
-// A budget that moved to the target goes back while the target's budget is still that amount.
+// A budget that moved to the target goes back while the target's budget in that currency is still
+// that amount.
 func (q *Queries) UnmergeCategoryMovedBudget(ctx context.Context, arg UnmergeCategoryMovedBudgetParams) (int64, error) {
 	result, err := q.db.Exec(ctx, unmergeCategoryMovedBudget,
 		arg.Now,
@@ -1177,11 +1169,11 @@ func (q *Queries) UnmergeCategoryMovedBudget(ctx context.Context, arg UnmergeCat
 }
 
 const unmergeCategoryOwnBudget = `-- name: UnmergeCategoryOwnBudget :execrows
-INSERT INTO budgets (user_id, category_id, amount_minor, updated_at)
-SELECT i.user_id, i.category_id, i.amount_minor, $1
+INSERT INTO budgets (user_id, category_id, currency, amount_minor, updated_at)
+SELECT i.user_id, i.category_id, i.currency, i.amount_minor, $1
 FROM category_archive_items i
 WHERE i.user_id = $2 AND i.category_id = $3::uuid AND i.kind = 'budget' AND i.ref_id IS NULL
-ON CONFLICT (user_id, category_id) DO NOTHING
+ON CONFLICT (user_id, category_id, currency) DO NOTHING
 `
 
 type UnmergeCategoryOwnBudgetParams struct {

@@ -24,7 +24,13 @@ func TestSearchReadsOnlyTheUsersEntries(t *testing.T) {
 	}
 	u := e.user()
 	e.importFile(u, "Mine", content)
-	if _, err := testutil.Require(t, testDB).Owner.Exec(e.ctx, "ANALYZE transactions"); err != nil {
+	// VACUUM, not ANALYZE alone: rows just inserted sit in the GIN index's pending list, and the
+	// index's own statistics are written by a vacuum only. What the planner then estimates for the
+	// trigram index depends on when autovacuum last passed: for "blik" (a fifth of the user's rows)
+	// between about 3,100 and 6,400 against 4,500 for reading all of the user's rows, so the plan
+	// flipped when autovacuum ran in the middle of this package (seen once in CI, 2026-12-04). A
+	// vacuum here gives the index the state it has in a database that is looked after.
+	if _, err := testutil.Require(t, testDB).Owner.Exec(e.ctx, "VACUUM ANALYZE transactions"); err != nil {
 		t.Fatal(err)
 	}
 

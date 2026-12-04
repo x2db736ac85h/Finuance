@@ -994,6 +994,29 @@ textarea.inp.ins-note {
   font-size: 0.75rem;
   color: var(--muted);
 }
+.gbud-row {
+  display: flex;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.gbud-row .inp {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.gbud-row .sel {
+  flex: 0 0 auto;
+}
+/* the group window's currency switch: one report per currency, never one of all */
+.grep-cur {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+.grep-cur .hint {
+  color: var(--accent);
+}
 .gbudget {
   display: grid;
   grid-template-columns: 1fr auto;

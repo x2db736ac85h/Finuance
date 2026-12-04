@@ -31,8 +31,8 @@ func TestAmountBounds(t *testing.T) {
 	}
 	budget := func(amount int64) error {
 		return s.WithUser(ctx, u, func(_ *db.Queries, tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `INSERT INTO budgets (user_id, category_id, amount_minor) VALUES ($1, $2, $3)
-				ON CONFLICT (user_id, category_id) DO UPDATE SET amount_minor = EXCLUDED.amount_minor`, u, cat, amount)
+			_, err := tx.Exec(ctx, `INSERT INTO budgets (user_id, category_id, currency, amount_minor) VALUES ($1, $2, 'PLN', $3)
+				ON CONFLICT (user_id, category_id, currency) DO UPDATE SET amount_minor = EXCLUDED.amount_minor`, u, cat, amount)
 			return err
 		})
 	}

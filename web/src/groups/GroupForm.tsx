@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { useMainCurrency } from '../api/hooks/currency';
 import { useCreateGroup, useGroups, useUpdateGroup, type Group } from '../api/hooks/groups';
+import { t } from '../i18n/core';
 import { errorMessage } from '../lib/errors';
 import { parseMoneyInput } from '../lib/format';
 import { inputText } from '../overview/Budgets';
@@ -34,8 +35,18 @@ export function GroupForm({ anchor, group, onClose, onDone }: Props) {
   const update = useUpdateGroup();
   const [name, setName] = useState(group?.name ?? '');
   const [color, setColor] = useState(() => group?.color ?? nextColor(groups.map((g) => g.color)));
+  // the budget is in one currency (ADR 0054): its own; else the one most of the group's
+  // transactions are in; for a new group the person's main currency. A group with transactions
+  // in several currencies can have it in any of them.
   const main = useMainCurrency();
-  const cur = group?.spent.currency ?? groups[0]?.spent.currency ?? main;
+  const currencies = [
+    ...new Set([
+      ...(group?.budgetCurrency ? [group.budgetCurrency] : []),
+      ...(group?.totals ?? []).map((x) => x.spent.currency),
+    ]),
+  ];
+  const [chosen, setChosen] = useState<string>();
+  const cur = chosen ?? group?.budgetCurrency ?? group?.spent.currency ?? main;
   const [budget, setBudget] = useState(group?.budgetMinor ? inputText(group.budgetMinor, cur) : '');
   const busy = create.isPending || update.isPending;
 
@@ -55,7 +66,8 @@ export function GroupForm({ anchor, group, onClose, onDone }: Props) {
       toast('Enter the budget as an amount, e.g. 2500, or leave it empty');
       return;
     }
-    const budgetMinor = parsed || group?.budgetMinor ? { budgetMinor: parsed } : {};
+    const budgetMinor =
+      parsed || group?.budgetMinor ? { budgetMinor: parsed, ...(parsed ? { budgetCurrency: cur } : {}) } : {};
     const done = (g: Group) => {
       if (group && group.name !== g.name) renameGroupFilters(group.name, g.name);
       onClose();
@@ -103,18 +115,38 @@ export function GroupForm({ anchor, group, onClose, onDone }: Props) {
           }}
         />
         <ColorSwatches value={color} onChange={setColor} />
-        <label className="gbud">
-          <span>Budget ({cur})</span>
-          <TextInput
-            aria-label="Group budget"
-            placeholder="optional, e.g. 2500"
-            inputMode="decimal"
-            value={budget}
-            onChange={(e) => {
-              setBudget(e.target.value);
-            }}
-          />
-        </label>
+        <div className="gbud">
+          <label htmlFor="group-budget">Budget ({cur})</label>
+          <span className="gbud-row">
+            <TextInput
+              id="group-budget"
+              aria-label="Group budget"
+              placeholder="optional, e.g. 2500"
+              inputMode="decimal"
+              value={budget}
+              onChange={(e) => {
+                setBudget(e.target.value);
+              }}
+            />
+            {currencies.length > 1 && (
+              <select
+                className="sel"
+                aria-label={t('Budget currency')}
+                title={t('The budget is compared with what the group spent in this currency.')}
+                value={cur}
+                onChange={(e) => {
+                  setChosen(e.target.value);
+                }}
+              >
+                {currencies.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            )}
+          </span>
+        </div>
       </div>
       <div className="pop-f">
         <span className="hint">{group ? 'Renaming keeps all its transactions.' : 'Pick a name and a colour.'}</span>

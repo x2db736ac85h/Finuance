@@ -223,6 +223,9 @@ export type Proposal = Schemas['ActionProposal'];
 type ApplyHeader = { 'X-Assistant-Chat': string; 'X-Assistant-Proposal': string; 'X-Assistant-Auto'?: boolean };
 
 /** The category's id: the proposal's, else created now (or found, if it was created meanwhile). */
+/** The currency of the budget a set_budget proposal sets or removes (a removal names only the old one). */
+const budgetCurrency = (p: Proposal): string | undefined => p.budget?.currency ?? p.budgetBefore?.currency;
+
 async function categoryFor(p: Proposal, header: ApplyHeader): Promise<string> {
   if (p.categoryId) return p.categoryId;
   const name = p.categoryName ?? '';
@@ -344,9 +347,14 @@ export async function applyProposal(p: Proposal, chatId: string, auto = false): 
       return p.matched;
     }
     case 'set_budget': {
+      const currency = budgetCurrency(p);
       const r = await api.PUT('/budgets/{categoryId}', {
         params: { path: { categoryId: p.categoryId ?? '' }, header },
-        body: { amountMinor: p.removeBudget ? null : (p.budget?.amountMinor ?? null) },
+        // in the proposal's currency: a category has a budget per currency (ADR 0054)
+        body: {
+          amountMinor: p.removeBudget ? null : (p.budget?.amountMinor ?? null),
+          ...(currency ? { currency } : {}),
+        },
       });
       if (r.error) data(r);
       return 1;

@@ -404,13 +404,13 @@ func TestBudgetAndGroupTools(t *testing.T) {
 		}
 	}
 	// a budget shows with what is left
-	if _, err := e.l.EditGroup(e.ctx, u, wak.ID, wak.Name, -1, 100000); err != nil {
+	if _, err := e.l.EditGroup(e.ctx, u, wak.ID, wak.Name, -1, 100000, ""); err != nil {
 		t.Fatal(err)
 	}
 	if g, _ := run(ToolGroup, `{"group":"wakacje"}`, sc); g["budget"] != float64(1000) || g["budget_left"] != float64(100000-wak.SpentMinor)/100 {
 		t.Errorf("budget = %v", g)
 	}
-	if _, err := e.l.EditGroup(e.ctx, u, wak.ID, wak.Name, -1, ledger.NoBudget); err != nil {
+	if _, err := e.l.EditGroup(e.ctx, u, wak.ID, wak.Name, -1, ledger.NoBudget, ""); err != nil {
 		t.Fatal(err)
 	}
 	// no single match: the error lists the candidates

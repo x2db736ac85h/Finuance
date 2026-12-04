@@ -46,10 +46,12 @@ UPDATE tx_annotations SET category_id = @into_id::uuid WHERE user_id = @user_id 
 UPDATE rules SET set_category_id = @into_id::uuid WHERE user_id = @user_id AND set_category_id = @from_id::uuid;
 
 -- name: MergeCategoryBudget :exec
--- The merged category's budget moves over when the target has none (else the target's stays).
+-- The merged category's budget in a currency moves over when the target has none in that
+-- currency (else the target's stays). A budget is per category and currency (ADR 0054).
 UPDATE budgets b SET category_id = @into_id::uuid
 WHERE b.user_id = @user_id AND b.category_id = @from_id::uuid
-  AND NOT EXISTS (SELECT 1 FROM budgets x WHERE x.user_id = @user_id AND x.category_id = @into_id::uuid);
+  AND NOT EXISTS (SELECT 1 FROM budgets x
+                  WHERE x.user_id = @user_id AND x.category_id = @into_id::uuid AND x.currency = b.currency);
 
 -- name: UncategoriseCategoryTransactions :execrows
 -- Deleting a category: its transactions become uncategorised, however their category was set.
@@ -133,11 +135,12 @@ INSERT INTO category_archive_items (user_id, category_id, kind, ref_id)
 SELECT @user_id, @id::uuid, 'goal', id FROM taken;
 
 -- name: ArchiveCategoryBudget :exec
+-- Every budget the category still has (one per currency), written down with its currency.
 WITH taken AS (
-  DELETE FROM budgets b WHERE b.user_id = @user_id AND b.category_id = @id::uuid RETURNING b.amount_minor
+  DELETE FROM budgets b WHERE b.user_id = @user_id AND b.category_id = @id::uuid RETURNING b.amount_minor, b.currency
 )
-INSERT INTO category_archive_items (user_id, category_id, kind, amount_minor)
-SELECT @user_id, @id::uuid, 'budget', amount_minor FROM taken;
+INSERT INTO category_archive_items (user_id, category_id, kind, amount_minor, currency)
+SELECT @user_id, @id::uuid, 'budget', amount_minor, currency FROM taken;
 
 -- name: ArchiveCategoryAliases :exec
 -- The bank names that meant this category now mean "uncategorised", as after a delete.
@@ -184,11 +187,11 @@ WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'goal'
   AND g.user_id = i.user_id AND g.id = i.ref_id AND g.category_id IS NULL;
 
 -- name: RestoreCategoryBudget :execrows
-INSERT INTO budgets (user_id, category_id, amount_minor, updated_at)
-SELECT i.user_id, i.category_id, i.amount_minor, @now
+INSERT INTO budgets (user_id, category_id, currency, amount_minor, updated_at)
+SELECT i.user_id, i.category_id, i.currency, i.amount_minor, @now
 FROM category_archive_items i
 WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'budget'
-ON CONFLICT (user_id, category_id) DO NOTHING;
+ON CONFLICT (user_id, category_id, currency) DO NOTHING;
 
 -- name: RestoreCategoryAliases :execrows
 -- A bank name means the category again while it still means "uncategorised".
@@ -260,15 +263,16 @@ SELECT a.user_id, @id::uuid, 'alias', a.name_n FROM category_aliases a WHERE a.u
 INSERT INTO category_archive_items (user_id, category_id, kind, name_n) VALUES (@user_id, @id::uuid, 'own_name', @name_n);
 
 -- name: RecordMergeMovedBudget :exec
--- The merged category's budget when it moves over to a target that has none (MergeCategoryBudget
--- runs next): ref_id says where it went. When the target keeps its own budget, the merged
--- category's is taken off and written down as archiving does (ArchiveCategoryBudget, no ref_id).
-INSERT INTO category_archive_items (user_id, category_id, kind, amount_minor, ref_id)
-SELECT b.user_id, @id::uuid, 'budget', b.amount_minor, @into_id::uuid
-FROM budgets b WHERE b.user_id = @user_id AND b.category_id = @id::uuid;
-
--- name: CategoryHasBudget :one
-SELECT EXISTS (SELECT 1 FROM budgets WHERE user_id = @user_id AND category_id = @id::uuid);
+-- The merged category's budgets that move over to the target, which has none in their currency
+-- (MergeCategoryBudget runs next): ref_id says where each went. In a currency where the target
+-- keeps its own budget, the merged category's is taken off afterwards and written down as
+-- archiving does (ArchiveCategoryBudget, no ref_id).
+INSERT INTO category_archive_items (user_id, category_id, kind, amount_minor, currency, ref_id)
+SELECT b.user_id, @id::uuid, 'budget', b.amount_minor, b.currency, @into_id::uuid
+FROM budgets b
+WHERE b.user_id = @user_id AND b.category_id = @id::uuid
+  AND NOT EXISTS (SELECT 1 FROM budgets x
+                  WHERE x.user_id = @user_id AND x.category_id = @into_id::uuid AND x.currency = b.currency);
 
 -- name: SetCategoryMerged :exec
 -- archived_at with the target and the moment; all three NULL again when the merge is taken back.
@@ -354,16 +358,17 @@ WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'goal'
   AND g.user_id = i.user_id AND g.id = i.ref_id AND g.category_id = @into_id::uuid;
 
 -- name: UnmergeCategoryMovedBudget :execrows
--- A budget that moved to the target goes back while the target's budget is still that amount.
+-- A budget that moved to the target goes back while the target's budget in that currency is still
+-- that amount.
 UPDATE budgets b SET category_id = i.category_id, updated_at = @now
 FROM category_archive_items i
 WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'budget' AND i.ref_id = @into_id::uuid
-  AND b.user_id = i.user_id AND b.category_id = @into_id::uuid AND b.amount_minor = i.amount_minor;
+  AND b.user_id = i.user_id AND b.category_id = @into_id::uuid AND b.currency = i.currency AND b.amount_minor = i.amount_minor;
 
 -- name: UnmergeCategoryOwnBudget :execrows
 -- A budget the merge took off (the target kept its own) is set again.
-INSERT INTO budgets (user_id, category_id, amount_minor, updated_at)
-SELECT i.user_id, i.category_id, i.amount_minor, @now
+INSERT INTO budgets (user_id, category_id, currency, amount_minor, updated_at)
+SELECT i.user_id, i.category_id, i.currency, i.amount_minor, @now
 FROM category_archive_items i
 WHERE i.user_id = @user_id AND i.category_id = @id::uuid AND i.kind = 'budget' AND i.ref_id IS NULL
-ON CONFLICT (user_id, category_id) DO NOTHING;
+ON CONFLICT (user_id, category_id, currency) DO NOTHING;

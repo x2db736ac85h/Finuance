@@ -18,10 +18,9 @@ import { hideTip } from '../ui/Tooltip';
 import { useOverviewQuery, type OverviewData } from './data';
 import { Kpis } from './Kpis';
 import { OvCard } from './OvCard';
-import { OV_CHARTS, ovChartOf } from './registry';
+import { ovChartOf, ovChartsFor } from './registry';
 
 /** The cards the chart window steps through (legacy: all but the highlights). */
-const EXPANDABLE = OV_CHARTS.filter((c) => c.expandable !== false).map((c) => c.key);
 
 /** Every month from the last with data back to the first (the selector's options). */
 export function monthsOf(d: Pick<OverviewData, 'firstMonth' | 'lastMonth'>): string[] {
@@ -81,6 +80,8 @@ export function OverviewPage({ viewId }: { viewId: string }) {
   const [modal, setModal] = useState<ModalState | null>(null);
   const d = ov.data?.data;
   const cur = ov.data?.currency ?? '';
+  const charts = ovChartsFor(cur);
+  const expandable = charts.filter((c) => c.expandable !== false).map((c) => c.key);
   const nf =
     Object.values(filters).filter((f) => f && (f.cond.trim() || f.excluded.length)).length + (search.trim() ? 1 : 0);
   const clear = () => {
@@ -123,7 +124,7 @@ export function OverviewPage({ viewId }: { viewId: string }) {
           {d ? (
             <>
               <Kpis d={d} cur={cur} />
-              {OV_CHARTS.map((def) => (
+              {charts.map((def) => (
                 <OvCard
                   key={def.key}
                   def={def}
@@ -131,7 +132,7 @@ export function OverviewPage({ viewId }: { viewId: string }) {
                   q={q}
                   onExpand={() => {
                     hideTip();
-                    setModal({ key: def.key, list: EXPANDABLE, mode: 'chart' });
+                    setModal({ key: def.key, list: expandable, mode: 'chart' });
                   }}
                 />
               ))}

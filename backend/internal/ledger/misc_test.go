@@ -2,6 +2,8 @@ package ledger_test
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/ledger"
@@ -28,7 +30,7 @@ func TestCategories(t *testing.T) {
 	if err != nil || r.Name != "Jedzenie" {
 		t.Errorf("rename = %+v, %v", r, err)
 	}
-	if err := e.l.SetBudget(e.ctx, u, c.ID, 120000); err != nil {
+	if err := e.l.SetBudget(e.ctx, u, c.ID, "", 120000); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.l.DeleteCategory(e.ctx, u, c.ID); err != nil {
@@ -107,11 +109,11 @@ func TestBudgets(t *testing.T) {
 	e := newEnv(t)
 	u, other := e.user(), e.user()
 	c, _ := e.l.CreateCategory(e.ctx, u, "Food")
-	isErr(t, e.l.SetBudget(e.ctx, u, c.ID, -1), ledger.ErrInvalid)
-	if err := e.l.SetBudget(e.ctx, u, c.ID, 100); err != nil {
+	isErr(t, e.l.SetBudget(e.ctx, u, c.ID, "", -1), ledger.ErrInvalid)
+	if err := e.l.SetBudget(e.ctx, u, c.ID, "", 100); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.l.SetBudget(e.ctx, u, c.ID, 250); err != nil {
+	if err := e.l.SetBudget(e.ctx, u, c.ID, "", 250); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := e.l.ListBudgets(e.ctx, u)
@@ -119,23 +121,72 @@ func TestBudgets(t *testing.T) {
 		t.Errorf("budgets = %+v", b)
 	}
 	// A budget on another user's category is rejected (the FK alone would accept it).
-	isErr(t, e.l.SetBudget(e.ctx, other, c.ID, 1), ledger.ErrNotFound)
-	if err := e.l.DeleteBudget(e.ctx, u, c.ID); err != nil {
+	isErr(t, e.l.SetBudget(e.ctx, other, c.ID, "", 1), ledger.ErrNotFound)
+	if err := e.l.DeleteBudget(e.ctx, u, c.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	isErr(t, e.l.DeleteBudget(e.ctx, u, c.ID), ledger.ErrNotFound)
+	isErr(t, e.l.DeleteBudget(e.ctx, u, c.ID, ""), ledger.ErrNotFound)
 	// ClearBudget is idempotent for the owner and not found for anyone else.
-	if err := e.l.SetBudget(e.ctx, u, c.ID, 300); err != nil {
+	if err := e.l.SetBudget(e.ctx, u, c.ID, "", 300); err != nil {
 		t.Fatal(err)
 	}
-	isErr(t, e.l.ClearBudget(e.ctx, other, c.ID), ledger.ErrNotFound)
+	isErr(t, e.l.ClearBudget(e.ctx, other, c.ID, ""), ledger.ErrNotFound)
 	for range 2 {
-		if err := e.l.ClearBudget(e.ctx, u, c.ID); err != nil {
+		if err := e.l.ClearBudget(e.ctx, u, c.ID, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if b, _ := e.l.ListBudgets(e.ctx, u); len(b) != 0 {
 		t.Errorf("budgets after clear = %+v", b)
+	}
+}
+
+// TestBudgetsPerCurrency: a category has a budget per currency (ADR 0054). Setting or removing one
+// leaves the others; without a currency it is the person's main one; an unknown code is refused.
+func TestBudgetsPerCurrency(t *testing.T) {
+	e := newEnv(t)
+	u := e.user()
+	c, _ := e.l.CreateCategory(e.ctx, u, "Food")
+	list := func() string {
+		t.Helper()
+		var out []string
+		for _, b := range must(e.l.ListBudgets(e.ctx, u)) {
+			out = append(out, fmt.Sprintf("%s %s %d", b.CategoryName, b.Currency, b.AmountMinor))
+		}
+		return strings.Join(out, "; ")
+	}
+	// nobody chose a currency and there is no account: the built-in one
+	if err := e.l.SetBudget(e.ctx, u, c.ID, "", 100); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); got != "Food EUR 100" {
+		t.Errorf("a budget without a currency = %q, want the main currency (EUR)", got)
+	}
+	if err := e.l.SetBudget(e.ctx, u, c.ID, " usd ", 250); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.l.SetBudget(e.ctx, u, c.ID, "EUR", 300); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); got != "Food EUR 300; Food USD 250" {
+		t.Errorf("budgets = %q, want one per currency", got)
+	}
+	isErr(t, e.l.SetBudget(e.ctx, u, c.ID, "XXX", 1), ledger.ErrInvalid)
+	isErr(t, e.l.ClearBudget(e.ctx, u, c.ID, "euro"), ledger.ErrInvalid)
+	isErr(t, e.l.DeleteBudget(e.ctx, u, c.ID, "PLN"), ledger.ErrNotFound) // none in zloty
+	if err := e.l.ClearBudget(e.ctx, u, c.ID, "USD"); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); got != "Food EUR 300" {
+		t.Errorf("after removing the dollar budget = %q, want the euro one left", got)
+	}
+	// with an account in zloty, a budget without a currency is in zloty
+	e.account(u, "Konto")
+	if err := e.l.SetBudget(e.ctx, u, c.ID, "", 700); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); got != "Food EUR 300; Food PLN 700" {
+		t.Errorf("budgets = %q, want the new one in the main currency (PLN)", got)
 	}
 }
 

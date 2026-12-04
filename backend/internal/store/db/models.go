@@ -226,6 +226,7 @@ type Budget struct {
 	CategoryID  uuid.UUID
 	AmountMinor int64
 	UpdatedAt   time.Time
+	Currency    string
 }
 
 type Category struct {
@@ -257,6 +258,7 @@ type CategoryArchiveItem struct {
 	SplitScope  *uuid.UUID
 	NameN       *string
 	AmountMinor *int64
+	Currency    *string
 }
 
 type DedupeOverride struct {
@@ -308,14 +310,15 @@ type GooseDbVersion struct {
 }
 
 type Group struct {
-	ID            uuid.UUID
-	UserID        uuid.UUID
-	Name          string
-	NameN         string
-	Color         int16
-	CreatedAt     time.Time
-	BudgetMinor   *int64
-	SharedGroupID *uuid.UUID
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	Name           string
+	NameN          string
+	Color          int16
+	CreatedAt      time.Time
+	BudgetMinor    *int64
+	SharedGroupID  *uuid.UUID
+	BudgetCurrency *string
 }
 
 type Import struct {

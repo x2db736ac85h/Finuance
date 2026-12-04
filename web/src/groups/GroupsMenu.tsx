@@ -23,7 +23,7 @@ import { toast } from '../ui/toastStore';
 import { groupColor } from './colors';
 import { activeGroup, renameGroupFilters, toggleGroupFilter } from './filters';
 import { GroupForm } from './GroupForm';
-import { BudgetBar, GroupReportWindow } from './GroupReport';
+import { GroupBudgetBar, GroupReportWindow } from './GroupReport';
 import { sharedPath } from '../lib/paths';
 
 export function GroupsButton({ viewId }: { viewId: string }) {
@@ -96,7 +96,9 @@ export function GroupsButton({ viewId }: { viewId: string }) {
                     <span className="gn">{g.name}</span>
                     {g.sharedGroupId && <span className="sh-badge">shared</span>}
                     <span className="gc">
-                      {fmtInt(g.count)} · {fmtMoney(g.spent, { whole: true })}
+                      {/* one sum per currency, each with its code once there are several (ADR 0054) */}
+                      {fmtInt(g.count)}
+                      {g.totals.map((x) => ` · ${fmtMoney(x.spent, { whole: true, currency: g.totals.length > 1 })}`)}
                     </span>
                   </button>
                   <IconButton
@@ -141,9 +143,7 @@ export function GroupsButton({ viewId }: { viewId: string }) {
                       setDel(g);
                     }}
                   />
-                  {g.budgetMinor !== undefined && (
-                    <BudgetBar spent={g.spent.amountMinor} budget={g.budgetMinor} cur={g.spent.currency} />
-                  )}
+                  <GroupBudgetBar group={g} />
                 </div>
               ))
             ) : (

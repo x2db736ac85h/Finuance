@@ -58,6 +58,16 @@ Every sum the server makes belongs to a **view**: the accounts, filters and peri
 - **One mechanism.** The currency and the accounts are found once, when the context is resolved (`viewCurrency` in `internal/query`), and every statement that adds amounts up is built through one function (`sums`) that puts the currency into its condition. A new aggregate gets the rule by using it; `TestNoSumAcrossCurrencies` runs every statement against accounts in three currencies.
 - The main-currency rule moved to `internal/currency` so that the query engine and the ledger share it.
 
+### What a person sets is in one currency (task 30.6)
+
+An amount a person sets is compared with a sum, so it says which currency it is in.
+
+- **A category's budget is per category and currency** (the maintainer, 2026-12-04): "Food: 2,000 PLN and 300 EUR" are two budgets (`budgets`' key is the person, the category and the currency). A view's budgets card shows and changes the one in the view's currency; where the category has none in that currency, the default from earlier months applies, worked out from that currency's spending. Setting or removing one leaves the others. A merge of two categories moves a budget only in a currency the target has none in; an archive, a restore and the undoing of a merge put each back in its currency (`category_archive_items.currency`). The assistant proposes a budget in the currency of the view it looks at, and its recorded change names that currency, so an undo touches that budget only.
+- **A personal group has a total per currency** (`Group.totals`, the currency most of its transactions are in first; `spent` and `income` stay that first one). Its window has one report per currency with a switch between them, never one of all. **Its budget names its currency** (`groups.budget_currency`) and is compared with the group's money out in that currency, whichever currency the window shows.
+- **A goal counts the accounts and rows of its own currency** (`goals.currency`, which it already had).
+- **The investment cards are in zloty** (PPK, IKE and IKZE are Polish products and their amounts are typed in zloty): the server sends their figures, and the overview shows the three cards, only for a view in zloty. Making them general is a Backlog item.
+- **At the upgrade** (migration 00044) an existing category budget takes the person's main currency in force, the one their overview showed it in; a group's budget takes the currency most of the group's transactions are in, else the main currency; a "reduce" goal in a currency none of the person's accounts has takes the main currency. Nothing is deleted. Going down again keeps one budget per category, the one set last.
+
 ## Consequences (positive, negative, follow-ups)
 
 - One place answers "how many decimals": the server's table, for SQL (`query` scales by it), the importer, the assistant's tools, the command line and the web app.
@@ -76,3 +86,5 @@ Every sum the server makes belongs to a **view**: the accounts, filters and peri
 - **Every ISO 4217 code:** about 180 currencies, most never tested here, some with three decimals or with rules of their own. The list can grow one tested currency at a time.
 - **Moving payments of another currency into new accounts at the upgrade:** every row would count somewhere, but accounts would appear that nobody made, and undoing an import would span two accounts.
 - **Converting currencies to show one total:** needs rates from outside and makes every figure an estimate; kept apart as an opt-in idea.
+- **One budget per category, with a currency column:** less work (no change of the key), but a person who buys food in two currencies could limit only one of them, and typing a budget in a euro view would replace the zloty one without saying so.
+- **A budget as a bare number, read in whatever currency the view has:** no migration, but 2,000 would mean 2,000 PLN in one view and 2,000 EUR in the next.

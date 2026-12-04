@@ -843,7 +843,8 @@ func (m *Migrator) migrateSettings(ctx context.Context, s *state) error {
 				s.report.Budgets.Skipped = append(s.report.Budgets.Skipped, n)
 				continue
 			}
-			if err := m.ledger.SetBudget(ctx, s.userID, id, v); err != nil {
+			// the old app had one currency: its budgets are in the person's main one
+			if err := m.ledger.SetBudget(ctx, s.userID, id, "", v); err != nil {
 				return err
 			}
 			s.report.Budgets.Set++

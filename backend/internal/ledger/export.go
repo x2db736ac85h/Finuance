@@ -63,10 +63,11 @@ type ExportAlias struct {
 	CategoryName *string    `json:"categoryName,omitempty"`
 }
 
-// ExportBudget is a category budget override.
+// ExportBudget is a category budget override in one currency.
 type ExportBudget struct {
 	CategoryID   uuid.UUID `json:"categoryId"`
 	CategoryName string    `json:"categoryName"`
+	Currency     string    `json:"currency"`
 	AmountMinor  int64     `json:"amountMinor"`
 	UpdatedAt    time.Time `json:"updatedAt"`
 }
@@ -207,7 +208,7 @@ func (l *Ledger) Export(ctx context.Context, userID uuid.UUID) (map[string]any, 
 		}
 		budgets := make([]ExportBudget, len(bs))
 		for i, b := range bs {
-			budgets[i] = ExportBudget{CategoryID: b.CategoryID, CategoryName: b.Name, AmountMinor: b.AmountMinor, UpdatedAt: b.UpdatedAt}
+			budgets[i] = ExportBudget{CategoryID: b.CategoryID, CategoryName: b.Name, Currency: b.Currency, AmountMinor: b.AmountMinor, UpdatedAt: b.UpdatedAt}
 		}
 		out["budgets.json"] = budgets
 

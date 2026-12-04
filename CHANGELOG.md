@@ -51,6 +51,21 @@ notes of their version.
   transaction that an account still holds in another currency (from before an account had one
   currency) stays in the list and is left out of the totals; the status bar says how many. A
   selection of rows shows one sum per currency (ADR 0054).
+- **A budget is per category and currency.** A category can have a monthly budget in each currency
+  you use ("Food: 2,000 PLN and 300 EUR"); the overview's budgets card shows and changes the one
+  of the view's currency, and the others stay. A budget you already have is in your main currency
+  after the upgrade. The assistant proposes a budget in the currency of the view it looks at, and
+  `fin budgets` names each budget's currency.
+- **A group with transactions in two currencies shows a total for each**, and its window has a
+  report per currency with a switch between them. A group's budget is in one currency, chosen in
+  the group's form when the group has several, and is compared with what the group spent in it. A
+  goal counts only the accounts of its own currency.
+- **The investment cards (FI/RE number, Yield on cost, Investment) show only in views in PLN:**
+  their amounts are typed in zloty and were added to whatever currency the view had.
+- The API: `Budget` has `currency` and `PUT /budgets/{categoryId}` takes one (omitted: your main
+  currency); `Group` has `totals` and `budgetCurrency`, `GroupInput` takes `budgetCurrency`, and
+  `GET /groups/{id}/report` takes `currency`. The personal export's `budgets.json` names each
+  budget's currency.
 - The API's `QueryContext` has `currency`, the one currency of the view; `ColumnStats` says which
   currency its figures are in, `TransactionPage.otherCurrencies` counts the rows that are in none,
   `IdAmount` has `currency`, and `GET /categories` takes `currency`.

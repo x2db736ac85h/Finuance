@@ -22,7 +22,7 @@ export const keys = {
   rulePreview: (matchKey: string) => ['rulePreview', matchKey] as const,
   ruleSuggestions: ['ruleSuggestions'] as const,
   groups: ['groups'] as const,
-  groupReport: (id: string) => ['groupReport', id] as const,
+  groupReport: (id: string, currency?: string) => ['groupReport', id, currency ?? ''] as const,
   duplicates: ['duplicates'] as const,
   tx: ['tx'] as const,
   distinct: (ctxKey: string, column: string, search: string) => ['distinct', ctxKey, column, search] as const,

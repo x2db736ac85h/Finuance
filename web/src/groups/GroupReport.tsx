@@ -5,13 +5,14 @@
 import { useState } from 'react';
 
 import { exportCsv } from '../api/hooks/transactions';
-import { useGroupReport, type Group, type GroupReport } from '../api/hooks/groups';
+import { groupBudget, groupTotalIn, useGroupReport, type Group, type GroupReport } from '../api/hooks/groups';
 import { slotColor } from '../charts/lib/colors';
 import { arc } from '../charts/lib/geom';
 import { money, whole } from '../charts/lib/money';
 import { Svg } from '../charts/lib/Svg';
 import { TipContent } from '../charts/lib/Tip';
 import { UNCATEGORIZED } from '../charts/CategoriesChart';
+import { t, tn } from '../i18n/core';
 import { fmtDay, fmtDayMedium } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { fmtCompact, fmtInt, fmtShare, plural } from '../lib/format';
@@ -49,6 +50,12 @@ export function BudgetBar({ spent, budget, cur }: { spent: number; budget: numbe
       </span>
     </span>
   );
+}
+
+/** A group's budget against its money out in the budget's own currency; nothing without a budget. */
+export function GroupBudgetBar({ group }: { group: Group }) {
+  const b = groupBudget(group);
+  return b && <BudgetBar spent={b.spent} budget={b.budget} cur={b.currency} />;
 }
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
@@ -238,11 +245,17 @@ function Payees({ r }: { r: GroupReport }) {
 type Props = { group: Group; onClose: () => void; onShow: () => void };
 
 export function GroupReportWindow({ group, onClose, onShow }: Props) {
-  const q = useGroupReport(group.id);
+  // a group with transactions in several currencies has a report per currency, never one of all
+  const [asked, setAsked] = useState<string>();
+  const q = useGroupReport(group.id, asked);
   const [exporting, setExporting] = useState(false);
   const r = q.data;
   const g = r?.group ?? group;
-  const cur = g.spent.currency;
+  const cur = asked ?? r?.currency ?? g.spent.currency;
+  const total = groupTotalIn(g, cur);
+  const budget = groupBudget(g);
+  // while another currency loads, the figures of the one before are not shown under its name
+  const shown = r?.currency === cur ? r : undefined;
   const doExport = async () => {
     setExporting(true);
     try {
@@ -288,34 +301,61 @@ export function GroupReportWindow({ group, onClose, onShow }: Props) {
     >
       <div className="grep">
         {q.isError && <p className="set-err">{errorMessage(q.error)}</p>}
+        {g.totals.length > 1 && (
+          <div className="grep-cur">
+            <span className="seg" role="group" aria-label={t('Currency')}>
+              {g.totals.map((x) => (
+                <button
+                  key={x.spent.currency}
+                  type="button"
+                  className={x.spent.currency === cur ? 'on' : ''}
+                  aria-pressed={x.spent.currency === cur}
+                  onClick={() => {
+                    setAsked(x.spent.currency);
+                  }}
+                >
+                  {x.spent.currency}
+                </button>
+              ))}
+            </span>
+            <span className="hint">
+              {tn(
+                total.count,
+                '{n} transaction in {currency}. Currencies stay separate.',
+                '{n} transactions in {currency}. Currencies stay separate.',
+                { currency: cur },
+              )}
+            </span>
+          </div>
+        )}
         <div className="kpis">
-          <Kpi label="Spent" value={money(g.spent.amountMinor, cur)} />
-          <Kpi label="Income" value={money(g.income.amountMinor, cur)} />
-          <Kpi label="Span" value={r ? plural(r.days, 'day') : '…'} sub={span} />
-          <Kpi label="Per day" value={r ? money(r.avgPerDayMinor, cur) : '…'} sub="money out" />
+          <Kpi label="Spent" value={money(total.spent.amountMinor, cur)} />
+          <Kpi label="Income" value={money(total.income.amountMinor, cur)} />
+          <Kpi label="Span" value={shown ? plural(shown.days, 'day') : '…'} sub={span} />
+          <Kpi label="Per day" value={shown ? money(shown.avgPerDayMinor, cur) : '…'} sub="money out" />
         </div>
-        {g.budgetMinor !== undefined && (
+        {budget && (
           <section className="gsec" aria-label="Budget">
             <h3>
-              Budget <span className="muted">{whole(g.budgetMinor, cur)}</span>
+              Budget <span className="muted">{whole(budget.budget, budget.currency)}</span>
             </h3>
-            <BudgetBar spent={g.spent.amountMinor} budget={g.budgetMinor} cur={cur} />
+            <BudgetBar spent={budget.spent} budget={budget.budget} cur={budget.currency} />
           </section>
         )}
-        {r && (
+        {shown && (
           <>
             <section className="gsec" aria-label="Money out per day">
               <h3>Money out per day</h3>
-              <Daily r={r} />
+              <Daily r={shown} />
             </section>
             <div className="gcols">
               <section className="gsec" aria-label="Categories">
                 <h3>Categories</h3>
-                <Categories r={r} />
+                <Categories r={shown} />
               </section>
               <section className="gsec" aria-label="Top payees">
                 <h3>Top payees</h3>
-                <Payees r={r} />
+                <Payees r={shown} />
               </section>
             </div>
           </>

@@ -372,3 +372,52 @@ func TestGoalReapply(t *testing.T) {
 		t.Errorf("reapply after a manual change: %v", err)
 	}
 }
+
+// TestGoalsInOneCurrency: a goal counts the money of its own currency only (ADR 0054). Beside the
+// zloty account there is a euro account with a salary and groceries in the same months: the zloty
+// goals read exactly what they read without it, and the euro goals read the euro account.
+func TestGoalsInOneCurrency(t *testing.T) {
+	e := newEnv(t)
+	euro, err := e.l.CreateAccount(e.ctx, e.u, ledger.AccountInput{Name: "Euro", Currency: "EUR"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	csv := "Data operacji;Kontrahent;Tytuł;Kwota;Kategoria\n" +
+		"2026-08-11;MARKT;einkauf;-60,00;Jedzenie\n2026-09-11;MARKT;einkauf;-60,00;Jedzenie\n2026-10-11;MARKT;einkauf;-60,00;Jedzenie\n" +
+		"2026-11-01;ARBEITGEBER;gehalt;1000,00;Wynagrodzenie\n2026-11-02;MARKT;einkauf;-30,00;Jedzenie\n"
+	p, err := e.l.CreatePreview(e.ctx, e.u, ledger.Upload{Filename: "e.csv", Content: []byte(csv), AccountID: &euro.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.l.StartCommit(e.ctx, e.u, p.Import.ID, func(context.Context, pgx.Tx) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.l.CommitImport(e.ctx, e.u, p.Import.ID); err != nil {
+		t.Fatal(err)
+	}
+	start := d(2026, 11, 1)
+	save := func(name, currency string, account *uuid.UUID) goals.Goal {
+		return e.save(t, goals.Input{Name: name, Kind: goals.KindSave, TargetMinor: ptr(int64(1_000_000)), Currency: currency,
+			AccountID: account, StartsOn: &start, Deadline: d(2027, 6, 30)})
+	}
+	cut := func(name, currency string) goals.Goal {
+		return e.save(t, goals.Input{Name: name, Kind: goals.KindReduce, CategoryID: &e.food, ReducePct: ptr(20), Currency: currency,
+			StartsOn: &start, Deadline: d(2027, 4, 30)})
+	}
+	// 3,000 - 100 - 400 zloty, as in TestGoalsProgress; 1,000 - 30 euro
+	if g := save("Zloty", "PLN", nil); g.Progress.SavedMinor != 250_000 {
+		t.Errorf("saved in zloty = %d, want 250000 (the euro account is not in it)", g.Progress.SavedMinor)
+	}
+	if g := save("Euros", "EUR", nil); g.Progress.SavedMinor != 97_000 {
+		t.Errorf("saved in euros = %d, want 97000", g.Progress.SavedMinor)
+	}
+	if g := save("On the euro account", "", &euro.ID); g.Currency != "EUR" || g.Progress.SavedMinor != 97_000 {
+		t.Errorf("saved on the euro account = %d %s, want 97000 EUR", g.Progress.SavedMinor, g.Currency)
+	}
+	if p := cut("Less food, zloty", "PLN").Progress; p.BaselineMinor != 50_000 || p.ThisMonthMinor != 10_000 {
+		t.Errorf("groceries in zloty: baseline %d, this month %d, want 50000 and 10000", p.BaselineMinor, p.ThisMonthMinor)
+	}
+	if p := cut("Less food, euros", "EUR").Progress; p.BaselineMinor != 6_000 || p.ThisMonthMinor != 3_000 {
+		t.Errorf("groceries in euros: baseline %d, this month %d, want 6000 and 3000", p.BaselineMinor, p.ThisMonthMinor)
+	}
+}
