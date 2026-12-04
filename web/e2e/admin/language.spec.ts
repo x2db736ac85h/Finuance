@@ -42,9 +42,7 @@ test("the instance's language reaches the sign-in page and a person who has not 
   browser,
 }) => {
   await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'All settings' }).click();
-  await page.getByRole('link', { name: 'Defaults and features' }).click();
+  await page.goto('/admin/instance');
   const language = page.getByRole('combobox', { name: 'Language' });
   await expect(language).toHaveValue('English');
   await language.click();
