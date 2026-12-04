@@ -36,6 +36,9 @@ jobs:
       - name: Private-data check
         run: tools/check-private.sh && tools/check-private-test.sh
 
+      - name: Real-name check
+        run: tools/check-names.sh && tools/check-names-test.sh
+
       - name: ZAP baseline hook
         run: python3 -I -B tools/zap/baseline_hooks_test.py
 

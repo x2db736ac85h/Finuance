@@ -76,7 +76,7 @@ test('screenshots of the main screens in both themes', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Paid vs share' })).toBeVisible();
   await shoot(page, 'shared-group');
   await page.goto('/shared');
-  await expect(page.getByRole('region', { name: 'Timeline' }).getByRole('button', { name: 'Mazury' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Timeline' }).getByRole('button', { name: 'Lakes' })).toBeVisible();
   await shoot(page, 'shared');
 });
 

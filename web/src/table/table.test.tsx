@@ -25,7 +25,7 @@ beforeEach(() => {
   db.accounts = [account({ txCount: 3 })];
   db.transactions = [
     txRow(1, { payee: 'KINO POD GWIAZDAMI' }),
-    txRow(2, { payee: 'Sklep Żabka', amount: { amountMinor: 250000, currency: 'PLN' } }),
+    txRow(2, { payee: 'Sklep Żurawik', amount: { amountMinor: 250000, currency: 'PLN' } }),
     txRow(3, { payee: 'Apteka' }),
   ];
 });
@@ -64,7 +64,7 @@ describe('table', () => {
   it('renders the rows with formatted cells and the toolbar meta', async () => {
     renderApp('/transactions/all');
     expect(await screen.findByText('KINO POD GWIAZDAMI')).toBeTruthy();
-    const row = screen.getByText('Sklep Żabka').closest('tr');
+    const row = screen.getByText('Sklep Żurawik').closest('tr');
     expect(row?.querySelector('td.number')?.textContent).toBe(fmtMoney({ amountMinor: 250000, currency: 'PLN' }));
     expect(row?.querySelector('td.neg')).toBeNull();
     expect(screen.getByText('KINO POD GWIAZDAMI').closest('tr')?.querySelector('td.neg')).toBeTruthy();

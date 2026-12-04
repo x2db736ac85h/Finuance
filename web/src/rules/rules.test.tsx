@@ -75,7 +75,7 @@ beforeEach(() => {
   db.transactions = [
     txRow(1, { payee: 'PRZELEW WLASNY', isTransfer: true }),
     txRow(2, { payee: 'KAWIARNIA ZIARNO' }),
-    txRow(3, { payee: 'ZABKA' }),
+    txRow(3, { payee: 'ZURAWIK' }),
   ];
   server.use(
     http.get(`${API}/categories/stats`, () => HttpResponse.json(stats)),
@@ -429,15 +429,15 @@ describe('the table', () => {
   it('turns the view filters into a rule', async () => {
     const user = userEvent.setup();
     renderApp('/transactions/all');
-    await screen.findByText('ZABKA');
+    await screen.findByText('ZURAWIK');
     expect(screen.queryByRole('button', { name: 'Save filters as rule…' })).toBeNull();
     act(() => {
-      useViews.getState().patch('all', { filters: { payee: { cond: 'kawiarnia', excluded: [] } }, search: 'blik' });
+      useViews.getState().patch('all', { filters: { payee: { cond: 'kawiarnia', excluded: [] } }, search: 'tapka' });
     });
     await user.click(await screen.findByRole('button', { name: 'Save filters as rule…' }));
     const dlg = await screen.findByRole('dialog', { name: 'New rule from filters' });
     expect(within(dlg).getByRole<HTMLInputElement>('textbox', { name: 'Rule name' }).value).toBe('Payee kawiarnia');
-    expect(within(dlg).getByRole<HTMLInputElement>('textbox', { name: 'Search all columns' }).value).toBe('blik');
+    expect(within(dlg).getByRole<HTMLInputElement>('textbox', { name: 'Search all columns' }).value).toBe('tapka');
     expect(within(dlg).getByRole<HTMLInputElement>('textbox', { name: 'Condition 1' }).value).toBe('kawiarnia');
   });
 
@@ -450,17 +450,17 @@ describe('the table', () => {
       match: { filters: [{ column: 'payee', cond: payeeGroup }] },
     });
     db.ruleSuggestions = [
-      suggestion('ZABKA', { id: C2, name: 'Zakupy' }),
+      suggestion('ZURAWIK', { id: C2, name: 'Zakupy' }),
       suggestion('KAWIARNIA ZIARNO', { id: C1, name: 'Kawa' }),
     ];
     const user = userEvent.setup();
     renderApp('/transactions/all');
     let card = await screen.findByRole('region', { name: 'Rule suggestion' });
     expect(card.textContent).toBe(
-      'You put 3 transactions of ZABKA in Zakupy by hand. A rule can do it for all 9 transactions and future imports.Create rule…',
+      'You put 3 transactions of ZURAWIK in Zakupy by hand. A rule can do it for all 9 transactions and future imports.Create rule…',
     );
     await user.click(within(card).getByRole('button', { name: 'Dismiss this suggestion' }));
-    expect(useUi.getState().ruleHints).toEqual([`${C2}:ZABKA`]);
+    expect(useUi.getState().ruleHints).toEqual([`${C2}:ZURAWIK`]);
     card = await screen.findByRole('region', { name: 'Rule suggestion' });
     expect(card.textContent).toContain('KAWIARNIA ZIARNO in Kawa');
 
@@ -480,7 +480,7 @@ describe('the table', () => {
         markTransfer: false,
       });
     });
-    expect(useUi.getState().ruleHints).toEqual([`${C2}:ZABKA`, `${C1}:KAWIARNIA ZIARNO`]);
+    expect(useUi.getState().ruleHints).toEqual([`${C2}:ZURAWIK`, `${C1}:KAWIARNIA ZIARNO`]);
     await waitFor(() => {
       expect(screen.queryByRole('region', { name: 'Rule suggestion' })).toBeNull();
     });
@@ -489,11 +489,11 @@ describe('the table', () => {
   it('a suggestion never shows over the overview while the page changes (Phase 26, U2)', async () => {
     db.ruleSuggestions = [
       {
-        payeeGroup: 'ZABKA',
+        payeeGroup: 'ZURAWIK',
         category: { id: C2, name: 'Zakupy' },
         manualCount: 3,
         txCount: 9,
-        match: { filters: [{ column: 'payee', cond: 'ZABKA' }] },
+        match: { filters: [{ column: 'payee', cond: 'ZURAWIK' }] },
       },
     ];
     const user = userEvent.setup();
@@ -519,11 +519,11 @@ describe('the table', () => {
   it('a cancelled suggestion comes back; dismissed ones survive in the preferences', async () => {
     db.ruleSuggestions = [
       {
-        payeeGroup: 'ZABKA',
+        payeeGroup: 'ZURAWIK',
         category: { id: C2, name: 'Zakupy' },
         manualCount: 4,
         txCount: 4,
-        match: { filters: [{ column: 'payee', cond: 'ZABKA' }] },
+        match: { filters: [{ column: 'payee', cond: 'ZURAWIK' }] },
       },
     ];
     const user = userEvent.setup();
@@ -575,7 +575,7 @@ describe('the table', () => {
     });
     expect(await screen.findByText('2 transactions set to “Kawa”', {}, { timeout: 3000 })).toBeTruthy();
 
-    await user.click(screen.getByText('ZABKA'));
+    await user.click(screen.getByText('ZURAWIK'));
     await user.keyboard('{Shift>}{ArrowUp}{/Shift}');
     const bar2 = within(await screen.findByRole('toolbar', { name: 'Selected transactions' }));
     await user.click(bar2.getByRole('button', { name: 'Transfer…' }));
@@ -647,7 +647,7 @@ describe('helpers', () => {
       name: '',
       filters: [{ column: 'amount', cond: '', excluded: ['-1,00'] }],
     });
-    expect(ruleDraftOf({ search: 'blik', filters: {} })?.name).toBe('blik');
+    expect(ruleDraftOf({ search: 'tapka', filters: {} })?.name).toBe('tapka');
   });
 
   it('matchOf drops empty conditions; ruleSummary reads like the list', () => {
@@ -655,17 +655,17 @@ describe('helpers', () => {
       matchOf({
         search: '  ',
         filters: [
-          { column: 'payee', cond: ' zabka ', excluded: [] },
+          { column: 'payee', cond: ' zurawik ', excluded: [] },
           { column: 'amount', cond: '', excluded: [] },
         ],
       }),
-    ).toEqual({ filters: [{ column: 'payee', cond: 'zabka' }] });
+    ).toEqual({ filters: [{ column: 'payee', cond: 'zurawik' }] });
     expect(
       ruleSummary({
-        match: { search: 'blik', filters: [{ column: 'category', excluded: ['A', 'B'] }] },
+        match: { search: 'tapka', filters: [{ column: 'category', excluded: ['A', 'B'] }] },
         setCategory: { id: C1, name: 'Kawa' },
         markTransfer: true,
       }),
-    ).toBe('search “blik” · Category −2 values → Kawa, transfer');
+    ).toBe('search “tapka” · Category −2 values → Kawa, transfer');
   });
 });

@@ -77,10 +77,10 @@ func TestCadenceFields(t *testing.T) {
 	}
 
 	cat := "Ubezpieczenia"
-	ins := every("PZU", "2023-02-28", 366, 2, 60000) // 2023-02-28, 2024-02-29
+	ins := every("TARCZA", "2023-02-28", 366, 2, 60000) // 2023-02-28, 2024-02-29
 	ins[1].Category = &cat
 	got = WithCadences(nil, ins, d("2025-03-20"))
-	want = Recurring{Payee: "PZU", Category: "", MedianMinor: 60000, Last: d("2024-02-29"), Next: d("2025-02-28"), Active: true,
+	want = Recurring{Payee: "TARCZA", Category: "", MedianMinor: 60000, Last: d("2024-02-29"), Next: d("2025-02-28"), Active: true,
 		YearlyMinor: 60000, Count: 2, Cadence: CadenceYearly}
 	if diff := cmp.Diff([]Recurring{want}, got); diff != "" {
 		t.Errorf("yearly (-want +got; next clamped to 28 Feb; a category tie goes to the first seen):\n%s", diff)
@@ -93,21 +93,21 @@ func TestCadenceFields(t *testing.T) {
 func TestWithCadencesMerges(t *testing.T) {
 	end := d("2025-03-20")
 	monthly := []Recurring{
-		{Payee: "Netflix", Active: true, YearlyMinor: 6000 * 12, Cadence: CadenceMonthly},
+		{Payee: "Moviebox", Active: true, YearlyMinor: 6000 * 12, Cadence: CadenceMonthly},
 		{Payee: "Old", Active: false, YearlyMinor: 90000, Cadence: CadenceMonthly},
 	}
 	others := append(every("Gym", "2025-01-03", 7, 10, 2000), every("Insurance", "2023-03-10", 365, 3, 60000)...)
 	// a group the monthly rules already took is not looked at again
-	others = append(others, every("Netflix", "2025-01-03", 7, 10, 2000)...)
+	others = append(others, every("Moviebox", "2025-01-03", 7, 10, 2000)...)
 	var order []string
 	for _, r := range WithCadences(monthly, others, end) {
 		order = append(order, r.Payee+" "+r.Cadence)
 	}
-	want := []string{"Gym weekly", "Netflix monthly", "Insurance yearly", "Old monthly"}
+	want := []string{"Gym weekly", "Moviebox monthly", "Insurance yearly", "Old monthly"}
 	if diff := cmp.Diff(want, order); diff != "" {
 		t.Errorf("order (-want +got; active first, then yearly cost):\n%s", diff)
 	}
-	if monthly[0].Payee != "Netflix" || monthly[1].Payee != "Old" {
+	if monthly[0].Payee != "Moviebox" || monthly[1].Payee != "Old" {
 		t.Error("the monthly list was reordered in place")
 	}
 	if got := WithCadences(monthly, nil, end); &got[0] != &monthly[0] {

@@ -33,7 +33,7 @@ test('two friends share a trip, add expenses and settle up', async ({ browser })
   await befriend(alex, bo);
 
   // Alex's trip: a personal group with a cash expense in it
-  const grp = await alex.request.post('/api/v1/groups', { headers: API_HEADERS, data: { name: 'Kraków' } });
+  const grp = await alex.request.post('/api/v1/groups', { headers: API_HEADERS, data: { name: 'Góry' } });
   expect(grp.status()).toBe(201);
   const groupId = ((await grp.json()) as { id: string }).id;
   const wallet = await alex.request.post('/api/v1/accounts', {
@@ -53,11 +53,11 @@ test('two friends share a trip, add expenses and settle up', async ({ browser })
   // "Groups", then "Groups 1" once the count has loaded; a regex, because "Shared with friends"
   // must not match either
   await alex.getByRole('button', { name: /^Groups(?: \d+)?$/ }).click();
-  await alex.getByRole('button', { name: 'Share Kraków…' }).click();
-  const share = alex.getByRole('dialog', { name: 'Share Kraków' });
+  await alex.getByRole('button', { name: 'Share Góry…' }).click();
+  const share = alex.getByRole('dialog', { name: 'Share Góry' });
   await share.getByRole('checkbox', { name: 'Bo' }).check();
   await share.getByRole('button', { name: 'Share' }).click();
-  await expect(alex.getByRole('heading', { name: /Kraków/ })).toBeVisible();
+  await expect(alex.getByRole('heading', { name: /Góry/ })).toBeVisible();
   const url = alex.url();
   expect(url).toMatch(/\/shared\/[0-9a-f-]{36}$/);
   await expect(alex.getByRole('region', { name: 'Expenses', exact: true })).toContainText('Obwarzanki');
@@ -67,10 +67,10 @@ test('two friends share a trip, add expenses and settle up', async ({ browser })
   await bo.getByRole('button', { name: /^Notifications, 1 unread/ }).click();
   await bo
     .getByRole('dialog', { name: 'Notifications' })
-    .getByText(/Alex invited you to Kraków/)
+    .getByText(/Alex invited you to Góry/)
     .click();
   const inv = bo.getByRole('region', { name: 'Invitation' });
-  await expect(inv).toContainText('Alex invited you to Kraków');
+  await expect(inv).toContainText('Alex invited you to Góry');
   await expect(bo.getByRole('region', { name: 'Expenses', exact: true })).toHaveCount(0);
   await inv.getByRole('button', { name: 'Join' }).click();
   await expect(bo.getByRole('region', { name: 'Balances' })).toBeVisible();
@@ -110,7 +110,7 @@ test('two friends share a trip, add expenses and settle up', async ({ browser })
   // the timeline lists the trip once, as the shared group
   await alex.goto('/shared');
   const timeline = alex.getByRole('region', { name: 'Timeline' });
-  await expect(timeline.getByRole('button', { name: 'Kraków' })).toBeVisible();
+  await expect(timeline.getByRole('button', { name: 'Góry' })).toBeVisible();
   await expect(timeline.locator('tbody tr')).toHaveCount(1);
 
   // accessibility of the tab in both modes (the timeline, then the group page)

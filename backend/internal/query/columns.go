@@ -46,8 +46,8 @@ type Column struct {
 }
 
 // The legacy shows amounts and dates as the file wrote them; the rebuild uses one fixed text form
-// (the maintainer's decision, Phase 7): comma decimals without grouping and dd.mm.yyyy. It equals the Pekao
-// and demo files.
+// (the maintainer's decision, Phase 7): comma decimals without grouping and dd.mm.yyyy. It equals the
+// pekao-like fixture's and the legacy demo's.
 func dateText(expr string) string { return "to_char(" + expr + ", 'DD.MM.YYYY')" }
 
 // scale is 10^exponent of the row's currency as a SQL expression: 100 for most currencies, and a

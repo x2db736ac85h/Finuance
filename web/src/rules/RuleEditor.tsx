@@ -70,7 +70,7 @@ export function matchOf(d: Pick<RuleDraft, 'search' | 'filters'>): RuleMatch {
 
 const labelOf = (id: string) => COLUMNS.find((c) => c.id === id)?.label ?? id;
 
-/** One line for a rule's match and actions: "Payee kawiarnia · search “blik” → Kawa, transfer". */
+/** One line for a rule's match and actions: "Payee coffee · search “card” → Coffee, transfer". */
 export function ruleSummary(r: Pick<Rule, 'match' | 'setCategory' | 'markTransfer'>): string {
   const parts: string[] = [];
   if (r.match.search) parts.push(`search “${r.match.search}”`);

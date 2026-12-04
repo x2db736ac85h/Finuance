@@ -49,7 +49,7 @@ export async function sharedGroupViaApi(page: Page): Promise<string> {
   expect(me.status()).toBe(200);
   const g = await page.request.post('/api/v1/shared-groups', {
     headers: API_HEADERS,
-    data: { name: 'Mazury', kind: 'trip', startsOn: '2026-07-01', endsOn: '2026-07-05', budgetMinor: 300000 },
+    data: { name: 'Lakes', kind: 'trip', startsOn: '2026-07-01', endsOn: '2026-07-05', budgetMinor: 300000 },
   });
   expect(g.status()).toBe(201);
   const id = ((await g.json()) as { id: string }).id;
