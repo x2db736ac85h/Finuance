@@ -4,124 +4,209 @@
 // undone one Apply again.
 
 import { useChatAIChanges, useApplyProposal, useRevertAIChange, type Proposal } from '../api/hooks/assistant';
+import { t, tn } from '../i18n/core';
 import { fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
-import { fmtInt, fmtMoney, plural } from '../lib/format';
+import { fmtMoney } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { aiToast as toast } from '../ui/toastStore';
 import { useChat } from './chatStore';
 import { useApplyMode, waitsBecause } from './mode';
 
+/**
+ * The day and the amount of a payment, as data in brackets: "03.11.2026, -54,30 PLN" (no words, so
+ * the sentences around it hold it as one value).
+ */
+function when(p: Proposal): string {
+  return p.amount ? `${fmtDay(p.date)}, ${fmtMoney(p.amount)}` : fmtDay(p.date);
+}
+
+/** A rule's conditions as one phrase: "words “x” and payee contains “y”". */
+function conditions(p: Proposal): string {
+  const parts = [
+    ...(p.match?.search ? [t('words “{words}”', { words: p.match.search })] : []),
+    ...(p.match?.filters ?? []).map((f) => t('payee contains “{text}”', { text: f.cond ?? '' })),
+  ];
+  const [first, ...rest] = parts;
+  return rest.reduce((all, part) => t('{first} and {second}', { first: all, second: part }), first ?? '');
+}
+
+/** A split of a shared expense: who pays what, in one sentence per way of splitting. */
+function splitTitle(p: Proposal): string {
+  const members = p.split?.members ?? [];
+  const what = { payee: p.payee ?? '', when: when(p), group: p.sharedGroupName ?? '' };
+  if (p.split?.mode === 'exact') {
+    // each member's amount is in the expense's currency (the server sends it with every split)
+    const shares = members
+      .map((m) => `${m.name} ${fmtMoney({ amountMinor: m.amountMinor ?? 0, currency: p.amount?.currency ?? '' })}`)
+      .join(', ');
+    return t('Split “{payee}” ({when}) in “{group}” exactly: {shares}', { ...what, shares });
+  }
+  if (p.split?.mode === 'shares') {
+    const shares = members.map((m) => `${m.name} ${String(m.weight ?? 1)}`).join(', ');
+    return t('Split “{payee}” ({when}) in “{group}” by shares: {shares}', { ...what, shares });
+  }
+  if (members.length === 1)
+    return t('Split “{payee}” ({when}) in “{group}” all for {name}', { ...what, name: members[0]?.name ?? '' });
+  return t('Split “{payee}” ({when}) in “{group}” equally between {names}', {
+    ...what,
+    names: members.map((m) => m.name).join(', '),
+  });
+}
+
+/** A new goal in a sentence: "… save 10 000,00 PLN by 30.06.2027" or "… spend 20 % less on Food …". */
+function newGoalTitle(p: Proposal): string {
+  const g = p.goal;
+  if (!g) return t('New goal');
+  const deadline = fmtDay(g.deadline);
+  if (g.kind === 'save') {
+    const amount = fmtMoney({ amountMinor: g.targetMinor ?? 0, currency: g.currency });
+    return g.accountName
+      ? t('New goal “{name}”: save {amount} on {account} by {deadline}', {
+          name: g.name,
+          amount,
+          account: g.accountName,
+          deadline,
+        })
+      : t('New goal “{name}”: save {amount} by {deadline}', { name: g.name, amount, deadline });
+  }
+  return tn(
+    g.baselineMonths,
+    'New goal “{name}”: spend {pct} % less on {category} than the last {n} month, until {deadline}',
+    'New goal “{name}”: spend {pct} % less on {category} than the last {n} months, until {deadline}',
+    { name: g.name, pct: String(g.reducePct ?? 0), category: g.categoryName ?? '', deadline },
+  );
+}
+
+/** What a goal's change changes, each a phrase of its own, joined by commas. */
+function goalChanges(g: NonNullable<Proposal['goal']>, b: NonNullable<Proposal['goal']>): string {
+  const changes: string[] = [];
+  if (g.name !== b.name) changes.push(t('rename to “{name}”', { name: g.name }));
+  if (g.targetMinor !== b.targetMinor && g.targetMinor !== undefined)
+    changes.push(t('target {amount}', { amount: fmtMoney({ amountMinor: g.targetMinor, currency: g.currency }) }));
+  if (g.reducePct !== b.reducePct) changes.push(t('{pct} % less', { pct: String(g.reducePct ?? 0) }));
+  if (g.categoryName !== b.categoryName) changes.push(t('on {category}', { category: g.categoryName ?? '' }));
+  if (g.deadline !== b.deadline) changes.push(t('deadline {date}', { date: fmtDay(g.deadline) }));
+  if (g.status !== b.status)
+    changes.push(g.status === 'active' ? t('reopen it') : g.status === 'done' ? t('close it') : t('archive it'));
+  return changes.join(', ');
+}
+
 /** The card's headline, e.g. "Set the category Internet for 14 transactions". */
 export function proposalTitle(p: Proposal): string {
+  const category = p.categoryName ?? '';
   switch (p.action) {
     case 'set_category':
       return p.clearCategory
-        ? `Take the hand-set category off ${plural(p.matched, 'transaction')} (back to the bank’s or a rule’s)`
-        : `Set the category “${p.categoryName ?? ''}” for ${plural(p.matched, 'transaction')}`;
+        ? tn(
+            p.matched,
+            'Take the hand-set category off {n} transaction (back to the bank’s or a rule’s)',
+            'Take the hand-set category off {n} transactions (back to the bank’s or a rule’s)',
+          )
+        : tn(
+            p.matched,
+            'Set the category “{category}” for {n} transaction',
+            'Set the category “{category}” for {n} transactions',
+            { category },
+          );
     case 'set_group':
       return p.removeGroup
-        ? `Take ${plural(p.matched, 'transaction')} out of ${p.matched === 1 ? 'its group' : 'their group'}`
-        : `Add ${plural(p.matched, 'transaction')} to the group “${p.groupName ?? ''}”`;
-    case 'create_rule': {
-      const parts = [
-        p.match?.search ? `words “${p.match.search}”` : '',
-        ...(p.match?.filters ?? []).map((f) => `payee contains “${f.cond ?? ''}”`),
-      ].filter(Boolean);
-      return `Create the rule “${p.ruleName ?? ''}”: ${parts.join(' and ')} → ${p.categoryName ?? ''}`;
-    }
+        ? tn(p.matched, 'Take {n} transaction out of its group', 'Take {n} transactions out of their group')
+        : tn(p.matched, 'Add {n} transaction to the group “{group}”', 'Add {n} transactions to the group “{group}”', {
+            group: p.groupName ?? '',
+          });
+    case 'create_rule':
+      return t('Create the rule “{name}”: {conditions} → {category}', {
+        name: p.ruleName ?? '',
+        conditions: conditions(p),
+        category,
+      });
     case 'set_budget':
-      return p.removeBudget || !p.budget
-        ? `Remove the budget of “${p.categoryName ?? ''}” (back to the default from earlier months)`
-        : `Set the monthly budget of “${p.categoryName ?? ''}” to ${fmtMoney(p.budget)}` +
-            (p.budgetBefore ? ` (now ${fmtMoney(p.budgetBefore)})` : '');
+      if (p.removeBudget || !p.budget)
+        return t('Remove the budget of “{category}” (back to the default from earlier months)', { category });
+      return p.budgetBefore
+        ? t('Set the monthly budget of “{category}” to {amount} (now {before})', {
+            category,
+            amount: fmtMoney(p.budget),
+            before: fmtMoney(p.budgetBefore),
+          })
+        : t('Set the monthly budget of “{category}” to {amount}', { category, amount: fmtMoney(p.budget) });
     case 'add_expense':
-      return (
-        `Add ${p.amount ? fmtMoney(p.amount) : ''} paid to “${p.payee ?? ''}” on ${fmtDay(p.date)} to ${p.accountName ?? ''}` +
-        (p.description ? ` · ${p.description}` : '') +
-        (p.categoryName ? ` · ${p.categoryName}` : '')
-      );
+      // what it was for and its category are data, added as they are
+      return [
+        t('Add {amount} paid to “{payee}” on {date} to {account}', {
+          amount: p.amount ? fmtMoney(p.amount) : '',
+          payee: p.payee ?? '',
+          date: fmtDay(p.date),
+          account: p.accountName ?? '',
+        }),
+        p.description,
+        p.categoryName,
+      ]
+        .filter(Boolean)
+        .join(' · ');
     case 'add_to_shared_group':
-      return `Share ${plural(p.matched, 'transaction')} with “${p.sharedGroupName ?? ''}”`;
-    case 'split_expense': {
-      const members = p.split?.members ?? [];
-      const who =
-        p.split?.mode === 'exact'
-          ? // each member's amount is in the expense's currency (the server sends it with every split)
-            `exactly: ${members.map((m) => `${m.name} ${fmtMoney({ amountMinor: m.amountMinor ?? 0, currency: p.amount?.currency ?? '' })}`).join(', ')}`
-          : p.split?.mode === 'shares'
-            ? `by shares: ${members.map((m) => `${m.name} ${String(m.weight ?? 1)}`).join(', ')}`
-            : members.length === 1
-              ? `all for ${members[0]?.name ?? ''}`
-              : `equally between ${members.map((m) => m.name).join(', ')}`;
-      return `Split “${p.payee ?? ''}” (${fmtDay(p.date)}${p.amount ? `, ${fmtMoney(p.amount)}` : ''}) in “${p.sharedGroupName ?? ''}” ${who}`;
-    }
+      return tn(p.matched, 'Share {n} transaction with “{group}”', 'Share {n} transactions with “{group}”', {
+        group: p.sharedGroupName ?? '',
+      });
+    case 'split_expense':
+      return splitTitle(p);
     case 'create_goal':
-      return `New goal “${p.goal?.name ?? ''}”: ${p.goal ? goalText(p.goal) : ''}`;
+      return newGoalTitle(p);
     case 'update_goal': {
       const g = p.goal;
       const b = p.goalBefore;
-      if (!g || !b) return 'Change a goal';
-      const changes = [
-        g.name !== b.name ? `rename to “${g.name}”` : '',
-        g.targetMinor !== b.targetMinor && g.targetMinor !== undefined
-          ? `target ${fmtMoney({ amountMinor: g.targetMinor, currency: g.currency })}`
-          : '',
-        g.reducePct !== b.reducePct ? `${String(g.reducePct ?? 0)} % less` : '',
-        g.categoryName !== b.categoryName ? `on ${g.categoryName ?? ''}` : '',
-        g.deadline !== b.deadline ? `deadline ${fmtDay(g.deadline)}` : '',
-        g.status !== b.status
-          ? g.status === 'active'
-            ? 'reopen it'
-            : g.status === 'done'
-              ? 'close it'
-              : 'archive it'
-          : '',
-      ].filter(Boolean);
-      return `Change the goal “${b.name}”: ${changes.join(', ')}`;
+      if (!g || !b) return t('Change a goal');
+      return t('Change the goal “{name}”: {changes}', { name: b.name, changes: goalChanges(g, b) });
     }
     case 'remember':
-      return `Remember${p.memoryFile ? ` in ${p.memoryFile}` : ''}: “${p.memoryLine ?? ''}”`;
+      return p.memoryFile
+        ? t('Remember in {file}: “{line}”', { file: p.memoryFile, line: p.memoryLine ?? '' })
+        : t('Remember: “{line}”', { line: p.memoryLine ?? '' });
     case 'attach_receipt':
-      return (
-        `Add the receipt to “${p.payee ?? ''}” (${fmtDay(p.date)}${p.amount ? `, ${fmtMoney(p.amount)}` : ''}) in ${p.accountName ?? ''}: ` +
-        (p.receiptLine ?? '').replace(/^Receipt: /, '') +
-        (p.categoryName ? ` · ${p.categoryName}` : '')
-      );
+      return [
+        t('Add the receipt to “{payee}” ({when}) in {account}: {receipt}', {
+          payee: p.payee ?? '',
+          when: when(p),
+          account: p.accountName ?? '',
+          // the line the server wrote into the note starts with its English word
+          receipt: (p.receiptLine ?? '').replace(/^Receipt: /, ''),
+        }),
+        p.categoryName,
+      ]
+        .filter(Boolean)
+        .join(' · ');
   }
-}
-
-/** A goal in a few words: "save 10 000,00 PLN by 30.06.2027" or "spend 20 % less on Jedzenie until …". */
-function goalText(g: NonNullable<Proposal['goal']>): string {
-  return g.kind === 'save'
-    ? `save ${fmtMoney({ amountMinor: g.targetMinor ?? 0, currency: g.currency })}${g.accountName ? ` on ${g.accountName}` : ''} by ${fmtDay(g.deadline)}`
-    : `spend ${String(g.reducePct ?? 0)} % less on ${g.categoryName ?? ''} than the last ${plural(g.baselineMonths, 'month')}, until ${fmtDay(g.deadline)}`;
 }
 
 /** What Apply did, for the toast. */
 function appliedText(p: Proposal, n: number): string {
   switch (p.action) {
     case 'create_rule':
-      return `Rule “${p.ruleName ?? ''}” created · applying…`;
+      return t('Rule “{name}” created · applying…', { name: p.ruleName ?? '' });
     case 'set_budget':
-      return `Budget of “${p.categoryName ?? ''}” ${p.removeBudget ? 'removed' : 'set'}`;
+      return p.removeBudget
+        ? t('Budget of “{category}” removed', { category: p.categoryName ?? '' })
+        : t('Budget of “{category}” set', { category: p.categoryName ?? '' });
     case 'add_expense':
-      return `Added to ${p.accountName ?? 'the account'}`;
+      return p.accountName ? t('Added to {account}', { account: p.accountName }) : t('Added to the account');
     case 'add_to_shared_group':
-      return `Shared ${plural(n, 'transaction')} with “${p.sharedGroupName ?? ''}”`;
+      return tn(n, 'Shared {n} transaction with “{group}”', 'Shared {n} transactions with “{group}”', {
+        group: p.sharedGroupName ?? '',
+      });
     case 'split_expense':
-      return `Split of “${p.payee ?? ''}” changed`;
+      return t('Split of “{payee}” changed', { payee: p.payee ?? '' });
     case 'create_goal':
-      return `Goal “${p.goal?.name ?? ''}” added — see Overview → Goals`;
+      return t('Goal “{name}” added — see Overview → Goals', { name: p.goal?.name ?? '' });
     case 'update_goal':
-      return `Goal “${p.goal?.name ?? ''}” changed`;
+      return t('Goal “{name}” changed', { name: p.goal?.name ?? '' });
     case 'attach_receipt':
-      return `Receipt added to “${p.payee ?? 'the transaction'}”`;
+      return p.payee ? t('Receipt added to “{payee}”', { payee: p.payee }) : t('Receipt added to the transaction');
     case 'remember':
-      return 'Added to your memory (Settings → Profile)';
+      return t('Added to your memory (Settings → Profile)');
     default:
-      return `Applied to ${plural(n, 'transaction')}`;
+      return tn(n, 'Applied to {n} transaction', 'Applied to {n} transactions');
   }
 }
 
@@ -148,12 +233,12 @@ export function ProposalCard({ proposal: p, chatId, onShow }: Props) {
       : p.action === 'set_group'
         ? p.groupId
           ? ''
-          : 'The group is new and is created first.'
+          : t('The group is new and is created first.')
         : (p.action === 'set_category' ||
               p.action === 'create_rule' ||
               ((p.action === 'add_expense' || p.action === 'attach_receipt') && p.categoryName)) &&
             !p.categoryId
-          ? 'The category is new and is created first.'
+          ? t('The category is new and is created first.')
           : '';
   const run = () => {
     if (!chatId) return;
@@ -174,7 +259,7 @@ export function ProposalCard({ proposal: p, chatId, onShow }: Props) {
     if (!mine) return;
     revert.mutate(mine.id, {
       onSuccess: (r) => {
-        toast(r.rows > 0 ? `Undone for ${plural(r.rows, 'transaction')}` : 'Undone');
+        toast(r.rows > 0 ? tn(r.rows, 'Undone for {n} transaction', 'Undone for {n} transactions') : t('Undone'));
       },
       onError: (e) => {
         toast(errorMessage(e), { kind: 'error' });
@@ -182,7 +267,7 @@ export function ProposalCard({ proposal: p, chatId, onShow }: Props) {
     });
   };
   return (
-    <div className="proposal" role="group" aria-label="Proposed change">
+    <div className="proposal" role="group" aria-label={t('Proposed change')}>
       <div className="pr-h">
         <Icon name="sliders" />
         <b>{proposalTitle(p)}</b>
@@ -190,7 +275,11 @@ export function ProposalCard({ proposal: p, chatId, onShow }: Props) {
       {p.reason && <p className="pr-why">{p.reason}</p>}
       {p.action === 'create_rule' && (
         <p className="hint">
-          It matches {plural(p.matched, 'transaction')} now and future imports; categories you set by hand stay.
+          {tn(
+            p.matched,
+            'It matches {n} transaction now and future imports; categories you set by hand stay.',
+            'It matches {n} transactions now and future imports; categories you set by hand stay.',
+          )}
         </p>
       )}
       {creates && <p className="hint">{creates}</p>}
@@ -208,35 +297,37 @@ export function ProposalCard({ proposal: p, chatId, onShow }: Props) {
           </tbody>
         </table>
       )}
-      {p.matched > p.sample.length && <p className="hint">and {fmtInt(p.matched - p.sample.length)} more</p>}
+      {p.matched > p.sample.length && (
+        <p className="hint">{tn(p.matched - p.sample.length, 'and {n} more', 'and {n} more')}</p>
+      )}
       <div className="pr-a">
         {done && !undone ? (
           <>
-            <span className="pr-done">{mine?.auto ? '✓ Applied automatically' : '✓ Applied'}</span>
+            <span className="pr-done">✓ {mine?.auto ? t('Applied automatically') : t('Applied')}</span>
             {mine && !mine.revertedAt && (
               <Button size="sm" disabled={revert.isPending} onClick={undo}>
-                Undo
+                {t('Undo')}
               </Button>
             )}
           </>
         ) : (
           <>
-            {undone && <span className="pr-done">↺ Undone</span>}
+            {undone && <span className="pr-done">↺ {t('Undone')}</span>}
             <Button size="sm" variant="primary" disabled={!chatId || apply.isPending} onClick={run}>
-              {undone ? 'Apply again' : 'Apply'}
+              {undone ? t('Apply again') : t('Apply')}
             </Button>
           </>
         )}
         {p.toolFilter && onShow && (
           <Button size="sm" variant="ghost" onClick={onShow}>
-            Show in table
+            {t('Show in table')}
           </Button>
         )}
         {!done && (
           <span className="hint">
             {waits
-              ? `Waits for your click although you are in auto mode: ${waits}.`
-              : 'Nothing changes until you apply it.'}
+              ? t('Waits for your click although you are in auto mode: {reason}.', { reason: waits })
+              : t('Nothing changes until you apply it.')}
           </span>
         )}
       </div>

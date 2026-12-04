@@ -16,8 +16,11 @@ import {
 } from '../api/hooks/assistant';
 import { useMe, useMeta } from '../api/hooks/me';
 import type { Schemas } from '../api/client';
+import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
+import { T } from '../i18n/T';
 import { errorMessage } from '../lib/errors';
 import { browserTimeZone, fmtDateTime } from '../lib/dates';
+import { fmtInt } from '../lib/format';
 import { aiToast as toast } from '../ui/toastStore';
 import { THINKING, type AiPrefs, type Thinking } from '../stores/prefs';
 import { useUi } from '../stores/uiStore';
@@ -55,47 +58,61 @@ export function readsPhotos(conn: AssistantConnection | undefined, model: string
   return can(model) || can(conn.photoModel);
 }
 
-/** What a check of the connection found, as a line under Test (also in Administration). */
+/** The server's message about a connection it can't reach, with the advice for its kind. */
+const unreachable = (error: NonNullable<AssistantConnection['error']>) =>
+  `${error.message} ${fixFor(error.kind) ?? ''}`.trim();
+
+/** What a check of the connection found, as a line under Test. */
 export function testLine(conn: AssistantConnection): { ok: boolean; text: string } {
   if (!conn.reachable) {
-    const why = conn.error ? `${conn.error.message} ${fixFor(conn.error.kind)}`.trim() : 'no answer';
-    return { ok: false, text: `Can't reach ${conn.label}: ${why}` };
+    return {
+      ok: false,
+      text: conn.error
+        ? t("Can't reach {label}: {error}", { label: conn.label, error: unreachable(conn.error) })
+        : t("Can't reach {label}: no answer", { label: conn.label }),
+    };
   }
-  const parts = [
-    `Connected to ${conn.label}`,
-    `${String(conn.models.length)} ${conn.models.length === 1 ? 'model' : 'models'}`,
-  ];
-  if (conn.latencyMs !== undefined) parts.push(`${String(conn.latencyMs)} ms`);
+  const parts = [t('Connected to {label}', { label: conn.label }), tn(conn.models.length, '{n} model', '{n} models')];
+  if (conn.latencyMs !== undefined) parts.push(t('{ms} ms', { ms: fmtInt(conn.latencyMs) }));
   return { ok: true, text: parts.join(' · ') };
 }
 
+/** Options of a segmented control, their words translated when drawn. */
+const shown = <V extends string>(options: readonly { value: V; label: Msg; title: Msg }[]) =>
+  options.map((o) => ({ value: o.value, label: tm(o.label), title: tm(o.title) }));
+
 const MODES = [
-  { value: 'auto', label: 'Auto', title: "Calls tools, and falls back to plan mode when the model can't" },
-  { value: 'tools', label: 'Tools', title: 'The model calls the lookups itself' },
-  { value: 'plan', label: 'Plan', title: 'Plan & answer: works with any model' },
+  { value: 'auto', label: msg('Auto'), title: msg("Calls tools, and falls back to plan mode when the model can't") },
+  { value: 'tools', label: msg('Tools'), title: msg('The model calls the lookups itself') },
+  { value: 'plan', label: msg('Plan'), title: msg('Plan & answer: works with any model') },
 ] as const;
-const THINK_LABEL: Record<Thinking, string> = {
-  off: 'Off',
-  auto: 'Default',
-  low: 'Low',
-  medium: 'Med',
-  high: 'High',
+const THINK_LABEL: Record<Thinking, Msg> = {
+  off: msg('Off'),
+  auto: msg('Default'),
+  low: msg('Low'),
+  medium: msg('Med'),
+  high: msg('High'),
 };
-const THINK_TITLE: Record<Thinking, string> = {
-  off: 'Off: the fastest answers',
-  auto: "The model's own default",
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High: slowest, best on hard questions',
+const THINK_TITLE: Record<Thinking, Msg> = {
+  off: msg('Off: the fastest answers'),
+  auto: msg("The model's own default"),
+  low: msg('Low'),
+  medium: msg('Medium'),
+  high: msg('High: slowest, best on hard questions'),
 };
 const SCOPES = [
-  { value: 'all', label: 'All data', title: 'Everything you imported' },
-  { value: 'view', label: 'Current view', title: 'Only the table view in front of you (its filters and period)' },
+  { value: 'all', label: msg('All data'), title: msg('Everything you imported') },
+  {
+    value: 'view',
+    label: msg('Current view'),
+    title: msg('Only the table view in front of you (its filters and period)'),
+  },
 ] as const;
 const ROWS: Step<string>[] = ['10', '25', '50'].map((v) => ({ value: v, label: v }));
-const RETENTION: Step<string>[] = [
-  ...[1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: String(d), label: d === 1 ? '1 day' : `${String(d)} days` })),
-  { value: 'forever', label: 'Until deleted' },
+/** How long chats are kept: a week at most, or until deleted. */
+const retention = (): Step<string>[] => [
+  ...[1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: String(d), label: tn(d, '{n} day', '{n} days') })),
+  { value: 'forever', label: t('Until deleted') },
 ];
 
 type Props = {
@@ -106,14 +123,23 @@ type Props = {
 };
 
 type Digest = Schemas['AssistantDigest'];
-const SCHEDULES: Option<string>[] = [
-  { value: 'off', label: 'Off' },
-  { value: 'daily', label: 'Every day' },
-  { value: 'weekly', label: 'Every week' },
+const SCHEDULES: { value: string; label: Msg }[] = [
+  { value: 'off', label: msg('Off') },
+  { value: 'daily', label: msg('Every day') },
+  { value: 'weekly', label: msg('Every week') },
 ];
-const WEEKDAYS: Option<string>[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(
-  (d, i) => ({ value: String(i + 1), label: d }),
-);
+const WEEKDAYS: Msg[] = [
+  msg('Monday'),
+  msg('Tuesday'),
+  msg('Wednesday'),
+  msg('Thursday'),
+  msg('Friday'),
+  msg('Saturday'),
+  msg('Sunday'),
+];
+/** Options whose words are translated when drawn. */
+const options = (list: readonly { value: string; label: Msg }[]): Option<string>[] =>
+  list.map((o) => ({ value: o.value, label: tm(o.label) }));
 const HOURS: Option<string>[] = Array.from({ length: 24 }, (_, h) => ({
   value: String(h),
   label: `${String(h).padStart(2, '0')}:00`,
@@ -153,13 +179,13 @@ function DigestSettings({
   const limit = me.data?.limits.assistantTokensPerDay ?? 0;
   return (
     <fieldset className="auto-apply digest" disabled={disabled}>
-      <legend>Digest</legend>
-      <p className="hint">A short summary written in the background. Its proposals wait in its chat.</p>
+      <legend>{t('Digest')}</legend>
+      <p className="hint">{t('A short summary written in the background. Its proposals wait in its chat.')}</p>
       <label>
-        How often
+        {t('How often')}
         <Select
           value={d.schedule}
-          options={SCHEDULES}
+          options={options(SCHEDULES)}
           onChange={(schedule) => {
             save({ schedule: schedule as Digest['schedule'] });
           }}
@@ -167,10 +193,10 @@ function DigestSettings({
       </label>
       {d.schedule === 'weekly' && (
         <label>
-          On
+          {tx('the day of the week a digest is written', 'On')}
           <Select
             value={String(d.weekday)}
-            options={WEEKDAYS}
+            options={WEEKDAYS.map((day, i) => ({ value: String(i + 1), label: tm(day) }))}
             onChange={(v) => {
               save({ weekday: Number(v) });
             }}
@@ -179,7 +205,7 @@ function DigestSettings({
       )}
       {d.schedule !== 'off' && (
         <label>
-          At
+          {tx('the hour a digest is written', 'At')}
           <Select
             value={String(d.hour)}
             options={HOURS}
@@ -191,7 +217,9 @@ function DigestSettings({
       )}
       {settings.digestNextAt && (
         <p className="hint">
-          Next one {fmtDateTime(settings.digestNextAt)}, with {d.model || 'the default model'}.
+          {d.model
+            ? t('Next one {when}, with {model}.', { when: fmtDateTime(settings.digestNextAt), model: d.model })
+            : t('Next one {when}, with the default model.', { when: fmtDateTime(settings.digestNextAt) })}
         </p>
       )}
       <div className="row2">
@@ -202,7 +230,7 @@ function DigestSettings({
           onClick={() => {
             now.mutate(undefined, {
               onSuccess: () => {
-                toast('A digest is being written. The bell tells you when it is ready.');
+                toast(t('A digest is being written. The bell tells you when it is ready.'));
               },
               onError: (e) => {
                 toast(errorMessage(e), { kind: 'error' });
@@ -210,12 +238,14 @@ function DigestSettings({
             });
           }}
         >
-          Write one now
+          {t('Write one now')}
         </Button>
       </div>
       {limit > 0 && (
         <p className="hint">
-          Used today: {(settings.tokensToday ?? 0).toLocaleString()} of {limit.toLocaleString()} tokens.
+          {tn(limit, 'Used today: {used} of {n} token.', 'Used today: {used} of {n} tokens.', {
+            used: fmtInt(settings.tokensToday ?? 0),
+          })}
         </p>
       )}
     </fieldset>
@@ -241,17 +271,17 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
     <Button
       size="sm"
       icon="plug"
-      title="Check the model servers again"
+      title={t('Check the model servers again')}
       disabled={refresh.isPending}
       onClick={() => {
         setTested(true);
         refresh.mutate();
       }}
     >
-      Test
+      {tx('a button that checks the connection', 'Test')}
     </Button>
   );
-  const retention = settings.data
+  const kept = settings.data
     ? settings.data.retentionDays === null
       ? 'forever'
       : String(settings.data.retentionDays)
@@ -261,30 +291,30 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
     <div className="conn">
       <h3>
         <Icon name="notepad" />
-        Assistant settings
+        {t('Assistant settings')}
       </h3>
-      <section className="conn-sec" aria-label="Model">
+      <section className="conn-sec" aria-label={t('Model')}>
         <h4>
           <Icon name="chip" />
-          Model
+          {t('Model')}
         </h4>
         {locked ? (
           <div className="conn-locked">
             <span>
-              <b>{conn?.label ?? 'No connection'}</b>
+              <b>{conn?.label ?? t('No connection')}</b>
               {model ? ` · ${model}` : ''}
             </span>
-            <span className="hint">Set by your administrator.</span>
+            <span className="hint">{t('Set by your administrator.')}</span>
           </div>
         ) : (
           <>
             <label>
-              Connection
+              {t('Connection')}
               <Select
                 value={conn?.name ?? ''}
                 options={(status?.connections ?? []).map((c) => ({
                   value: c.name,
-                  label: c.cloud ? `${c.label} (cloud)` : c.label,
+                  label: c.cloud ? t('{label} (cloud)', { label: c.label }) : c.label,
                 }))}
                 onChange={(name) => {
                   const c = status?.connections.find((x) => x.name === name);
@@ -294,19 +324,22 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
               />
             </label>
             <label>
-              Model
+              {t('Model')}
               <div className="row2 nowrap">
                 {conn && conn.models.length > 0 ? (
                   <Select
                     value={model}
-                    options={conn.models.map((m) => ({ value: m.id, label: m.tools ? m.id : `${m.id} (plan mode)` }))}
+                    options={conn.models.map((m) => ({
+                      value: m.id,
+                      label: m.tools ? m.id : t('{model} (plan mode)', { model: m.id }),
+                    }))}
                     onChange={(id) => {
                       setAi({ connection: conn.name, model: id });
                     }}
                   />
                 ) : (
                   <span className="hint">
-                    {conn?.reachable ? 'This server offers no chat model. Load one first.' : 'Not connected.'}
+                    {conn?.reachable ? t('This server offers no chat model. Load one first.') : t('Not connected.')}
                   </span>
                 )}
               </div>
@@ -320,65 +353,66 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
           <span role="status" className="conn-test-r">
             {tested ? (
               refresh.isPending ? (
-                <span className="hint">Checking…</span>
+                <span className="hint">{t('Checking…')}</span>
               ) : refresh.isError ? (
-                <ErrorBubble title="Couldn't check" text={errorMessage(refresh.error)} />
+                <ErrorBubble title={t("Couldn't check")} text={errorMessage(refresh.error)} />
               ) : conn && line ? (
                 line.ok ? (
                   <span className="conn-ok" title={line.text}>
                     ✓ {line.text}
                   </span>
                 ) : (
-                  <ErrorBubble title={`Can't reach ${conn.label}`} text={line.text} />
+                  <ErrorBubble title={t("Can't reach {label}", { label: conn.label })} text={line.text} />
                 )
               ) : null
             ) : conn?.error ? (
-              <ErrorBubble
-                title={`Can't reach ${conn.label}`}
-                text={`${conn.error.message} ${fixFor(conn.error.kind)}`.trim()}
-              />
+              <ErrorBubble title={t("Can't reach {label}", { label: conn.label })} text={unreachable(conn.error)} />
             ) : null}
           </span>
         </div>
-        {info?.loaded === false && <p className="hint">Not loaded yet: the first answer takes longer.</p>}
+        {info?.loaded === false && <p className="hint">{t('Not loaded yet: the first answer takes longer.')}</p>}
       </section>
       {/* how it answers: few named options side by side, a number of rows on a slider (Phase 28) */}
-      <section className="conn-sec" aria-label="Answers">
+      <section className="conn-sec" aria-label={t('Answers')}>
         <h4>
           <Icon name="database" />
-          Answers
+          {t('Answers')}
         </h4>
         <Segmented
-          label="Looks things up"
+          label={t('Looks things up')}
           value={ai.mode}
-          options={MODES}
+          options={shown(MODES)}
           onChange={(mode) => {
             setAi({ mode });
           }}
         />
         <Segmented
-          label="Thinking"
+          label={t('Thinking')}
           value={ai.thinking}
-          options={THINKING.map((t) => ({ value: t, label: THINK_LABEL[t], title: THINK_TITLE[t] }))}
+          options={THINKING.map((level) => ({
+            value: level,
+            label: tm(THINK_LABEL[level]),
+            title: tm(THINK_TITLE[level]),
+          }))}
           disabled={thinkingLocked}
           onChange={(thinking) => {
             setAi({ thinking });
           }}
         />
-        {thinkingLocked && <p className="hint">Set by the administrator.</p>}
+        {thinkingLocked && <p className="hint">{t('Set by the administrator.')}</p>}
         {info?.reasoning === 'none' && ai.thinking !== 'auto' && (
-          <p className="hint">No thinking control for this model.</p>
+          <p className="hint">{t('No thinking control for this model.')}</p>
         )}
         <Segmented
-          label="Data"
+          label={t('Data')}
           value={ai.scope}
-          options={SCOPES}
+          options={shown(SCOPES)}
           onChange={(scope) => {
             setAi({ scope });
           }}
         />
         <StepSlider
-          label="Rows per lookup, at most"
+          label={t('Rows per lookup, at most')}
           steps={ROWS}
           value={String(Math.min(ai.maxRows, 50))}
           onChange={(v) => {
@@ -386,17 +420,21 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
           }}
         />
       </section>
-      <section className="conn-sec" aria-label="Changes">
+      <section className="conn-sec" aria-label={t('Changes')}>
         <h4>
           <Icon name="bolt" />
-          Changes
+          {t('Changes')}
         </h4>
         <Switch
-          label="Apply changes automatically"
+          label={t('Apply changes automatically')}
           hint={
             applyMode.locked
-              ? 'Set by the administrator.'
-              : `Up to ${String(AUTO_APPLY_MAX_ROWS)} transactions; sharing, splits and removals always wait. Alt+A.`
+              ? t('Set by the administrator.')
+              : tn(
+                  AUTO_APPLY_MAX_ROWS,
+                  'Up to {n} transaction; sharing, splits and removals always wait. Alt+A.',
+                  'Up to {n} transactions; sharing, splits and removals always wait. Alt+A.',
+                )
           }
           checked={applyMode.mode === 'auto'}
           disabled={!applyMode.ready}
@@ -406,19 +444,25 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
         />
       </section>
       {/* the memory: the files are in Settings → Profile; here only whether the assistant may add to them */}
-      <section className="conn-sec" aria-label="Memory and chats">
+      <section className="conn-sec" aria-label={t('Memory and chats')}>
         <h4>
           <Icon name="archive" />
-          Memory and chats
+          {t('Memory and chats')}
         </h4>
         <Switch
-          label="Remember things by itself"
+          label={t('Remember things by itself')}
           hint={
-            <>
-              Off: you add each line with a click. The files are in{' '}
-              <Link to="/settings/profile#memory">Settings → Profile</Link>
-              {settings.data?.memory && !settings.data.memory.enabled ? ' (switched off there).' : '.'}
-            </>
+            settings.data?.memory && !settings.data.memory.enabled ? (
+              <T
+                text="Off: you add each line with a click. The files are in <a>Settings → Profile</a> (switched off there)."
+                a={<Link to="/settings/profile#memory" />}
+              />
+            ) : (
+              <T
+                text="Off: you add each line with a click. The files are in <a>Settings → Profile</a>."
+                a={<Link to="/settings/profile#memory" />}
+              />
+            )
           }
           checked={settings.data?.memory?.auto ?? false}
           disabled={!settings.data || save.isPending}
@@ -429,18 +473,18 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
           }}
         />
         <StepSlider
-          label="Keep chats"
-          steps={RETENTION}
-          value={retention}
+          label={t('Keep chats')}
+          steps={retention()}
+          value={kept}
           disabled={!settings.data || save.isPending}
           onChange={(v) => {
             if (!settings.data) return;
             save.mutate({ ...settings.data, retentionDays: v === 'forever' ? null : Number(v) });
           }}
         />
-        {retention === 'forever' && (
+        {kept === 'forever' && (
           <div className="conn-err" role="note">
-            Chats are kept until you delete them, with what the assistant looked up.
+            {t('Chats are kept until you delete them, with what the assistant looked up.')}
           </div>
         )}
       </section>
@@ -460,8 +504,19 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
           <Icon name="lock" />
           {consented ? (
             <>
-              Your questions and what the model looks up go to <b>{conn.label}</b>
-              {cloudWhere(conn) ? ` (${cloudWhere(conn)})` : ''}.{' '}
+              {cloudWhere(conn) ? (
+                <T
+                  text="Your questions and what the model looks up go to <b>{label}</b> ({where})."
+                  params={{ label: conn.label, where: cloudWhere(conn) }}
+                  b={<b />}
+                />
+              ) : (
+                <T
+                  text="Your questions and what the model looks up go to <b>{label}</b>."
+                  params={{ label: conn.label }}
+                  b={<b />}
+                />
+              )}{' '}
               <button
                 type="button"
                 className="link"
@@ -473,25 +528,32 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
                     });
                 }}
               >
-                Withdraw
+                {t('Withdraw')}
               </button>
             </>
+          ) : cloudWhere(conn) ? (
+            <T
+              text="<b>{label}</b> is a cloud service ({where}): it needs your agreement first."
+              params={{ label: conn.label, where: cloudWhere(conn) }}
+              b={<b />}
+            />
           ) : (
-            <>
-              <b>{conn.label}</b> is a cloud service{cloudWhere(conn) ? ` (${cloudWhere(conn)})` : ''}: it needs your
-              agreement first.
-            </>
+            <T
+              text="<b>{label}</b> is a cloud service: it needs your agreement first."
+              params={{ label: conn.label }}
+              b={<b />}
+            />
           )}
         </p>
       )}
       {!conn?.cloud && (
         <p className="hint">
-          <Icon name="lock" /> Runs on your administrator's server and gets only what it looks up.
+          <Icon name="lock" /> {t("Runs on your administrator's server and gets only what it looks up.")}
         </p>
       )}
       <div className="row2">
         <Button variant="primary" onClick={onDone}>
-          Done
+          {t('Done')}
         </Button>
       </div>
     </div>

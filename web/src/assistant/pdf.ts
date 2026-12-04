@@ -7,6 +7,7 @@
 // policy that allows that one address; WebAssembly decoders are off (the policy has no
 // 'wasm-unsafe-eval'), so its JavaScript ones are used.
 
+import { t } from '../i18n/core';
 import { fitWithin, MAX_SIDE } from './photos';
 
 /** How many pages of a PDF become pictures (a question takes three pictures at most). */
@@ -76,7 +77,7 @@ async function guarded<T>(work: Promise<T>): Promise<T> {
   let poll: ReturnType<typeof setInterval> | undefined;
   const gaveUp = new Promise<never>((_, reject) => {
     const fail = () => {
-      reject(new Error('This browser could not start reading the PDF. Take a picture of the page instead.'));
+      reject(new Error(t('This browser could not start reading the PDF. Take a picture of the page instead.')));
     };
     timer = setTimeout(fail, PDF_TIMEOUT_MS);
     poll = setInterval(() => {
@@ -117,8 +118,8 @@ async function draw(file: Blob, maxPages: number): Promise<{ images: Blob[]; pag
     const name = e instanceof Error ? e.name : '';
     throw new Error(
       name === 'PasswordException'
-        ? 'This PDF is protected by a password. Save a copy without one, or take a picture of the page.'
-        : 'This file could not be read as a PDF.',
+        ? t('This PDF is protected by a password. Save a copy without one, or take a picture of the page.')
+        : t('This file could not be read as a PDF.'),
       { cause: e },
     );
   }
@@ -136,7 +137,7 @@ async function draw(file: Blob, maxPages: number): Promise<{ images: Blob[]; pag
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
       const g = canvas.getContext('2d');
-      if (!g) throw new Error('This browser cannot prepare PDFs.');
+      if (!g) throw new Error(t('This browser cannot prepare PDFs.'));
       // a PDF page has no background of its own: white, as on paper
       g.fillStyle = '#ffffff';
       g.fillRect(0, 0, canvas.width, canvas.height);
@@ -146,7 +147,7 @@ async function draw(file: Blob, maxPages: number): Promise<{ images: Blob[]; pag
           canvas.toBlob(
             (b) => {
               if (b) resolve(b);
-              else reject(new Error('This browser cannot prepare PDFs.'));
+              else reject(new Error(t('This browser cannot prepare PDFs.')));
             },
             'image/jpeg',
             QUALITY,

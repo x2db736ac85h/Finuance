@@ -4,6 +4,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { readEvents } from '../../assistant/sse';
+import { t, tn } from '../../i18n/core';
 import { api, ApiError, data, toProblem, type Schemas } from '../client';
 import { keys } from '../keys';
 import { invalidateGroups } from './groups';
@@ -249,11 +250,22 @@ async function groupFor(p: Proposal, header: ApplyHeader): Promise<string> {
   return data(r).id;
 }
 
+/** What a proposal can lack (WEB-2). */
+type Target =
+  | 'the transactions'
+  | 'the category'
+  | 'the account'
+  | 'the shared group'
+  | 'the shared expense'
+  | 'the goal'
+  | 'the transaction'
+  | 'the line to remember';
+
 /**
  * The target a proposal needs and lacks, or null (WEB-2). A proposal is never applied with an id
  * left out: for a shared group that would mean "no group", for a path the wrong route.
  */
-export function missingTarget(p: Proposal): string | null {
+export function missingTarget(p: Proposal): Target | null {
   const ids = (p.ids?.length ?? 0) > 0;
   switch (p.action) {
     case 'set_category':
@@ -288,6 +300,36 @@ export function missingTarget(p: Proposal): string | null {
  * chat shows it as applied after a reload. `auto` marks an Apply the panel made by itself. Returns
  * how many transactions changed (set_*) or the rule's current matches (create_rule).
  */
+/** Why a proposal that lacks its target wasn't applied: a sentence for each target. */
+function notApplied(missing: Target): string {
+  switch (missing) {
+    case 'the transactions':
+      return t(
+        "This proposal doesn't say which transactions it is for, so it wasn't applied. Ask the assistant again.",
+      );
+    case 'the category':
+      return t("This proposal doesn't say which category it is for, so it wasn't applied. Ask the assistant again.");
+    case 'the account':
+      return t("This proposal doesn't say which account it is for, so it wasn't applied. Ask the assistant again.");
+    case 'the shared group':
+      return t(
+        "This proposal doesn't say which shared group it is for, so it wasn't applied. Ask the assistant again.",
+      );
+    case 'the shared expense':
+      return t(
+        "This proposal doesn't say which shared expense it is for, so it wasn't applied. Ask the assistant again.",
+      );
+    case 'the goal':
+      return t("This proposal doesn't say which goal it is for, so it wasn't applied. Ask the assistant again.");
+    case 'the transaction':
+      return t("This proposal doesn't say which transaction it is for, so it wasn't applied. Ask the assistant again.");
+    case 'the line to remember':
+      return t(
+        "This proposal doesn't say which line to remember it is for, so it wasn't applied. Ask the assistant again.",
+      );
+  }
+}
+
 export async function applyProposal(p: Proposal, chatId: string, auto = false): Promise<number> {
   const missing = missingTarget(p);
   if (missing) {
@@ -296,7 +338,7 @@ export async function applyProposal(p: Proposal, chatId: string, auto = false): 
       code: 'validation_failed',
       status: 422,
       title: 'Validation failed',
-      detail: `This proposal doesn't say which ${missing.replace(/^the /, '')} it is for, so it wasn't applied. Ask the assistant again.`,
+      detail: notApplied(missing),
     });
   }
   const header: ApplyHeader = {
@@ -336,7 +378,8 @@ export async function applyProposal(p: Proposal, chatId: string, auto = false): 
         await api.POST('/rules', {
           params: { header },
           body: {
-            name: p.ruleName ?? p.categoryName ?? 'Rule',
+            // a name the person reads in their list of rules
+            name: p.ruleName ?? p.categoryName ?? t('Rule'),
             enabled: true,
             match: p.match ?? {},
             setCategoryId,
@@ -459,7 +502,14 @@ export async function applyProposal(p: Proposal, chatId: string, auto = false): 
       const title = p.memoryFile?.trim() || GENERAL_MEMORY;
       const file = files.find((f) => f.title.toLocaleLowerCase() === title.toLocaleLowerCase());
       if (!file) {
-        if (files.length >= max) throw memoryProblem(`You keep at most ${String(max)} memory files`);
+        if (files.length >= max)
+          throw memoryProblem(
+            tn(
+              max,
+              'You keep at most {n} memory file. Shorten or remove one in Settings → Profile, then apply this again.',
+              'You keep at most {n} memory files. Shorten or remove one in Settings → Profile, then apply this again.',
+            ),
+          );
         // "General" is read with every question, as the single note was; a file on a subject is
         // chosen by its words, and the title is the first of them
         const body = {
@@ -489,13 +539,14 @@ export const MEMORY_MAX_CHARS = 4000;
 /** The file a remembered line goes into when the assistant names none. */
 export const GENERAL_MEMORY = 'General';
 
-const memoryProblem = (what: string) =>
+/** A remembered line that doesn't fit: the sentence says why and what to do (the web app's words). */
+const memoryProblem = (detail: string) =>
   new ApiError({
     type: '/problems/validation_failed',
     code: 'validation_failed',
     status: 422,
     title: 'Validation failed',
-    detail: `${what}. Shorten or remove one in Settings → Profile, then apply this again.`,
+    detail,
   });
 
 /**
@@ -508,7 +559,10 @@ export function addMemoryLine(text: string, line: string): string {
   const has = text.split('\n').some((l) => l.trim().toLocaleLowerCase() === add.toLocaleLowerCase());
   if (has) return text;
   const next = text.trim() ? `${text.trim()}\n${add}` : add;
-  if (next.length > MEMORY_MAX_CHARS) throw memoryProblem('This memory file is full');
+  if (next.length > MEMORY_MAX_CHARS)
+    throw memoryProblem(
+      t('This memory file is full. Shorten or remove one in Settings → Profile, then apply this again.'),
+    );
   return next;
 }
 

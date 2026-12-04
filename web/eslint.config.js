@@ -40,6 +40,10 @@ const TRANSLATED = [
   // (e) the charts
   'src/charts/**/*.tsx',
   'src/insights/**/*.tsx',
+  // (h) the assistant: the panel, its settings and proposals, and the toasts of its .ts files
+  'src/assistant/**/*.tsx',
+  'src/assistant/**/*.ts',
+  'src/api/hooks/assistant.ts',
 ];
 
 export default defineConfig(
