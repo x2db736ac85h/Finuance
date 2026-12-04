@@ -6,6 +6,16 @@ notes of their version.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-04
+
+Phase 30: languages, currencies, neutral sample data and Google Cloud. `v0.10.0-rc.1` holds the base
+for languages and the currencies. Three migrations (00042: `users.language`; 00043: one list of 22
+currencies with their decimals, a check on the form of every currency column a person sets, amounts in
+yen and won brought to whole units, `users.main_currency`; 00044: a budget per category and currency,
+`groups.budget_currency`, and a reduce goal in its owner's main currency). **Changed for API
+clients:** the API lines under *Changed* below (budgets, groups, imports, the query context, `/me`
+and `/meta`); nothing is removed.
+
 ### Added
 
 - **Codespaces: an administrator from the start.** The first start of a codespace creates
@@ -131,6 +141,15 @@ notes of their version.
   (ISO 4217: none for JPY and KRW, two for the rest).
 - **Amounts in yen and won were stored a hundred times too large** when they came in a file with a
   currency column. The upgrade puts existing rows right.
+
+### Upgrade notes
+
+- **Totals change for anyone with accounts in more than one currency:** they no longer add
+  currencies together. Nothing moves at the upgrade: a transaction an account holds in another
+  currency stays, marked and left out of every total; existing budgets take each person's main
+  currency.
+- **A new account of someone without accounts starts in EUR** unless the administrator sets the
+  instance's default currency in Administration → Defaults and features (it was PLN).
 
 ## [0.9.1] - 2026-12-02
 
