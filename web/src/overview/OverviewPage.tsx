@@ -7,6 +7,7 @@ import { useState } from 'react';
 
 import { useOverview } from '../api/hooks/overview';
 import { Empty } from '../charts/types';
+import { t, tn } from '../i18n/core';
 import { ChartModal, type ModalState } from '../insights/ChartModal';
 import { addMonths, fmtDayMedium, fmtMonthLong } from '../lib/dates';
 import { useUi } from '../stores/uiStore';
@@ -35,7 +36,7 @@ function MonthPicker({ d, onPick }: { d: OverviewData | undefined; onPick: (m: s
     <div className="per">
       <IconButton
         icon="left"
-        title="Previous month"
+        title={t('Previous month')}
         disabled={!d || d.month <= d.firstMonth}
         onClick={() => {
           if (d) onPick(addMonths(d.month, -1));
@@ -43,8 +44,8 @@ function MonthPicker({ d, onPick }: { d: OverviewData | undefined; onPick: (m: s
       />
       <select
         className="sel"
-        aria-label="Month"
-        title="Month"
+        aria-label={t('Month')}
+        title={t('Month')}
         value={d?.month ?? ''}
         disabled={!d}
         onChange={(e) => {
@@ -59,7 +60,7 @@ function MonthPicker({ d, onPick }: { d: OverviewData | undefined; onPick: (m: s
       </select>
       <IconButton
         icon="right"
-        title="Next month"
+        title={t('Next month')}
         disabled={!d || d.month >= d.lastMonth}
         onClick={() => {
           if (d) onPick(addMonths(d.month, 1));
@@ -89,11 +90,11 @@ export function OverviewPage({ viewId }: { viewId: string }) {
   };
 
   return (
-    <section className="overview" aria-label="Overview" aria-busy={ov.isFetching}>
+    <section className="overview" aria-label={t('Overview')} aria-busy={ov.isFetching}>
       <div className="ov-h">
         <span className="ttl">
           <Icon name="dash" />
-          <span>Overview</span>
+          <span>{t('Overview')}</span>
         </span>
         <MonthPicker
           d={d}
@@ -105,14 +106,14 @@ export function OverviewPage({ viewId }: { viewId: string }) {
         <span className="ov-note">
           {d?.partial && (
             <span>
-              <Icon name="cal" /> Month in progress — data until {fmtDayMedium(d.dataMax)}
+              <Icon name="cal" /> {t('Month in progress — data until {date}', { date: fmtDayMedium(d.dataMax) })}
             </span>
           )}
           {nf > 0 && (
             <span>
-              <Icon name="filter" /> {nf} filter{nf > 1 ? 's' : ''} from the list applied{' '}
+              <Icon name="filter" /> {tn(nf, '{n} filter from the list applied', '{n} filters from the list applied')}{' '}
               <button type="button" className="link" onClick={clear}>
-                Clear
+                {t('Clear')}
               </button>
             </span>
           )}
@@ -142,19 +143,19 @@ export function OverviewPage({ viewId }: { viewId: string }) {
               <Empty>
                 {nf > 0 ? (
                   <span>
-                    No transactions match the filters from the list.{' '}
+                    {t('No transactions match the filters from the list.')}{' '}
                     <button type="button" className="link" onClick={clear}>
-                      Clear filters
+                      {t('Clear filters')}
                     </button>
                   </span>
                 ) : (
-                  'The overview needs transactions with a date and an amount.'
+                  t('The overview needs transactions with a date and an amount.')
                 )}
               </Empty>
             </div>
           ) : ov.isError ? (
             <div className="ov-empty">
-              <Empty>Could not load the overview — reload the page to try again.</Empty>
+              <Empty>{t('Could not load the overview — reload the page to try again.')}</Empty>
             </div>
           ) : null}
         </div>

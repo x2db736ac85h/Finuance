@@ -6,16 +6,30 @@ import { money } from '../charts/lib/money';
 import { Svg } from '../charts/lib/Svg';
 import { TipContent } from '../charts/lib/Tip';
 import { Empty, type ChartDef, type ChartEnv, type ChartParts } from '../charts/types';
+import { msg, t, tx } from '../i18n/core';
 import { fmtMonthLong } from '../lib/dates';
 import { fmtCompact } from '../lib/format';
 import { useTip } from '../ui/Tooltip';
-import { categoryCond, colorsOf, negMoney, useOverviewParts, type OverviewData } from './data';
+import {
+  categoryCond,
+  categoryName,
+  colorsOf,
+  moneyIn,
+  moneyOut,
+  negMoney,
+  useOverviewParts,
+  type OverviewData,
+} from './data';
 
-export type SNode = { k: string; v: number; col: string; other?: boolean; filter?: boolean };
+/**
+ * A node of a side: what it is called (`k`), its amount and colour; a category also has its name as
+ * the server knows it (`cat`), which its click filters the list by.
+ */
+export type SNode = { k: string; v: number; col: string; other?: boolean; filter?: boolean; cat?: string };
 
 /** The legacy top(): the n largest, then the rest as one entry when it is positive. */
-export function topN(list: readonly { k: string; v: number }[], n: number, other: string) {
-  const out: { k: string; v: number; other?: boolean }[] = list.slice(0, n).map((x) => ({ ...x }));
+export function topN<T extends { k: string; v: number }>(list: readonly T[], n: number, other: string) {
+  const out: (T | { k: string; v: number; other: true })[] = list.slice(0, n).map((x) => ({ ...x }));
   const rest = list.slice(n).reduce((s, x) => s + x.v, 0);
   if (rest > 0) out.push({ k: other, v: rest, other: true });
   return out;
@@ -30,17 +44,15 @@ export function sides(d: OverviewData, big: boolean): { L: SNode[]; R: SNode[]; 
   // categories by this month's spending, largest first (a stable sort keeps the budget order on ties)
   const cats = d.categories
     .filter((c) => c.curMinor > 0)
-    .map((c) => ({ k: c.name, v: c.curMinor }))
+    .map((c) => ({ k: categoryName(c.name), v: c.curMinor, cat: c.name }))
     .sort((a, b) => b.v - a.v);
-  const L: SNode[] = topN(src, big ? 6 : 4, 'Other income').map((n) => ({ ...n, col: 'var(--inc)' }));
-  const R: SNode[] = topN(cats, big ? 10 : 7, 'Other spending').map((n) => ({
-    ...n,
-    col: n.other ? 'var(--c-other)' : color(n.k),
-    filter: !n.other,
-  }));
+  const L: SNode[] = topN(src, big ? 6 : 4, t('Other income')).map((n) => ({ ...n, col: 'var(--inc)' }));
+  const R: SNode[] = topN(cats, big ? 10 : 7, t('Other spending')).map((n) =>
+    'cat' in n ? { ...n, col: color(n.cat), filter: true } : { ...n, col: 'var(--c-other)', filter: false },
+  );
   const net = inc - exp;
-  if (net < 0) L.push({ k: 'From savings', v: -net, col: 'var(--c-other)' });
-  if (net > 0) R.push({ k: 'Saved', v: net, col: 'var(--st-good)' });
+  if (net < 0) L.push({ k: t('From savings'), v: -net, col: 'var(--c-other)' });
+  if (net > 0) R.push({ k: tx('money kept this month, not spent', 'Saved'), v: net, col: 'var(--st-good)' });
   return { L, R, T: Math.max(inc, exp) };
 }
 
@@ -66,22 +78,24 @@ function Item({
     <TipContent
       title={n.k}
       rows={[
-        [n.col, 'Amount', money(n.v, cur)],
-        ['', 'Share', pctOf(n.v, T)],
+        [n.col, t('Amount'), money(n.v, cur)],
+        ['', t('Share'), pctOf(n.v, T)],
       ]}
-      hint={n.filter ? 'Click to filter the list' : undefined}
+      hint={n.filter ? t('Click to filter the list') : undefined}
     />,
   );
-  const click = n.filter
-    ? {
-        'data-a': '',
-        'data-cat': n.k,
-        onClick: () => {
-          env.actions.toggleFilter('category', categoryCond(n.k));
-          env.actions.showTable();
-        },
-      }
-    : {};
+  const cat = n.filter ? n.cat : undefined;
+  const click =
+    cat !== undefined
+      ? {
+          'data-a': '',
+          'data-cat': cat,
+          onClick: () => {
+            env.actions.toggleFilter('category', categoryCond(cat));
+            env.actions.showTable();
+          },
+        }
+      : {};
   return 'd' in shape ? (
     <path className="lk" d={shape.d} style={{ fill: n.col }} {...tip} {...click} />
   ) : (
@@ -95,9 +109,9 @@ function CashNode({ x, y, h, d, cur }: { x: number; y: number; h: number; d: Ove
     <TipContent
       title={fmtMonthLong(d.month)}
       rows={[
-        ['var(--inc)', 'Income', money(c.incomeMinor, cur)],
-        ['var(--exp)', 'Spending', negMoney(c.expenseMinor, cur)],
-        ['', 'Net', money(c.incomeMinor - c.expenseMinor, cur)],
+        ['var(--inc)', t('Income'), money(c.incomeMinor, cur)],
+        ['var(--exp)', t('Spending'), negMoney(c.expenseMinor, cur)],
+        ['', t('Net'), money(c.incomeMinor - c.expenseMinor, cur)],
       ]}
     />,
   );
@@ -162,7 +176,7 @@ function Flow({ d, cur, env }: { d: OverviewData; cur: string; env: ChartEnv }) 
   const lb = bands(l, (n, off) => band(xL + nw, n.y, n.y + n.v * k, xM, mY + off, mY + off + n.v * k));
   const rb = bands(r, (n, off) => band(xM + nw, mY + off, mY + off + n.v * k, xR, n.y, n.y + n.v * k));
   return (
-    <Svg w={w} h={h} label="Money flow from income to spending categories">
+    <Svg w={w} h={h} label={t('Money flow from income to spending categories')}>
       {l.map((n, i) => (
         <Item key={`l${n.k}`} n={n} shape={{ d: lb[i] ?? '' }} cur={cur} T={T} env={env} />
       ))}
@@ -179,13 +193,13 @@ function Flow({ d, cur, env }: { d: OverviewData; cur: string; env: ChartEnv }) 
       {l.map((n) => label(n, xL - 8, 'end'))}
       {r.map((n) => label(n, xR + nw + 8, 'start'))}
       <text x={xL + nw / 2} y={11} textAnchor="middle" className="ax">
-        INCOME
+        {t('INCOME')}
       </text>
       <text x={xM + nw / 2} y={11} textAnchor="middle" className="ax">
-        CASH
+        {tx('the money of the month, between income and spending', 'CASH')}
       </text>
       <text x={xR + nw / 2} y={11} textAnchor="middle" className="ax">
-        WHERE IT WENT
+        {t('WHERE IT WENT')}
       </text>
     </Svg>
   );
@@ -194,18 +208,24 @@ function Flow({ d, cur, env }: { d: OverviewData; cur: string; env: ChartEnv }) 
 export function sankeyParts(d: OverviewData, cur: string, env: ChartEnv): ChartParts {
   const c = d.current;
   if (!c.incomeMinor && !c.expenseMinor)
-    return { loading: false, error: false, sub: '', body: <Empty>No money movement this month</Empty>, table: null };
+    return {
+      loading: false,
+      error: false,
+      sub: '',
+      body: <Empty>{t('No money movement this month')}</Empty>,
+      table: null,
+    };
   const { L, R, T } = sides(d, env.big);
   return {
     loading: false,
     error: false,
     sub: fmtMonthLong(d.month),
     table: {
-      cols: ['Side', 'Item', 'Amount', 'Share'],
+      cols: [t('Side'), t('Item'), t('Amount'), t('Share')],
       num: [false, false, true, true],
       rows: [
-        ...L.map((n) => ['In', n.k, money(n.v, cur), pctOf(n.v, T)]),
-        ...R.map((n) => ['Out', n.k, money(n.v, cur), pctOf(n.v, T)]),
+        ...L.map((n) => [moneyIn(), n.k, money(n.v, cur), pctOf(n.v, T)]),
+        ...R.map((n) => [moneyOut(), n.k, money(n.v, cur), pctOf(n.v, T)]),
       ],
     },
     body: <Flow d={d} cur={cur} env={env} />,
@@ -214,6 +234,6 @@ export function sankeyParts(d: OverviewData, cur: string, env: ChartEnv): ChartP
 
 export const sankeyChart: ChartDef = {
   key: 'o_sankey',
-  title: 'Money flow',
+  title: msg('Money flow'),
   use: (q, env) => useOverviewParts(q, env, sankeyParts),
 };

@@ -28,6 +28,9 @@ const TRANSLATED = [
   'src/shell/**/*.tsx',
   'src/auth/**/*.tsx',
   'src/ui/**/*.tsx',
+  // (d) the overview and goals
+  'src/overview/**/*.tsx',
+  'src/api/hooks/overview.ts',
 ];
 
 export default defineConfig(

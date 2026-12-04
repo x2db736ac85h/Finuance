@@ -7,19 +7,23 @@ import { divRound, money } from '../charts/lib/money';
 import { Svg } from '../charts/lib/Svg';
 import { TipContent } from '../charts/lib/Tip';
 import type { ChartDef, ChartEnv, ChartParts } from '../charts/types';
+import { msg, t } from '../i18n/core';
 import { addDays, fmtWeekday } from '../lib/dates';
 import { fmtCompact } from '../lib/format';
 import { useTip } from '../ui/Tooltip';
 import { useOverviewParts, type OverviewData } from './data';
 
-/** Weekday names, Monday first (2026-01-05 is a Monday; legacy fmtWd). */
-export const WEEKDAYS = Array.from({ length: 7 }, (_, j) => fmtWeekday(addDays('2026-01-05', j)));
+/**
+ * Weekday names, Monday first (2026-01-05 is a Monday; legacy fmtWd), in the language of the moment
+ * they are drawn in.
+ */
+export const weekdays = () => Array.from({ length: 7 }, (_, j) => fmtWeekday(addDays('2026-01-05', j)));
 
 /** Average per day of each weekday: exact minor-unit sums divided and rounded once (ALLOWED_DIFFS 13). */
 export const weekdayAverages = (d: OverviewData) => d.weekday.map((x) => (x.days ? divRound(x.totalMinor, x.days) : 0));
 
 function Hit({
-  j,
+  name,
   x,
   y,
   slot,
@@ -28,7 +32,7 @@ function Hit({
   total,
   cur,
 }: {
-  j: number;
+  name: string;
   x: number;
   y: number;
   slot: number;
@@ -39,10 +43,10 @@ function Hit({
 }) {
   const tip = useTip(
     <TipContent
-      title={WEEKDAYS[j] ?? ''}
+      title={name}
       rows={[
-        ['', 'Avg spend', money(avg, cur)],
-        ['', 'Total (3 mo)', money(total, cur)],
+        ['', t('Avg spend'), money(avg, cur)],
+        ['', t('Total (3 mo)'), money(total, cur)],
       ]}
     />,
   );
@@ -62,12 +66,13 @@ function Bars({ d, cur, env }: { d: OverviewData; cur: string; env: ChartEnv }) 
   const ph = h - padT - padB;
   const slot = pw / 7;
   const bw = Math.max(6, Math.min(big ? 70 : 26, slot * 0.6));
+  const names = weekdays();
   return (
-    <Svg w={w} h={h} label="Average spending by weekday">
+    <Svg w={w} h={h} label={t('Average spending by weekday')}>
       {avg.map((v, j) => {
         const x = padL + j * slot + (slot - bw) / 2;
         const bh = (v / mx) * ph;
-        const name = WEEKDAYS[j] ?? '';
+        const name = names[j] ?? '';
         return (
           // weekdays are positional (Monday first)
           <g key={j}>
@@ -95,7 +100,7 @@ function Bars({ d, cur, env }: { d: OverviewData; cur: string; env: ChartEnv }) 
       {avg.map((v, j) => (
         <Hit
           key={j}
-          j={j}
+          name={names[j] ?? ''}
           x={padL + j * slot}
           y={padT}
           slot={slot}
@@ -111,14 +116,15 @@ function Bars({ d, cur, env }: { d: OverviewData; cur: string; env: ChartEnv }) 
 
 export function weekdayParts(d: OverviewData, cur: string, env: ChartEnv): ChartParts {
   const avg = weekdayAverages(d);
+  const names = weekdays();
   return {
     loading: false,
     error: false,
-    sub: 'avg / day · 3 months',
+    sub: t('avg / day · 3 months'),
     table: {
-      cols: ['Weekday', 'Avg per day', 'Total'],
+      cols: [t('Weekday'), t('Avg per day'), t('Total')],
       num: [false, true, true],
-      rows: avg.map((v, j) => [WEEKDAYS[j] ?? '', money(v, cur), money(d.weekday[j]?.totalMinor ?? 0, cur)]),
+      rows: avg.map((v, j) => [names[j] ?? '', money(v, cur), money(d.weekday[j]?.totalMinor ?? 0, cur)]),
     },
     body: <Bars d={d} cur={cur} env={env} />,
   };
@@ -126,6 +132,6 @@ export function weekdayParts(d: OverviewData, cur: string, env: ChartEnv): Chart
 
 export const weekdayChart: ChartDef = {
   key: 'o_week',
-  title: 'Spending by weekday',
+  title: msg('Spending by weekday'),
   use: (q, env) => useOverviewParts(q, env, weekdayParts),
 };

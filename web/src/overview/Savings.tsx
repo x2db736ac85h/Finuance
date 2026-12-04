@@ -7,6 +7,7 @@ import { barPath } from '../charts/lib/geom';
 import { Svg } from '../charts/lib/Svg';
 import { TipContent } from '../charts/lib/Tip';
 import { Empty, type ChartDef, type ChartEnv, type ChartParts } from '../charts/types';
+import { msg, t } from '../i18n/core';
 import { fmtMonthLong, fmtMonthShort } from '../lib/dates';
 import { useTip } from '../ui/Tooltip';
 import { monthsControl, rateOf, useOverviewParts, type OverviewData } from './data';
@@ -40,7 +41,7 @@ function Hit({
   const tip = useTip(
     <TipContent
       title={fmtMonthLong(m.month)}
-      rows={[['', 'Savings rate', v === null ? 'no income' : `${v.toFixed(0)}%`]]}
+      rows={[['', t('Savings rate'), v === null ? t('no income') : `${v.toFixed(0)}%`]]}
     />,
   );
   return (
@@ -78,7 +79,7 @@ function Bars({ d, vals, avg, env }: { d: OverviewData; vals: (number | null)[];
   const bw = Math.max(3, Math.min(big ? 50 : 22, slot * 0.6));
   const every = Math.ceil(26 / slot);
   return (
-    <Svg w={w} h={h} label="Savings rate by month">
+    <Svg w={w} h={h} label={t('Savings rate by month')}>
       <text className="ax" x={padL - 5} y={padT + 4} textAnchor="end">
         {hi.toFixed(0)}%
       </text>
@@ -132,19 +133,19 @@ export function savingsParts(d: OverviewData, _cur: string, env: ChartEnv): Char
   const vals = savingsRates(d.months);
   const ok = vals.filter((v): v is number => v !== null);
   if (!ok.length)
-    return { loading: false, error: false, sub: '', body: <Empty>No income recorded</Empty>, table: null };
+    return { loading: false, error: false, sub: '', body: <Empty>{t('No income recorded')}</Empty>, table: null };
   const avg = ok.reduce((a, b) => a + b, 0) / ok.length;
   return {
     loading: false,
     error: false,
-    sub: `avg ${avg.toFixed(0)}%`,
+    sub: t('avg {pct}%', { pct: avg.toFixed(0) }),
     legend: (
       <span>
-        <i className="sw ln" style={{ background: 'var(--text-2)' }} /> average
+        <i className="sw ln" style={{ background: 'var(--text-2)' }} /> {t('average')}
       </span>
     ),
     table: {
-      cols: ['Month', 'Savings rate'],
+      cols: [t('Month'), t('Savings rate')],
       num: [false, true],
       rows: d.months
         .map((m, i) => [fmtMonthLong(m.month), vals[i] == null ? '–' : `${(vals[i] ?? 0).toFixed(1)}%`])
@@ -156,7 +157,7 @@ export function savingsParts(d: OverviewData, _cur: string, env: ChartEnv): Char
 
 export const savingsChart: ChartDef = {
   key: 'o_savings',
-  title: 'Savings rate',
+  title: msg('Savings rate'),
   cfgControls: [monthsControl],
   use: (q, env) => useOverviewParts(q, env, savingsParts),
 };
