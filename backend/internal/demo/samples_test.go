@@ -46,8 +46,8 @@ func TestSamples(t *testing.T) {
 		from, to, _ := s.period()
 		bal := s.Opening
 		for _, x := range s.rows(from, to) {
-			if bal += x.minor; bal < 0 {
-				t.Errorf("%s: the balance is %d on %s: raise its opening balance", s.File, bal, x.bookedOn.Format(time.DateOnly))
+			if bal += x.Minor; bal < 0 {
+				t.Errorf("%s: the balance is %d on %s: raise its opening balance", s.File, bal, x.BookedOn.Format(time.DateOnly))
 				break
 			}
 		}
