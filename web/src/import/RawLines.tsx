@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 
 import type { ImportLines, ImportOptions } from '../api/hooks/imports';
 import { useImportLines } from '../api/hooks/imports';
+import { msg, t, tm, tx, type Msg } from '../i18n/core';
 
 type Props = {
   importId: string;
@@ -16,11 +17,12 @@ type Props = {
   onOptions: (o: ImportOptions) => void;
 };
 
-const TAG: Partial<Record<ImportLines['lines'][number]['status'], [cls: string, tag: string, sk: boolean]>> = {
-  header: ['hdr', 'header', false],
-  preamble: ['skip', 'skipped', true],
-  skipped: ['skip', 'skipped', true],
-  footer_dropped: ['skip', 'summary', true],
+/** A line's class, the tag it shows and whether the tag is struck through. */
+const TAG: Partial<Record<ImportLines['lines'][number]['status'], [cls: string, tag: Msg, sk: boolean]>> = {
+  header: ['hdr', msg('header'), false],
+  preamble: ['skip', msg('skipped'), true],
+  skipped: ['skip', msg('skipped'), true],
+  footer_dropped: ['skip', msg('summary'), true],
 };
 
 export function RawLines({ importId, options, headerAt, disabled, onOptions }: Props) {
@@ -46,7 +48,7 @@ export function RawLines({ importId, options, headerAt, disabled, onOptions }: P
   return (
     <div className="imp-sec">
       <div className="lbl">
-        Raw file — click a line to use it as the header row
+        {t('Raw file — click a line to use it as the header row')}
         <span className="spacer" />
         <button
           type="button"
@@ -56,7 +58,7 @@ export function RawLines({ importId, options, headerAt, disabled, onOptions }: P
             onOptions({ headerRow: 'none', skipRows: headerAt || 1 });
           }}
         >
-          File has no header row
+          {t('File has no header row')}
         </button>
         <button
           type="button"
@@ -66,12 +68,12 @@ export function RawLines({ importId, options, headerAt, disabled, onOptions }: P
             onOptions({ headerRow: 'auto' });
           }}
         >
-          Automatic
+          {tx('a button: find the header row by itself', 'Automatic')}
         </button>
       </div>
-      <div ref={box} className="imp-raw" role="listbox" aria-label="Raw file lines">
+      <div ref={box} className="imp-raw" role="listbox" aria-label={t('Raw file lines')}>
         {lines.data?.lines.map((l) => {
-          const [cls, tag, sk] = TAG[l.status] ?? ['', '', false];
+          const [cls, tag, sk] = TAG[l.status] ?? ['', null, false];
           const text = l.fields.join(sep);
           return (
             <div
@@ -80,7 +82,7 @@ export function RawLines({ importId, options, headerAt, disabled, onOptions }: P
               role="option"
               aria-selected={l.status === 'header'}
               tabIndex={disabled ? -1 : 0}
-              title={l.status === 'header' ? 'Header row' : `Use row ${String(l.record)} as header`}
+              title={l.status === 'header' ? t('Header row') : t('Use row {n} as header', { n: l.record })}
               onClick={() => {
                 pick(l.record);
               }}
@@ -94,14 +96,14 @@ export function RawLines({ importId, options, headerAt, disabled, onOptions }: P
               <span className="ln">{l.record}</span>
               <span className="lt">
                 {l.status === 'blank' || !text.trim() ? (
-                  <span className="muted">(empty)</span>
+                  <span className="muted">{t('(empty)')}</span>
                 ) : text.length > 240 ? (
                   `${text.slice(0, 240)}…`
                 ) : (
                   text
                 )}
               </span>
-              {tag && <span className={sk ? 'tagh sk' : 'tagh'}>{tag}</span>}
+              {tag && <span className={sk ? 'tagh sk' : 'tagh'}>{tm(tag)}</span>}
             </div>
           );
         })}

@@ -3,34 +3,88 @@
 // debit_credit), and "ignore" may hold many columns.
 
 import type { ColRef, ImportOptions, Mapping } from '../api/hooks/imports';
+import { t, tx } from '../i18n/core';
 
 export type SingleRole = Exclude<keyof Mapping, 'ignore'>;
 export type Role = SingleRole | 'debit' | 'credit' | 'ignore';
 
-/** Menu order and labels, as in the legacy role menu. */
-export const ROLES: { role: Role; label: string; short: string }[] = [
-  { role: 'bookedOn', label: 'Date', short: 'Date' },
-  { role: 'valueOn', label: 'Value date', short: 'Value date' },
-  { role: 'amount', label: 'Amount (signed)', short: 'Amount' },
-  { role: 'debit', label: 'Amount — outflow / debit', short: 'Debit' },
-  { role: 'credit', label: 'Amount — inflow / credit', short: 'Credit' },
-  { role: 'payee', label: 'Name — payee / merchant', short: 'Name' },
-  { role: 'description', label: 'Description / title', short: 'Description' },
-  { role: 'category', label: 'Category', short: 'Category' },
-  { role: 'currency', label: 'Currency', short: 'Currency' },
-  { role: 'reference', label: 'Reference / transaction ID', short: 'Reference' },
-  { role: 'txType', label: 'Operation type', short: 'Type' },
-  { role: 'counterpartyAccount', label: 'Counterparty account', short: 'Counterparty' },
-  { role: 'ownAccount', label: 'Own account', short: 'Account' },
-  { role: 'balance', label: 'Balance after operation', short: 'Balance' },
-  { role: 'ignore', label: "Ignore — don't import", short: 'Ignored' },
+/** Menu order, as in the legacy role menu. */
+const ORDER: readonly Role[] = [
+  'bookedOn',
+  'valueOn',
+  'amount',
+  'debit',
+  'credit',
+  'payee',
+  'description',
+  'category',
+  'currency',
+  'reference',
+  'txType',
+  'counterpartyAccount',
+  'ownAccount',
+  'balance',
+  'ignore',
 ];
 
-export const roleLabel = (r: Role) => ROLES.find((x) => x.role === r)?.short ?? r;
+/** The payee's column, named alike in the role list and in the footer's checks. */
+const payeeName = () => tx('a column of a bank file: who was paid, or who paid', 'Name');
 
-const SINGLE: SingleRole[] = ROLES.map((r) => r.role).filter(
-  (r): r is SingleRole => r !== 'debit' && r !== 'credit' && r !== 'ignore',
-);
+/**
+ * What a role is called in the role menu and the column meanings (`label`) and under a column's
+ * name (`short`), in the language in force. Every role has its names (the compiler checks).
+ */
+function names(role: Role): { label: string; short: string } {
+  switch (role) {
+    case 'bookedOn':
+      return { label: t('Date'), short: t('Date') };
+    case 'valueOn':
+      return { label: t('Value date'), short: t('Value date') };
+    case 'amount':
+      return { label: t('Amount (signed)'), short: t('Amount') };
+    case 'debit':
+      return { label: t('Amount — outflow / debit'), short: tx('a column of a bank file: money out', 'Debit') };
+    case 'credit':
+      return { label: t('Amount — inflow / credit'), short: tx('a column of a bank file: money in', 'Credit') };
+    case 'payee':
+      return { label: t('Name — payee / merchant'), short: payeeName() };
+    case 'description':
+      return { label: t('Description / title'), short: t('Description') };
+    case 'category':
+      return { label: t('Category'), short: t('Category') };
+    case 'currency':
+      return { label: t('Currency'), short: t('Currency') };
+    case 'reference':
+      return { label: t('Reference / transaction ID'), short: t('Reference') };
+    case 'txType':
+      return { label: t('Operation type'), short: tx('a column of a bank file: the kind of operation', 'Type') };
+    case 'counterpartyAccount':
+      return { label: t('Counterparty account'), short: t('Counterparty') };
+    case 'ownAccount':
+      return { label: t('Own account'), short: t('Account') };
+    case 'balance':
+      return { label: t('Balance after operation'), short: t('Balance') };
+    case 'ignore':
+      return { label: t("Ignore — don't import"), short: t('Ignored') };
+  }
+}
+
+/** The roles in menu order with their names, in the language in force. */
+export function roles(): { role: Role; label: string; short: string }[] {
+  return ORDER.map((role) => ({ role, ...names(role) }));
+}
+
+/** A role's short name, as a column shows it ("→ Description"). */
+export const roleLabel = (r: Role) => names(r).short;
+
+/** A column's kind of values, as the server names it ("text", "number", "date"), in words. */
+export function columnType(kind: string | undefined): string {
+  if (kind === 'number') return tx("a column's kind of values", 'number');
+  if (kind === 'date') return tx("a column's kind of values", 'date');
+  return tx("a column's kind of values", 'text');
+}
+
+const SINGLE: SingleRole[] = ORDER.filter((r): r is SingleRole => r !== 'debit' && r !== 'credit' && r !== 'ignore');
 
 /** The role column j has in this mapping, or null. */
 export function roleOf(m: Mapping, o: ImportOptions, j: number): Role | null {
@@ -103,13 +157,13 @@ export function detectedRole(detected: Mapping | null, j: number): SingleRole | 
   return SINGLE.find((r) => detected[r]?.index === j) ?? null;
 }
 
-/** Legacy required-fields footer: Date, Amount, Name, Description with ✓ or !. */
+/** Legacy required-fields footer: Date, Amount, Name, Description with ✓ or !, in the language in force. */
 export function requiredChecks(m: Mapping, o: ImportOptions): { label: string; ok: boolean; required: boolean }[] {
   const amount = !!m.amount || (o.amountMode === 'debit_credit' && !!o.debitColumn && !!o.creditColumn);
   return [
-    { label: 'Date', ok: !!m.bookedOn, required: true },
-    { label: 'Amount', ok: amount, required: true },
-    { label: 'Name', ok: !!m.payee, required: false },
-    { label: 'Description', ok: !!m.description, required: false },
+    { label: t('Date'), ok: !!m.bookedOn, required: true },
+    { label: t('Amount'), ok: amount, required: true },
+    { label: payeeName(), ok: !!m.payee, required: false },
+    { label: t('Description'), ok: !!m.description, required: false },
   ];
 }

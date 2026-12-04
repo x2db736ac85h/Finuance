@@ -6,12 +6,14 @@ import { useState } from 'react';
 
 import type { ImportOptions, ImportPreview, Mapping, StagedRow } from '../api/hooks/imports';
 import { useImportRows } from '../api/hooks/imports';
+import { t, tn, tx } from '../i18n/core';
+import { T } from '../i18n/T';
 import { fmtDay } from '../lib/dates';
-import { fmtInt, fmtMoney, plural } from '../lib/format';
+import { fmtInt, fmtMoney } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Menu, MenuItem } from '../ui/Menu';
-import { applyDetected, assignRole, detectedRole, ROLES, roleLabel, roleOf, type Role } from './roles';
+import { applyDetected, assignRole, columnType, detectedRole, roleLabel, roleOf, roles, type Role } from './roles';
 
 type Props = {
   importId: string;
@@ -34,14 +36,28 @@ export function PreviewTable({ importId, preview, mapping, options, live, disabl
   const detected = live ? preview.detected : null;
   const canAuto = !!detected && applyDetectedChanges(mapping, options, detected, headers);
 
-  const label = live
-    ? `Preview — ${shown < s.rows ? `first ${fmtInt(preview.sampleRows.length)} and last ${fmtInt(preview.tailRows.length)} of ` : ''}${plural(s.rows, 'row')} · click a column name to set what it means`
-    : `Rows as imported (${plural(s.rows, 'row')}) · click a column name to change what it means, then reprocess`;
+  // what the rows are, then what a click on a column name does
+  const what = !live
+    ? tn(s.rows, 'Rows as imported ({n} row)', 'Rows as imported ({n} rows)')
+    : shown < s.rows
+      ? tn(
+          s.rows,
+          'Preview — first {first} and last {last} of {n} row',
+          'Preview — first {first} and last {last} of {n} rows',
+          {
+            first: fmtInt(preview.sampleRows.length),
+            last: fmtInt(preview.tailRows.length),
+          },
+        )
+      : tn(s.rows, 'Preview — {n} row', 'Preview — {n} rows');
+  const how = live
+    ? t('click a column name to set what it means')
+    : t('click a column name to change what it means, then reprocess');
 
   return (
     <div className="imp-sec grow">
       <div className="lbl">
-        {onlyErrors ? `Rows with errors (${fmtInt(s.errors)})` : label}
+        {onlyErrors ? t('Rows with errors ({n})', { n: fmtInt(s.errors) }) : `${what} · ${how}`}
         <span className="spacer" />
         {s.errors > 0 && (
           <button
@@ -51,20 +67,20 @@ export function PreviewTable({ importId, preview, mapping, options, live, disabl
               setOnlyErrors(!onlyErrors);
             }}
           >
-            {onlyErrors ? 'Show all rows' : `${plural(s.errors, 'row')} with errors`}
+            {onlyErrors ? t('Show all rows') : tn(s.errors, '{n} row with errors', '{n} rows with errors')}
           </button>
         )}
         {canAuto && !disabled && (
           <button
             type="button"
             className="link"
-            title="Map every column detection recognised to its meaning"
+            title={t('Map every column detection recognised to its meaning')}
             onClick={() => {
               const r = applyDetected(mapping, options, detected, headers);
               onMapping(r.mapping, r.options);
             }}
           >
-            Use detected meanings
+            {t('Use detected meanings')}
           </button>
         )}
       </div>
@@ -86,7 +102,10 @@ export function PreviewTable({ importId, preview, mapping, options, live, disabl
                         className="mc"
                         disabled={disabled}
                         aria-haspopup="menu"
-                        title={`${h} (${types[j] ?? 'text'}) — click to set what it means`}
+                        title={t('{column} ({type}) — click to set what it means', {
+                          column: h,
+                          type: columnType(types[j]),
+                        })}
                         onClick={(e) => {
                           setMenu({ col: j, anchor: e.currentTarget });
                         }}
@@ -96,18 +115,18 @@ export function PreviewTable({ importId, preview, mapping, options, live, disabl
                         </div>
                         <div className={role ? 'mc-r on' : 'mc-r'}>
                           {role === 'ignore'
-                            ? 'ignored'
+                            ? t('ignored')
                             : role
                               ? `→ ${roleLabel(role)}`
                               : auto
-                                ? `auto: ${roleLabel(auto)}`
-                                : 'not mapped'}
+                                ? t('auto: {meaning}', { meaning: roleLabel(auto) })
+                                : t('not mapped')}
                         </div>
                       </button>
                     </th>
                   );
                 })}
-                <th className="res">Imported as</th>
+                <th className="res">{t('Imported as')}</th>
               </tr>
             </thead>
             <tbody>
@@ -116,7 +135,9 @@ export function PreviewTable({ importId, preview, mapping, options, live, disabl
               ))}
               {preview.tailRows.length > 0 && (
                 <tr className="gap">
-                  <td colSpan={headers.length + 2}>⋯ {plural(s.rows - shown, 'row')} in between ⋯</td>
+                  <td colSpan={headers.length + 2}>
+                    ⋯ {tn(s.rows - shown, '{n} row in between', '{n} rows in between')} ⋯
+                  </td>
                 </tr>
               )}
               {preview.tailRows.map((r) => (
@@ -152,7 +173,9 @@ function applyDetectedChanges(m: Mapping, o: ImportOptions, detected: Mapping, h
   return JSON.stringify(r.mapping) !== JSON.stringify(m) || JSON.stringify(r.options) !== JSON.stringify(o);
 }
 
-const typeGlyph = (t: string | undefined) => (t === 'number' ? '#' : t === 'date' ? '◷' : 'Aa');
+/** The glyph before a column's name: its kind of values. "Aa" is letters, which a language may write otherwise. */
+const typeGlyph = (kind: string | undefined) =>
+  kind === 'number' ? '#' : kind === 'date' ? '◷' : tx('a glyph that marks a column of text', 'Aa');
 
 function cellsOf(row: StagedRow, headers: readonly string[]): string[] {
   return headers.map((h, j) => {
@@ -202,7 +225,9 @@ function Row({
                 </span>
               </>
             )}
-            {row.duplicate && <span className="tag">duplicate</span>}
+            {row.duplicate && (
+              <span className="tag">{tx('a tag: the row is in the account already', 'duplicate')}</span>
+            )}
           </>
         )}
       </td>
@@ -230,13 +255,17 @@ function RoleMenu({
       open
       anchor={anchor}
       onClose={onClose}
-      label={`Meaning of ${header}`}
+      label={t('Meaning of {column}', { column: header })}
       width={270}
       header={
         <div className="pop-h">
           <Icon name="columns" />
-          <b>{header}</b>
-          <span className="muted">means…</span>
+          <T
+            text="<b>{column}</b> <muted>means…</muted>"
+            params={{ column: header }}
+            b={<b />}
+            muted={<span className="muted" />}
+          />
         </div>
       }
     >
@@ -246,13 +275,13 @@ function RoleMenu({
           onPick(null);
         }}
       >
-        Not mapped — keep original name
+        {t('Not mapped — keep original name')}
       </MenuItem>
-      {ROLES.map((r) => (
+      {roles().map((r) => (
         <MenuItem
           key={r.role}
           on={current === r.role}
-          {...(auto === r.role ? { hint: 'auto' } : {})}
+          {...(auto === r.role ? { hint: t('auto') } : {})}
           onSelect={() => {
             onPick(r.role);
           }}
@@ -273,7 +302,7 @@ function ErrorRows({ importId, headers }: { importId: string; headers: readonly 
         <thead>
           <tr>
             <th className="ln">#</th>
-            <th className="res">Error</th>
+            <th className="res">{t('Error')}</th>
             {headers.map((h, j) => (
               <th key={j}>
                 <div className="mc-n">{h}</div>
@@ -296,7 +325,7 @@ function ErrorRows({ importId, headers }: { importId: string; headers: readonly 
       {q.hasNextPage && (
         <div className="imp-more">
           <Button size="sm" disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
-            Show more
+            {t('Show more')}
           </Button>
         </div>
       )}

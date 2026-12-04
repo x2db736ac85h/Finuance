@@ -6,7 +6,8 @@ import { useState } from 'react';
 
 import { useAccounts, useCreateAccount } from '../api/hooks/accounts';
 import type { ImportChanges, ImportOptions, ImportPreview } from '../api/hooks/imports';
-import { t } from '../i18n/core';
+import { t, tx } from '../i18n/core';
+import { T } from '../i18n/T';
 import { currencyOptions } from '../lib/currencies';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
@@ -28,15 +29,18 @@ type Props = {
 type Enc = NonNullable<ImportOptions['encoding']>;
 type Delim = NonNullable<ImportOptions['delimiter']>;
 
-const ENCODINGS: Option<Enc>[] = [
-  { value: 'auto', label: 'Automatic' },
-  { value: 'utf-8', label: 'UTF-8' },
-  { value: 'windows-1250', label: 'Windows-1250 (Central EU)' },
-  { value: 'iso-8859-2', label: 'ISO-8859-2' },
-  { value: 'windows-1252', label: 'Windows-1252 (Western)' },
-  { value: 'windows-1251', label: 'Windows-1251 (Cyrillic)' },
-  { value: 'windows-1254', label: 'Windows-1254 (Turkish)' },
-];
+/** The encodings; a standard's own name (UTF-8, ISO-8859-2) is the same in every language. */
+function encodings(): Option<Enc>[] {
+  return [
+    { value: 'auto', label: t('Automatic') },
+    { value: 'utf-8', label: 'UTF-8' },
+    { value: 'windows-1250', label: t('Windows-1250 (Central EU)') },
+    { value: 'iso-8859-2', label: 'ISO-8859-2' },
+    { value: 'windows-1252', label: t('Windows-1252 (Western)') },
+    { value: 'windows-1251', label: t('Windows-1251 (Cyrillic)') },
+    { value: 'windows-1254', label: t('Windows-1254 (Turkish)') },
+  ];
+}
 
 type DateOrder = NonNullable<ImportOptions['dateOrder']>;
 type DecimalMark = NonNullable<ImportOptions['decimalMark']>;
@@ -44,33 +48,36 @@ type DecimalMark = NonNullable<ImportOptions['decimalMark']>;
 /** The date orders, "Automatic" saying which one the file was read with. */
 export function dateOrders(read: ImportPreview['dateOrder']): Option<DateOrder>[] {
   return [
-    { value: 'auto', label: read === 'mdy' ? 'Automatic — month first' : 'Automatic — day first' },
-    { value: 'dmy', label: 'Day first — 31.12.2025' },
-    { value: 'mdy', label: 'Month first — 12/31/2025' },
+    { value: 'auto', label: read === 'mdy' ? t('Automatic — month first') : t('Automatic — day first') },
+    { value: 'dmy', label: t('Day first — 31.12.2025') },
+    { value: 'mdy', label: t('Month first — 12/31/2025') },
   ];
 }
 
 /** The decimal marks, "Automatic" saying which one the amounts were read with (when the file says). */
 export function decimalMarks(read: ImportPreview['decimalMark']): Option<DecimalMark>[] {
-  const found = read === 'comma' ? ' — 1.234,56' : read === 'dot' ? ' — 1,234.56' : '';
+  const auto =
+    read === 'comma' ? t('Automatic — 1.234,56') : read === 'dot' ? t('Automatic — 1,234.56') : t('Automatic');
   return [
-    { value: 'auto', label: `Automatic${found}` },
-    { value: 'comma', label: 'Comma — 1.234,56' },
-    { value: 'dot', label: 'Point — 1,234.56' },
+    { value: 'auto', label: auto },
+    { value: 'comma', label: t('Comma — 1.234,56') },
+    { value: 'dot', label: t('Point — 1,234.56') },
   ];
 }
 
-export const DELIMITERS: Option<Delim>[] = [
-  { value: 'auto', label: 'Auto-detect' },
-  { value: ';', label: 'Semicolon ;' },
-  { value: ',', label: 'Comma ,' },
-  { value: '\\t', label: 'Tab' },
-  { value: '|', label: 'Pipe |' },
-];
+function delimiters(): Option<Delim>[] {
+  return [
+    { value: 'auto', label: t('Auto-detect') },
+    { value: ';', label: t('Semicolon ;') },
+    { value: ',', label: t('Comma ,') },
+    { value: '\\t', label: tx('the tab character, which separates the columns of a file', 'Tab') },
+    { value: '|', label: t('Pipe |') },
+  ];
+}
 
 /** "Semicolon ;" for a delimiter as the API names it (";", "\t" …). */
 export function delimiterLabel(d: string): string {
-  return DELIMITERS.find((o) => o.value === d || (d === '\t' && o.value === '\\t'))?.label ?? d;
+  return delimiters().find((o) => o.value === d || (d === '\t' && o.value === '\\t'))?.label ?? d;
 }
 
 export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Props) {
@@ -100,10 +107,10 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Pro
         }}
       />
       <label>
-        Encoding
+        {t('Encoding')}
         <Select<Enc>
           value={o.encoding ?? 'auto'}
-          options={ENCODINGS}
+          options={encodings()}
           disabled={locked}
           onChange={(encoding) => {
             opt({ encoding });
@@ -111,10 +118,10 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Pro
         />
       </label>
       <label>
-        Delimiter
+        {t('Delimiter')}
         <Select<Delim>
           value={o.delimiter ?? 'auto'}
-          options={DELIMITERS}
+          options={delimiters()}
           disabled={locked}
           onChange={(delimiter) => {
             opt({ delimiter });
@@ -122,16 +129,16 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Pro
         />
       </label>
       <label>
-        Header row
+        {t('Header row')}
         <TextInput
           mono
           type="number"
           min={0}
           step={1}
-          placeholder="auto"
+          placeholder={t('auto')}
           value={header}
           disabled={locked}
-          title="Row number of the column names. Empty = automatic, 0 = the file has no header row"
+          title={t('Row number of the column names. Empty = automatic, 0 = the file has no header row')}
           onChange={(e) => {
             const v = e.target.value.trim();
             const n = Number(v);
@@ -143,7 +150,7 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Pro
       </label>
       {o.headerRow === 'none' && (
         <label>
-          Data starts at row
+          {t('Data starts at row')}
           <TextInput
             mono
             type="number"
@@ -159,36 +166,38 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Pro
         </label>
       )}
       <label>
-        Dates
+        {t('Dates')}
         <Select<DateOrder>
           value={o.dateOrder ?? 'auto'}
           options={dateOrders(preview.dateOrder)}
           disabled={locked}
-          title="How 03/04/2026 is read. Automatic: day first, unless the file has a date like 12/31/2026"
+          title={t('How 03/04/2026 is read. Automatic: day first, unless the file has a date like 12/31/2026')}
           onChange={(dateOrder) => {
             opt({ dateOrder });
           }}
         />
       </label>
       <label>
-        Decimal mark
+        {t('Decimal mark')}
         <Select<DecimalMark>
           value={o.decimalMark ?? 'auto'}
           options={decimalMarks(preview.decimalMark)}
           disabled={locked}
-          title="Only for amounts like 1,234 that can be read both ways; every other amount is read as it is written"
+          title={t(
+            'Only for amounts like 1,234 that can be read both ways; every other amount is read as it is written',
+          )}
           onChange={(decimalMark) => {
             opt({ decimalMark });
           }}
         />
       </label>
       <label>
-        Amount
+        {t('Amount')}
         <Select
           value={o.amountMode ?? 'single'}
           options={[
-            { value: 'single', label: 'One signed column' },
-            { value: 'debit_credit', label: 'Debit and credit columns' },
+            { value: 'single', label: t('One signed column') },
+            { value: 'debit_credit', label: t('Debit and credit columns') },
           ]}
           disabled={locked}
           onChange={(amountMode) => {
@@ -204,9 +213,10 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Pro
             opt({ invertSign });
           }}
           label={
-            <>
-              Invert amount sign <span className="muted">(bank exports expenses as positive)</span>
-            </>
+            <T
+              text="Invert amount sign <muted>(bank exports expenses as positive)</muted>"
+              muted={<span className="muted" />}
+            />
           }
         />
         <Checkbox
@@ -215,7 +225,7 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Pro
           onChange={(dropShort) => {
             opt({ dropShort });
           }}
-          label="Skip summary / footer rows"
+          label={t('Skip summary / footer rows')}
         />
         <Checkbox
           checked={o.stripQuote !== false}
@@ -223,11 +233,7 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Pro
           onChange={(stripQuote) => {
             opt({ stripQuote });
           }}
-          label={
-            <>
-              Strip leading <code>&apos;</code> (Excel text marker)
-            </>
-          }
+          label={<T text="Strip leading <code>'</code> (Excel text marker)" code={<code />} />}
         />
       </div>
     </div>
@@ -310,12 +316,12 @@ function AccountPicker({
     };
     return (
       <label className="imp-acc">
-        New account
+        {t('New account')}
         <span className="row2">
           <TextInput
             value={name}
-            placeholder="Account name"
-            aria-label="New account name"
+            placeholder={t('Account name')}
+            aria-label={t('New account name')}
             autoFocus
             onChange={(e) => {
               setName(e.target.value);
@@ -328,7 +334,7 @@ function AccountPicker({
             }}
           />
           <Button size="sm" variant="primary" disabled={!name.trim() || create.isPending} onClick={submit}>
-            Create
+            {t('Create')}
           </Button>
           {(accounts.data?.length ?? 0) > 0 && (
             <button
@@ -338,7 +344,7 @@ function AccountPicker({
                 setCreating(false);
               }}
             >
-              Pick existing
+              {t('Pick existing')}
             </button>
           )}
         </span>
@@ -346,16 +352,16 @@ function AccountPicker({
     );
   }
   const options: Option<string>[] = [
-    ...(value ? [] : [{ value: '', label: 'Choose an account…' }]),
+    ...(value ? [] : [{ value: '', label: t('Choose an account…') }]),
     ...(accounts.data ?? []).map((a) => ({
       value: a.id,
-      label: a.id === suggested.id ? `${a.name} (matches the file)` : a.name,
+      label: a.id === suggested.id ? t('{name} (matches the file)', { name: a.name }) : a.name,
     })),
-    { value: NEW, label: 'New account…' },
+    { value: NEW, label: t('New account…') },
   ];
   return (
     <label className="imp-acc">
-      Account
+      {t('Account')}
       <Select
         value={value ?? ''}
         options={options}

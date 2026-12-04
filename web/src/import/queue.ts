@@ -16,9 +16,10 @@ import {
   type ImportPreview,
   type UploadResult,
 } from '../api/hooks/imports';
+import { t, tn, tx } from '../i18n/core';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
-import { plural } from '../lib/format';
+import { fmtInt } from '../lib/format';
 import { toast } from '../ui/toastStore';
 
 export type QueueStatus = 'waiting' | 'uploading' | 'preview' | 'committing' | 'done' | 'skipped' | 'failed';
@@ -73,7 +74,14 @@ export function configureImports(d: Partial<QueueDeps> & Pick<QueueDeps, 'naviga
 export function importFiles(list: FileList | readonly File[]): void {
   const accepted = [...list].filter((f) => /\.(csv|tsv|txt)$/i.test(f.name) || f.type.startsWith('text/'));
   const refused = list.length - accepted.length;
-  if (refused) toast(`Skipped ${plural(refused, 'file')} that isn't CSV, TSV or TXT.`, { kind: 'error' });
+  if (refused) {
+    const said = tn(
+      refused,
+      "Skipped {n} file that isn't CSV, TSV or TXT.",
+      "Skipped {n} files that aren't CSV, TSV or TXT.",
+    );
+    toast(said, { kind: 'error' });
+  }
   if (!accepted.length) return;
   const added = accepted.map((f) => {
     const key = nextKey++;
@@ -93,11 +101,11 @@ export function settle(importId: string, status: 'done' | 'skipped'): void {
   done?.();
 }
 
-/** "2 of 3" for the file under review, or null when it isn't part of a multi-file batch. */
+/** "file 2 of 3" for the file under review, or null when it isn't part of a multi-file batch. */
 export function stepOf(items: QueueItem[], importId: string): string | null {
   if (items.length < 2) return null;
   const at = items.findIndex((i) => i.importId === importId);
-  return at < 0 ? null : `${at + 1} of ${items.length}`;
+  return at < 0 ? null : t('file {n} of {count}', { n: fmtInt(at + 1), count: fmtInt(items.length) });
 }
 
 const finished = (i: QueueItem) => i.status === 'done' || i.status === 'skipped' || i.status === 'failed';
@@ -141,7 +149,7 @@ async function uploadOne(d: QueueDeps, item: QueueItem): Promise<void> {
       await reportDuplicate(d, file.name, existing);
     } else {
       setStatus(is, 'failed');
-      toast(`${file.name}: ${errorMessage(e)}`, { kind: 'error' });
+      toast(t('{file}: {message}', { file: file.name, message: errorMessage(e) }), { kind: 'error' });
     }
     return;
   }
@@ -152,24 +160,26 @@ async function uploadOne(d: QueueDeps, item: QueueItem): Promise<void> {
     if (imp?.status === 'committed') {
       setStatus(is, 'done');
       d.refresh();
-      toast(`${committedMessage(imp)} from ${file.name}`, {
+      toast(committedMessage(imp, file.name), {
         actions: [
           {
-            label: 'Review',
+            label: t('Review'),
             run: () => {
               d.navigate(`/imports/${id}`);
             },
           },
-          { label: 'Undo', run: () => void undo(d, id, file.name) },
+          { label: t('Undo'), run: () => void undo(d, id, file.name) },
         ],
       });
     } else {
       setStatus(is, 'failed');
-      toast(`${file.name}: ${imp?.error ?? 'the import did not finish'}`, {
+      // the server's own words when it has them (task 30.16)
+      const message = imp?.error ?? t('the import did not finish');
+      toast(t('{file}: {message}', { file: file.name, message }), {
         kind: 'error',
         actions: [
           {
-            label: 'Open',
+            label: tx('verb', 'Open'),
             run: () => {
               d.navigate(`/imports/${id}`);
             },
@@ -189,16 +199,19 @@ async function uploadOne(d: QueueDeps, item: QueueItem): Promise<void> {
 }
 
 async function reportDuplicate(d: QueueDeps, name: string, existing: string): Promise<void> {
-  let when = '';
+  let date = '';
   try {
-    when = ` on ${fmtDateTime((await d.getImport(existing)).createdAt)}`;
+    date = fmtDateTime((await d.getImport(existing)).createdAt);
   } catch {
     // the link still works without the date
   }
-  toast(`${name} was already imported${when}.`, {
+  const said = date
+    ? t('{file} was already imported on {date}.', { file: name, date })
+    : t('{file} was already imported.', { file: name });
+  toast(said, {
     actions: [
       {
-        label: 'Open',
+        label: tx('verb', 'Open'),
         run: () => {
           d.navigate(`/imports/${existing}`);
         },
@@ -227,18 +240,44 @@ export async function waitForCommit(
   }
 }
 
-/** "Imported 312 transactions · 45 duplicates skipped" from a committed import's stats. */
-export function committedMessage(imp: ImportDetail): string {
-  const n = Number(imp.stats['new'] ?? 0);
-  const dup = Number(imp.stats['duplicates'] ?? 0);
-  return `Imported ${plural(n, 'transaction')}${dup ? ` · ${plural(dup, 'duplicate')} skipped` : ''}`;
+const counts = (imp: ImportDetail) => ({
+  n: Number(imp.stats['new'] ?? 0),
+  dup: Number(imp.stats['duplicates'] ?? 0),
+});
+
+/** " · 45 duplicates skipped", after the file's name when the toast names it; empty without any. */
+function skipped(dup: number, file: string | undefined): string {
+  if (!dup) return '';
+  const said = file
+    ? tn(dup, '{n} duplicate skipped from {file}', '{n} duplicates skipped from {file}', { file })
+    : tn(dup, '{n} duplicate skipped', '{n} duplicates skipped');
+  return ` · ${said}`;
+}
+
+/**
+ * "Imported 312 transactions · 45 duplicates skipped" from a committed import's stats, and "from
+ * bank.csv" at the end when the file is named (the fast path's toast).
+ */
+export function committedMessage(imp: ImportDetail, file?: string): string {
+  const { n, dup } = counts(imp);
+  const head =
+    file && !dup
+      ? tn(n, 'Imported {n} transaction from {file}', 'Imported {n} transactions from {file}', { file })
+      : tn(n, 'Imported {n} transaction', 'Imported {n} transactions');
+  return head + skipped(dup, file);
+}
+
+/** "Reprocessed: 312 transactions · 45 duplicates skipped" once an import was read again. */
+export function reprocessedMessage(imp: ImportDetail): string {
+  const { n, dup } = counts(imp);
+  return tn(n, 'Reprocessed: {n} transaction', 'Reprocessed: {n} transactions') + skipped(dup, undefined);
 }
 
 async function undo(d: QueueDeps, id: string, name: string): Promise<void> {
   try {
     await d.deleteImport(id);
     d.refresh();
-    toast(`Removed the import of ${name}`);
+    toast(t('Removed the import of {file}', { file: name }));
   } catch (e) {
     toast(errorMessage(e), { kind: 'error' });
   }
