@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, type MouseEvent, type RefObject } from 'react';
 
 import { fetchRange } from '../api/hooks/transactions';
-import { fmtInt } from '../lib/format';
+import { t, tn } from '../i18n/core';
 import { useSelection, type Picked } from '../stores/selectionStore';
 import { useViews, viewOf } from '../stores/viewStore';
 import { toast } from '../ui/toastStore';
@@ -49,7 +49,7 @@ export function useRowGestures(opts: {
       let lo = Math.max(0, Math.min(a, b));
       let hi = Math.min(rows.total - 1, Math.max(a, b));
       if (hi - lo + 1 > MAX_RANGE) {
-        toast(`A selection can hold at most ${fmtInt(MAX_RANGE)} rows.`);
+        toast(tn(MAX_RANGE, 'A selection can hold at most {n} row.', 'A selection can hold at most {n} rows.'));
         if (b < a) lo = hi - MAX_RANGE + 1;
         else hi = lo + MAX_RANGE - 1;
       }
@@ -76,7 +76,7 @@ export function useRowGestures(opts: {
           useSelection.getState().set(viewId, out);
         })
         .catch(() => {
-          if (id === seq.current) toast("Couldn't select those rows. Try again.", { kind: 'error' });
+          if (id === seq.current) toast(t("Couldn't select those rows. Try again."), { kind: 'error' });
         })
         .finally(() => {
           if (id === seq.current) useSelection.getState().setLoading(false);

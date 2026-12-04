@@ -28,6 +28,9 @@ const TRANSLATED = [
   'src/shell/**/*.tsx',
   'src/auth/**/*.tsx',
   'src/ui/**/*.tsx',
+  // (b) the table and its filters (its .ts files raise toasts too)
+  'src/table/**/*.tsx',
+  'src/table/**/*.ts',
 ];
 
 export default defineConfig(
