@@ -28,6 +28,9 @@ const TRANSLATED = [
   'src/shell/**/*.tsx',
   'src/auth/**/*.tsx',
   'src/ui/**/*.tsx',
+  // (b) the table and its filters (its .ts files raise toasts too)
+  'src/table/**/*.tsx',
+  'src/table/**/*.ts',
   // (c) the import: the window, its queue's toasts and the column meanings
   'src/import/**/*.tsx',
   'src/import/**/*.ts',

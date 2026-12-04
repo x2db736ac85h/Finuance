@@ -2,6 +2,7 @@
 // orders the view — period, search, sort, each condition, excluded values, hidden columns, and
 // hidden transfers (Phase 15).
 
+import { t, tm, tn } from '../i18n/core';
 import type { IconName } from '../ui/icons';
 import { without } from '../lib/objects';
 import { newView, type ViewState } from '../stores/viewStore';
@@ -15,23 +16,30 @@ export function extraHidden(viewId: string, hidden: readonly string[]): string[]
   return hidden.filter((c) => !defaults.includes(c as ColumnId));
 }
 
+/**
+ * The chips of a view, in the language in force (it is called while drawing). The period's label is
+ * the server's (task 30.16); a search, a condition and the assistant's lookup are the person's data.
+ */
 export function chipsOf(viewId: string, v: ViewState, periodLabel: string | undefined): Chip[] {
   const out: Chip[] = [];
-  const label = (c: string) => columnById(c as ColumnId)?.label ?? c;
+  const label = (c: string) => {
+    const col = columnById(c as ColumnId);
+    return col ? tm(col.label) : c;
+  };
   if (periodLabel && v.period !== 'all') out.push({ key: 'period', icon: 'cal', value: periodLabel });
-  if (v.toolFilter) out.push({ key: 'tool', label: '✦', value: v.toolFilter.label ?? 'assistant lookup' });
+  if (v.toolFilter) out.push({ key: 'tool', label: '✦', value: v.toolFilter.label ?? t('assistant lookup') });
   if (v.search.trim()) out.push({ key: 'search', icon: 'search', value: v.search.trim() });
   if (v.sort) out.push({ key: 'sort', icon: v.sort.dir === 'asc' ? 'up' : 'down', value: label(v.sort.column) });
   for (const [col, f] of Object.entries(v.filters)) {
     if (!f) continue;
     if (f.cond.trim()) out.push({ key: `f:${col}`, label: label(col), value: f.cond.trim() });
     const n = f.excluded.length;
-    if (n) out.push({ key: `x:${col}`, label: label(col), value: `−${String(n)} value${n > 1 ? 's' : ''}` });
+    if (n) out.push({ key: `x:${col}`, label: label(col), value: tn(n, '−{n} value', '−{n} values') });
   }
   const hidden = extraHidden(viewId, v.hidden).length;
-  if (hidden) out.push({ key: 'hidden', icon: 'eyeoff', value: `${String(hidden)} hidden` });
-  if (v.hideTransfers) out.push({ key: 'transfers', icon: 'eyeoff', value: 'transfers hidden' });
-  if (v.aiOnly) out.push({ key: 'ai', label: '✦', value: 'AI assisted' });
+  if (hidden) out.push({ key: 'hidden', icon: 'eyeoff', value: tn(hidden, '{n} hidden', '{n} hidden') });
+  if (v.hideTransfers) out.push({ key: 'transfers', icon: 'eyeoff', value: t('transfers hidden') });
+  if (v.aiOnly) out.push({ key: 'ai', label: '✦', value: t('AI assisted') });
   return out;
 }
 

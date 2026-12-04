@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { useDistinct } from '../api/hooks/transactions';
+import { t, tm, tn, tx } from '../i18n/core';
 import { fmtInt } from '../lib/format';
 import { without } from '../lib/objects';
 import { useViews, viewOf } from '../stores/viewStore';
@@ -13,7 +14,7 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { TextInput } from '../ui/inputs';
 import { Popover } from '../ui/Popover';
-import { HELP, SORT_LABELS, type ColumnDef } from './columns';
+import { EXAMPLE, exampleWord, HELP, SORT_LABELS, textMark, typeName, type ColumnDef } from './columns';
 import type { ViewQuery } from './context';
 
 const COND_MS = 160;
@@ -21,7 +22,9 @@ const LIMIT = 600;
 
 type Props = { viewId: string; q: ViewQuery; col: ColumnDef; anchor: HTMLElement; onClose: () => void };
 
-const PLACEHOLDER = { number: '>100, -50..50 …', date: '>=01.03.2025, 2025-03 …', text: 'contains…' };
+/** The condition field's example: the syntax of numbers and dates, a word for text. */
+const placeholder = (type: ColumnDef['type']) =>
+  type === 'number' ? '>100, -50..50 …' : type === 'date' ? '>=01.03.2025, 2025-03 …' : t('contains…');
 
 export function ColumnMenu({ viewId, q, col, anchor, onClose }: Props) {
   const patch = useViews((s) => s.patch);
@@ -42,11 +45,11 @@ export function ColumnMenu({ viewId, q, col, anchor, onClose }: Props) {
   );
   // value search goes to the server after a short pause
   useEffect(() => {
-    const t = setTimeout(() => {
+    const pause = setTimeout(() => {
       setValueSearch(search.trim());
     }, 200);
     return () => {
-      clearTimeout(t);
+      clearTimeout(pause);
     };
   }, [search]);
 
@@ -76,17 +79,21 @@ export function ColumnMenu({ viewId, q, col, anchor, onClose }: Props) {
     setFilter({ excluded: on ? excluded.filter((x) => !vs.has(x)) : [...new Set([...excluded, ...vs])] });
   };
   const [ascLabel, descLabel] = SORT_LABELS[col.type];
+  const name = tm(col.label);
+  const counted =
+    shown.length >= LIMIT ? tn(LIMIT, '{n}+ values', '{n}+ values') : tn(shown.length, '{n} value', '{n} values');
+  const word = exampleWord();
 
   return (
-    <Popover open anchor={anchor} onClose={onClose} label={`${col.label} column`} width={310}>
+    <Popover open anchor={anchor} onClose={onClose} label={t('{column} column', { column: name })} width={310}>
       <div className="pop-h">
         <span className={`tt ${col.type}`}>
-          {col.type === 'number' ? '#' : col.type === 'date' ? <Icon name="cal" /> : 'Aa'}
+          {col.type === 'number' ? '#' : col.type === 'date' ? <Icon name="cal" /> : textMark()}
         </span>
-        <b>{col.label}</b>
+        <b>{name}</b>
         <span className="muted">
-          {col.type}
-          {values.data && ` · ${shown.length >= LIMIT ? `${fmtInt(LIMIT)}+` : fmtInt(shown.length)} values`}
+          {typeName(col.type)}
+          {values.data && ` · ${counted}`}
         </span>
       </div>
       <div className="pop-s">
@@ -98,7 +105,8 @@ export function ColumnMenu({ viewId, q, col, anchor, onClose }: Props) {
           }}
         >
           <Icon name="up" />
-          Sort ascending<span className="hint">{ascLabel}</span>
+          {t('Sort ascending')}
+          <span className="hint">{tm(ascLabel)}</span>
         </button>
         <button
           type="button"
@@ -108,15 +116,16 @@ export function ColumnMenu({ viewId, q, col, anchor, onClose }: Props) {
           }}
         >
           <Icon name="down" />
-          Sort descending<span className="hint">{descLabel}</span>
+          {t('Sort descending')}
+          <span className="hint">{tm(descLabel)}</span>
         </button>
       </div>
       <div className="pop-s">
-        <div className="lbl">Condition</div>
+        <div className="lbl">{t('Condition')}</div>
         <TextInput
           mono
-          aria-label={`Condition for ${col.label}`}
-          placeholder={PLACEHOLDER[col.type]}
+          aria-label={t('Condition for {column}', { column: name })}
+          placeholder={placeholder(col.type)}
           value={cond}
           spellCheck={false}
           autoComplete="off"
@@ -143,17 +152,17 @@ export function ColumnMenu({ viewId, q, col, anchor, onClose }: Props) {
               {g.codes.map((c, k) => (
                 <span key={c}>
                   {k > 0 && ' '}
-                  <code>{c}</code>
+                  <code>{c.replace(EXAMPLE, word)}</code>
                 </span>
               ))}
-              {g.text && `${g.codes.length ? ' ' : ''}${g.text}`}
+              {g.text && `${g.codes.length ? ' ' : ''}${tm(g.text)}`}
             </span>
           ))}
         </div>
       </div>
       <div className="pop-s grow">
         <div className="lbl">
-          Values
+          {t('Values')}
           <span className="spacer" />
           <button
             type="button"
@@ -162,7 +171,7 @@ export function ColumnMenu({ viewId, q, col, anchor, onClose }: Props) {
               all(true);
             }}
           >
-            All
+            {tx('ticks every value listed', 'All')}
           </button>
           <button
             type="button"
@@ -171,12 +180,12 @@ export function ColumnMenu({ viewId, q, col, anchor, onClose }: Props) {
               all(false);
             }}
           >
-            None
+            {tx('unticks every value listed', 'None')}
           </button>
         </div>
         <TextInput
-          placeholder="Search values…"
-          aria-label="Search values"
+          placeholder={t('Search values…')}
+          aria-label={t('Search values')}
           autoComplete="off"
           spellCheck={false}
           value={search}
@@ -184,7 +193,7 @@ export function ColumnMenu({ viewId, q, col, anchor, onClose }: Props) {
             setSearch(e.target.value);
           }}
         />
-        <div className="vlist" role="group" aria-label={`Values of ${col.label}`}>
+        <div className="vlist" role="group" aria-label={t('Values of {column}', { column: name })}>
           {shown.map((v) => (
             <label key={v.value} className="vi">
               <input
@@ -195,14 +204,20 @@ export function ColumnMenu({ viewId, q, col, anchor, onClose }: Props) {
                 }}
               />
               <span className="vt" title={v.value || undefined}>
-                {v.value === '' ? <span className="nil">(empty)</span> : v.value}
+                {v.value === '' ? <span className="nil">{t('(empty)')}</span> : v.value}
               </span>
               <span className="vc">{fmtInt(v.count)}</span>
             </label>
           ))}
-          {values.data && !shown.length && <div className="vmore">No matching values</div>}
+          {values.data && !shown.length && <div className="vmore">{t('No matching values')}</div>}
           {shown.length >= LIMIT && (
-            <div className="vmore">Only the {fmtInt(LIMIT)} most frequent — refine the search</div>
+            <div className="vmore">
+              {tn(
+                LIMIT,
+                'Only the {n} most frequent — refine the search',
+                'Only the {n} most frequent — refine the search',
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -216,7 +231,7 @@ export function ColumnMenu({ viewId, q, col, anchor, onClose }: Props) {
             onClose();
           }}
         >
-          Hide column
+          {t('Hide column')}
         </Button>
         <Button
           onClick={() => {
@@ -225,7 +240,7 @@ export function ColumnMenu({ viewId, q, col, anchor, onClose }: Props) {
             patch(viewId, { filters: without(viewOf(useViews.getState().views, viewId).filters, col.id) });
           }}
         >
-          Clear filter
+          {t('Clear filter')}
         </Button>
       </div>
     </Popover>
