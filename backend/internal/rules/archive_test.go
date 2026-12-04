@@ -60,7 +60,7 @@ func TestCategoryArchive(t *testing.T) {
 	rows := e.rows()
 	e.label(rows["KEBAB/-2000"].id, food)
 	e.label(rows["SUSHI/-5000"].id, food)
-	if err := e.l.SetBudget(e.ctx, e.u, food, 50000); err != nil {
+	if err := e.l.SetBudget(e.ctx, e.u, food, "", 50000); err != nil {
 		t.Fatal(err)
 	}
 	e.reclassify()
@@ -107,7 +107,7 @@ func TestCategoryArchive(t *testing.T) {
 		t.Fatalf("archived = %+v, want Restauracje with 2 labels, 1 rule, 1 budget", arch)
 	}
 	// nothing can point at it: it answers like a category that does not exist
-	if err := e.l.SetBudget(e.ctx, e.u, food, 100); !errors.Is(err, ledger.ErrInvalid) && !errors.Is(err, ledger.ErrNotFound) {
+	if err := e.l.SetBudget(e.ctx, e.u, food, "", 100); !errors.Is(err, ledger.ErrInvalid) && !errors.Is(err, ledger.ErrNotFound) {
 		t.Errorf("a budget for an archived category: %v", err)
 	}
 	if _, err := e.l.Annotate(e.ctx, e.u, []uuid.UUID{rows["KEBAB/-2000"].id}, ledger.AnnotationPatch{SetCategory: true, CategoryID: &food}); err == nil {

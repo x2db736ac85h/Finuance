@@ -13,33 +13,35 @@ import (
 )
 
 const budgetAmountForUpdate = `-- name: BudgetAmountForUpdate :one
-SELECT amount_minor FROM budgets WHERE user_id = $1 AND category_id = $2 FOR UPDATE
+SELECT amount_minor FROM budgets WHERE user_id = $1 AND category_id = $2 AND currency = $3 FOR UPDATE
 `
 
 type BudgetAmountForUpdateParams struct {
 	UserID     uuid.UUID
 	CategoryID uuid.UUID
+	Currency   string
 }
 
-// A category's budget before an assistant change sets it (ADR 0030).
+// A category's budget in one currency before an assistant change sets it (ADR 0030).
 func (q *Queries) BudgetAmountForUpdate(ctx context.Context, arg BudgetAmountForUpdateParams) (int64, error) {
-	row := q.db.QueryRow(ctx, budgetAmountForUpdate, arg.UserID, arg.CategoryID)
+	row := q.db.QueryRow(ctx, budgetAmountForUpdate, arg.UserID, arg.CategoryID, arg.Currency)
 	var amount_minor int64
 	err := row.Scan(&amount_minor)
 	return amount_minor, err
 }
 
 const deleteBudget = `-- name: DeleteBudget :execrows
-DELETE FROM budgets WHERE user_id = $1 AND category_id = $2
+DELETE FROM budgets WHERE user_id = $1 AND category_id = $2 AND currency = $3
 `
 
 type DeleteBudgetParams struct {
 	UserID     uuid.UUID
 	CategoryID uuid.UUID
+	Currency   string
 }
 
 func (q *Queries) DeleteBudget(ctx context.Context, arg DeleteBudgetParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteBudget, arg.UserID, arg.CategoryID)
+	result, err := q.db.Exec(ctx, deleteBudget, arg.UserID, arg.CategoryID, arg.Currency)
 	if err != nil {
 		return 0, err
 	}
@@ -47,15 +49,16 @@ func (q *Queries) DeleteBudget(ctx context.Context, arg DeleteBudgetParams) (int
 }
 
 const listBudgets = `-- name: ListBudgets :many
-SELECT b.category_id, c.name, b.amount_minor, b.updated_at
+SELECT b.category_id, c.name, b.currency::text AS currency, b.amount_minor, b.updated_at
 FROM budgets b JOIN categories c ON c.id = b.category_id
 WHERE b.user_id = $1
-ORDER BY c.name COLLATE pl_natural, b.category_id
+ORDER BY c.name COLLATE pl_natural, b.category_id, b.currency
 `
 
 type ListBudgetsRow struct {
 	CategoryID  uuid.UUID
 	Name        string
+	Currency    string
 	AmountMinor int64
 	UpdatedAt   time.Time
 }
@@ -72,6 +75,7 @@ func (q *Queries) ListBudgets(ctx context.Context, userID uuid.UUID) ([]ListBudg
 		if err := rows.Scan(
 			&i.CategoryID,
 			&i.Name,
+			&i.Currency,
 			&i.AmountMinor,
 			&i.UpdatedAt,
 		); err != nil {
@@ -87,22 +91,26 @@ func (q *Queries) ListBudgets(ctx context.Context, userID uuid.UUID) ([]ListBudg
 
 const setBudget = `-- name: SetBudget :exec
 
-INSERT INTO budgets (user_id, category_id, amount_minor, updated_at) VALUES ($1, $2, $3, $4)
-ON CONFLICT (user_id, category_id) DO UPDATE SET amount_minor = excluded.amount_minor, updated_at = excluded.updated_at
+INSERT INTO budgets (user_id, category_id, currency, amount_minor, updated_at)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (user_id, category_id, currency) DO UPDATE SET amount_minor = excluded.amount_minor, updated_at = excluded.updated_at
 `
 
 type SetBudgetParams struct {
 	UserID      uuid.UUID
 	CategoryID  uuid.UUID
+	Currency    string
 	AmountMinor int64
 	Now         time.Time
 }
 
-// Budgets are global per category (legacy behaviour).
+// A budget is a monthly limit per category and currency (ADR 0054): "Food: 2,000 PLN and 300 EUR".
+// Each is compared with the spending in its own currency; none is added to another.
 func (q *Queries) SetBudget(ctx context.Context, arg SetBudgetParams) error {
 	_, err := q.db.Exec(ctx, setBudget,
 		arg.UserID,
 		arg.CategoryID,
+		arg.Currency,
 		arg.AmountMinor,
 		arg.Now,
 	)

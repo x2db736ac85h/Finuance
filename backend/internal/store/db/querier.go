@@ -54,6 +54,7 @@ type Querier interface {
 	// Archiving (ledger.ArchiveCategory): each source of the category is written down, then taken
 	// away. One statement per kind, so a category with many labels costs no loop.
 	ArchiveCategoryAnnotations(ctx context.Context, arg ArchiveCategoryAnnotationsParams) error
+	// Every budget the category still has (one per currency), written down with its currency.
 	ArchiveCategoryBudget(ctx context.Context, arg ArchiveCategoryBudgetParams) error
 	ArchiveCategoryGoals(ctx context.Context, arg ArchiveCategoryGoalsParams) error
 	// Its own name gets an alias to nothing, so the bank's rows of that name stay uncategorised. Written
@@ -66,9 +67,8 @@ type Querier interface {
 	// the days are counted by the caller, in the person's time zone). Bounded: a busy account's
 	// oldest days are cut off before the answer grows without limit.
 	AuditEventsSince(ctx context.Context, arg AuditEventsSinceParams) ([]AuditEventsSinceRow, error)
-	// A category's budget before an assistant change sets it (ADR 0030).
+	// A category's budget in one currency before an assistant change sets it (ADR 0030).
 	BudgetAmountForUpdate(ctx context.Context, arg BudgetAmountForUpdateParams) (int64, error)
-	CategoryHasBudget(ctx context.Context, arg CategoryHasBudgetParams) (bool, error)
 	// Among the categories in use: an archived category's name is free (migration 00030).
 	CategoryNameTaken(ctx context.Context, arg CategoryNameTakenParams) (bool, error)
 	// Settings → Categories: every category with its transaction count, how many were set by hand and
@@ -500,7 +500,8 @@ type Querier interface {
 	// Marks the given notifications read, or every unread one when ids is NULL.
 	MarkNotificationsRead(ctx context.Context, arg MarkNotificationsReadParams) (int64, error)
 	MergeCategoryAnnotations(ctx context.Context, arg MergeCategoryAnnotationsParams) error
-	// The merged category's budget moves over when the target has none (else the target's stays).
+	// The merged category's budget in a currency moves over when the target has none in that
+	// currency (else the target's stays). A budget is per category and currency (ADR 0054).
 	MergeCategoryBudget(ctx context.Context, arg MergeCategoryBudgetParams) error
 	MergeCategoryGoals(ctx context.Context, arg MergeCategoryGoalsParams) error
 	MergeCategoryRules(ctx context.Context, arg MergeCategoryRulesParams) error
@@ -544,9 +545,10 @@ type Querier interface {
 	// target. Unmerging gives back each written-down source that still points at the target.
 	RecordMergeAnnotations(ctx context.Context, arg RecordMergeAnnotationsParams) error
 	RecordMergeGoals(ctx context.Context, arg RecordMergeGoalsParams) error
-	// The merged category's budget when it moves over to a target that has none (MergeCategoryBudget
-	// runs next): ref_id says where it went. When the target keeps its own budget, the merged
-	// category's is taken off and written down as archiving does (ArchiveCategoryBudget, no ref_id).
+	// The merged category's budgets that move over to the target, which has none in their currency
+	// (MergeCategoryBudget runs next): ref_id says where each went. In a currency where the target
+	// keeps its own budget, the merged category's is taken off afterwards and written down as
+	// archiving does (ArchiveCategoryBudget, no ref_id).
 	RecordMergeMovedBudget(ctx context.Context, arg RecordMergeMovedBudgetParams) error
 	// The merge makes the category's own name mean the target; unmerging takes exactly that away.
 	RecordMergeOwnName(ctx context.Context, arg RecordMergeOwnNameParams) error
@@ -603,7 +605,8 @@ type Querier interface {
 	// (Phase 27; the files themselves are in assistant_memories since Phase 28). The other settings of
 	// a new row take their defaults.
 	SetAssistantMemorySwitches(ctx context.Context, arg SetAssistantMemorySwitchesParams) error
-	// Budgets are global per category (legacy behaviour).
+	// A budget is a monthly limit per category and currency (ADR 0054): "Food: 2,000 PLN and 300 EUR".
+	// Each is compared with the spending in its own currency; none is added to another.
 	SetBudget(ctx context.Context, arg SetBudgetParams) error
 	// name_n now means category_id (NULL: uncategorised).
 	SetCategoryAlias(ctx context.Context, arg SetCategoryAliasParams) error
@@ -714,7 +717,8 @@ type Querier interface {
 	UnmergeCategoryGoals(ctx context.Context, arg UnmergeCategoryGoalsParams) (int64, error)
 	// The transactions of the labels that went back.
 	UnmergeCategoryManualTransactions(ctx context.Context, arg UnmergeCategoryManualTransactionsParams) (int64, error)
-	// A budget that moved to the target goes back while the target's budget is still that amount.
+	// A budget that moved to the target goes back while the target's budget in that currency is still
+	// that amount.
 	UnmergeCategoryMovedBudget(ctx context.Context, arg UnmergeCategoryMovedBudgetParams) (int64, error)
 	// A budget the merge took off (the target kept its own) is set again.
 	UnmergeCategoryOwnBudget(ctx context.Context, arg UnmergeCategoryOwnBudgetParams) (int64, error)

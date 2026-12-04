@@ -45,7 +45,7 @@ function BudgetInput({ row, cur }: { row: Row; cur: string }) {
       return;
     }
     set.mutate(
-      { categoryId: id, amountMinor },
+      { categoryId: id, amountMinor, currency: cur },
       {
         onError: () => {
           toast('Could not save the budget — try again', { kind: 'error' });

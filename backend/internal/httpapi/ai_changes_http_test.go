@@ -166,7 +166,9 @@ func TestProposalsV2HTTP(t *testing.T) {
 		t.Fatalf("set_budget proposal = %v", p)
 	}
 	with(p, func() {
-		expect(t, b.do("PUT", "/budgets/"+p["categoryId"].(string), map[string]any{"amountMinor": 80000}), 204, "")
+		// as the web applies it: in the proposal's currency, the one of the view the assistant saw
+		expect(t, b.do("PUT", "/budgets/"+p["categoryId"].(string),
+			map[string]any{"amountMinor": 80000, "currency": obj(t, p, "budget")["currency"]}), 204, "")
 	})
 	if budgetOf("Rachunki") != float64(80000) {
 		t.Fatalf("budget = %v", budgetOf("Rachunki"))

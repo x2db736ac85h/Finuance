@@ -42,12 +42,29 @@ export function useOverview(
   });
 }
 
-/** PUT /budgets/{categoryId}: a monthly limit in minor units, or null for the default budget. */
+/**
+ * PUT /budgets/{categoryId}: a monthly limit in minor units, or null for the default budget. A
+ * category has a budget per currency (ADR 0054): `currency` is that of the view it was typed in,
+ * and the category's budgets in other currencies stay as they are.
+ */
 export function useSetBudget() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ categoryId, amountMinor }: { categoryId: string; amountMinor: number | null }) => {
-      data(await api.PUT('/budgets/{categoryId}', { params: { path: { categoryId } }, body: { amountMinor } }));
+    mutationFn: async ({
+      categoryId,
+      amountMinor,
+      currency,
+    }: {
+      categoryId: string;
+      amountMinor: number | null;
+      currency: string;
+    }) => {
+      data(
+        await api.PUT('/budgets/{categoryId}', {
+          params: { path: { categoryId } },
+          body: { amountMinor, ...(currency ? { currency } : {}) },
+        }),
+      );
     },
     onSettled: () => qc.invalidateQueries({ queryKey: keys.overview }),
   });

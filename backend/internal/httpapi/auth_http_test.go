@@ -704,7 +704,7 @@ func fillEveryTable(t *testing.T, st *store.Store, u uuid.UUID) {
 		t.Fatal(err)
 	}
 	cats, _ := l.ListCategories(ctx, u)
-	if err := l.SetBudget(ctx, u, cats[0].ID, 1000); err != nil {
+	if err := l.SetBudget(ctx, u, cats[0].ID, "", 1000); err != nil {
 		t.Fatal(err)
 	}
 	if err := l.SaveProfile(ctx, u, ledger.Profile{HeaderSignature: [32]byte{1}, Mapping: []byte(`{}`), Options: []byte(`{}`)}); err != nil {

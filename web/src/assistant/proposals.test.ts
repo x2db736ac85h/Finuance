@@ -316,7 +316,17 @@ describe('proposals v2 (ADR 0030)', () => {
     const calls: Call[] = [];
     record(calls);
     await applyProposal(base({ categoryId: CAT, budget: { amountMinor: 80000, currency: 'PLN' } }), CHAT);
-    await applyProposal(base({ key: '00000000000000a2', categoryId: CAT, removeBudget: true }), CHAT, true);
+    // a removal names the budget it removes: the category's budget in that currency only (ADR 0054)
+    await applyProposal(
+      base({
+        key: '00000000000000a2',
+        categoryId: CAT,
+        removeBudget: true,
+        budgetBefore: { amountMinor: 50000, currency: 'EUR' },
+      }),
+      CHAT,
+      true,
+    );
     await applyProposal(
       base({
         key: '00000000000000a3',
@@ -342,7 +352,7 @@ describe('proposals v2 (ADR 0030)', () => {
         chat: CHAT,
         key: '00000000000000a1',
         auto: null,
-        body: { amountMinor: 80000 },
+        body: { amountMinor: 80000, currency: 'PLN' },
       },
       {
         method: 'PUT',
@@ -350,7 +360,7 @@ describe('proposals v2 (ADR 0030)', () => {
         chat: CHAT,
         key: '00000000000000a2',
         auto: 'true',
-        body: { amountMinor: null },
+        body: { amountMinor: null, currency: 'EUR' },
       },
       // the new category first, then the expense with it
       { method: 'POST', path: '/categories', chat: CHAT, key: '00000000000000a3', auto: null, body: { name: 'Kawa' } },

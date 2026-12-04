@@ -112,7 +112,8 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = w.Write([]byte(f.answer))
 	case "GET /api/v1/budgets":
-		js(200, `{"budgets":[{"category":{"id":"0f000000-0000-4000-8000-0000000000c1","name":"Rozrywka"},"amountMinor":30000}]}`)
+		js(200, `{"budgets":[{"category":{"id":"0f000000-0000-4000-8000-0000000000c1","name":"Rozrywka"},"currency":"EUR","amountMinor":4000},`+
+			`{"category":{"id":"0f000000-0000-4000-8000-0000000000c1","name":"Rozrywka"},"currency":"PLN","amountMinor":30000}]}`)
 	default:
 		js(404, `{"type":"about:blank","title":"Not found","status":404,"code":"not_found"}`)
 	}
@@ -318,7 +319,7 @@ func TestAsk(t *testing.T) {
 
 func TestBudgetsAndProblems(t *testing.T) {
 	_, dir, env := signedIn(t)
-	if r := runFin(t, dir, "", env, "budgets"); r.code != 0 || r.stdout != "CATEGORY  MONTHLY BUDGET\nRozrywka  300.00\n" {
+	if r := runFin(t, dir, "", env, "budgets"); r.code != 0 || r.stdout != "CATEGORY  MONTHLY BUDGET\nRozrywka  40.00 EUR\nRozrywka  300.00 PLN\n" { // one per currency, each named
 		t.Errorf("budgets = %q", r.stdout)
 	}
 	// a route the fake doesn't have answers with the API's problem

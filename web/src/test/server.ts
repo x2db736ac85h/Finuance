@@ -54,7 +54,7 @@ export type Db = {
   /** The answer of POST /overview (no data until set) and the request bodies. */
   overview: Schemas['Overview'];
   overviewRequests: Schemas['OverviewRequest'][];
-  budgetPuts: { categoryId: string; amountMinor: number | null }[];
+  budgetPuts: { categoryId: string; amountMinor: number | null; currency?: string }[];
   investments: Schemas['Investments'];
   investmentPuts: Schemas['Investments'][];
   goals: Schemas['Goal'][];
@@ -404,7 +404,11 @@ export const server = setupServer(
   }),
   http.put(`${API}/budgets/:categoryId`, async ({ params, request }) => {
     const body = (await request.json()) as Schemas['BudgetInput'];
-    db.budgetPuts.push({ categoryId: String(params['categoryId']), amountMinor: body.amountMinor ?? null });
+    db.budgetPuts.push({
+      categoryId: String(params['categoryId']),
+      amountMinor: body.amountMinor ?? null,
+      ...(body.currency ? { currency: body.currency } : {}),
+    });
     return new HttpResponse(null, { status: 204 });
   }),
   http.get(`${API}/goals`, () => authed(() => HttpResponse.json({ goals: db.goals }))),

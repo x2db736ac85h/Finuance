@@ -12,6 +12,7 @@ import (
 	"github.com/x2db736ac85h/finuance/backend/internal/ledger"
 	"github.com/x2db736ac85h/finuance/backend/internal/notify"
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
+	"github.com/x2db736ac85h/finuance/backend/internal/query"
 	"github.com/x2db736ac85h/finuance/backend/internal/sharing"
 	"github.com/x2db736ac85h/finuance/backend/internal/splits"
 	"github.com/x2db736ac85h/finuance/backend/internal/store/db"
@@ -34,7 +35,12 @@ func TestProposalsV2(t *testing.T) {
 			jedzenie = c.ID
 		}
 	}
-	if err := e.l.SetBudget(e.ctx, u, jedzenie, 50000); err != nil {
+	if err := e.l.SetBudget(e.ctx, u, jedzenie, "PLN", 50000); err != nil {
+		t.Fatal(err)
+	}
+	// the same category's budget in euros is another budget (ADR 0054): a proposal about the view
+	// in zloty neither reads nor replaces it
+	if err := e.l.SetBudget(e.ctx, u, jedzenie, "EUR", 12000); err != nil {
 		t.Fatal(err)
 	}
 	wallet, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "Portfel", Kind: ledger.KindCash, Currency: "PLN"})
@@ -134,9 +140,12 @@ func TestProposalsV2(t *testing.T) {
 			t.Errorf("%s: %s, want %q", args, out.JSON, want)
 		}
 	}
-	budgets, err := e.q.Budgets(e.ctx, u)
-	if err != nil || budgets[jedzenie] != 50000 || len(budgets) != 1 {
-		t.Errorf("budgets after proposing = %v, %v (proposals change nothing)", budgets, err)
+	cur, budgets, err := e.q.ViewBudgets(e.ctx, u, query.Context{})
+	if err != nil || cur != "PLN" || budgets[jedzenie] != 50000 || len(budgets) != 1 {
+		t.Errorf("budgets after proposing = %s %v, %v (proposals change nothing)", cur, budgets, err)
+	}
+	if cur, budgets, err := e.q.ViewBudgets(e.ctx, u, query.Context{Currency: "EUR"}); err != nil || cur != "EUR" || budgets[jedzenie] != 12000 {
+		t.Errorf("the euro budgets = %s %v, %v", cur, budgets, err)
 	}
 
 	// split_expense: Bo joins the trip, the two cinema rows go in (the user's expenses there)

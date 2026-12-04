@@ -226,6 +226,7 @@ type Budget struct {
 	CategoryID  uuid.UUID
 	AmountMinor int64
 	UpdatedAt   time.Time
+	Currency    string
 }
 
 type Category struct {
@@ -257,6 +258,7 @@ type CategoryArchiveItem struct {
 	SplitScope  *uuid.UUID
 	NameN       *string
 	AmountMinor *int64
+	Currency    *string
 }
 
 type DedupeOverride struct {

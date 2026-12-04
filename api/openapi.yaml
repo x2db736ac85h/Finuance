@@ -2521,11 +2521,14 @@ paths:
     get:
       operationId: listBudgets
       summary: The budgets set by hand
-      description: Monthly limits per category (global per category, legacy). Categories without one use the default budget.
+      description: |
+        Monthly limits per category and currency (ADR 0054): a category can have one in each
+        currency, and each is compared with the spending in its own currency. A category without
+        one in a view's currency uses the default budget there.
       tags: [overview]
       responses:
         "200":
-          description: Budgets, by category name.
+          description: Budgets, by category name, a category's by currency.
           content:
             application/json:
               schema:
@@ -2536,7 +2539,10 @@ paths:
     put:
       operationId: putBudget
       summary: Set or reset a category's budget
-      description: "`amountMinor: null` removes the budget (back to the default); removing a budget that isn't set is not an error."
+      description: |
+        Sets the category's budget in one currency (`currency`; the person's main currency when
+        omitted); its budgets in other currencies stay. `amountMinor: null` removes that budget
+        (back to the default); removing a budget that isn't set is not an error.
       tags: [overview]
       parameters:
         - name: categoryId
@@ -7384,10 +7390,13 @@ components:
     Budget:
       type: object
       additionalProperties: false
-      required: [category, amountMinor]
+      required: [category, currency, amountMinor]
       properties:
         category:
           $ref: "#/components/schemas/NamedRef"
+        currency:
+          type: string
+          description: The currency of the limit; a category can have a budget in each currency.
         amountMinor:
           type: integer
           format: int64
@@ -7412,6 +7421,12 @@ components:
           maximum: 1000000000000
           nullable: true
           description: The monthly limit; null resets to the default budget.
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          description: |
+            The currency the budget is in, normally that of the view it was typed in
+            (`Overview.currency`). Omitted: the person's main currency.
     GoalList:
       type: object
       additionalProperties: false

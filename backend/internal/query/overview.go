@@ -247,9 +247,14 @@ func (in *Insight) Balance() (opening int64, days []DayTotal, err error) {
 	return opening, days, err
 }
 
-// Budgets returns the user's budget overrides by category.
+// Budgets returns the user's budget overrides by category in the view's currency: a category has
+// one per currency, and a view compares its spending with those of its own (ADR 0054).
 func (in *Insight) Budgets() (map[uuid.UUID]int64, error) {
-	rows, err := in.tx.Query(in.ctx, "SELECT category_id, amount_minor FROM budgets WHERE user_id = $1", in.r.userID)
+	return in.budgetsIn(in.r.currency)
+}
+
+func (in *Insight) budgetsIn(currency string) (map[uuid.UUID]int64, error) {
+	rows, err := in.tx.Query(in.ctx, "SELECT category_id, amount_minor FROM budgets WHERE user_id = $1 AND currency = $2", in.r.userID, currency)
 	if err != nil {
 		return nil, err
 	}

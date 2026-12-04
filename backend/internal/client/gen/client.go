@@ -3461,12 +3461,19 @@ type BalanceSeries struct {
 type Budget struct {
 	AmountMinor int64    `json:"amountMinor"`
 	Category    NamedRef `json:"category"`
+
+	// Currency The currency of the limit; a category can have a budget in each currency.
+	Currency string `json:"currency"`
 }
 
 // BudgetInput defines model for BudgetInput.
 type BudgetInput struct {
 	// AmountMinor The monthly limit; null resets to the default budget.
 	AmountMinor *int64 `json:"amountMinor"`
+
+	// Currency The currency the budget is in, normally that of the view it was typed in
+	// (`Overview.currency`). Omitted: the person's main currency.
+	Currency *string `json:"currency,omitempty"`
 }
 
 // BudgetList defines model for BudgetList.
@@ -7392,14 +7399,18 @@ type ClientInterface interface {
 
 	// ListBudgets The budgets set by hand
 	//
-	// Monthly limits per category (global per category, legacy). Categories without one use the default budget.
+	// Monthly limits per category and currency (ADR 0054): a category can have one in each
+	// currency, and each is compared with the spending in its own currency. A category without
+	// one in a view's currency uses the default budget there.
 	//
 	// Corresponds with GET /budgets (the `ListBudgets` operationId).
 	ListBudgets(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PutBudgetWithBody Set or reset a category's budget
 	//
-	// `amountMinor: null` removes the budget (back to the default); removing a budget that isn't set is not an error.
+	// Sets the category's budget in one currency (`currency`; the person's main currency when
+	// omitted); its budgets in other currencies stay. `amountMinor: null` removes that budget
+	// (back to the default); removing a budget that isn't set is not an error.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7408,7 +7419,9 @@ type ClientInterface interface {
 
 	// PutBudget Set or reset a category's budget
 	//
-	// `amountMinor: null` removes the budget (back to the default); removing a budget that isn't set is not an error.
+	// Sets the category's budget in one currency (`currency`; the person's main currency when
+	// omitted); its budgets in other currencies stay. `amountMinor: null` removes that budget
+	// (back to the default); removing a budget that isn't set is not an error.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -10307,7 +10320,9 @@ func (c *Client) Signup(ctx context.Context, body SignupJSONRequestBody, reqEdit
 
 // ListBudgets The budgets set by hand
 //
-// Monthly limits per category (global per category, legacy). Categories without one use the default budget.
+// Monthly limits per category and currency (ADR 0054): a category can have one in each
+// currency, and each is compared with the spending in its own currency. A category without
+// one in a view's currency uses the default budget there.
 //
 // Corresponds with GET /budgets (the `ListBudgets` operationId).
 func (c *Client) ListBudgets(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -10324,7 +10339,9 @@ func (c *Client) ListBudgets(ctx context.Context, reqEditors ...RequestEditorFn)
 
 // PutBudgetWithBody Set or reset a category's budget
 //
-// `amountMinor: null` removes the budget (back to the default); removing a budget that isn't set is not an error.
+// Sets the category's budget in one currency (`currency`; the person's main currency when
+// omitted); its budgets in other currencies stay. `amountMinor: null` removes that budget
+// (back to the default); removing a budget that isn't set is not an error.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10343,7 +10360,9 @@ func (c *Client) PutBudgetWithBody(ctx context.Context, categoryId openapi_types
 
 // PutBudget Set or reset a category's budget
 //
-// `amountMinor: null` removes the budget (back to the default); removing a budget that isn't set is not an error.
+// Sets the category's budget in one currency (`currency`; the person's main currency when
+// omitted); its budgets in other currencies stay. `amountMinor: null` removes that budget
+// (back to the default); removing a budget that isn't set is not an error.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -21722,7 +21741,9 @@ type ClientWithResponsesInterface interface {
 
 	// ListBudgetsWithResponse The budgets set by hand
 	//
-	// Monthly limits per category (global per category, legacy). Categories without one use the default budget.
+	// Monthly limits per category and currency (ADR 0054): a category can have one in each
+	// currency, and each is compared with the spending in its own currency. A category without
+	// one in a view's currency uses the default budget there.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -21731,7 +21752,9 @@ type ClientWithResponsesInterface interface {
 
 	// PutBudgetWithBodyWithResponse Set or reset a category's budget
 	//
-	// `amountMinor: null` removes the budget (back to the default); removing a budget that isn't set is not an error.
+	// Sets the category's budget in one currency (`currency`; the person's main currency when
+	// omitted); its budgets in other currencies stay. `amountMinor: null` removes that budget
+	// (back to the default); removing a budget that isn't set is not an error.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -21740,7 +21763,9 @@ type ClientWithResponsesInterface interface {
 
 	// PutBudgetWithResponse Set or reset a category's budget
 	//
-	// `amountMinor: null` removes the budget (back to the default); removing a budget that isn't set is not an error.
+	// Sets the category's budget in one currency (`currency`; the person's main currency when
+	// omitted); its budgets in other currencies stay. `amountMinor: null` removes that budget
+	// (back to the default); removing a budget that isn't set is not an error.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33292,7 +33317,9 @@ func (c *ClientWithResponses) SignupWithResponse(ctx context.Context, body Signu
 
 // ListBudgetsWithResponse The budgets set by hand
 //
-// Monthly limits per category (global per category, legacy). Categories without one use the default budget.
+// Monthly limits per category and currency (ADR 0054): a category can have one in each
+// currency, and each is compared with the spending in its own currency. A category without
+// one in a view's currency uses the default budget there.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33307,7 +33334,9 @@ func (c *ClientWithResponses) ListBudgetsWithResponse(ctx context.Context, reqEd
 
 // PutBudgetWithBodyWithResponse Set or reset a category's budget
 //
-// `amountMinor: null` removes the budget (back to the default); removing a budget that isn't set is not an error.
+// Sets the category's budget in one currency (`currency`; the person's main currency when
+// omitted); its budgets in other currencies stay. `amountMinor: null` removes that budget
+// (back to the default); removing a budget that isn't set is not an error.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33322,7 +33351,9 @@ func (c *ClientWithResponses) PutBudgetWithBodyWithResponse(ctx context.Context,
 
 // PutBudgetWithResponse Set or reset a category's budget
 //
-// `amountMinor: null` removes the budget (back to the default); removing a budget that isn't set is not an error.
+// Sets the category's budget in one currency (`currency`; the person's main currency when
+// omitted); its budgets in other currencies stay. `amountMinor: null` removes that budget
+// (back to the default); removing a budget that isn't set is not an error.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

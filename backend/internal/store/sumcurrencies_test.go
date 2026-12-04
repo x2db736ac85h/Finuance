@@ -16,8 +16,10 @@ import (
 // without one, on rows as they were before it. A group's budget takes the currency most of the
 // group's transactions have, and the person's main currency in force for a group without any; a
 // reduce goal in a currency no account of the person has takes the main currency too, and every
-// other goal is left alone. The main currency in force is the rule of internal/currency: the
-// person's choice, else what most of their accounts in use have.
+// other goal is left alone. A category's budget, and one an archive wrote down, takes the main
+// currency; afterwards a category can have a budget in each currency. The main currency in force
+// is the rule of internal/currency: the person's choice, else what most of their accounts in use
+// have. Going down again leaves one budget per category, the one set last.
 func TestSumCurrenciesMigration(t *testing.T) {
 	tdb := testutil.Require(t, testDB)
 	ctx := context.Background()
@@ -80,6 +82,23 @@ func TestSumCurrenciesMigration(t *testing.T) {
 	}
 	groups := map[string]uuid.UUID{}
 	goals := map[string]uuid.UUID{}
+	// a category with a budget and an archived one whose budget was written down, per person
+	food := map[uuid.UUID]uuid.UUID{byAccounts: platform.NewID(), chose: platform.NewID()}
+	archived := map[uuid.UUID]uuid.UUID{byAccounts: platform.NewID(), chose: platform.NewID()}
+	withBudgets := func(user uuid.UUID, tx pgx.Tx) error {
+		for id, name := range map[uuid.UUID]string{food[user]: "food", archived[user]: "archived"} {
+			if _, err := tx.Exec(ctx, `INSERT INTO categories (id, user_id, name, name_n, archived_at) VALUES ($1, $2, $3, $3, CASE WHEN $3 = 'archived' THEN now() END)`,
+				id, user, name); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO budgets (user_id, category_id, amount_minor) VALUES ($1, $2, 200000)`, user, food[user]); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO category_archive_items (user_id, category_id, kind, amount_minor) VALUES ($1, $2, 'budget', 30000)`,
+			user, archived[user])
+		return err
+	}
 	as(byAccounts, func(tx pgx.Tx) error {
 		accounts := map[string]uuid.UUID{}
 		for _, a := range []struct {
@@ -123,13 +142,15 @@ func TestSumCurrenciesMigration(t *testing.T) {
 				return err
 			}
 		}
-		return nil
+		return withBudgets(byAccounts, tx)
 	})
 	as(chose, func(tx pgx.Tx) error {
 		id := platform.NewID()
 		groups["chosen"] = id
-		_, err := tx.Exec(ctx, `INSERT INTO groups (id, user_id, name, name_n, color, budget_minor) VALUES ($1, $2, 'chosen', 'chosen', 1, 700)`, id, chose)
-		return err
+		if _, err := tx.Exec(ctx, `INSERT INTO groups (id, user_id, name, name_n, color, budget_minor) VALUES ($1, $2, 'chosen', 'chosen', 1, 700)`, id, chose); err != nil {
+			return err
+		}
+		return withBudgets(chose, tx)
 	})
 
 	if _, err := mig.Up(ctx); err != nil {
@@ -187,4 +208,55 @@ func TestSumCurrenciesMigration(t *testing.T) {
 		_, err := tx.Exec(ctx, `ROLLBACK TO SAVEPOINT s`)
 		return err
 	})
+
+	// a category's budget, and the one an archive wrote down, are in the person's main currency
+	for user, want := range map[uuid.UUID]string{byAccounts: "USD", chose: "CHF"} {
+		var budget, kept string
+		as(user, func(tx pgx.Tx) error {
+			if err := tx.QueryRow(ctx, `SELECT currency::text FROM budgets WHERE category_id = $1`, food[user]).Scan(&budget); err != nil {
+				return err
+			}
+			return tx.QueryRow(ctx, `SELECT currency::text FROM category_archive_items WHERE category_id = $1 AND kind = 'budget'`, archived[user]).Scan(&kept)
+		})
+		if budget != want || kept != want {
+			t.Errorf("a budget is in %q and an archived one in %q, want %s for both", budget, kept, want)
+		}
+	}
+	// a second budget of the category in another currency; the same currency twice is refused, and
+	// so are a budget without a currency and an archived budget without one
+	as(byAccounts, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `INSERT INTO budgets (user_id, category_id, currency, amount_minor, updated_at) VALUES ($1, $2, 'EUR', 30000, now() + interval '1 hour')`,
+			byAccounts, food[byAccounts]); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `SAVEPOINT s`); err != nil {
+			return err
+		}
+		for what, sql := range map[string]string{
+			"a second budget in the same currency":  `INSERT INTO budgets (user_id, category_id, currency, amount_minor) VALUES ($1, $2, 'EUR', 1)`,
+			"a budget without a currency":           `INSERT INTO budgets (user_id, category_id, amount_minor) VALUES ($1, $2, 1)`,
+			"an archived budget without a currency": `INSERT INTO category_archive_items (user_id, category_id, kind, amount_minor) VALUES ($1, $2, 'budget', 1)`,
+		} {
+			if _, err := tx.Exec(ctx, sql, byAccounts, food[byAccounts]); err == nil {
+				t.Errorf("%s was accepted", what)
+			}
+			if _, err := tx.Exec(ctx, `ROLLBACK TO SAVEPOINT s`); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+
+	// down again: one budget per category, the one set last (the euro one here)
+	if _, err := mig.Down(ctx); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+	var n int
+	var amount int64
+	as(byAccounts, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*), max(amount_minor) FROM budgets WHERE category_id = $1`, food[byAccounts]).Scan(&n, &amount)
+	})
+	if n != 1 || amount != 30000 {
+		t.Errorf("after going down: %d budgets of the category, the amount %d; want one, 30000", n, amount)
+	}
 }

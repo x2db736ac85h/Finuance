@@ -137,17 +137,27 @@ func (e *Engine) Accounts(ctx context.Context, userID uuid.UUID) ([]AccountRef, 
 	return out, err
 }
 
-// Budgets maps category ids to their budgets (minor units).
-func (e *Engine) Budgets(ctx context.Context, userID uuid.UUID) (map[uuid.UUID]int64, error) {
-	out := map[uuid.UUID]int64{}
-	err := e.st.WithUserReadOnly(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
-		rows, err := q.ListBudgets(ctx, userID)
-		for _, r := range rows {
-			out[r.CategoryID] = r.AmountMinor
+// ViewBudgets maps category ids to their budgets (minor units) in the currency of the view c,
+// which it returns: a category has a budget per currency (ADR 0054), and the budgets a view
+// compares its spending with are those of its own. A person without an account has the budgets
+// of their main currency.
+func (e *Engine) ViewBudgets(ctx context.Context, userID uuid.UUID, c Context) (string, map[uuid.UUID]int64, error) {
+	var cur string
+	var out map[uuid.UUID]int64
+	err := e.Insight(ctx, userID, c, func(in *Insight) error {
+		var err error
+		if cur, err = in.Currency(); err != nil {
+			return err
 		}
+		if cur == "" {
+			if cur, err = currency.Main(in.ctx, db.New(in.tx), userID); err != nil {
+				return err
+			}
+		}
+		out, err = in.budgetsIn(cur)
 		return err
 	})
-	return out, err
+	return cur, out, err
 }
 
 // SharedMember is a member of a shared group as the assistant names them.

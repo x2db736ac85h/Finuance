@@ -123,15 +123,11 @@ func (s *Service) stillUndone(ctx context.Context, q *db.Queries, userID uuid.UU
 			if err := json.Unmarshal(it.before, &before); err != nil {
 				return fmt.Errorf("ai change item: %w", err)
 			}
-			cur, err := q.BudgetAmountForUpdate(ctx, db.BudgetAmountForUpdateParams{UserID: userID, CategoryID: it.id})
-			switch {
-			case errors.Is(err, pgx.ErrNoRows):
-				if before.AmountMinor != nil {
-					changed++
-				}
-			case err != nil:
+			cur, err := s.led.BudgetNowTx(ctx, q, userID, it.id, before)
+			if err != nil {
 				return err
-			case before.AmountMinor == nil || *before.AmountMinor != cur:
+			}
+			if !sameAmount(cur, before.AmountMinor) {
 				changed++
 			}
 		case ledger.AIEntityGoal:
@@ -288,7 +284,7 @@ func (s *Service) redo(ctx context.Context, q *db.Queries, userID, changeID uuid
 			if err := json.Unmarshal(it.after, &after); err != nil {
 				return res, fmt.Errorf("ai change item: %w", err)
 			}
-			if err := s.led.BudgetTx(ctx, q, userID, it.id, after.AmountMinor); err != nil {
+			if err := s.led.BudgetTx(ctx, q, userID, it.id, after); err != nil {
 				return res, err
 			}
 		}

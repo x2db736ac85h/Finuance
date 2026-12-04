@@ -515,7 +515,8 @@ func cmdBudgets(ctx context.Context, c *cli, _ []string) error {
 	}
 	t := table{head: []string{"CATEGORY", "MONTHLY BUDGET"}, raw: r.JSON200}
 	for _, b := range r.JSON200.Budgets {
-		t.rows = append(t.rows, []string{b.Category.Name, amount(b.AmountMinor, "")})
+		// a category can have a budget in each currency, so each says which it is in
+		t.rows = append(t.rows, []string{b.Category.Name, amount(b.AmountMinor, b.Currency)})
 	}
 	return c.print(t)
 }

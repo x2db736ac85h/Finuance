@@ -113,7 +113,7 @@ func TestOverviewParity(t *testing.T) {
 			}
 			// budgets and the opening balance belong to the user: set them for this case only
 			for name, major := range v.budgets {
-				if err := e.l.SetBudget(e.ctx, e.u, catID[name], major*100); err != nil {
+				if err := e.l.SetBudget(e.ctx, e.u, catID[name], "PLN", major*100); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -122,7 +122,7 @@ func TestOverviewParity(t *testing.T) {
 			}
 			t.Cleanup(func() {
 				for name := range v.budgets {
-					_ = e.l.DeleteBudget(e.ctx, e.u, catID[name])
+					_ = e.l.DeleteBudget(e.ctx, e.u, catID[name], "PLN")
 				}
 			})
 			c := view{search: v.search, filters: v.filters, period: "all"}.context(t)

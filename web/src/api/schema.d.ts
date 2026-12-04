@@ -1820,7 +1820,9 @@ export interface paths {
         };
         /**
          * The budgets set by hand
-         * @description Monthly limits per category (global per category, legacy). Categories without one use the default budget.
+         * @description Monthly limits per category and currency (ADR 0054): a category can have one in each
+         *     currency, and each is compared with the spending in its own currency. A category without
+         *     one in a view's currency uses the default budget there.
          */
         get: operations["listBudgets"];
         put?: never;
@@ -1841,7 +1843,9 @@ export interface paths {
         get?: never;
         /**
          * Set or reset a category's budget
-         * @description `amountMinor: null` removes the budget (back to the default); removing a budget that isn't set is not an error.
+         * @description Sets the category's budget in one currency (`currency`; the person's main currency when
+         *     omitted); its budgets in other currencies stay. `amountMinor: null` removes that budget
+         *     (back to the default); removing a budget that isn't set is not an error.
          */
         put: operations["putBudget"];
         post?: never;
@@ -4687,6 +4691,8 @@ export interface components {
         };
         Budget: {
             category: components["schemas"]["NamedRef"];
+            /** @description The currency of the limit; a category can have a budget in each currency. */
+            currency: string;
             /** Format: int64 */
             amountMinor: number;
         };
@@ -4699,6 +4705,11 @@ export interface components {
              * @description The monthly limit; null resets to the default budget.
              */
             amountMinor: number | null;
+            /**
+             * @description The currency the budget is in, normally that of the view it was typed in
+             *     (`Overview.currency`). Omitted: the person's main currency.
+             */
+            currency?: string;
         };
         GoalList: {
             goals: components["schemas"]["Goal"][];
@@ -8949,7 +8960,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Budgets, by category name. */
+            /** @description Budgets, by category name, a category's by currency. */
             200: {
                 headers: {
                     [name: string]: unknown;

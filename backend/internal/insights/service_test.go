@@ -188,7 +188,10 @@ func TestOverviewCadences(t *testing.T) {
 // TestInvestmentCardsOnlyInZloty: the investment data is in zloty, so a view in another currency
 // gets no investment figures (ADR 0054: its dividends and month flows are not added to zloty
 // positions). The view in zloty has them as before.
-func TestInvestmentCardsOnlyInZloty(t *testing.T) {
+// zlotyAndEuros is a person with an account in zloty and one in euros, each with rent in January
+// and a salary in February 2025, in the same two categories.
+func zlotyAndEuros(t *testing.T) *env {
+	t.Helper()
 	e := newEnv(t)
 	e.u = e.user()
 	e.importFile(e.u, "Konto", []byte("Data;Kwota;Kontrahent;Kategoria\n01.01.2025;-900,00;A;Czynsz\n03.02.2025;5000,00;Pracodawca;Wynagrodzenie\n"))
@@ -197,7 +200,7 @@ func TestInvestmentCardsOnlyInZloty(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, err := e.l.CreatePreview(e.ctx, e.u, ledger.Upload{Filename: "e.csv",
-		Content: []byte("Data;Kwota;Kontrahent;Kategoria\n01.01.2025;-90,00;B;Miete\n03.02.2025;500,00;Arbeitgeber;Gehalt\n"), AccountID: &euro.ID})
+		Content: []byte("Data;Kwota;Kontrahent;Kategoria\n01.01.2025;-90,00;B;Czynsz\n03.02.2025;500,00;Arbeitgeber;Wynagrodzenie\n"), AccountID: &euro.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,6 +210,11 @@ func TestInvestmentCardsOnlyInZloty(t *testing.T) {
 	if _, err := e.l.CommitImport(e.ctx, e.u, p.Import.ID); err != nil {
 		t.Fatal(err)
 	}
+	return e
+}
+
+func TestInvestmentCardsOnlyInZloty(t *testing.T) {
+	e := zlotyAndEuros(t)
 	doc := investments.Empty()
 	doc.Positions = []investments.Position{{ID: platform.NewID(), Name: "ETF", Type: "ETF", InvestedMinor: 100_000, ValueMinor: 120_000, AnnualIncomeMinor: 3_000}}
 
@@ -228,5 +236,58 @@ func TestInvestmentCardsOnlyInZloty(t *testing.T) {
 	// and its own money is its own
 	if m := euros.Months[len(euros.Months)-1]; m.IncomeMinor != 50_000 {
 		t.Errorf("the euro view's last month has an income of %d, want 50000", m.IncomeMinor)
+	}
+}
+
+// TestOverviewBudgetsInViewCurrency: a category has a budget per currency, and the budgets card of
+// a view shows the one in the view's currency (ADR 0054). Without one there, the default from
+// earlier months applies, whatever the category's budget in another currency is.
+func TestOverviewBudgetsInViewCurrency(t *testing.T) {
+	e := zlotyAndEuros(t)
+	cats, err := e.l.ListCategories(e.ctx, e.u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rent uuid.UUID
+	for _, c := range cats {
+		if c.Name == "Czynsz" {
+			rent = c.ID
+		}
+	}
+	row := func(currency string) insights.BudgetRow {
+		t.Helper()
+		ov, err := e.svc.Overview(e.ctx, e.u, query.Context{Currency: currency}, nil, 12, investments.Empty())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range ov.Categories {
+			if r.ID != nil && *r.ID == rent {
+				return r
+			}
+		}
+		t.Fatalf("no rent row in the %s view: %+v", currency, ov.Categories)
+		return insights.BudgetRow{}
+	}
+	// no budget yet: each view's default comes from its own spending (900 zloty, 90 euros in January)
+	if z, eu := row("PLN"), row("EUR"); !z.BudgetIsDefault || !eu.BudgetIsDefault || z.BudgetMinor != 90_000 || eu.BudgetMinor != 9_000 {
+		t.Errorf("defaults: zloty %+v, euros %+v", z, eu)
+	}
+	if err := e.l.SetBudget(e.ctx, e.u, rent, "PLN", 100_000); err != nil {
+		t.Fatal(err)
+	}
+	if z, eu := row("PLN"), row("EUR"); z.BudgetIsDefault || z.BudgetMinor != 100_000 || !eu.BudgetIsDefault || eu.BudgetMinor != 9_000 {
+		t.Errorf("a budget in zloty: zloty %+v, euros %+v (the euro view keeps its default)", z, eu)
+	}
+	if err := e.l.SetBudget(e.ctx, e.u, rent, "EUR", 12_000); err != nil {
+		t.Fatal(err)
+	}
+	if z, eu := row("PLN"), row("EUR"); z.BudgetMinor != 100_000 || eu.BudgetIsDefault || eu.BudgetMinor != 12_000 {
+		t.Errorf("a budget in each: zloty %+v, euros %+v", z, eu)
+	}
+	if err := e.l.ClearBudget(e.ctx, e.u, rent, "PLN"); err != nil {
+		t.Fatal(err)
+	}
+	if z, eu := row("PLN"), row("EUR"); !z.BudgetIsDefault || eu.BudgetIsDefault || eu.BudgetMinor != 12_000 {
+		t.Errorf("the zloty budget removed: zloty %+v, euros %+v (the euro one stays)", z, eu)
 	}
 }

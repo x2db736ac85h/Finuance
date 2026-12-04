@@ -115,7 +115,7 @@ func TestCategoryMerge(t *testing.T) {
 	acc := e.account(u, "Konto")
 	imp := e.commitCSV(u, acc.ID, "jan.csv", catCSV)
 	from, into := e.categoryID(u, "Restauracje"), e.categoryID(u, "Zakupy spożywcze")
-	if err := e.l.SetBudget(e.ctx, u, from, 50000); err != nil {
+	if err := e.l.SetBudget(e.ctx, u, from, "", 50000); err != nil {
 		t.Fatal(err)
 	}
 	moved, err := e.l.MergeCategory(e.ctx, u, from, into)

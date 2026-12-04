@@ -308,6 +308,13 @@ describe('overview page', () => {
       'Spending by weekday',
       'Account balance',
     ]);
+    // a budget typed here is the category's budget in euros; its budget in zloty is another one
+    const input = screen.getByRole('textbox', { name: 'Budget for Transport' });
+    await userEvent.clear(input);
+    await userEvent.type(input, '120{Enter}');
+    await waitFor(() => {
+      expect(db.budgetPuts).toEqual([{ categoryId: 'c2', amountMinor: 12000, currency: 'EUR' }]);
+    });
   });
 
   it('a complete month shows the average per day; the month selector and arrows pick months', async () => {
@@ -396,7 +403,8 @@ describe('overview page', () => {
     await userEvent.clear(input);
     await userEvent.type(input, '650,5{Enter}');
     await waitFor(() => {
-      expect(db.budgetPuts).toEqual([{ categoryId: 'c2', amountMinor: 65050 }]);
+      // in the view's currency: the category's budgets in other currencies stay (ADR 0054)
+      expect(db.budgetPuts).toEqual([{ categoryId: 'c2', amountMinor: 65050, currency: 'PLN' }]);
     });
     const housing = screen.getByRole('textbox', { name: 'Budget for Mieszkanie' });
     await userEvent.clear(housing);
@@ -408,7 +416,7 @@ describe('overview page', () => {
     await userEvent.clear(transport);
     fireEvent.blur(transport);
     await waitFor(() => {
-      expect(db.budgetPuts.at(-1)).toEqual({ categoryId: 'c2', amountMinor: null });
+      expect(db.budgetPuts.at(-1)).toEqual({ categoryId: 'c2', amountMinor: null, currency: 'PLN' });
     });
     expect(screen.queryByRole('textbox', { name: 'Budget for (uncategorized)' })).toBeNull();
     // the card refreshes after a change
