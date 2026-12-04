@@ -13,6 +13,13 @@
   "No language matches": "Немає відповідної мови",
   "Number format": "Формат чисел",
   "The currency of this file. An account without transactions takes it.": "Валюта цього файлу. Рахунок без операцій переймає її.",
+  "The totals here are in {currency}. A transaction in another currency stays in the list and is in no total.": "Підсумки тут у {currency}. Операція в іншій валюті залишається у списку й не входить до жодного підсумку.",
   "This account has transactions in {currency}: its currency can no longer change.": "На цьому рахунку є операції в {currency}: його валюту вже не можна змінити.",
-  "beta": "бета"
+  "beta": "бета",
+  "{n} transaction in {currencies} is not counted": {
+    "one": "{n} операція в {currencies} не враховується",
+    "few": "{n} операції в {currencies} не враховуються",
+    "many": "{n} операцій у {currencies} не враховуються",
+    "other": "{n} операції в {currencies} не враховується"
+  }
 }

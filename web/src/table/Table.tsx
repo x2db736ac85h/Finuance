@@ -3,7 +3,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { useMainCurrency } from '../api/hooks/currency';
 import { useGroups } from '../api/hooks/groups';
 import { groupColor } from '../groups/colors';
 import { QuickBar } from '../groups/QuickBar';
@@ -39,7 +38,6 @@ export function Table({ viewId, title, icon, add }: Props) {
   const patch = useViews((s) => s.patch);
   const head = useHead(q, statColumn);
   const groups = useGroups().data;
-  const main = useMainCurrency(); // an empty view has no row to take the currency from
   const columns = availableColumns({ groups: !!groups?.length, balance: hasBalance(head.data?.rows) });
   const colorOf = useCallback(
     (id: string) => {
@@ -116,7 +114,7 @@ export function Table({ viewId, title, icon, add }: Props) {
         rowSource={ctl.setRowSource}
         groupColor={colorOf}
       />
-      <QuickBar viewId={viewId} currency={head.data?.rows[0]?.amount.currency ?? main} />
+      <QuickBar viewId={viewId} />
       {menu && (
         <ColumnMenu
           viewId={viewId}

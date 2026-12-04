@@ -30,8 +30,8 @@ func deref[T any](p *T) T {
 }
 
 func contextIn(c gen.QueryContext) query.Context {
-	out := query.Context{AccountIDs: deref(c.AccountIds), Search: deref(c.Search), IncludeTransfers: deref(c.IncludeTransfers), GroupID: c.GroupId,
-		AIAssisted: deref(c.AiAssisted)}
+	out := query.Context{AccountIDs: deref(c.AccountIds), Currency: deref(c.Currency), Search: deref(c.Search),
+		IncludeTransfers: deref(c.IncludeTransfers), GroupID: c.GroupId, AIAssisted: deref(c.AiAssisted)}
 	for _, f := range deref(c.Filters) {
 		out.Filters = append(out.Filters, query.Filter{Column: string(f.Column), Cond: deref(f.Cond), Excluded: deref(f.Excluded)})
 	}
@@ -81,7 +81,18 @@ func pageDTO(p *query.Page) gen.TransactionPage {
 	}
 	total, dups := p.Total, p.DuplicatesSkipped
 	out.Total, out.DuplicatesSkipped = &total, &dups
-	out.Stats = &gen.ColumnStats{Column: gen.ColumnStatsColumn(p.Stats.Column), Sum: p.Stats.Sum, Avg: p.Stats.Avg, Min: p.Stats.Min, Max: p.Stats.Max}
+	out.Stats = &gen.ColumnStats{Column: gen.ColumnStatsColumn(p.Stats.Column), Currency: p.Stats.Currency,
+		Sum: p.Stats.Sum, Avg: p.Stats.Avg, Min: p.Stats.Min, Max: p.Stats.Max}
+	if len(p.OtherCurrencies) > 0 {
+		other := make([]struct {
+			Currency string `json:"currency"`
+			Rows     int64  `json:"rows"`
+		}, len(p.OtherCurrencies))
+		for i, c := range p.OtherCurrencies {
+			other[i].Currency, other[i].Rows = c.Currency, c.Rows
+		}
+		out.OtherCurrencies = &other
+	}
 	if p.DataMin != nil && p.DataMax != nil {
 		out.DataRange = &gen.DateRange{Min: *dateDTO(p.DataMin), Max: *dateDTO(p.DataMax)}
 	}

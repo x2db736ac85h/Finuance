@@ -13,6 +13,12 @@
   "No language matches": "Aucune langue ne correspond",
   "Number format": "Format des nombres",
   "The currency of this file. An account without transactions takes it.": "La devise de ce fichier. Un compte sans opération la reprend.",
+  "The totals here are in {currency}. A transaction in another currency stays in the list and is in no total.": "Les totaux sont ici en {currency}. Une opération dans une autre devise reste dans la liste et n’entre dans aucun total.",
   "This account has transactions in {currency}: its currency can no longer change.": "Ce compte a des opérations en {currency} : sa devise ne peut plus être modifiée.",
-  "beta": "bêta"
+  "beta": "bêta",
+  "{n} transaction in {currencies} is not counted": {
+    "one": "{n} opération en {currencies} n’est pas comptée",
+    "many": "{n} opérations en {currencies} ne sont pas comptées",
+    "other": "{n} opérations en {currencies} ne sont pas comptées"
+  }
 }

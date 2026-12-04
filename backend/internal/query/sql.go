@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/x2db736ac85h/finuance/backend/internal/currency"
 	"github.com/x2db736ac85h/finuance/backend/internal/ingest"
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/store"
@@ -97,18 +98,30 @@ func where(preds []string) string { return strings.Join(preds, " AND ") }
 // compiles its own copy (fresh), so each gets exactly the arguments its placeholders use.
 type resolved struct {
 	userID uuid.UUID
-	ctx    Context
+	ctx    Context // its accounts narrowed to those of the view's currency
 	period *Resolved
+	// currency is the one currency of the view (viewCurrency); "" when the context has no account.
+	currency string
+	// own, when set, are the accounts whose rows are summed: those of the view's currency, in a
+	// view that lists rows of other accounts too (a group's).
+	own []uuid.UUID
 }
 
 // resolve validates c and finds the period anchor (the latest booking date in the context's
 // accounts, ignoring filters).
 func resolve(ctx context.Context, tx pgx.Tx, userID uuid.UUID, c Context) (*resolved, error) {
-	comp, err := Compile(userID, c)
-	if err != nil {
+	if _, err := Compile(userID, c); err != nil {
 		return nil, err
 	}
 	out := &resolved{userID: userID, ctx: c}
+	var err error
+	if out.currency, out.ctx.AccountIDs, out.own, err = viewCurrency(ctx, tx, userID, c); err != nil {
+		return nil, err
+	}
+	comp, err := Compile(userID, out.ctx)
+	if err != nil {
+		return nil, err
+	}
 	if c.Period != nil {
 		var anchor *platform.Date
 		if c.Period.Preset != "" {
@@ -139,6 +152,125 @@ func (r *resolved) fresh(scoped bool) (*Compiled, string, error) {
 			"t.booked_on >= "+c.Add(p.From.String())+"::date", "t.booked_on < "+c.Add(p.To.String())+"::date")
 	}
 	return c, where(preds), nil
+}
+
+// sums is fresh for a statement that adds amounts up: only rows in the view's currency count, and
+// only in accounts of that currency. A row an account holds in another currency (from before an
+// account owned its currency, ADR 0054) is listed in the table and left out of every sum.
+func (r *resolved) sums(scoped bool) (*Compiled, string, error) {
+	c, w, err := r.fresh(scoped)
+	if err != nil || r.currency == "" {
+		return c, w, err
+	}
+	return c, w + " AND " + r.counted(c), nil
+}
+
+// counted is the predicate of a row that takes part in the view's sums, with its arguments added to c.
+func (r *resolved) counted(c *Compiled) string {
+	p := "t.currency = " + c.Add(r.currency)
+	if r.own != nil {
+		p += " AND t.account_id = ANY(" + c.Add(r.own) + "::uuid[])"
+	}
+	return p
+}
+
+// viewCurrency finds the one currency of a context and the accounts to look at (ADR 0054: no sum
+// crosses currencies).
+//
+// A view of accounts has the currency the context names; else the one its accounts share; else,
+// among accounts of several currencies, the person's main currency when one of them has it, and the
+// most common otherwise. Its accounts come back as given when all of them have that currency (the
+// usual case: the statements stay as they were), else narrowed to those that do.
+//
+// A view of one group lists the group's rows in every account, so its accounts are not narrowed:
+// own names the accounts whose rows are summed instead (nil: all of the context's). Without a
+// named currency it has the one most of the group's rows are in.
+func viewCurrency(ctx context.Context, tx pgx.Tx, userID uuid.UUID, c Context) (cur string, ids, own []uuid.UUID, err error) {
+	sql, args := "SELECT a.id, a.currency::text FROM accounts a WHERE a.user_id = $1", []any{userID}
+	if len(c.AccountIDs) > 0 {
+		sql += " AND a.id = ANY($2::uuid[])"
+		args = append(args, c.AccountIDs)
+	}
+	rows, err := tx.Query(ctx, sql, args...)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	type account struct {
+		id       uuid.UUID
+		currency string
+	}
+	accounts, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (account, error) {
+		var a account
+		err := r.Scan(&a.id, &a.currency)
+		a.currency = strings.TrimSpace(a.currency)
+		return a, err
+	})
+	if err != nil {
+		return "", nil, nil, err
+	}
+	if len(accounts) == 0 {
+		return c.Currency, c.AccountIDs, nil, nil
+	}
+	counts := map[string]int{}
+	for _, a := range accounts {
+		counts[a.currency]++
+	}
+	cur = c.Currency
+	if cur == "" && c.GroupID != nil && len(counts) > 1 {
+		if cur, err = groupCurrency(ctx, tx, userID, c); err != nil {
+			return "", nil, nil, err
+		}
+	}
+	if cur == "" {
+		for code, n := range counts { // the most common, then by code
+			if cur == "" || n > counts[cur] || (n == counts[cur] && code < cur) {
+				cur = code
+			}
+		}
+		if len(counts) > 1 {
+			main, err := currency.Main(ctx, db.New(tx), userID)
+			if err != nil {
+				return "", nil, nil, err
+			}
+			if counts[main] > 0 {
+				cur = main
+			}
+		}
+	}
+	if counts[cur] == len(accounts) {
+		return cur, c.AccountIDs, nil, nil
+	}
+	in := make([]uuid.UUID, 0, counts[cur])
+	for _, a := range accounts {
+		if a.currency == cur {
+			in = append(in, a.id)
+		}
+	}
+	if len(in) == 0 {
+		in = []uuid.UUID{uuid.Nil} // no account in the named currency: nothing matches
+	}
+	if c.GroupID != nil {
+		return cur, c.AccountIDs, in, nil
+	}
+	return cur, in, nil, nil
+}
+
+// groupCurrency is the currency most rows of the context's group are in ("" for a group without
+// rows): a group made for a journey shows the journey's currency, whatever the main one is. Only a
+// row in its account's own currency counts.
+func groupCurrency(ctx context.Context, tx pgx.Tx, userID uuid.UUID, c Context) (string, error) {
+	sql, args := "SELECT t.currency::text FROM transactions t JOIN accounts a ON a.id = t.account_id"+
+		" WHERE t.user_id = $1 AND t.group_id = $2 AND t.currency = a.currency", []any{userID, *c.GroupID}
+	if len(c.AccountIDs) > 0 {
+		sql += " AND t.account_id = ANY($3::uuid[])"
+		args = append(args, c.AccountIDs)
+	}
+	var cur string
+	err := tx.QueryRow(ctx, sql+" GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1", args...).Scan(&cur)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return strings.TrimSpace(cur), err
 }
 
 func dateOf(d pgtype.Date) *platform.Date {
@@ -194,6 +326,28 @@ func scanRow(rows pgx.CollectableRow) (Row, error) {
 	return r, nil
 }
 
+// maxOtherCurrencies bounds Page.OtherCurrencies.
+const maxOtherCurrencies = 5
+
+// otherCurrencies counts the period-scoped rows of the view that are in another currency than it.
+func otherCurrencies(ctx context.Context, tx pgx.Tx, r *resolved) ([]CurrencyRows, error) {
+	c, scoped, err := r.fresh(true)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, "SELECT t.currency::text, count(*) FROM "+source(c.joins()...)+" WHERE "+scoped+
+		" AND NOT ("+r.counted(c)+") GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT "+strconv.Itoa(maxOtherCurrencies), c.Args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(rw pgx.CollectableRow) (CurrencyRows, error) {
+		var x CurrencyRows
+		err := rw.Scan(&x.Currency, &x.Rows)
+		x.Currency = strings.TrimSpace(x.Currency)
+		return x, err
+	})
+}
+
 // PageRequest asks for one window of rows.
 type PageRequest struct {
 	Context    Context
@@ -209,6 +363,15 @@ type PageRequest struct {
 type Stats struct {
 	Column             string
 	Sum, Avg, Min, Max *int64 // nil when no row has a value
+	// Currency is the view's one currency, which these figures are in ("" without accounts). Rows
+	// in another currency are not in them (Page.OtherCurrencies).
+	Currency string
+}
+
+// CurrencyRows counts rows by their currency.
+type CurrencyRows struct {
+	Currency string
+	Rows     int64
 }
 
 // Page is one window plus the numbers the table's status bar and header need.
@@ -220,8 +383,11 @@ type Page struct {
 	DataMin, DataMax  *platform.Date // booking-date range of the filtered rows ignoring the period ("base")
 	Stats             Stats
 	DuplicatesSkipped int64
-	LocatedOffset     *int // the position of LocateID in the ordered result, when found
-	TotalsIncluded    bool // false when the request skipped them
+	// OtherCurrencies are the period-scoped rows in another currency than the view's: listed, and
+	// in no sum. The largest group first; at most maxOtherCurrencies.
+	OtherCurrencies []CurrencyRows
+	LocatedOffset   *int // the position of LocateID in the ordered result, when found
+	TotalsIncluded  bool // false when the request skipped them
 }
 
 // pageSQL builds the totals and rows statements of a page request (shared by Page and Explain).
@@ -237,10 +403,17 @@ func pageSQL(r *resolved, stat string, o order, offset, limit int) (totals, rows
 	if p := r.period; p != nil {
 		inPeriod = "t.booked_on >= " + c.Add(p.From.String()) + "::date AND t.booked_on < " + c.Add(p.To.String()) + "::date"
 	}
+	// the count is of every row the table lists; the stats are of the rows in the view's currency,
+	// and the rows in another one are counted apart (Page.OtherCurrencies)
+	counted, other := inPeriod, "false"
+	if r.currency != "" {
+		in := r.counted(c)
+		counted, other = inPeriod+" AND "+in, inPeriod+" AND NOT ("+in+")"
+	}
 	totals = "SELECT count(*) FILTER (WHERE " + inPeriod + ")," +
-		" sum(" + statExpr + ") FILTER (WHERE " + inPeriod + ")::bigint, round(avg(" + statExpr + ") FILTER (WHERE " + inPeriod + "))::bigint," +
-		" min(" + statExpr + ") FILTER (WHERE " + inPeriod + "), max(" + statExpr + ") FILTER (WHERE " + inPeriod + ")," +
-		" min(t.booked_on), max(t.booked_on) FROM " + source(c.joins()...) + " WHERE " + base
+		" sum(" + statExpr + ") FILTER (WHERE " + counted + ")::bigint, round(avg(" + statExpr + ") FILTER (WHERE " + counted + "))::bigint," +
+		" min(" + statExpr + ") FILTER (WHERE " + counted + "), max(" + statExpr + ") FILTER (WHERE " + counted + ")," +
+		" min(t.booked_on), max(t.booked_on), count(*) FILTER (WHERE " + other + ") FROM " + source(c.joins()...) + " WHERE " + base
 	rc, scoped, err := r.fresh(true)
 	if err != nil {
 		return "", "", nil, nil, err
@@ -348,11 +521,18 @@ func (e *Engine) Page(ctx context.Context, userID uuid.UUID, req PageRequest) (P
 		if !req.SkipTotals {
 			var dmin, dmax pgtype.Date
 			var sum, avg, mn, mx pgtype.Int8
-			if err := tx.QueryRow(ctx, totals, ta...).Scan(&out.Total, &sum, &avg, &mn, &mx, &dmin, &dmax); err != nil {
+			var other int64
+			if err := tx.QueryRow(ctx, totals, ta...).Scan(&out.Total, &sum, &avg, &mn, &mx, &dmin, &dmax, &other); err != nil {
 				return err
 			}
 			out.Stats.Sum, out.Stats.Avg, out.Stats.Min, out.Stats.Max = int8p(sum), int8p(avg), int8p(mn), int8p(mx)
+			out.Stats.Currency = r.currency
 			out.DataMin, out.DataMax = dateOf(dmin), dateOf(dmax)
+			if other > 0 { // rare (rows from before an account owned its currency): say which
+				if out.OtherCurrencies, err = otherCurrencies(ctx, tx, r); err != nil {
+					return err
+				}
+			}
 
 			dc, _, err := r.fresh(false)
 			if err != nil {
@@ -476,6 +656,7 @@ func (e *Engine) Distinct(ctx context.Context, userID uuid.UUID, c Context, colu
 type IDAmount struct {
 	ID          uuid.UUID
 	AmountMinor int64
+	Currency    string     // the row's own: a selection is summed per currency
 	GroupID     *uuid.UUID // the selection's quick bar offers Ungroup when any row has one
 }
 
@@ -506,14 +687,16 @@ func (e *Engine) IDs(ctx context.Context, userID uuid.UUID, c Context, s *Sort, 
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, "SELECT t.id, t.amount_minor, t.group_id FROM "+source(c.joins(order.join)...)+" WHERE "+scoped+" ORDER BY "+order.sql+
+		rows, err := tx.Query(ctx, "SELECT t.id, t.amount_minor, t.group_id, t.currency::text FROM "+source(c.joins(order.join)...)+" WHERE "+scoped+" ORDER BY "+order.sql+
 			" OFFSET "+c.Add(offset)+" LIMIT "+c.Add(limit), c.Args...)
 		if err != nil {
 			return err
 		}
 		out, err = pgx.CollectRows(rows, func(rw pgx.CollectableRow) (IDAmount, error) {
 			var x IDAmount
-			return x, rw.Scan(&x.ID, &x.AmountMinor, &x.GroupID)
+			err := rw.Scan(&x.ID, &x.AmountMinor, &x.GroupID, &x.Currency)
+			x.Currency = strings.TrimSpace(x.Currency)
+			return x, err
 		})
 		return err
 	})

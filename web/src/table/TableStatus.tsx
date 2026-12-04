@@ -1,16 +1,18 @@
 // The status bar of the table mode (PLAN §7.6 StatusBar, legacy renderStatus): rows shown of the
 // view's total (accent when filtered), visible columns, the period, the skipped duplicates (a link
-// to the duplicates window) and the
+// to the duplicates window), the rows in another currency than the view's and the
 // selected row on the left; the totals picker and Σ / avg / min / max on the right. It reads the
 // same head query as the grid (same key), so it costs no extra request.
 
 import { useEffect } from 'react';
 
+import { useAccounts } from '../api/hooks/accounts';
 import { useMainCurrency } from '../api/hooks/currency';
 import { useHasDuplicates } from '../api/hooks/duplicates';
 import { useGroups } from '../api/hooks/groups';
 import { useImports } from '../api/hooks/imports';
 import { useDupDialog } from '../duplicates/store';
+import { t, tn } from '../i18n/core';
 import { fmtInt, fmtMoney } from '../lib/format';
 import { useViews, viewOf } from '../stores/viewStore';
 import { Icon } from '../ui/Icon';
@@ -35,7 +37,6 @@ export function TableStatus({ viewId, all }: Props) {
   const groups = useGroups().data;
   const columns = availableColumns({ groups: !!groups?.length, balance: hasBalance(head?.rows) });
   const visible = columns.filter((c) => !v.hidden.includes(c.id)).length;
-  const filtered = shown !== undefined && shown !== all;
   const numbers = columns.filter((c) => c.type === 'number');
   const statColumn: StatColumn = numbers.some((c) => c.id === v.statColumn) ? v.statColumn : 'amount';
   // A stored column the view no longer offers falls back to Amount (legacy renderStatus).
@@ -45,9 +46,21 @@ export function TableStatus({ viewId, all }: Props) {
   }, [stale, patch, viewId]);
   const statLabel = columnById(statColumn)?.label ?? statColumn;
   const stats = head?.stats?.column === statColumn ? head.stats : undefined;
-  // Totals are minor units of the view's currency (an account has one; "all" uses the first row's).
+  // Totals are minor units of the view's one currency, which the server names (ADR 0054); the
+  // person's main currency until it answers.
   const main = useMainCurrency();
-  const currency = head?.rows[0]?.amount.currency ?? main;
+  const currency = head?.stats?.currency || main;
+  // rows the view lists in another currency: in the list, in no total
+  const other = head?.otherCurrencies ?? [];
+  const otherRows = other.reduce((n, o) => n + o.rows, 0);
+  // "All accounts" is the accounts of that one currency, so "of N rows" counts theirs
+  const accounts = useAccounts().data;
+  const viewCurrency = head?.stats?.currency;
+  const inView =
+    viewId === 'all' && viewCurrency && accounts
+      ? accounts.reduce((n, a) => (a.currency === viewCurrency ? n + a.txCount : n), 0)
+      : all;
+  const filtered = shown !== undefined && shown !== inView;
   const money = (n: number | undefined) => (n === undefined ? '–' : fmtMoney({ amountMinor: n, currency }));
   const dupes = head?.duplicatesSkipped ?? 0;
   // With nothing skipped the link stays while decided groups exist (legacy "duplicates reviewed");
@@ -68,7 +81,7 @@ export function TableStatus({ viewId, all }: Props) {
       <div id="stL">
         <span className={filtered ? 'st accent' : 'st'}>
           <Icon name={filtered ? 'filter' : 'table'} />
-          <b>{shown === undefined ? '…' : fmtInt(shown)}</b> of {fmtInt(all)} rows
+          <b>{shown === undefined ? '…' : fmtInt(shown)}</b> of {fmtInt(inView)} rows
         </span>
         <span className="st">
           {visible} / {columns.length} columns
@@ -86,6 +99,26 @@ export function TableStatus({ viewId, all }: Props) {
             >
               {dupes > 0 ? `${fmtInt(dupes)} duplicate${dupes === 1 ? '' : 's'} skipped` : 'duplicates reviewed'}
             </button>
+          </span>
+        )}
+        {otherRows > 0 && (
+          <span
+            className="st"
+            title={t(
+              'The totals here are in {currency}. A transaction in another currency stays in the list and is in no total.',
+              {
+                currency,
+              },
+            )}
+          >
+            {tn(
+              otherRows,
+              '{n} transaction in {currencies} is not counted',
+              '{n} transactions in {currencies} are not counted',
+              {
+                currencies: other.map((o) => o.currency).join(', '),
+              },
+            )}
           </span>
         )}
         {v.selectedId && v.selectedIndex !== null && <span className="st">Row {fmtInt(v.selectedIndex + 1)}</span>}

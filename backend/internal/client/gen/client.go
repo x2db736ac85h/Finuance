@@ -3598,14 +3598,17 @@ type ColumnFilter struct {
 	Excluded *[]string `json:"excluded,omitempty"`
 }
 
-// ColumnStats Over the period-scoped rows, in minor units; absent when no row has a value.
+// ColumnStats Over the period-scoped rows in the view's currency, in minor units; absent when no row has a value. Rows in another currency are in none of them (`TransactionPage.otherCurrencies`).
 type ColumnStats struct {
 	// Avg Rounded to whole minor units.
 	Avg    *int64            `json:"avg,omitempty"`
 	Column ColumnStatsColumn `json:"column"`
-	Max    *int64            `json:"max,omitempty"`
-	Min    *int64            `json:"min,omitempty"`
-	Sum    *int64            `json:"sum,omitempty"`
+
+	// Currency The view's one currency, which the figures are in (empty without accounts).
+	Currency string `json:"currency"`
+	Max      *int64 `json:"max,omitempty"`
+	Min      *int64 `json:"min,omitempty"`
+	Sum      *int64 `json:"sum,omitempty"`
 }
 
 // ColumnStatsColumn defines model for ColumnStats.Column.
@@ -4124,9 +4127,12 @@ type HighlightTone string
 
 // IdAmount defines model for IdAmount.
 type IdAmount struct {
-	AmountMinor int64               `json:"amountMinor"`
-	GroupId     *openapi_types.UUID `json:"groupId,omitempty"`
-	Id          openapi_types.UUID  `json:"id"`
+	AmountMinor int64 `json:"amountMinor"`
+
+	// Currency The row's own currency; a selection is summed per currency.
+	Currency string              `json:"currency"`
+	GroupId  *openapi_types.UUID `json:"groupId,omitempty"`
+	Id       openapi_types.UUID  `json:"id"`
 }
 
 // IdsRequest defines model for IdsRequest.
@@ -4353,7 +4359,7 @@ type InsightSummary struct {
 	AvgPerDayMinor int64 `json:"avgPerDayMinor"`
 	Count          int64 `json:"count"`
 
-	// Currency The most common currency of the context's accounts (empty without accounts).
+	// Currency The view's one currency, which every figure here is in (`QueryContext.currency`; empty without accounts).
 	Currency       string          `json:"currency"`
 	Days           int             `json:"days"`
 	IncomeMinor    int64           `json:"incomeMinor"`
@@ -4819,7 +4825,7 @@ type OneTimePassword struct {
 
 // Overview defines model for Overview.
 type Overview struct {
-	// Currency The most common currency of the context's accounts.
+	// Currency The view's one currency, which every figure here is in (`QueryContext.currency`; empty without accounts).
 	Currency string        `json:"currency"`
 	Data     *OverviewData `json:"data,omitempty"`
 }
@@ -5093,8 +5099,11 @@ type QueryContext struct {
 	AccountIds *[]openapi_types.UUID `json:"accountIds,omitempty"`
 
 	// AiAssisted Only transactions an assistant change set and nobody undid (the "AI assisted" chip, ADR 0030).
-	AiAssisted *bool           `json:"aiAssisted,omitempty"`
-	Filters    *[]ColumnFilter `json:"filters,omitempty"`
+	AiAssisted *bool `json:"aiAssisted,omitempty"`
+
+	// Currency The one currency of the view (ADR 0054): only the accounts in it are looked at and only rows in it are summed; no figure ever adds two currencies. Omitted: the currency the accounts share; among accounts of several currencies the person's main currency when one of them has it, else the most common. Every response that carries sums says which currency it took.
+	Currency *string         `json:"currency,omitempty"`
+	Filters  *[]ColumnFilter `json:"filters,omitempty"`
 
 	// GroupId Only this group's transactions (the group window's export).
 	GroupId          *openapi_types.UUID `json:"groupId,omitempty"`
@@ -5761,11 +5770,17 @@ type TransactionPage struct {
 	LocatedOffset     *int       `json:"locatedOffset,omitempty"`
 
 	// Offset The offset of `rows` (moved to the located row's window with `locateId`).
-	Offset int              `json:"offset"`
+	Offset int `json:"offset"`
+
+	// OtherCurrencies Period-scoped rows of the view that are in another currency than it (rows from before an account owned its currency, ADR 0054): listed, and in no sum. The largest group first, at most five; absent when there are none.
+	OtherCurrencies *[]struct {
+		Currency string `json:"currency"`
+		Rows     int64  `json:"rows"`
+	} `json:"otherCurrencies,omitempty"`
 	Period *ResolvedPeriod  `json:"period,omitempty"`
 	Rows   []TransactionRow `json:"rows"`
 
-	// Stats Over the period-scoped rows, in minor units; absent when no row has a value.
+	// Stats Over the period-scoped rows in the view's currency, in minor units; absent when no row has a value. Rows in another currency are in none of them (`TransactionPage.otherCurrencies`).
 	Stats *ColumnStats `json:"stats,omitempty"`
 
 	// Total Rows in the period-scoped result.
@@ -6135,6 +6150,9 @@ type PutBudgetParams struct {
 // ListCategoriesParams defines parameters for ListCategories.
 type ListCategoriesParams struct {
 	AccountIds *[]openapi_types.UUID `form:"accountIds,omitempty" json:"accountIds,omitempty"`
+
+	// Currency The view's currency, as `QueryContext.currency`.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty"`
 }
 
 // CreateCategoryParams defines parameters for CreateCategory.
@@ -7368,7 +7386,7 @@ type ClientInterface interface {
 
 	// ListCategories Categories with counts and colour slots
 	//
-	// `txCount` counts the transactions of the given accounts (all when omitted). `colorSlot` ranks categories by all-time spending over those accounts: the top 7 get slots 1–7, the rest null (PLAN §4.6).
+	// `txCount` counts the transactions of the given accounts (all when omitted). `colorSlot` ranks categories by all-time spending over those accounts: the top 7 get slots 1–7, the rest null (PLAN §4.6). The accounts are those of the view's one currency, as in `QueryContext`, so a category has the same colour here and in the charts of the same view.
 	//
 	// Corresponds with GET /categories (the `ListCategories` operationId).
 	ListCategories(ctx context.Context, params *ListCategoriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7683,7 +7701,7 @@ type ClientInterface interface {
 
 	// GroupReport A group's report (the group window)
 	//
-	// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9).
+	// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one most of the group's transactions are in.
 	//
 	// Corresponds with GET /groups/{id}/report (the `GroupReport` operationId).
 	GroupReport(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10313,7 +10331,7 @@ func (c *Client) PutBudget(ctx context.Context, categoryId openapi_types.UUID, p
 
 // ListCategories Categories with counts and colour slots
 //
-// `txCount` counts the transactions of the given accounts (all when omitted). `colorSlot` ranks categories by all-time spending over those accounts: the top 7 get slots 1–7, the rest null (PLAN §4.6).
+// `txCount` counts the transactions of the given accounts (all when omitted). `colorSlot` ranks categories by all-time spending over those accounts: the top 7 get slots 1–7, the rest null (PLAN §4.6). The accounts are those of the view's one currency, as in `QueryContext`, so a category has the same colour here and in the charts of the same view.
 //
 // Corresponds with GET /categories (the `ListCategories` operationId).
 func (c *Client) ListCategories(ctx context.Context, params *ListCategoriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11018,7 +11036,7 @@ func (c *Client) UpdateGroup(ctx context.Context, id Id, body UpdateGroupJSONReq
 
 // GroupReport A group's report (the group window)
 //
-// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9).
+// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one most of the group's transactions are in.
 //
 // Corresponds with GET /groups/{id}/report (the `GroupReport` operationId).
 func (c *Client) GroupReport(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15977,6 +15995,18 @@ func NewListCategoriesRequest(server string, params *ListCategoriesParams) (*htt
 		if params.AccountIds != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "accountIds", *params.AccountIds, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Currency != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "currency", *params.Currency, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -21661,7 +21691,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCategoriesWithResponse Categories with counts and colour slots
 	//
-	// `txCount` counts the transactions of the given accounts (all when omitted). `colorSlot` ranks categories by all-time spending over those accounts: the top 7 get slots 1–7, the rest null (PLAN §4.6).
+	// `txCount` counts the transactions of the given accounts (all when omitted). `colorSlot` ranks categories by all-time spending over those accounts: the top 7 get slots 1–7, the rest null (PLAN §4.6). The accounts are those of the view's one currency, as in `QueryContext`, so a category has the same colour here and in the charts of the same view.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -22014,7 +22044,7 @@ type ClientWithResponsesInterface interface {
 
 	// GroupReportWithResponse A group's report (the group window)
 	//
-	// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9).
+	// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one most of the group's transactions are in.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -33249,7 +33279,7 @@ func (c *ClientWithResponses) PutBudgetWithResponse(ctx context.Context, categor
 
 // ListCategoriesWithResponse Categories with counts and colour slots
 //
-// `txCount` counts the transactions of the given accounts (all when omitted). `colorSlot` ranks categories by all-time spending over those accounts: the top 7 get slots 1–7, the rest null (PLAN §4.6).
+// `txCount` counts the transactions of the given accounts (all when omitted). `colorSlot` ranks categories by all-time spending over those accounts: the top 7 get slots 1–7, the rest null (PLAN §4.6). The accounts are those of the view's one currency, as in `QueryContext`, so a category has the same colour here and in the charts of the same view.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33836,7 +33866,7 @@ func (c *ClientWithResponses) UpdateGroupWithResponse(ctx context.Context, id Id
 
 // GroupReportWithResponse A group's report (the group window)
 //
-// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9).
+// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one most of the group's transactions are in.
 //
 // Returns a wrapper object for the known response body format(s).
 //

@@ -124,15 +124,24 @@ const Slots = 7
 // Categories lists the user's categories with counts over accountIDs (all when empty) and colour
 // slots ranked by all-time spending over those accounts, ignoring filters and period (PLAN §4.6,
 // legacy catColorMap). Uncategorised spending takes part in the ranking, as in the legacy, so it
-// can hold a slot that no category gets.
-func (e *Engine) Categories(ctx context.Context, userID uuid.UUID, accountIDs []uuid.UUID) ([]CategoryStat, error) {
-	comp, err := Compile(userID, Context{AccountIDs: accountIDs})
-	if err != nil {
+// can hold a slot that no category gets. The accounts are those of the view's one currency, as in
+// every chart (viewCurrency), so a category has the same colour in the menu and in the charts.
+func (e *Engine) Categories(ctx context.Context, userID uuid.UUID, accountIDs []uuid.UUID, currency string) ([]CategoryStat, error) {
+	view := Context{AccountIDs: accountIDs, Currency: currency}
+	if _, err := Compile(userID, view); err != nil {
 		return nil, err
 	}
-	scope := where(comp.Scope)
 	var out []CategoryStat
-	err = e.st.WithUser(ctx, userID, func(_ *db.Queries, tx pgx.Tx) error {
+	err := e.st.WithUser(ctx, userID, func(_ *db.Queries, tx pgx.Tx) error {
+		r, err := resolve(ctx, tx, userID, view)
+		if err != nil {
+			return err
+		}
+		comp, err := Compile(userID, r.ctx)
+		if err != nil {
+			return err
+		}
+		scope := where(comp.Scope)
 		rows, err := tx.Query(ctx, `WITH spend AS (
 	SELECT t.category_id, sum(-t.amount_minor) AS s FROM transactions t WHERE `+scope+` AND t.amount_minor < 0 GROUP BY 1
 ), ranked AS (

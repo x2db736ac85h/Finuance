@@ -13,6 +13,11 @@
   "No language matches": "No language matches",
   "Number format": "Number format",
   "The currency of this file. An account without transactions takes it.": "The currency of this file. An account without transactions takes it.",
+  "The totals here are in {currency}. A transaction in another currency stays in the list and is in no total.": "The totals here are in {currency}. A transaction in another currency stays in the list and is in no total.",
   "This account has transactions in {currency}: its currency can no longer change.": "This account has transactions in {currency}: its currency can no longer change.",
-  "beta": "beta"
+  "beta": "beta",
+  "{n} transaction in {currencies} is not counted": {
+    "one": "{n} transaction in {currencies} is not counted",
+    "other": "{n} transactions in {currencies} are not counted"
+  }
 }

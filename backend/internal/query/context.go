@@ -13,7 +13,11 @@ import (
 
 // Context is the QueryContext of the API: what the user is looking at.
 type Context struct {
-	AccountIDs       []uuid.UUID // empty: every account of the user
+	AccountIDs []uuid.UUID // empty: every account of the user
+	// Currency is the one currency of the view (ADR 0054): only accounts in it are looked at, and
+	// only rows in it are summed. Empty: the accounts' own when they share one, else the person's
+	// main currency (viewCurrency).
+	Currency         string
 	Search           string      // all tokens must appear in search_text
 	Filters          []Filter    // AND across columns
 	Period           *Period     // nil: all time

@@ -63,7 +63,7 @@ func TestCategoriesSlotsAndUncategorised(t *testing.T) {
 	}
 
 	// The engine's category list gives every named category the same slot.
-	listed, err := query.New(e.st).Categories(e.ctx, e.u, []uuid.UUID{acc.ID})
+	listed, err := query.New(e.st).Categories(e.ctx, e.u, []uuid.UUID{acc.ID}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

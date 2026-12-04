@@ -1,5 +1,6 @@
 // The quick bar (legacy #qbar, renderQbar): while rows are selected it floats at the bottom of the
-// content area with the count, the Σ of their amounts, the groups as dots (add to a group), +
+// content area with the count, the Σ of their amounts (one per currency, never added together,
+// ADR 0054), the groups as dots (add to a group), +
 // (new group, then add), Ungroup when any selected row has a group, Category and Transfer menus
 // (Phase 15), and close. Toasts move up while it is shown.
 
@@ -19,9 +20,9 @@ import { toast } from '../ui/toastStore';
 import { GroupDots } from './GroupDots';
 import { GroupForm } from './GroupForm';
 
-type Props = { viewId: string; currency: string };
+type Props = { viewId: string };
 
-export function QuickBar({ viewId, currency }: Props) {
+export function QuickBar({ viewId }: Props) {
   const rows = useSelection((s) => selectedIn(s, viewId));
   const loading = useSelection((s) => s.viewId === viewId && s.loading);
   const groups = useGroups().data ?? [];
@@ -41,10 +42,10 @@ export function QuickBar({ viewId, currency }: Props) {
   }, [shown]);
 
   if (!shown) return null;
-  let sum = 0;
+  const sums = new Map<string, number>(); // in the order the currencies were picked
   let grouped = false;
   for (const r of rows.values()) {
-    sum += r.amountMinor;
+    sums.set(r.currency, (sums.get(r.currency) ?? 0) + r.amountMinor);
     grouped ||= r.grouped;
   }
 
@@ -90,8 +91,13 @@ export function QuickBar({ viewId, currency }: Props) {
   return (
     <div className="qbar" role="toolbar" aria-label="Selected transactions">
       <span className="qn" aria-live="polite">
-        <b>{fmtInt(rows.size)}</b> selected ·{' '}
-        <span className={sum < 0 ? 'neg' : undefined}>{fmtMoney({ amountMinor: sum, currency })}</span>
+        <b>{fmtInt(rows.size)}</b> selected
+        {[...sums].map(([currency, sum]) => (
+          <span key={currency}>
+            {' · '}
+            <span className={sum < 0 ? 'neg' : undefined}>{fmtMoney({ amountMinor: sum, currency })}</span>
+          </span>
+        ))}
       </span>
       <span className="qsep" />
       <span className="ql">Add to group</span>

@@ -23,7 +23,7 @@ type Drag = { p0: number; p1: number; y: number; moved: boolean };
 
 function picked(rows: RowSource, i: number): [string, Picked] | null {
   const r = rows.rowAt(i);
-  return r ? [r.id, { amountMinor: r.amount.amountMinor, grouped: !!r.group }] : null;
+  return r ? [r.id, { amountMinor: r.amount.amountMinor, currency: r.amount.currency, grouped: !!r.group }] : null;
 }
 
 export function useRowGestures(opts: {
@@ -71,7 +71,8 @@ export function useRowGestures(opts: {
         .then((list) => {
           if (id !== seq.current) return;
           const out = new Map<string, Picked>();
-          for (const x of list) out.set(x.id, { amountMinor: x.amountMinor, grouped: !!x.groupId });
+          for (const x of list)
+            out.set(x.id, { amountMinor: x.amountMinor, currency: x.currency, grouped: !!x.groupId });
           useSelection.getState().set(viewId, out);
         })
         .catch(() => {
