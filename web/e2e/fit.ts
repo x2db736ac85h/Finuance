@@ -59,8 +59,13 @@ export async function fitProblems(page: Page): Promise<string[]> {
 export async function widenAssistant(page: Page): Promise<void> {
   // the saved choice (panel open or not) arrives with the preferences, after the page itself
   await page.waitForLoadState('networkidle');
+  // the title bar's own button: by its name alone it is one of two on Administration → Usage, whose
+  // tile is "Assistant tokens in 30 days" (seen 2026-12-04, when the panel was closed on that page)
   if ((await page.locator('.app.has-chat').count()) === 0)
-    await page.getByRole('button', { name: /^Assistant/ }).click();
+    await page
+      .locator('.titlebar')
+      .getByRole('button', { name: /^Assistant/ })
+      .click();
   const handle = page.locator('.chat-rz');
   await handle.waitFor();
   const box = await handle.boundingBox();
