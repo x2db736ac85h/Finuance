@@ -3,6 +3,7 @@
 // only. Nothing else of a file is ever used, so a theme from somebody else can set colours and no
 // more (they are applied with style.setProperty, never as text of a style sheet).
 
+import { t } from '../i18n/core';
 import { completeTokens, contrastReport, HEX_COLOUR, THEME_KEYS, type ThemeTokens } from './themes';
 
 export const THEME_FILE_FORMAT = 'finuance-theme';
@@ -54,21 +55,24 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 /** The tokens of an unknown value when they are a complete, colours-only theme; else what is wrong. */
 export function readTokens(raw: unknown): { tokens: ThemeTokens } | { problems: string[] } {
   const problems: string[] = [];
-  if (!isObj(raw)) return { problems: ['The file has no colours ("tokens").'] };
+  if (!isObj(raw)) return { problems: [t('The file has no colours ("tokens").')] };
   const out: ThemeTokens = { dark: {}, light: {} };
   for (const mode of ['dark', 'light'] as const) {
     const m = raw[mode];
     if (!isObj(m)) {
-      problems.push(`The ${mode} variant is missing.`);
+      problems.push(mode === 'dark' ? t('The dark variant is missing.') : t('The light variant is missing.'));
       continue;
     }
+    // `mode` and `k` are the file's own keys ("dark", "accent"): named as they are written in it
     for (const k of Object.keys(m))
-      if (!THEME_KEYS.includes(k)) problems.push(`${mode}: “${k.slice(0, 40)}” is not a colour of a theme.`);
+      if (!THEME_KEYS.includes(k))
+        problems.push(t('{variant}: “{key}” is not a colour of a theme.', { variant: mode, key: k.slice(0, 40) }));
     for (const k of THEME_KEYS) {
       const v = m[k];
       const hex = typeof v === 'string' ? v.trim().toLowerCase() : '';
-      if (v === undefined) problems.push(`${mode}: “${k}” is missing.`);
-      else if (!HEX_COLOUR.test(hex)) problems.push(`${mode}: “${k}” must be a colour such as #13141a.`);
+      if (v === undefined) problems.push(t('{variant}: “{key}” is missing.', { variant: mode, key: k }));
+      else if (!HEX_COLOUR.test(hex))
+        problems.push(t('{variant}: “{key}” must be a colour such as #13141a.', { variant: mode, key: k }));
       else out[mode][k] = hex;
     }
   }
@@ -81,19 +85,22 @@ export type ThemeFileResult =
 
 /** Reads a theme file's text. `lowContrast` counts the text/surface pairs below 4.5:1 (a warning). */
 export function parseThemeFile(text: string): ThemeFileResult {
-  if (text.length > THEME_FILE_MAX_BYTES) return { ok: false, problems: ['The file is too large to be a theme.'] };
+  if (text.length > THEME_FILE_MAX_BYTES) return { ok: false, problems: [t('The file is too large to be a theme.')] };
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
-    return { ok: false, problems: ['The file is not JSON.'] };
+    return { ok: false, problems: [t('The file is not JSON.')] };
   }
   if (!isObj(raw) || raw['format'] !== THEME_FILE_FORMAT)
-    return { ok: false, problems: ['This is not a Finuance theme file (its "format" must be "finuance-theme").'] };
+    return {
+      ok: false,
+      problems: [t('This is not a Finuance theme file (its "format" must be "finuance-theme").')],
+    };
   if (raw['version'] !== THEME_FILE_VERSION)
-    return { ok: false, problems: ['This theme file is of a version this app does not read.'] };
+    return { ok: false, problems: [t('This theme file is of a version this app does not read.')] };
   const name = typeof raw['name'] === 'string' ? raw['name'].replace(/\s+/g, ' ').trim().slice(0, THEME_NAME_MAX) : '';
-  if (!name) return { ok: false, problems: ['The theme has no name.'] };
+  if (!name) return { ok: false, problems: [t('The theme has no name.')] };
   const read = readTokens(raw['tokens']);
   if ('problems' in read) return { ok: false, problems: read.problems };
   return { ok: true, name, tokens: read.tokens, lowContrast: contrastReport(read.tokens).filter((r) => !r.ok).length };

@@ -23,7 +23,8 @@ import {
 } from '../api/hooks/rules';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
-import { fmtInt, plural } from '../lib/format';
+import { t, tn } from '../i18n/core';
+import { T } from '../i18n/T';
 import { Button } from '../ui/Button';
 import { TextInput, Select } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
@@ -43,7 +44,7 @@ export function CategoriesSettings() {
     create.mutate(n, {
       onSuccess: () => {
         setName('');
-        toast(`Category “${n}” created`);
+        toast(t('Category “{name}” created', { name: n }));
       },
       onError: (e) => {
         toast(errorMessage(e), { kind: 'error' });
@@ -53,7 +54,7 @@ export function CategoriesSettings() {
   return (
     <>
       <div className="set-card">
-        <div className="lbl">New category</div>
+        <div className="lbl">{t('New category')}</div>
         <form
           className="set-row"
           onSubmit={(e) => {
@@ -62,8 +63,8 @@ export function CategoriesSettings() {
           }}
         >
           <TextInput
-            aria-label="New category name"
-            placeholder="e.g. Groceries"
+            aria-label={t('New category name')}
+            placeholder={t('e.g. Groceries')}
             maxLength={80}
             value={name}
             onChange={(e) => {
@@ -71,58 +72,54 @@ export function CategoriesSettings() {
             }}
           />
           <Button type="submit" variant="primary" disabled={!name.trim() || create.isPending}>
-            Create
+            {t('Create')}
           </Button>
         </form>
       </div>
       <div className="set-card">
-        <div className="lbl">Categories</div>
+        <div className="lbl">{t('Categories')}</div>
         <p className="hint">
-          Bank categories become categories when you import. Renaming, merging and archiving also apply to future
-          imports of the same bank category.
+          {t(
+            'Bank categories become categories when you import. Renaming, merging and archiving also apply to future imports of the same bank category.',
+          )}
         </p>
         {stats.isError && <p className="set-err">{errorMessage(stats.error)}</p>}
-        {stats.isSuccess && !cats.length && <p className="hint">No categories yet.</p>}
-        <ul className="set-list" aria-label="Categories">
+        {stats.isSuccess && !cats.length && <p className="hint">{t('No categories yet.')}</p>}
+        <ul className="set-list" aria-label={t('Categories')}>
           {cats.map((c) => (
             <li key={c.id}>
               <div className="set-li-main">
                 <b>{c.name}</b>
-                <span className="hint">
-                  {plural(c.txCount, 'transaction')}
-                  {c.manualCount > 0 && ` · ${fmtInt(c.manualCount)} set by hand`}
-                  {c.ruleCount > 0 && ` · ${fmtInt(c.ruleCount)} by rules`}
-                  {c.aliases.length > 0 && ` · also gets the bank's “${c.aliases.join('”, “')}”`}
-                </span>
+                <span className="hint">{categoryCounts(c)}</span>
               </div>
               <Button
                 size="sm"
-                aria-label={`Rename ${c.name}`}
+                aria-label={t('Rename {name}', { name: c.name })}
                 onClick={() => {
                   setDialog({ kind: 'rename', cat: c });
                 }}
               >
-                Rename
+                {t('Rename')}
               </Button>
               <Button
                 size="sm"
-                aria-label={`Merge ${c.name}`}
+                aria-label={t('Merge {name}', { name: c.name })}
                 disabled={cats.length < 2}
                 onClick={() => {
                   setDialog({ kind: 'merge', cat: c });
                 }}
               >
-                Merge…
+                {t('Merge…')}
               </Button>
               <Button
                 size="sm"
                 variant="ghost"
-                aria-label={`Archive ${c.name}`}
+                aria-label={t('Archive {name}', { name: c.name })}
                 onClick={() => {
                   setDialog({ kind: 'archive', cat: c });
                 }}
               >
-                Archive
+                {t('Archive')}
               </Button>
             </li>
           ))}
@@ -179,7 +176,7 @@ function RenameDialog({ cat, onClose }: { cat: CategoryStat; onClose: () => void
   const rename = useRenameCategory();
   const [name, setName] = useState(cat.name);
   return (
-    <Modal open onClose={onClose} title="Rename category" size="sm">
+    <Modal open onClose={onClose} title={t('Rename category')} size="sm">
       <form
         className="modal-form"
         onSubmit={(e) => {
@@ -188,7 +185,7 @@ function RenameDialog({ cat, onClose }: { cat: CategoryStat; onClose: () => void
             { id: cat.id, name: name.trim() },
             {
               onSuccess: (c) => {
-                toast(`Renamed to “${c.name}”`);
+                toast(t('Renamed to “{name}”', { name: c.name }));
                 onClose();
               },
               onError: (err) => {
@@ -199,7 +196,7 @@ function RenameDialog({ cat, onClose }: { cat: CategoryStat; onClose: () => void
         }}
       >
         <TextInput
-          aria-label="Category name"
+          aria-label={t('Category name')}
           maxLength={80}
           value={name}
           autoFocus
@@ -207,15 +204,17 @@ function RenameDialog({ cat, onClose }: { cat: CategoryStat; onClose: () => void
             setName(e.target.value);
           }}
         />
-        <p className="hint">The bank&apos;s “{cat.name}” keeps coming to this category on later imports.</p>
+        <p className="hint">
+          {t("The bank's “{name}” keeps coming to this category on later imports.", { name: cat.name })}
+        </p>
         <div className="set-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             type="submit"
             variant="primary"
             disabled={!name.trim() || name.trim() === cat.name || rename.isPending}
           >
-            Rename
+            {t('Rename')}
           </Button>
         </div>
       </form>
@@ -228,24 +227,34 @@ function MergeDialog({ cat, others, onClose }: { cat: CategoryStat; others: Cate
   const [into, setInto] = useState(others[0]?.id ?? '');
   const target = others.find((o) => o.id === into);
   return (
-    <Modal open onClose={onClose} title="Merge category" size="sm">
+    <Modal open onClose={onClose} title={t('Merge category')} size="sm">
       <div className="modal-form">
         <p>
-          Move every transaction of <b>{cat.name}</b> ({plural(cat.txCount, 'transaction')}), its rules and its budget
-          into:
+          <T
+            text="Move every transaction of <b>{name}</b> ({count}), its rules and its budget into:"
+            params={{ name: cat.name, count: tn(cat.txCount, '{n} transaction', '{n} transactions') }}
+            b={<b />}
+          />
         </p>
         <Select
-          aria-label="Merge into"
+          aria-label={t('Merge into')}
           value={into}
           options={others.map((o) => ({ value: o.id, label: o.name }))}
           onChange={setInto}
         />
         <p className="hint">
-          “{cat.name}” then goes from every list; the bank&apos;s “{cat.name}” goes to{' '}
-          {target ? `“${target.name}”` : 'it'} on later imports. You can take the merge back under Merged, below.
+          {target
+            ? t(
+                "“{name}” then goes from every list; the bank's “{name}” goes to “{into}” on later imports. You can take the merge back under Merged, below.",
+                { name: cat.name, into: target.name },
+              )
+            : t(
+                "“{name}” then goes from every list; the bank's “{name}” goes to it on later imports. You can take the merge back under Merged, below.",
+                { name: cat.name },
+              )}
         </p>
         <div className="set-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="primary"
             disabled={!into || merge.isPending}
@@ -255,7 +264,12 @@ function MergeDialog({ cat, others, onClose }: { cat: CategoryStat; others: Cate
                 {
                   onSuccess: (r) => {
                     toast(
-                      `Merged “${cat.name}” into “${target?.name ?? ''}” · ${plural(r.moved, 'transaction')} moved`,
+                      tn(
+                        r.moved,
+                        'Merged “{name}” into “{into}” · {n} transaction moved',
+                        'Merged “{name}” into “{into}” · {n} transactions moved',
+                        { name: cat.name, into: target?.name ?? '' },
+                      ),
                     );
                     onClose();
                   },
@@ -266,7 +280,7 @@ function MergeDialog({ cat, others, onClose }: { cat: CategoryStat; others: Cate
               );
             }}
           >
-            Merge
+            {t('Merge')}
           </Button>
         </div>
       </div>
@@ -274,16 +288,32 @@ function MergeDialog({ cat, others, onClose }: { cat: CategoryStat; others: Cate
   );
 }
 
+/** "1,204 transactions · 3 set by hand · 2 by rules · also gets the bank's “Food”": a category's line. */
+function categoryCounts(c: CategoryStat): string {
+  const parts = [tn(c.txCount, '{n} transaction', '{n} transactions')];
+  if (c.manualCount > 0) parts.push(tn(c.manualCount, '{n} set by hand', '{n} set by hand'));
+  if (c.ruleCount > 0) parts.push(tn(c.ruleCount, '{n} by rules', '{n} by rules'));
+  // the bank's names are data, each in quotes
+  if (c.aliases.length > 0)
+    parts.push(t("also gets the bank's {names}", { names: c.aliases.map((a) => `“${a}”`).join(', ') }));
+  return parts.join(' · ');
+}
+
+/** What a category had attached (labels, rules, bank names, a budget, goals), as a list of counts. */
+function attached(c: Pick<ArchivedCategory, 'labels' | 'rules' | 'bankNames' | 'hasBudget' | 'goals'>): string[] {
+  const parts: string[] = [];
+  if (c.labels > 0) parts.push(tn(c.labels, '{n} label set by hand', '{n} labels set by hand'));
+  if (c.rules > 0) parts.push(tn(c.rules, '{n} rule', '{n} rules'));
+  if (c.bankNames > 0) parts.push(tn(c.bankNames, '{n} bank name', '{n} bank names'));
+  if (c.hasBudget) parts.push(t('its budget'));
+  if (c.goals > 0) parts.push(tn(c.goals, '{n} goal', '{n} goals'));
+  return parts;
+}
+
 /** What unarchiving a category would put back, in words. */
 function restores(c: ArchivedCategory): string {
-  const parts = [
-    c.labels > 0 && plural(c.labels, 'label set by hand', 'labels set by hand'),
-    c.rules > 0 && plural(c.rules, 'rule'),
-    c.bankNames > 0 && plural(c.bankNames, 'bank name'),
-    c.hasBudget && 'its budget',
-    c.goals > 0 && plural(c.goals, 'goal'),
-  ].filter((p): p is string => typeof p === 'string');
-  return parts.length ? `Unarchiving restores ${parts.join(', ')}` : 'Nothing was attached to it';
+  const parts = attached(c);
+  return parts.length ? t('Unarchiving restores {list}', { list: parts.join(', ') }) : t('Nothing was attached to it');
 }
 
 /** The archived categories: each can come back with what it had, or go for good. */
@@ -292,14 +322,8 @@ type Removed = { id: string; name: string; merged?: boolean };
 
 /** What a merge moved, in words. */
 function movedBy(c: MergedCategory): string {
-  const parts = [
-    c.labels > 0 && plural(c.labels, 'label set by hand', 'labels set by hand'),
-    c.rules > 0 && plural(c.rules, 'rule'),
-    c.bankNames > 0 && plural(c.bankNames, 'bank name'),
-    c.hasBudget && 'its budget',
-    c.goals > 0 && plural(c.goals, 'goal'),
-  ].filter((p): p is string => !!p);
-  return parts.length ? `with ${parts.join(', ')}` : 'with the bank’s own rows';
+  const parts = attached(c);
+  return parts.length ? t('with {list}', { list: parts.join(', ') }) : t('with the bank’s own rows');
 }
 
 /** The merges that can be taken back (Phase 28): what went into what, and when. */
@@ -310,14 +334,14 @@ function Merged({ onDelete }: { onDelete: (cat: Removed) => void }) {
   if (list.isSuccess && !cats.length) return null;
   return (
     <div className="set-card">
-      <div className="lbl">Merged</div>
+      <div className="lbl">{t('Merged')}</div>
       <p className="hint">
-        A merged category behaves as if it were removed. Unmerging brings it back with what was its own and still
-        belongs to the category it went into; what you changed since stays as it is. A merge made before version 0.9
-        can’t be taken back.
+        {t(
+          'A merged category behaves as if it were removed. Unmerging brings it back with what was its own and still belongs to the category it went into; what you changed since stays as it is. A merge made before version 0.9 can’t be taken back.',
+        )}
       </p>
       {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
-      <ul className="set-list" aria-label="Merged categories">
+      <ul className="set-list" aria-label={t('Merged categories')}>
         {cats.map((c) => (
           <li key={c.id}>
             <div className="set-li-main">
@@ -325,17 +349,17 @@ function Merged({ onDelete }: { onDelete: (cat: Removed) => void }) {
                 {c.name} → {c.into.name}
               </b>
               <span className="hint">
-                Merged {fmtDateTime(c.mergedAt)} · {movedBy(c)}
+                {t('Merged {date}', { date: fmtDateTime(c.mergedAt) })} · {movedBy(c)}
               </span>
             </div>
             <Button
               size="sm"
-              aria-label={`Unmerge ${c.name} from ${c.into.name}`}
+              aria-label={t('Unmerge {name} from {into}', { name: c.name, into: c.into.name })}
               disabled={unmerge.isPending}
               onClick={() => {
                 unmerge.mutate(c.id, {
                   onSuccess: () => {
-                    toast(`Category “${c.name}” is back`);
+                    toast(t('Category “{name}” is back', { name: c.name }));
                   },
                   onError: (err) => {
                     toast(errorMessage(err), { kind: 'error' });
@@ -343,17 +367,17 @@ function Merged({ onDelete }: { onDelete: (cat: Removed) => void }) {
                 });
               }}
             >
-              Unmerge
+              {t('Unmerge')}
             </Button>
             <Button
               size="sm"
               variant="ghost"
-              aria-label={`Delete ${c.name} for good`}
+              aria-label={t('Delete {name} for good', { name: c.name })}
               onClick={() => {
                 onDelete({ id: c.id, name: c.name, merged: true });
               }}
             >
-              Delete for good
+              {t('Delete for good')}
             </Button>
           </li>
         ))}
@@ -369,29 +393,30 @@ function Archived({ onDelete }: { onDelete: (cat: Removed) => void }) {
   if (list.isSuccess && !cats.length) return null;
   return (
     <div className="set-card">
-      <div className="lbl">Archived</div>
+      <div className="lbl">{t('Archived')}</div>
       <p className="hint">
-        An archived category behaves as if it were removed: nothing uses it and no list offers it. Unarchiving gives it
-        back to the transactions that are still uncategorised; ones you categorised differently since stay as they are.
+        {t(
+          'An archived category behaves as if it were removed: nothing uses it and no list offers it. Unarchiving gives it back to the transactions that are still uncategorised; ones you categorised differently since stay as they are.',
+        )}
       </p>
       {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
-      <ul className="set-list" aria-label="Archived categories">
+      <ul className="set-list" aria-label={t('Archived categories')}>
         {cats.map((c) => (
           <li key={c.id}>
             <div className="set-li-main">
               <b>{c.name}</b>
               <span className="hint">
-                Archived {fmtDateTime(c.archivedAt)} · {restores(c)}
+                {t('Archived {date}', { date: fmtDateTime(c.archivedAt) })} · {restores(c)}
               </span>
             </div>
             <Button
               size="sm"
-              aria-label={`Unarchive ${c.name}`}
+              aria-label={t('Unarchive {name}', { name: c.name })}
               disabled={unarchive.isPending}
               onClick={() => {
                 unarchive.mutate(c.id, {
                   onSuccess: () => {
-                    toast(`Category “${c.name}” is back`);
+                    toast(t('Category “{name}” is back', { name: c.name }));
                   },
                   onError: (err) => {
                     toast(errorMessage(err), { kind: 'error' });
@@ -399,17 +424,17 @@ function Archived({ onDelete }: { onDelete: (cat: Removed) => void }) {
                 });
               }}
             >
-              Unarchive
+              {t('Unarchive')}
             </Button>
             <Button
               size="sm"
               variant="ghost"
-              aria-label={`Delete ${c.name} for good`}
+              aria-label={t('Delete {name} for good', { name: c.name })}
               onClick={() => {
                 onDelete(c);
               }}
             >
-              Delete for good
+              {t('Delete for good')}
             </Button>
           </li>
         ))}
@@ -421,22 +446,26 @@ function Archived({ onDelete }: { onDelete: (cat: Removed) => void }) {
 function ArchiveDialog({ cat, onClose }: { cat: CategoryStat; onClose: () => void }) {
   const archive = useArchiveCategory();
   return (
-    <Modal open onClose={onClose} title="Archive category" size="sm">
+    <Modal open onClose={onClose} title={t('Archive category')} size="sm">
       <div className="modal-form">
         <p>
-          Archive <b>{cat.name}</b>? {plural(cat.txCount, 'transaction')} become uncategorised, its budget goes and
-          rules that set it stop setting a category. No transactions are deleted, and you can unarchive it from the list
-          below.
+          <T text="Archive <b>{name}</b>?" params={{ name: cat.name }} b={<b />} />{' '}
+          {tn(
+            cat.txCount,
+            '{n} transaction becomes uncategorised, its budget goes and rules that set it stop setting a category.',
+            '{n} transactions become uncategorised, its budget goes and rules that set it stop setting a category.',
+          )}{' '}
+          {t('No transactions are deleted, and you can unarchive it from the list below.')}
         </p>
         <div className="set-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="primary"
             disabled={archive.isPending}
             onClick={() => {
               archive.mutate(cat.id, {
                 onSuccess: () => {
-                  toast(`Category “${cat.name}” archived`);
+                  toast(t('Category “{name}” archived', { name: cat.name }));
                   onClose();
                 },
                 onError: (err) => {
@@ -445,7 +474,7 @@ function ArchiveDialog({ cat, onClose }: { cat: CategoryStat; onClose: () => voi
               });
             }}
           >
-            Archive category
+            {t('Archive category')}
           </Button>
         </div>
       </div>
@@ -456,21 +485,32 @@ function ArchiveDialog({ cat, onClose }: { cat: CategoryStat; onClose: () => voi
 function DeleteDialog({ cat, onClose }: { cat: Removed; onClose: () => void }) {
   const del = useDeleteCategory();
   return (
-    <Modal open onClose={onClose} title="Delete category" size="sm">
+    <Modal open onClose={onClose} title={t('Delete category')} size="sm">
       <div className="modal-form">
         <p>
-          Delete <b>{cat.name}</b> for good? It can't be {cat.merged ? 'unmerged' : 'unarchived'} afterwards. No
-          transactions are deleted.
+          {cat.merged ? (
+            <T
+              text="Delete <b>{name}</b> for good? It can't be unmerged afterwards. No transactions are deleted."
+              params={{ name: cat.name }}
+              b={<b />}
+            />
+          ) : (
+            <T
+              text="Delete <b>{name}</b> for good? It can't be unarchived afterwards. No transactions are deleted."
+              params={{ name: cat.name }}
+              b={<b />}
+            />
+          )}
         </p>
         <div className="set-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="danger"
             disabled={del.isPending}
             onClick={() => {
               del.mutate(cat.id, {
                 onSuccess: () => {
-                  toast(`Category “${cat.name}” deleted`);
+                  toast(t('Category “{name}” deleted', { name: cat.name }));
                   onClose();
                 },
                 onError: (err) => {
@@ -479,7 +519,7 @@ function DeleteDialog({ cat, onClose }: { cat: Removed; onClose: () => void }) {
               });
             }}
           >
-            Delete category
+            {t('Delete category')}
           </Button>
         </div>
       </div>
