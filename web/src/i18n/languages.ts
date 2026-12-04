@@ -17,4 +17,10 @@ export type Language = {
   load?: () => Promise<{ default: Catalog }>;
 };
 
-export const LANGUAGES: readonly Language[] = [{ code: 'en', name: 'English', english: 'English', beta: false }];
+export const LANGUAGES: readonly Language[] = [
+  { code: 'en', name: 'English', english: 'English', beta: false },
+  { code: 'de', name: 'Deutsch', english: 'German', beta: true, load: () => import('./locales/de.json') },
+  { code: 'fr', name: 'Français', english: 'French', beta: true, load: () => import('./locales/fr.json') },
+  { code: 'pl', name: 'Polski', english: 'Polish', beta: true, load: () => import('./locales/pl.json') },
+  { code: 'uk', name: 'Українська', english: 'Ukrainian', beta: true, load: () => import('./locales/uk.json') },
+];

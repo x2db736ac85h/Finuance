@@ -85,6 +85,9 @@ func (a *Assistant) Connection() string {
 
 var connectionName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
 
+// languageTag is a language tag such as "pl" or "pt-BR" (the same form as users.language).
+var languageTag = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$`)
+
 // Defaults are the preferences a user's view starts from. The browser merges them under the
 // user's stored preferences, so only keys the user never saved take them; the names are the
 // preference keys (web/src/stores/prefs.ts).
@@ -97,6 +100,10 @@ type Defaults struct {
 	Cards          []string `json:"cards,omitempty"`
 	CardOrder      []string `json:"cardOrder,omitempty"`
 	ImportFastPath *bool    `json:"importFastPath,omitempty"`
+	// Language: the interface language of everyone who has not chosen one, and of the sign-in
+	// pages (ADR 0053). Missing means English. Unlike the keys above it is not a preference key:
+	// a person's own choice is users.language, so a change here reaches everyone who follows it.
+	Language *string `json:"language,omitempty"`
 }
 
 // Features switch parts of the app off for everyone. A missing switch means on.
@@ -158,6 +165,9 @@ func (s Settings) Validate() error {
 	}
 	if d.Theme != nil && !slices.Contains([]string{"system", "dark", "light"}, *d.Theme) {
 		ve.Add("defaults.theme", "must be system, dark or light")
+	}
+	if d.Language != nil && (len(*d.Language) > 16 || !languageTag.MatchString(*d.Language)) {
+		ve.Add("defaults.language", "must be a language tag such as \"pl\"")
 	}
 	if d.UI != nil && !slices.Contains(uiScales, *d.UI) {
 		ve.Add("defaults.ui", "must be auto or one of the interface sizes")

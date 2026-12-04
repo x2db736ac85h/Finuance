@@ -83,7 +83,9 @@ export function useLogout() {
 export function useUpdateMe() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (displayName: string) => data(await api.PATCH('/me', { body: { displayName } })),
+    // a field left out stays as it is; language '' follows the instance's default again
+    mutationFn: async (change: { displayName?: string; language?: string }) =>
+      data(await api.PATCH('/me', { body: change })),
     onSuccess: (user) => {
       qc.setQueryData(keys.me, user);
     },

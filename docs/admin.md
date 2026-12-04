@@ -87,6 +87,9 @@ reload (`409`).
 - **Where a new user's view starts**: colour theme, mode, the charts above the table and which of
   them are shown. These lie under each person's own preferences, so they apply to
   everything a person hasn't changed yet; their own choices always win.
+  **Language** (Phase 30, ADR 0053) is the instance's language: the sign-in pages use it, and so does
+  everyone who left *Language* in their own Settings → General on *Automatic*. Unlike the other
+  defaults it is read each time, so changing it later still reaches those people. English when unset.
 - **Features**: switching Overview or the Assistant off hides it for everyone and its API answers
   `404`. Switching **Assistant digests** off (or the Assistant) stops every digest and hides the
   setting (ADR 0033). Switching **Friends** off hides Friends on the Shared page and its routes (ADR 0027); switching

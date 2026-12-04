@@ -624,6 +624,8 @@ type Querier interface {
 	SetUserAdmin(ctx context.Context, arg SetUserAdminParams) (int64, error)
 	SetUserDisabled(ctx context.Context, arg SetUserDisabledParams) (int64, error)
 	SetUserDisplayName(ctx context.Context, arg SetUserDisplayNameParams) error
+	// '' means "follow the instance's default language" (migration 00042).
+	SetUserLanguage(ctx context.Context, arg SetUserLanguageParams) error
 	SetUserLastLogin(ctx context.Context, arg SetUserLastLoginParams) error
 	SetUserLimits(ctx context.Context, arg SetUserLimitsParams) (int64, error)
 	SetUserMustChangePassword(ctx context.Context, arg SetUserMustChangePasswordParams) error

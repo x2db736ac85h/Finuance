@@ -3,16 +3,19 @@
 // - Features are switches nobody can override (a switched-off feature disappears for everyone).
 // - Limits are the defaults for every account; an account's own limits replace them.
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import { usePutInstanceSettings, useInstanceSettings, type InstanceSettings as Doc } from '../api/hooks/admin';
 import { useMeta } from '../api/hooks/me';
+import { t } from '../i18n/core';
 import { errorMessage } from '../lib/errors';
+import { languageName, languageOptions } from '../settings/Language';
 import { CARD_KEYS } from '../stores/prefs';
 import { BUILTIN_THEMES } from '../styles/themes';
 import { Button } from '../ui/Button';
 import { Segmented, Switch } from '../ui/Controls';
 import { Select, type Option } from '../ui/inputs';
+import { SearchSelect } from '../ui/SearchSelect';
 import { toast } from '../ui/toastStore';
 import { LimitFields, limitShown, parseLimits } from './Users';
 
@@ -62,6 +65,11 @@ function SettingsForm({ doc }: { doc: Doc }) {
     return out;
   });
   const cards = d.cards ?? [...CARD_KEYS];
+  const languageId = useId();
+  // no default language means English, so English is the list's first line and not listed twice
+  const languages = languageOptions({ value: '', label: languageName('en'), words: 'en' }).filter(
+    (o) => o.value !== 'en',
+  );
   const themes: Option<string>[] = [
     { value: '', label: 'Indigo (built in)' },
     ...BUILTIN_THEMES.filter((t) => t.id !== 'indigo').map((t) => ({ value: t.id, label: `${t.name} (built in)` })),
@@ -106,6 +114,22 @@ function SettingsForm({ doc }: { doc: Doc }) {
             }}
           />
         </label>
+        <div className="st-col">
+          <label htmlFor={languageId}>{t('Language')}</label>
+          <SearchSelect
+            id={languageId}
+            label={t('Language')}
+            empty={t('No language matches')}
+            value={d.language ?? ''}
+            options={languages}
+            onChange={(v) => {
+              setD(v ? { ...d, language: v } : without(d, 'language'));
+            }}
+          />
+          <span className="hint">
+            {t('For everyone who has not chosen a language themselves, and for the sign-in pages.')}
+          </span>
+        </div>
         <Segmented
           label="Mode"
           value={d.theme ?? 'system'}

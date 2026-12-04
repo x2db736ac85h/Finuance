@@ -20,7 +20,7 @@ const NO_HTML = [
  * The folders whose texts all go through src/i18n (ADR 0053): plain text in a screen is an error
  * there. A folder is added when its texts have been moved (task 30.15).
  */
-const TRANSLATED = ['src/i18n/**/*.tsx'];
+const TRANSLATED = ['src/i18n/**/*.tsx', 'src/settings/Language.tsx', 'src/ui/SearchSelect.tsx'];
 
 export default defineConfig(
   {

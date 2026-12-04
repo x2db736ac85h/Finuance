@@ -3,11 +3,22 @@
 // person's saved settings, when they arrive, are the truth; this is only what to show until then.
 
 import { LONG, switchLanguage } from './core';
-import { DATE_STYLES, locale, NUMBER_STYLES, onLocale, setLocale, type DateStyle, type NumberStyle } from './locale';
+import {
+  DATE_STYLES,
+  locale,
+  NUMBER_STYLES,
+  onLocale,
+  pinAutoDates,
+  setLocale,
+  type DateStyle,
+  type NumberStyle,
+} from './locale';
 
 const KEY = 'finuance.locale';
 /** Set by automated tests alone: the long language, kept whatever the account's settings say. */
 const TEST_KEY = 'finuance.test-language';
+/** Set by automated tests alone: the region 'auto' dates follow, whatever the test machine's is. */
+const TEST_DATES_KEY = 'finuance.test-dates';
 
 let locked = false;
 
@@ -29,6 +40,7 @@ export async function bootLocale(): Promise<void> {
   let test: string | null = null;
   try {
     test = localStorage.getItem(TEST_KEY);
+    pinAutoDates(localStorage.getItem(TEST_DATES_KEY) ?? undefined);
   } catch {
     // no storage: nothing remembered
   }

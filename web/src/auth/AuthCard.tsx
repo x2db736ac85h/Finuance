@@ -3,6 +3,8 @@
 
 import { useEffect, type ReactNode, type SyntheticEvent } from 'react';
 
+import { useMeta } from '../api/hooks/me';
+import { useInterfaceLanguage } from '../i18n/useInterfaceLanguage';
 import { useAppearance } from '../shell/effects';
 import { Logo } from '../ui/Logo';
 import { Toaster } from '../ui/Toast';
@@ -11,6 +13,9 @@ type Props = { title: string; lead: ReactNode; onSubmit?: () => void; children: 
 
 export function AuthCard({ title, lead, onSubmit, children }: Props) {
   useAppearance();
+  // before anyone is signed in, the instance's language (English when none is set)
+  const meta = useMeta();
+  useInterfaceLanguage(meta.isSuccess ? (meta.data.defaults.language ?? 'en') : meta.isError ? 'en' : undefined);
   useEffect(() => {
     document.title = `${title} · Finuance`;
     return () => {

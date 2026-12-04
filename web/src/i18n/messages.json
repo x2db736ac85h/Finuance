@@ -1,1 +1,12 @@
-{}
+{
+  "Automatic ({example})": "Automatic ({example})",
+  "Automatic formats follow the region your device is set to. Month names are always in the language of the interface.": "Automatic formats follow the region your device is set to. Month names are always in the language of the interface.",
+  "Date format": "Date format",
+  "For everyone who has not chosen a language themselves, and for the sign-in pages.": "For everyone who has not chosen a language themselves, and for the sign-in pages.",
+  "Language": "Language",
+  "Language and formats": "Language and formats",
+  "Languages marked beta were translated by a machine and not yet read through by a speaker. A text without a translation shows in English.": "Languages marked beta were translated by a machine and not yet read through by a speaker. A text without a translation shows in English.",
+  "No language matches": "No language matches",
+  "Number format": "Number format",
+  "beta": "beta"
+}

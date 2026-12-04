@@ -2,7 +2,7 @@
 // show in the browser's time zone; booking dates are date-only and never shift. Month and weekday
 // names are in the interface's language, not the browser's (ADR 0053).
 
-import { intlLanguage, locale } from '../i18n/locale';
+import { autoDateRegion, intlLanguage, locale } from '../i18n/locale';
 import { perLocale } from './format';
 
 const dateTime = perLocale(() => new Intl.DateTimeFormat(intlLanguage(), { dateStyle: 'medium', timeStyle: 'short' }));
@@ -27,9 +27,14 @@ export function fmtAgo(iso: string, now: number = Date.now()): string {
   return fmtDateTime(iso);
 }
 
+const deviceDay = perLocale(
+  () =>
+    new Intl.DateTimeFormat(autoDateRegion(), { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC' }),
+);
+
 /**
- * A date-only value (YYYY-MM-DD) in digits: dd.mm.yyyy (the form since Phase 7) unless the person
- * chose another pattern.
+ * A date-only value (YYYY-MM-DD) in digits, as the device's region writes it (31.12.2026 in most of
+ * Europe, 12/31/2026 in the United States) unless the person chose a pattern.
  */
 export function fmtDay(iso: string | undefined): string {
   if (!iso) return '';
@@ -43,9 +48,10 @@ export function fmtDay(iso: string | undefined): string {
       return `${mo}/${d}/${y}`;
     case 'ymd-dash':
       return iso;
-    case 'auto':
     case 'dmy-dot':
       return `${d}.${mo}.${y}`;
+    case 'auto':
+      return deviceDay().format(utc(iso));
   }
 }
 

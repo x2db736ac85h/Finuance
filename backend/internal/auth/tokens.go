@@ -154,7 +154,7 @@ func (s *Service) ResolveToken(ctx context.Context, secret string) (Identity, er
 			return err
 		}
 		limits, _ := instance.ParseLimits(r.Limits)
-		id = Identity{User: User{ID: r.UserID, Email: r.Email, DisplayName: r.DisplayName, IsDemo: r.IsDemo, CreatedAt: r.UserCreatedAt,
+		id = Identity{User: User{ID: r.UserID, Email: r.Email, DisplayName: r.DisplayName, Language: r.Language, IsDemo: r.IsDemo, CreatedAt: r.UserCreatedAt,
 			IsAdmin: r.IsAdmin, MustChangePassword: r.MustChangePassword, Limits: limits, Synthetic: r.Kind == KindSynthetic},
 			Token: &TokenAccess{ID: r.TokenID, Scope: r.Scope}}
 		if id.User.Synthetic && !s.cfg.Simulation {

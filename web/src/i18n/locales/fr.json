@@ -1,0 +1,12 @@
+{
+  "Automatic ({example})": "Automatique ({example})",
+  "Automatic formats follow the region your device is set to. Month names are always in the language of the interface.": "Les formats automatiques suivent la région définie sur votre appareil. Les noms des mois sont toujours dans la langue de l’interface.",
+  "Date format": "Format de date",
+  "For everyone who has not chosen a language themselves, and for the sign-in pages.": "Pour toutes les personnes qui n’ont pas choisi de langue elles-mêmes, et pour les pages de connexion.",
+  "Language": "Langue",
+  "Language and formats": "Langue et formats",
+  "Languages marked beta were translated by a machine and not yet read through by a speaker. A text without a translation shows in English.": "Les langues marquées bêta ont été traduites automatiquement et n’ont pas encore été relues par une personne qui parle la langue. Un texte sans traduction s’affiche en anglais.",
+  "No language matches": "Aucune langue ne correspond",
+  "Number format": "Format des nombres",
+  "beta": "bêta"
+}

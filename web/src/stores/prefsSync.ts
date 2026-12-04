@@ -89,6 +89,12 @@ export class PrefsSync {
     clearTimeout(this.timer);
   }
 
+  /** Goes on after a stop, from the stores as they are now: what changed meanwhile is saved. */
+  resume(): void {
+    this.stopped = false;
+    this.schedule();
+  }
+
   private adopt(doc: Preferences): void {
     this.deps.apply(parsePrefs(doc.prefs));
     this.version = doc.version;

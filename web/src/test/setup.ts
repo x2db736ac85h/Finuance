@@ -4,7 +4,7 @@ import { File as NodeFile } from 'node:buffer';
 import { afterEach } from 'vitest';
 
 import { setCatalog } from '../i18n/core';
-import { setLocale } from '../i18n/locale';
+import { pinAutoDates, setLocale } from '../i18n/locale';
 import { useToasts } from '../ui/toastStore';
 
 // How long findBy… and waitFor look before they give up. Testing Library's default is one second,
@@ -13,6 +13,9 @@ import { useToasts } from '../ui/toastStore';
 // delay: a wait still returns the moment its element is there, so passing tests take no longer.
 // vite.config.ts gives a test 20 s in all, so a wait that runs out is still reported as that wait.
 configure({ asyncUtilTimeout: 5000 });
+
+// Dates in digits follow the device's region; the tests read them as 31.12.2026 wherever they run.
+pinAutoDates('de-DE');
 
 if (typeof window.matchMedia !== 'function') {
   Object.defineProperty(window, 'matchMedia', {
@@ -101,4 +104,5 @@ afterEach(() => {
   // a test that switched the language or a format leaves English and the defaults behind
   setCatalog('en', {});
   setLocale({ numbers: 'auto', dates: 'auto' });
+  pinAutoDates('de-DE');
 });

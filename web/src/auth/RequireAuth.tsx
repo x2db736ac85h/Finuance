@@ -7,6 +7,7 @@ import { useEffect, type ReactNode } from 'react';
 import { ApiError } from '../api/client';
 import { useMe, useMeta, type User } from '../api/hooks/me';
 import { usePrefs } from '../api/hooks/prefs';
+import { useInterfaceLanguage } from '../i18n/useInterfaceLanguage';
 import { errorMessage } from '../lib/errors';
 import { startPrefsSync, usePrefsReady } from '../stores/persist';
 import { useAppearance } from '../shell/effects';
@@ -38,10 +39,15 @@ export function RequireAuth({ children }: { children: (user: User) => ReactNode 
     );
   }, [userId, doc, metaSettled, defaults]);
 
+  // the person's language, else the instance's, else English (ADR 0053); its file is fetched before
+  // the app is drawn, so no screen shows in one language and then in another
+  const language = me.data && metaSettled ? me.data.language || defaults?.language || 'en' : undefined;
+  const spoken = useInterfaceLanguage(language);
+
   const failed = me.error ?? prefs.error;
   if (failed && !(failed instanceof ApiError && failed.status === 401)) return <BootError error={failed} />;
   if (me.data?.mustChangePassword) return <ChoosePassword />;
-  if (!me.data || readyFor !== me.data.id) return <div className="app booting" />;
+  if (!me.data || readyFor !== me.data.id || !spoken) return <div className="app booting" />;
   return children(me.data);
 }
 

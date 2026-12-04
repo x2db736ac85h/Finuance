@@ -209,7 +209,8 @@ paths:
           $ref: "#/components/responses/Problem"
     patch:
       operationId: updateMe
-      summary: Change the display name
+      summary: Change the display name or the interface language
+      description: A field left out stays as it is.
       tags: [me]
       requestBody:
         required: true
@@ -4201,8 +4202,14 @@ components:
     User:
       type: object
       additionalProperties: false
-      required: [id, email, displayName, isDemo, createdAt, isAdmin, mustChangePassword, secondFactor, secondFactorRequired, limits]
+      required: [id, email, displayName, language, isDemo, createdAt, isAdmin, mustChangePassword, secondFactor, secondFactorRequired, limits]
       properties:
+        language:
+          type: string
+          description: |
+            The interface language this person chose, a tag such as `pl`; empty when they follow the
+            instance's default (`Meta.defaults.language`, English when that is missing). Which
+            languages the interface has is the web app's business; one it doesn't have shows English.
         isAdmin:
           type: boolean
         mustChangePassword:
@@ -4343,10 +4350,14 @@ components:
     UpdateMeRequest:
       type: object
       additionalProperties: false
-      required: [displayName]
       properties:
         displayName:
           type: string
+        language:
+          type: string
+          maxLength: 16
+          pattern: "^([a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2})?$"
+          description: The interface language, a tag such as `pl`; empty to follow the instance's default again.
     ChangePasswordRequest:
       type: object
       additionalProperties: false
@@ -8472,6 +8483,13 @@ components:
             enum: [sum, cat, flow, pace, payee, heat]
         importFastPath:
           type: boolean
+        language:
+          type: string
+          maxLength: 16
+          pattern: "^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$"
+          description: |
+            The interface language of everyone who has not chosen one, and of the sign-in pages;
+            English when missing. Not a preference key: a person's own choice is `User.language`.
     LimitOverrides:
       type: object
       additionalProperties: false

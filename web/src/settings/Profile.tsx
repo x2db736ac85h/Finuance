@@ -125,14 +125,17 @@ function NameForm() {
       onSubmit={(e) => {
         e.preventDefault();
         setError('');
-        update.mutate(name.trim(), {
-          onSuccess: () => {
-            toast('Saved your name');
+        update.mutate(
+          { displayName: name.trim() },
+          {
+            onSuccess: () => {
+              toast('Saved your name');
+            },
+            onError: (err) => {
+              setError(errorMessage(err));
+            },
           },
-          onError: (err) => {
-            setError(errorMessage(err));
-          },
-        });
+        );
       }}
     >
       <div className="lbl">Profile</div>
