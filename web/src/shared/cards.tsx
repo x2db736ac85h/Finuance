@@ -9,7 +9,8 @@ import { money, whole } from '../charts/lib/money';
 import { Svg } from '../charts/lib/Svg';
 import { TipContent } from '../charts/lib/Tip';
 import { fmtDay, fmtDayMedium } from '../lib/dates';
-import { fmtInt, fmtShare, plural } from '../lib/format';
+import { t, tn } from '../i18n/core';
+import { fmtInt, fmtShare } from '../lib/format';
 import { IconButton } from '../ui/IconButton';
 import { useTip } from '../ui/Tooltip';
 
@@ -37,7 +38,7 @@ export function Card({
         <IconButton
           icon="table"
           size="sm"
-          title={table ? `Show ${title} as a chart` : `Show ${title} as a table`}
+          title={table ? t('Show {title} as a chart', { title }) : t('Show {title} as a table', { title })}
           aria-pressed={table}
           on={table}
           onClick={() => {
@@ -46,7 +47,7 @@ export function Card({
         />
       </header>
       {table ? (
-        <div className="sh-twin" tabIndex={0} role="region" aria-label={`${title}, table`}>
+        <div className="sh-twin" tabIndex={0} role="region" aria-label={t('{title}, table', { title })}>
           <table className="adm-table">
             <thead>
               <tr>
@@ -78,7 +79,7 @@ export function Card({
 }
 
 function Bars({ items, cur, label }: { items: { name: string; v: number; n?: number }[]; cur: string; label: string }) {
-  if (!items.length) return <p className="hint">Nothing yet.</p>;
+  if (!items.length) return <p className="hint">{t('Nothing yet.')}</p>;
   const max = Math.max(1, ...items.map((i) => Math.abs(i.v)));
   return (
     <div className="gpayees" role="list" aria-label={label}>
@@ -101,7 +102,8 @@ function Bars({ items, cur, label }: { items: { name: string; v: number; n?: num
   );
 }
 
-const uncategorised = (n: string) => n || '(uncategorised)';
+const uncategorised = (n: string) => n || t('(uncategorised)');
+const noPayee = (n: string) => n || t('(no payee)');
 
 export function SummaryCard({ r, d }: { r: SharedGroupReport; d: SharedGroupDetail }) {
   const cur = r.currency;
@@ -110,34 +112,34 @@ export function SummaryCard({ r, d }: { r: SharedGroupReport; d: SharedGroupDeta
   // the group's own dates when set (they decide the days too), else the first and last expense
   const from = d.group.startsOn && d.group.endsOn ? d.group.startsOn : r.firstOn;
   const to = d.group.startsOn && d.group.endsOn ? d.group.endsOn : r.lastOn;
-  const span = from && to ? `${fmtDay(from)} – ${fmtDay(to)}` : 'no expenses yet';
+  const span = from && to ? t('{from} – {to}', { from: fmtDay(from), to: fmtDay(to) }) : t('no expenses yet');
   const rows: Row[] = [
-    ['Spent', money(r.totalMinor, cur)],
-    ['Expenses', fmtInt(r.count)],
-    ['Days', fmtInt(r.days)],
-    ['Per day', money(r.avgPerDayMinor, cur)],
-    ...(mine ? [['Your share', money(mine.shareMinor, cur)] as Row] : []),
+    [t('Spent'), money(r.totalMinor, cur)],
+    [t('Expenses'), fmtInt(r.count)],
+    [t('Days'), fmtInt(r.days)],
+    [t('Per day'), money(r.avgPerDayMinor, cur)],
+    ...(mine ? [[t('Your share'), money(mine.shareMinor, cur)] as Row] : []),
   ];
   return (
-    <Card title="Summary" head={['', 'Value']} rows={rows} className="sh-sum">
+    <Card title={t('Summary')} head={['', t('Value')]} rows={rows} className="sh-sum">
       <div className="kpis">
         <div className="kpi">
-          <span className="l">Spent</span>
+          <span className="l">{t('Spent')}</span>
           <span className="n">{money(r.totalMinor, cur)}</span>
-          <span className="d">{plural(r.count, 'expense')}</span>
+          <span className="d">{tn(r.count, '{n} expense', '{n} expenses')}</span>
         </div>
         <div className="kpi">
-          <span className="l">Per day</span>
+          <span className="l">{t('Per day')}</span>
           <span className="n">{money(r.avgPerDayMinor, cur)}</span>
-          <span className="d">{plural(r.days, 'day')}</span>
+          <span className="d">{tn(r.days, '{n} day', '{n} days')}</span>
         </div>
         <div className="kpi">
-          <span className="l">Your share</span>
+          <span className="l">{t('Your share')}</span>
           <span className="n">{money(mine?.shareMinor ?? 0, cur)}</span>
-          <span className="d">you paid {money(mine?.paidMinor ?? 0, cur)}</span>
+          <span className="d">{t('you paid {amount}', { amount: money(mine?.paidMinor ?? 0, cur) })}</span>
         </div>
         <div className="kpi">
-          <span className="l">Dates</span>
+          <span className="l">{t('Dates')}</span>
           <span className="n sh-span">{span}</span>
         </div>
       </div>
@@ -149,8 +151,8 @@ export function CategoriesCard({ r }: { r: SharedGroupReport }) {
   const total = r.categories.reduce((a, c) => a + c.spentMinor, 0);
   return (
     <Card
-      title="Categories"
-      head={['Category', 'Spent', 'Share', 'Expenses']}
+      title={t('Categories')}
+      head={[t('Category'), t('Spent'), t('Share'), t('Expenses')]}
       rows={r.categories.map((c) => [
         uncategorised(c.name),
         money(c.spentMinor, r.currency),
@@ -159,7 +161,7 @@ export function CategoriesCard({ r }: { r: SharedGroupReport }) {
       ])}
     >
       <Bars
-        label="Spending per category"
+        label={t('Spending per category')}
         cur={r.currency}
         items={r.categories.map((c) => ({ name: uncategorised(c.name), v: c.spentMinor, n: c.count }))}
       />
@@ -170,14 +172,14 @@ export function CategoriesCard({ r }: { r: SharedGroupReport }) {
 export function PayeesCard({ r }: { r: SharedGroupReport }) {
   return (
     <Card
-      title="Top payees"
-      head={['Payee', 'Spent', 'Expenses']}
-      rows={r.payees.map((p) => [p.name || '(no payee)', money(p.spentMinor, r.currency), fmtInt(p.count)])}
+      title={t('Top payees')}
+      head={[t('Payee'), t('Spent'), t('Expenses')]}
+      rows={r.payees.map((p) => [noPayee(p.name), money(p.spentMinor, r.currency), fmtInt(p.count)])}
     >
       <Bars
-        label="Top payees"
+        label={t('Top payees')}
         cur={r.currency}
-        items={r.payees.map((p) => ({ name: p.name || '(no payee)', v: p.spentMinor, n: p.count }))}
+        items={r.payees.map((p) => ({ name: noPayee(p.name), v: p.spentMinor, n: p.count }))}
       />
     </Card>
   );
@@ -203,14 +205,14 @@ function DayBar({
   v: number;
   cur: string;
 }) {
-  const tip = useTip(<TipContent title={fmtDayMedium(date)} rows={[['var(--exp)', 'Spent', money(v, cur)]]} />);
+  const tip = useTip(<TipContent title={fmtDayMedium(date)} rows={[['var(--exp)', t('Spent'), money(v, cur)]]} />);
   return <rect x={x} y={y} width={w} height={h} rx={1.5} style={{ fill: 'var(--exp)' }} {...tip} />;
 }
 
 export function DailyCard({ r }: { r: SharedGroupReport }) {
   const first = r.daily[0]?.date;
   const last = r.daily[r.daily.length - 1]?.date;
-  let chart: ReactNode = <p className="hint">No expenses yet.</p>;
+  let chart: ReactNode = <p className="hint">{t('No expenses yet.')}</p>;
   if (first && last) {
     const start = Date.parse(`${first}T00:00:00Z`);
     const days = Math.round((Date.parse(`${last}T00:00:00Z`) - start) / 86_400_000) + 1;
@@ -219,7 +221,7 @@ export function DailyCard({ r }: { r: SharedGroupReport }) {
     const w = Math.max(1, Math.min(18, step - (step > 4 ? 2 : 0)));
     const chartH = DAY_H - 16;
     chart = (
-      <Svg w={DAY_W} h={DAY_H} label="Spending per day">
+      <Svg w={DAY_W} h={DAY_H} label={t('Spending per day')}>
         {r.daily.map((d) => {
           const i = Math.round((Date.parse(`${d.date}T00:00:00Z`) - start) / 86_400_000);
           const h = Math.max(1, (Math.max(0, d.spentMinor) / max) * (chartH - 4));
@@ -247,8 +249,8 @@ export function DailyCard({ r }: { r: SharedGroupReport }) {
   }
   return (
     <Card
-      title="Spending per day"
-      head={['Day', 'Spent', 'Expenses']}
+      title={t('Spending per day')}
+      head={[t('Day'), t('Spent'), t('Expenses')]}
       rows={r.daily.map((d) => [fmtDay(d.date), money(d.spentMinor, r.currency), fmtInt(d.count)])}
       className="sh-wide"
     >
@@ -258,11 +260,11 @@ export function DailyCard({ r }: { r: SharedGroupReport }) {
 }
 
 export function LargestCard({ r, d }: { r: SharedGroupReport; d: SharedGroupDetail }) {
-  const name = (id: string) => d.members.find((m) => m.id === id)?.displayName ?? 'Former member';
+  const name = (id: string) => d.members.find((m) => m.id === id)?.displayName ?? t('Former member');
   return (
     <Card
-      title="Largest expenses"
-      head={['Expense', 'Amount', 'Paid by', 'Day']}
+      title={t('Largest expenses')}
+      head={[t('Expense'), t('Amount'), t('Paid by'), t('Day')]}
       rows={r.largest.map((e) => [e.payee, money(e.amountMinor, r.currency), name(e.paidBy), fmtDay(e.bookedOn)])}
     >
       {r.largest.length ? (
@@ -278,19 +280,19 @@ export function LargestCard({ r, d }: { r: SharedGroupReport; d: SharedGroupDeta
           ))}
         </ol>
       ) : (
-        <p className="hint">No expenses yet.</p>
+        <p className="hint">{t('No expenses yet.')}</p>
       )}
     </Card>
   );
 }
 
 export function PaidShareCard({ r, d }: { r: SharedGroupReport; d: SharedGroupDetail }) {
-  const name = (id: string) => d.members.find((m) => m.id === id)?.displayName ?? 'Former member';
+  const name = (id: string) => d.members.find((m) => m.id === id)?.displayName ?? t('Former member');
   const max = Math.max(1, ...r.members.flatMap((m) => [m.paidMinor, m.shareMinor]));
   return (
     <Card
-      title="Paid vs share"
-      head={['Member', 'Paid', 'Share', 'Difference']}
+      title={t('Paid vs share')}
+      head={[t('Member'), t('Paid'), t('Share'), t('Difference')]}
       rows={r.members.map((m) => [
         name(m.memberId),
         money(m.paidMinor, r.currency),
@@ -298,13 +300,21 @@ export function PaidShareCard({ r, d }: { r: SharedGroupReport; d: SharedGroupDe
         money(m.paidMinor - m.shareMinor, r.currency),
       ])}
     >
-      <div className="sh-ps" role="list" aria-label="Paid vs share">
+      <div className="sh-ps" role="list" aria-label={t('Paid vs share')}>
         {r.members.map((m) => (
           <div key={m.memberId} className="sh-ps-r" role="listitem">
             <span className="nm">{name(m.memberId)}</span>
             <span className="sh-ps-b">
-              <span className="paid" style={{ width: `${((m.paidMinor / max) * 100).toFixed(1)}%` }} title="Paid" />
-              <span className="share" style={{ width: `${((m.shareMinor / max) * 100).toFixed(1)}%` }} title="Share" />
+              <span
+                className="paid"
+                style={{ width: `${((m.paidMinor / max) * 100).toFixed(1)}%` }}
+                title={t('Paid')}
+              />
+              <span
+                className="share"
+                style={{ width: `${((m.shareMinor / max) * 100).toFixed(1)}%` }}
+                title={t('Share')}
+              />
             </span>
             <span className="vl">
               {whole(m.paidMinor, r.currency)} / {whole(m.shareMinor, r.currency)}
@@ -312,7 +322,7 @@ export function PaidShareCard({ r, d }: { r: SharedGroupReport; d: SharedGroupDe
           </div>
         ))}
         <p className="hint">
-          <i className="sw paid" /> paid · <i className="sw share" /> share
+          <i className="sw paid" /> {t('paid')} · <i className="sw share" /> {t('share')}
         </p>
       </div>
     </Card>

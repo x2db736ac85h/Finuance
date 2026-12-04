@@ -40,6 +40,9 @@ const TRANSLATED = [
   // (e) the charts
   'src/charts/**/*.tsx',
   'src/insights/**/*.tsx',
+  // (i) shared groups and friends (its .ts files hold the hints' sentences)
+  'src/shared/**/*.tsx',
+  'src/shared/**/*.ts',
 ];
 
 export default defineConfig(

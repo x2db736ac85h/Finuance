@@ -28,7 +28,8 @@ import { BudgetBar } from '../groups/GroupReport';
 import { groupColor } from '../groups/colors';
 import { fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
-import { plural } from '../lib/format';
+import { T } from '../i18n/T';
+import { t, tm, tn, tx } from '../i18n/core';
 import { saveBlob } from '../table/Toolbar';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
@@ -104,7 +105,7 @@ function Header({ d }: { d: SharedGroupDetail }) {
   const invitable = friends.filter(
     (f) => !d.members.some((m) => m.displayName === f.displayName && m.state !== 'left'),
   );
-  const dates = g.startsOn && g.endsOn ? `${fmtDay(g.startsOn)} – ${fmtDay(g.endsOn)}` : '';
+  const dates = g.startsOn && g.endsOn ? t('{from} – {to}', { from: fmtDay(g.startsOn), to: fmtDay(g.endsOn) }) : '';
   const doExport = async () => {
     try {
       const { blob, filename } = await exportShared(g.id);
@@ -124,31 +125,31 @@ function Header({ d }: { d: SharedGroupDetail }) {
             void navigate(sharedPath());
           }}
         >
-          Shared
+          {t('Shared')}
         </Button>
         <h1>
           <i className="gdot-i" style={{ background: groupColor(g.color) }} /> {g.name}
-          <span className="sh-badge">{KIND_LABEL[g.kind]}</span>
-          {g.archived && <span className="sh-badge">archived</span>}
+          <span className="sh-badge">{tm(KIND_LABEL[g.kind])}</span>
+          {g.archived && <span className="sh-badge">{tx('a tag: the shared group is archived', 'archived')}</span>}
         </h1>
         <span className="muted">{[dates, g.currency].filter(Boolean).join(' · ')}</span>
         <span className="sh-tools">
           {g.me.state === 'active' && (
             <Button size="sm" icon="download" onClick={() => void doExport()}>
-              Export CSV
+              {t('Export CSV')}
             </Button>
           )}
           {owner && !g.archived && (
             <Button size="sm" icon="plus" aria-expanded={invite.open} onClick={invite.toggle}>
-              Invite
+              {t('Invite')}
             </Button>
           )}
           {g.me.state === 'active' && (
-            <Button size="sm" icon="cog" aria-label="Group menu" aria-expanded={menu.open} onClick={menu.toggle} />
+            <Button size="sm" icon="cog" aria-label={t('Group menu')} aria-expanded={menu.open} onClick={menu.toggle} />
           )}
         </span>
       </div>
-      <ul className="sh-members" aria-label="Members">
+      <ul className="sh-members" aria-label={t('Members')}>
         {d.members
           .filter((m) => m.state !== 'left' || m.former)
           .map((m) => (
@@ -159,10 +160,13 @@ function Header({ d }: { d: SharedGroupDetail }) {
                 src={m.pictureVersion === undefined ? undefined : memberPictureUrl(d.group.id, m.id, m.pictureVersion)}
               />
               <span>
-                {m.former ? 'Former member' : m.displayName}
-                {m.isMe && ' (you)'}
-                {m.role === 'owner' && <span className="muted"> · owner</span>}
-                {m.state === 'invited' && <span className="muted"> · invited</span>}
+                {m.former ? t('Former member') : m.isMe ? t('{name} (you)', { name: m.displayName }) : m.displayName}
+                {m.role === 'owner' && (
+                  <span className="muted"> · {tx("a member's role: the one who made the shared group", 'owner')}</span>
+                )}
+                {m.state === 'invited' && (
+                  <span className="muted"> · {tx("a member's state: invited, not joined yet", 'invited')}</span>
+                )}
               </span>
               {owner && !m.isMe && m.state !== 'left' && (
                 <button
@@ -173,26 +177,30 @@ function Header({ d }: { d: SharedGroupDetail }) {
                       { id: g.id, memberId: m.id },
                       {
                         onSuccess: () => {
-                          toast(m.state === 'invited' ? 'Invitation withdrawn' : `${m.displayName} removed`);
+                          toast(
+                            m.state === 'invited'
+                              ? t('Invitation withdrawn')
+                              : t('{name} removed', { name: m.displayName }),
+                          );
                         },
                         onError: fail,
                       },
                     );
                   }}
                 >
-                  {m.state === 'invited' ? 'Withdraw' : 'Remove'}
+                  {m.state === 'invited' ? t('Withdraw') : t('Remove')}
                 </button>
               )}
             </li>
           ))}
       </ul>
       {g.budgetMinor !== undefined && (
-        <div className="sh-budget" aria-label="Budget">
-          <span className="muted">Budget {money(g.budgetMinor, g.currency)}</span>
+        <div className="sh-budget" aria-label={t('Budget')}>
+          <span className="muted">{t('Budget {amount}', { amount: money(g.budgetMinor, g.currency) })}</span>
           <BudgetBar spent={spent} budget={g.budgetMinor} cur={g.currency} />
         </div>
       )}
-      <Menu open={invite.open} anchor={invite.anchor} onClose={invite.close} label="Invite a friend" width={240}>
+      <Menu open={invite.open} anchor={invite.anchor} onClose={invite.close} label={t('Invite a friend')} width={240}>
         {invitable.length ? (
           invitable.map((f) => (
             <MenuItem
@@ -204,7 +212,7 @@ function Header({ d }: { d: SharedGroupDetail }) {
                   { id: g.id, friendId: f.id },
                   {
                     onSuccess: () => {
-                      toast(`Invited ${f.displayName}`);
+                      toast(t('Invited {name}', { name: f.displayName }));
                     },
                     onError: fail,
                   },
@@ -215,10 +223,12 @@ function Header({ d }: { d: SharedGroupDetail }) {
             </MenuItem>
           ))
         ) : (
-          <div className="hint gr-empty">Everyone is in already. Add friends under Friends on the Shared page.</div>
+          <div className="hint gr-empty">
+            {t('Everyone is in already. Add friends under Friends on the Shared page.')}
+          </div>
         )}
       </Menu>
-      <Menu open={menu.open} anchor={menu.anchor} onClose={menu.close} label="Group" width={220}>
+      <Menu open={menu.open} anchor={menu.anchor} onClose={menu.close} label={t('Group')} width={220}>
         {owner && (
           <MenuItem
             icon="pen"
@@ -227,7 +237,7 @@ function Header({ d }: { d: SharedGroupDetail }) {
               setSettings(true);
             }}
           >
-            Group settings…
+            {t('Group settings…')}
           </MenuItem>
         )}
         {owner && (
@@ -250,14 +260,14 @@ function Header({ d }: { d: SharedGroupDetail }) {
                 },
                 {
                   onSuccess: () => {
-                    toast(g.archived ? 'Group reopened' : 'Group archived');
+                    toast(g.archived ? t('Group reopened') : t('Group archived'));
                   },
                   onError: fail,
                 },
               );
             }}
           >
-            {g.archived ? 'Reopen' : 'Archive'}
+            {g.archived ? t('Reopen') : t('Archive')}
           </MenuItem>
         )}
         {owner ? (
@@ -268,7 +278,7 @@ function Header({ d }: { d: SharedGroupDetail }) {
               setConfirm('delete');
             }}
           >
-            Delete group…
+            {t('Delete group…')}
           </MenuItem>
         ) : (
           <MenuItem
@@ -278,7 +288,7 @@ function Header({ d }: { d: SharedGroupDetail }) {
               setConfirm('leave');
             }}
           >
-            Leave group…
+            {t('Leave group…')}
           </MenuItem>
         )}
       </Menu>
@@ -295,14 +305,16 @@ function Header({ d }: { d: SharedGroupDetail }) {
         onClose={() => {
           setConfirm(null);
         }}
-        title={confirm === 'leave' ? 'Leave group' : 'Delete group'}
+        title={confirm === 'leave' ? t('Leave group') : t('Delete group')}
         size="sm"
       >
         <div className="modal-form">
           <p>
             {confirm === 'leave'
-              ? `Leave ${g.name}? What you shared stays in the group; your balance must be zero.`
-              : `Delete ${g.name}? This works only while nobody else has joined; otherwise archive it.`}
+              ? t('Leave {name}? What you shared stays in the group; your balance must be zero.', { name: g.name })
+              : t('Delete {name}? This works only while nobody else has joined; otherwise archive it.', {
+                  name: g.name,
+                })}
           </p>
           <div className="set-actions">
             <Button
@@ -310,14 +322,18 @@ function Header({ d }: { d: SharedGroupDetail }) {
                 setConfirm(null);
               }}
             >
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button
               variant="danger"
               onClick={() => {
                 const done = {
                   onSuccess: () => {
-                    toast(confirm === 'leave' ? `You left ${g.name}` : `${g.name} deleted`);
+                    toast(
+                      confirm === 'leave'
+                        ? t('You left {name}', { name: g.name })
+                        : t('{name} deleted', { name: g.name }),
+                    );
                     setConfirm(null);
                     void navigate(sharedPath());
                   },
@@ -330,7 +346,7 @@ function Header({ d }: { d: SharedGroupDetail }) {
                 else del.mutate(g.id, done);
               }}
             >
-              {confirm === 'leave' ? 'Leave group' : 'Delete group'}
+              {confirm === 'leave' ? t('Leave group') : t('Delete group')}
             </Button>
           </div>
         </div>
@@ -345,24 +361,34 @@ function Invitation({ d }: { d: SharedGroupDetail }) {
   const navigate = useNavigate();
   const owner = d.members.find((m) => m.role === 'owner');
   return (
-    <section className="sh-invite" aria-label="Invitation">
+    <section className="sh-invite" aria-label={t('Invitation')}>
       <p>
-        <b>{owner?.displayName ?? 'A friend'}</b> invited you to <b>{d.group.name}</b>. Once you join, you see its
-        expenses and balances, and a personal group of the same name lets you add your own transactions.
+        {owner ? (
+          <T
+            text="<b>{name}</b> invited you to <b>{group}</b>."
+            params={{ name: owner.displayName, group: d.group.name }}
+            b={<b />}
+          />
+        ) : (
+          <T text="<b>A friend</b> invited you to <b>{group}</b>." params={{ group: d.group.name }} b={<b />} />
+        )}{' '}
+        {t(
+          'Once you join, you see its expenses and balances, and a personal group of the same name lets you add your own transactions.',
+        )}
       </p>
       <div className="set-actions">
         <Button
           onClick={() => {
             decline.mutate(d.group.id, {
               onSuccess: () => {
-                toast('Invitation declined');
+                toast(t('Invitation declined'));
                 void navigate(sharedPath());
               },
               onError: fail,
             });
           }}
         >
-          Decline
+          {t('Decline')}
         </Button>
         <Button
           variant="primary"
@@ -370,17 +396,32 @@ function Invitation({ d }: { d: SharedGroupDetail }) {
           onClick={() => {
             accept.mutate(d.group.id, {
               onSuccess: () => {
-                toast(`You joined ${d.group.name}`);
+                toast(t('You joined {name}', { name: d.group.name }));
               },
               onError: fail,
             });
           }}
         >
-          Join
+          {t('Join')}
         </Button>
       </div>
     </section>
   );
+}
+
+/**
+ * A member's balance beside their name: what they get back, what they owe, or settled. Your own
+ * row stands beside "You", so it has words of its own: a language conjugates for "you".
+ */
+function balanceText(minor: number, amount: string, mine: boolean): string {
+  if (mine) {
+    if (minor > 0) return tx('your own balance, beside "You": money you get back', 'gets back {amount}', { amount });
+    if (minor < 0) return tx('your own balance, beside "You": money you owe', 'owes {amount}', { amount });
+    return tx('your own balance, beside "You": nothing to pay or get back', 'settled');
+  }
+  if (minor > 0) return t('gets back {amount}', { amount });
+  if (minor < 0) return t('owes {amount}', { amount });
+  return t('settled');
 }
 
 function Balances({ d }: { d: SharedGroupDetail }) {
@@ -388,13 +429,14 @@ function Balances({ d }: { d: SharedGroupDetail }) {
   const cur = d.group.currency;
   const name = (id: string) => {
     const m = d.members.find((x) => x.id === id);
-    return m ? (m.former ? 'Former member' : m.isMe ? 'You' : m.displayName) : 'Former member';
+    return m ? (m.former ? t('Former member') : m.isMe ? t('You') : m.displayName) : t('Former member');
   };
+  const isMe = (id: string) => d.members.some((m) => m.id === id && m.isMe && !m.former);
   const delSettlement = useDeleteSettlement();
   return (
-    <section className="sh-bal" aria-label="Balances">
+    <section className="sh-bal" aria-label={t('Balances')}>
       <div className="sh-bal-h">
-        <h2>Balances</h2>
+        <h2>{t('Balances')}</h2>
         {!d.group.archived && (
           <Button
             size="sm"
@@ -403,7 +445,7 @@ function Balances({ d }: { d: SharedGroupDetail }) {
               setSettle(true);
             }}
           >
-            Settle up
+            {t('Settle up')}
           </Button>
         )}
       </div>
@@ -412,30 +454,34 @@ function Balances({ d }: { d: SharedGroupDetail }) {
           <li key={b.memberId}>
             <span>{name(b.memberId)}</span>
             <span className={b.balanceMinor > 0 ? 'inc' : b.balanceMinor < 0 ? 'exp' : 'muted'}>
-              {b.balanceMinor > 0 ? 'gets back ' : b.balanceMinor < 0 ? 'owes ' : ''}
-              {b.balanceMinor === 0 ? 'settled' : money(Math.abs(b.balanceMinor), cur)}
+              {balanceText(b.balanceMinor, money(Math.abs(b.balanceMinor), cur), isMe(b.memberId))}
             </span>
           </li>
         ))}
       </ul>
       {d.transfers.length > 0 ? (
-        <ul className="sh-transfers" aria-label="Who owes whom">
-          {d.transfers.map((t) => (
-            <li key={`${t.from}-${t.to}`}>
-              {name(t.from)} → {name(t.to)} <b>{money(t.amountMinor, cur)}</b>
+        <ul className="sh-transfers" aria-label={t('Who owes whom')}>
+          {d.transfers.map((x) => (
+            <li key={`${x.from}-${x.to}`}>
+              <T
+                text="{from} → {to} <b>{amount}</b>"
+                params={{ from: name(x.from), to: name(x.to), amount: money(x.amountMinor, cur) }}
+                b={<b />}
+              />
             </li>
           ))}
         </ul>
       ) : (
-        <p className="hint">Everyone is settled up.</p>
+        <p className="hint">{t('Everyone is settled up.')}</p>
       )}
       {d.settlements.length > 0 && (
         <details className="sh-payments">
-          <summary>{plural(d.settlements.length, 'payment')} recorded</summary>
+          <summary>{tn(d.settlements.length, '{n} payment recorded', '{n} payments recorded')}</summary>
           <ul>
             {d.settlements.map((s) => (
               <li key={s.id}>
-                {fmtDay(s.settledOn)} · {name(s.from)} → {name(s.to)} {money(s.amountMinor, cur)}
+                {fmtDay(s.settledOn)} ·{' '}
+                {t('{from} → {to} {amount}', { from: name(s.from), to: name(s.to), amount: money(s.amountMinor, cur) })}
                 {s.note && <span className="muted"> · {s.note}</span>}
                 {s.mine && (
                   <button
@@ -445,7 +491,7 @@ function Balances({ d }: { d: SharedGroupDetail }) {
                       delSettlement.mutate({ id: d.group.id, settlementId: s.id }, { onError: fail });
                     }}
                   >
-                    Delete
+                    {t('Delete')}
                   </button>
                 )}
               </li>
@@ -473,7 +519,7 @@ function Expenses({ d }: { d: SharedGroupDetail }) {
   const me = d.members.find((m) => m.isMe);
   const name = (id: string) => {
     const m = d.members.find((x) => x.id === id);
-    return m ? (m.former ? 'Former member' : m.isMe ? 'You' : m.displayName) : 'Former member';
+    return m ? (m.former ? t('Former member') : m.isMe ? t('You') : m.displayName) : t('Former member');
   };
   const shown = useMemo(() => {
     const words = q.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
@@ -486,13 +532,13 @@ function Expenses({ d }: { d: SharedGroupDetail }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- name() reads d, listed
   }, [d, q]);
   return (
-    <section className="sh-exp" aria-label="Expenses">
+    <section className="sh-exp" aria-label={t('Expenses')}>
       <div className="sh-bal-h">
-        <h2>Expenses</h2>
+        <h2>{t('Expenses')}</h2>
         <TextInput
           type="search"
-          placeholder="Search expenses"
-          aria-label="Search expenses"
+          placeholder={t('Search expenses')}
+          aria-label={t('Search expenses')}
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -506,7 +552,7 @@ function Expenses({ d }: { d: SharedGroupDetail }) {
               setEdit('new');
             }}
           >
-            Add expense
+            {t('Add expense')}
           </Button>
         )}
       </div>
@@ -514,14 +560,14 @@ function Expenses({ d }: { d: SharedGroupDetail }) {
         <table className="adm-table sh-table">
           <thead>
             <tr>
-              <th>Day</th>
-              <th>What for</th>
-              <th>Category</th>
-              <th>Paid by</th>
-              <th className="num">Amount</th>
-              <th className="num">Your share</th>
+              <th>{t('Day')}</th>
+              <th>{t('What for')}</th>
+              <th>{t('Category')}</th>
+              <th>{t('Paid by')}</th>
+              <th className="num">{t('Amount')}</th>
+              <th className="num">{t('Your share')}</th>
               <th>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t('Actions')}</span>
               </th>
             </tr>
           </thead>
@@ -533,8 +579,8 @@ function Expenses({ d }: { d: SharedGroupDetail }) {
                   {e.payee}
                   {e.note && <span className="muted"> · {e.note}</span>}
                   {e.sourceMissing && (
-                    <span className="sh-badge" title="Its transaction was deleted; the copy stays in the group">
-                      source deleted
+                    <span className="sh-badge" title={t('Its transaction was deleted; the copy stays in the group')}>
+                      {t('source deleted')}
                     </span>
                   )}
                 </td>
@@ -548,7 +594,7 @@ function Expenses({ d }: { d: SharedGroupDetail }) {
                       <button
                         type="button"
                         className="adm-link"
-                        aria-label={`Change ${e.payee}`}
+                        aria-label={t('Change {payee}', { payee: e.payee })}
                         onClick={() => {
                           setEdit(e);
                         }}
@@ -559,13 +605,13 @@ function Expenses({ d }: { d: SharedGroupDetail }) {
                         <button
                           type="button"
                           className="adm-link"
-                          aria-label={`Delete ${e.payee}`}
+                          aria-label={t('Delete {payee}', { payee: e.payee })}
                           onClick={() => {
                             del.mutate(
                               { id: d.group.id, expenseId: e.id },
                               {
                                 onSuccess: () => {
-                                  toast(`Deleted ${e.payee}`);
+                                  toast(t('Deleted {payee}', { payee: e.payee }));
                                 },
                                 onError: fail,
                               },
@@ -585,8 +631,10 @@ function Expenses({ d }: { d: SharedGroupDetail }) {
       ) : (
         <p className="hint">
           {d.expenses.length
-            ? 'No expense matches the search.'
-            : 'No expenses yet. Add one here, or put your own transactions into your group of the same name in the table.'}
+            ? t('No expense matches the search.')
+            : t(
+                'No expenses yet. Add one here, or put your own transactions into your group of the same name in the table.',
+              )}
         </p>
       )}
       {edit && (
