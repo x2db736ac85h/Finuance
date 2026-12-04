@@ -48,9 +48,9 @@ func newEnv(t *testing.T) *env {
 	}
 	e.account = acc.ID
 	csv := "Data operacji;Kontrahent;Tytuł;Kwota;Kategoria\n" +
-		"2026-08-10;BIEDRONKA;zakupy;-600,00;Jedzenie\n2026-09-10;BIEDRONKA;zakupy;-400,00;Jedzenie\n" +
-		"2026-10-10;BIEDRONKA;zakupy;-500,00;Jedzenie\n2026-11-01;PRACODAWCA;pensja;3000,00;Wynagrodzenie\n" +
-		"2026-11-02;BIEDRONKA;zakupy;-100,00;Jedzenie\n2026-11-03;ORLEN;paliwo;-400,00;Transport\n"
+		"2026-08-10;SIKORKA;zakupy;-600,00;Jedzenie\n2026-09-10;SIKORKA;zakupy;-400,00;Jedzenie\n" +
+		"2026-10-10;SIKORKA;zakupy;-500,00;Jedzenie\n2026-11-01;PRACODAWCA;pensja;3000,00;Wynagrodzenie\n" +
+		"2026-11-02;SIKORKA;zakupy;-100,00;Jedzenie\n2026-11-03;STACJA SOKOL;paliwo;-400,00;Transport\n"
 	p, err := e.l.CreatePreview(e.ctx, e.u, ledger.Upload{Filename: "a.csv", Content: []byte(csv), AccountID: &acc.ID})
 	if err != nil {
 		t.Fatal(err)

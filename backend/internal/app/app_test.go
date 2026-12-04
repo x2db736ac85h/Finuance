@@ -365,7 +365,7 @@ func TestSeedDemo(t *testing.T) {
 	}
 	// A fixed clock a few minutes after midnight in a zone ahead of UTC: the local day and the UTC
 	// day differ there, which is where this test used to fail with the system's clock (between
-	// 00:00 and 01:00 in Warsaw). The data ends the day before the clock's own day.
+	// 00:00 and 01:00 in Europe/Warsaw). The data ends the day before the clock's own day.
 	now := time.Date(2026, 11, 20, 0, 3, 0, 0, time.FixedZone("ahead", 3600))
 	clock := platform.FixedClock{T: now}
 	if err := SeedDemo(ctx, cfg, SeedInput{Email: email, Clock: clock}, log); err != nil {

@@ -15,9 +15,9 @@ func TestGoalTools(t *testing.T) {
 	e := newEnv(t)
 	u := e.user()
 	e.importFile(u, "Konto", []byte("Data operacji;Kontrahent;Tytuł;Kwota;Kategoria\n"+
-		"2026-08-10;BIEDRONKA;zakupy;-600,00;Jedzenie\n2026-09-10;BIEDRONKA;zakupy;-400,00;Jedzenie\n"+
-		"2026-10-10;BIEDRONKA;zakupy;-500,00;Jedzenie\n2026-11-01;PRACODAWCA;pensja;3000,00;Wynagrodzenie\n"+
-		"2026-11-02;BIEDRONKA;zakupy;-100,00;Jedzenie\n"))
+		"2026-08-10;SIKORKA;zakupy;-600,00;Jedzenie\n2026-09-10;SIKORKA;zakupy;-400,00;Jedzenie\n"+
+		"2026-10-10;SIKORKA;zakupy;-500,00;Jedzenie\n2026-11-01;PRACODAWCA;pensja;3000,00;Wynagrodzenie\n"+
+		"2026-11-02;SIKORKA;zakupy;-100,00;Jedzenie\n"))
 	gs := goals.New(e.st, platform.FixedClock{T: time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)})
 	tools := NewTools(e.q).WithGoals(gs)
 	run := func(name, args string) (Outcome, map[string]any) {

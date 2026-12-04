@@ -9,8 +9,8 @@ import (
 	"github.com/x2db736ac85h/finuance/backend/internal/demo"
 )
 
-// demo100k returns a Pekao-layout file of exactly 100 000 rows from the demo generator (about 130
-// years of fictional transactions).
+// demo100k returns a file of exactly 100 000 rows in the legacy demo's layout (LegacyHeader) from the
+// demo generator (about 130 years of fictional transactions).
 func demo100k(b *testing.B) []byte {
 	b.Helper()
 	csv := demo.LegacyCSV(time.Date(1890, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))

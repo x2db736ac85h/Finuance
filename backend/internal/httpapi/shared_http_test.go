@@ -63,12 +63,12 @@ func TestSharedGroupsHTTP(t *testing.T) {
 	// Alex keeps zloty: the shared group made below without a currency takes Alex's main currency
 	wallet := alex.do("POST", "/accounts", map[string]any{"name": "Portfel", "kind": "cash", "currency": "PLN"})
 	expect(t, wallet, 201, "")
-	grp := alex.do("POST", "/groups", map[string]any{"name": "Kraków"})
+	grp := alex.do("POST", "/groups", map[string]any{"name": "Góry"})
 	expect(t, grp, 201, "")
 	tx := alex.do("POST", "/transactions", map[string]any{"accountId": wallet.body["id"], "bookedOn": "2026-06-02",
 		"amountMinor": -6000, "payee": "Obwarzanki", "groupId": grp.body["id"]})
 	expect(t, tx, 201, "")
-	g := alex.do("POST", "/shared-groups", map[string]any{"name": "Kraków", "kind": "trip", "fromGroupId": grp.body["id"]})
+	g := alex.do("POST", "/shared-groups", map[string]any{"name": "Góry", "kind": "trip", "fromGroupId": grp.body["id"]})
 	expect(t, g, 201, "")
 	gid := g.body["id"].(string)
 	if g.body["linkedGroupId"] != nil && g.body["linkedGroupId"] != grp.body["id"] {
@@ -203,7 +203,7 @@ func TestSharedGroupsHTTP(t *testing.T) {
 	expect(t, bo.do("GET", "/shared-groups/"+gid, nil), 404, "not_found")
 	// once someone joined, the owner archives instead of deleting
 	expect(t, alex.do("DELETE", "/shared-groups/"+gid, nil), 409, "conflict")
-	arch := alex.do("PATCH", "/shared-groups/"+gid, map[string]any{"name": "Kraków", "kind": "trip", "archived": true})
+	arch := alex.do("PATCH", "/shared-groups/"+gid, map[string]any{"name": "Góry", "kind": "trip", "archived": true})
 	expect(t, arch, 200, "")
 	expect(t, alex.do("POST", "/shared-groups/"+gid+"/expenses", map[string]any{"bookedOn": "2026-06-04", "amountMinor": 100}), 409, "conflict")
 }

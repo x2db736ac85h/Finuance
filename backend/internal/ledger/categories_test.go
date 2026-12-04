@@ -12,7 +12,7 @@ import (
 
 const catCSV = "Data operacji;Kontrahent;Kwota;Kategoria\n" +
 	"02.01.2025;BAR MLECZNY;-12,00;Restauracje\n" +
-	"03.01.2025;ZABKA;-30,00;Zakupy spożywcze\n"
+	"03.01.2025;ZURAWIK;-30,00;Zakupy spożywcze\n"
 
 // commitCSV stages and commits content into the account; it returns the import.
 func (e *env) commitCSV(u, acc uuid.UUID, name, content string) ledger.Import {
@@ -161,7 +161,7 @@ func TestCategoryDelete(t *testing.T) {
 	}
 	got := e.categoryOf(u)
 	wantCategory(t, got, "BAR MLECZNY", "", "none")
-	wantCategory(t, got, "ZABKA", "", "none") // its manual category is gone too
+	wantCategory(t, got, "ZURAWIK", "", "none") // its manual category is gone too
 	if n := e.count(u, "tx_annotations"); n != 0 {
 		t.Errorf("%d annotations left (they held only the deleted category)", n)
 	}
@@ -171,7 +171,7 @@ func TestCategoryDelete(t *testing.T) {
 	e.commitCSV(u, acc.ID, "jan.csv", catCSV)
 	got = e.categoryOf(u)
 	wantCategory(t, got, "BAR MLECZNY", "", "none")
-	wantCategory(t, got, "ZABKA", "Zakupy spożywcze", "bank")
+	wantCategory(t, got, "ZURAWIK", "Zakupy spożywcze", "bank")
 	// typing the name in the inspector asks for the category again
 	tx := e.transactionIDs(u, acc.ID)[0]
 	name := "Restauracje"

@@ -8,10 +8,10 @@ import (
 
 func TestPlainText(t *testing.T) {
 	for s, want := range map[string]bool{
-		"ZABKA Z1001 K.1":    true,
+		"ZURAWIK Z1001 K.1":  true,
 		"OPERATOR INTERNETU": true,
-		"=ZABKA":             false, // exact match
-		"!ZABKA":             false,
+		"=ZURAWIK":           false, // exact match
+		"!ZURAWIK":           false,
 		">100":               false,
 		"A..B":               false,
 		"  padded ":          false, // the condition would be trimmed
@@ -24,14 +24,14 @@ func TestPlainText(t *testing.T) {
 }
 
 func TestMatchEqual(t *testing.T) {
-	m := SuggestedMatch("ZABKA")
-	if !m.equal(Match{Filters: []query.Filter{{Column: "payee", Cond: "ZABKA"}}}) {
+	m := SuggestedMatch("ZURAWIK")
+	if !m.equal(Match{Filters: []query.Filter{{Column: "payee", Cond: "ZURAWIK"}}}) {
 		t.Error("the same match")
 	}
 	for _, o := range []Match{
 		{Search: "x", Filters: m.Filters},
-		{Filters: []query.Filter{{Column: "description", Cond: "ZABKA"}}},
-		{Filters: []query.Filter{{Column: "payee", Cond: "ZABKA", Excluded: []string{"a"}}}},
+		{Filters: []query.Filter{{Column: "description", Cond: "ZURAWIK"}}},
+		{Filters: []query.Filter{{Column: "payee", Cond: "ZURAWIK", Excluded: []string{"a"}}}},
 		{Filters: append(append([]query.Filter{}, m.Filters...), query.Filter{Column: "amount", Cond: "<0"})},
 	} {
 		if m.equal(o) {

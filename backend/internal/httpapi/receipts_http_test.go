@@ -13,18 +13,18 @@ func TestReceiptsHTTP(t *testing.T) {
 	acc := b.do("POST", "/accounts", map[string]any{"name": "Konto"})
 	expect(t, acc, 201, "")
 	accID := acc.body["id"].(string)
-	up := b.upload("", "a.csv", []byte("Data operacji;Kontrahent;Tytuł;Kwota\n2026-11-03;BIEDRONKA SKLEP 123;zakupy;-54,30\n"), accID)
+	up := b.upload("", "a.csv", []byte("Data operacji;Kontrahent;Tytuł;Kwota\n2026-11-03;SIKORKA SKLEP 123;zakupy;-54,30\n"), accID)
 	expect(t, up, 201, "")
 	b.commit(obj(t, up.body, "import")["id"].(string))
 
 	chat := b.do("POST", "/assistant/chats", nil).body["id"].(string)
-	ask := b.do("POST", "/assistant/chats/"+chat+"/messages", map[string]any{"text": `receipt 54.30 "Biedronka" on 2026-11-03`,
+	ask := b.do("POST", "/assistant/chats/"+chat+"/messages", map[string]any{"text": `receipt 54.30 "Sikorka" on 2026-11-03`,
 		"settings": map[string]any{"mode": "auto", "think": "auto"}})
 	expect(t, ask, 200, "")
 	evs := parseSSE(t, ask.raw)
 	p := obj(t, evs[slicesIndexEv(evs, "step")].data, "proposal")
 	ids := p["ids"].([]any)
-	if p["action"] != "attach_receipt" || len(ids) != 1 || p["receiptLine"] != "Receipt: Biedronka · bread, butter" || p["accountName"] != "Konto" {
+	if p["action"] != "attach_receipt" || len(ids) != 1 || p["receiptLine"] != "Receipt: Sikorka · bread, butter" || p["accountName"] != "Konto" {
 		t.Fatalf("proposal = %v", p)
 	}
 	tx := ids[0].(string)
@@ -32,7 +32,7 @@ func TestReceiptsHTTP(t *testing.T) {
 	expect(t, b.do("PATCH", "/transactions/"+tx, map[string]any{"note": p["note"]}), 200, "")
 	delete(b.header, "X-Assistant-Chat")
 	delete(b.header, "X-Assistant-Proposal")
-	if got := b.do("GET", "/transactions/"+tx, nil); got.body["note"] != "Receipt: Biedronka · bread, butter" {
+	if got := b.do("GET", "/transactions/"+tx, nil); got.body["note"] != "Receipt: Sikorka · bread, butter" {
 		t.Errorf("note = %v", got.body["note"])
 	}
 	c := b.do("GET", "/ai-changes", nil).body["changes"].([]any)[0].(map[string]any)

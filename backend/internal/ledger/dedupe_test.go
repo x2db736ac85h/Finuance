@@ -64,7 +64,7 @@ func (e *env) skipped(u, account uuid.UUID) int64 {
 func TestOverridesPreferKeepBothMerge(t *testing.T) {
 	e := newEnv(t)
 	u := e.user()
-	a := e.account(u, "Pekao")
+	a := e.account(u, "Lipa")
 	imp1, _ := e.importFile(u, a.ID, v1)
 	imp2, _ := e.importFile(u, a.ID, v2)
 	alfa := e.txByRef(u, a.ID, alfaRef)
@@ -129,7 +129,7 @@ func TestOverridesPreferKeepBothMerge(t *testing.T) {
 func TestDeletingPreferredImportFallsBack(t *testing.T) {
 	e := newEnv(t)
 	u := e.user()
-	a := e.account(u, "Pekao")
+	a := e.account(u, "Lipa")
 	imp1, _ := e.importFile(u, a.ID, v1)
 	imp2, _ := e.importFile(u, a.ID, v2)
 	alfa := e.txByRef(u, a.ID, alfaRef)

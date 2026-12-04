@@ -20,28 +20,28 @@ func TestCategoryUnmerge(t *testing.T) {
 	acc := e.account("Konto")
 	e.importInto(acc, "jan",
 		"02.01.2025;BAR MLECZNY;obiad;-12,00;Restauracje\n"+
-			"03.01.2025;ZABKA;zakupy;-30,00;Zakupy\n"+
+			"03.01.2025;ZURAWIK;zakupy;-30,00;Zakupy\n"+
 			"04.01.2025;PIZZERIA;pizza;-40,00;\n"+
 			"05.01.2025;KEBAB;kebab;-20,00;\n"+
 			"06.01.2025;SUSHI;sushi;-50,00;\n"+
-			"07.01.2025;LIDL;zakupy;-60,00;\n")
+			"07.01.2025;MODRAK;zakupy;-60,00;\n")
 	food, shop := e.categoryNamed("Restauracje"), e.categoryNamed("Zakupy")
 	rule := e.rule("Pizza", rules.Match{Search: "pizzeria"}, &food, false)
 	rows := e.rows()
 	e.label(rows["KEBAB/-2000"].id, food)
 	e.label(rows["SUSHI/-5000"].id, food)
-	e.label(rows["LIDL/-6000"].id, shop) // the target's own label: never touched
+	e.label(rows["MODRAK/-6000"].id, shop) // the target's own label: never touched
 	if err := e.l.SetBudget(e.ctx, e.u, food, "", 50000); err != nil {
 		t.Fatal(err)
 	}
 	e.reclassify()
 	before := map[string][2]string{
 		"BAR MLECZNY/-1200": {"Restauracje", "bank"},
-		"ZABKA/-3000":       {"Zakupy", "bank"},
+		"ZURAWIK/-3000":     {"Zakupy", "bank"},
 		"PIZZERIA/-4000":    {"Restauracje", "rule"},
 		"KEBAB/-2000":       {"Restauracje", "manual"},
 		"SUSHI/-5000":       {"Restauracje", "manual"},
-		"LIDL/-6000":        {"Zakupy", "manual"},
+		"MODRAK/-6000":      {"Zakupy", "manual"},
 	}
 	e.wantRows("before", before)
 
@@ -51,11 +51,11 @@ func TestCategoryUnmerge(t *testing.T) {
 	}
 	merged := map[string][2]string{
 		"BAR MLECZNY/-1200": {"Zakupy", "bank"},
-		"ZABKA/-3000":       {"Zakupy", "bank"},
+		"ZURAWIK/-3000":     {"Zakupy", "bank"},
 		"PIZZERIA/-4000":    {"Zakupy", "rule"},
 		"KEBAB/-2000":       {"Zakupy", "manual"},
 		"SUSHI/-5000":       {"Zakupy", "manual"},
-		"LIDL/-6000":        {"Zakupy", "manual"},
+		"MODRAK/-6000":      {"Zakupy", "manual"},
 	}
 	e.wantRows("merged", merged)
 	e.reclassify()
@@ -103,11 +103,11 @@ func TestCategoryUnmerge(t *testing.T) {
 	}
 	after := map[string][2]string{
 		"BAR MLECZNY/-1200": {"Restauracje", "bank"},
-		"ZABKA/-3000":       {"Zakupy", "bank"},
+		"ZURAWIK/-3000":     {"Zakupy", "bank"},
 		"PIZZERIA/-4000":    {"Restauracje", "rule"},
 		"KEBAB/-2000":       {"Restauracje", "manual"},
 		"SUSHI/-5000":       {"Inne", "manual"}, // changed since: left alone
-		"LIDL/-6000":        {"Zakupy", "manual"},
+		"MODRAK/-6000":      {"Zakupy", "manual"},
 		"BISTRO/-1500":      {"Restauracje", "bank"}, // imported while merged: its bank name means it again
 	}
 	e.wantRows("unmerged, before the reclassification", after)

@@ -124,14 +124,14 @@ func num(v any) int {
 func TestImportFlowHTTP(t *testing.T) {
 	e := newTestEnv(t, nil, true)
 	b := signedIn(t, e, testEmail(t))
-	pekao := fixture(t, "synthetic/banks/pekao-like.csv")
+	statement := fixture(t, "synthetic/banks/pekao-like.csv")
 
 	// The account's number hint matches the file's own account: the upload pre-fills it.
-	acc := b.do("POST", "/accounts", map[string]any{"name": "Pekao", "numberHint": "0001"})
+	acc := b.do("POST", "/accounts", map[string]any{"name": "Lipa", "numberHint": "0001"})
 	expect(t, acc, 201, "")
 	accID := acc.body["id"].(string)
 
-	up := b.upload("", "C:\\exports\\pekao-like.csv", pekao, "")
+	up := b.upload("", "C:\\exports\\pekao-like.csv", statement, "")
 	expect(t, up, 201, "")
 	imp := obj(t, up.body, "import")
 	id := imp["id"].(string)
@@ -167,7 +167,7 @@ func TestImportFlowHTTP(t *testing.T) {
 		}
 		expect(t, b.do("PATCH", "/imports/"+id, map[string]any{"mapping": remap}), 200, "")
 	} else {
-		t.Error("the Pekao fixture should map a value date")
+		t.Error("the pekao-like.csv fixture should map a value date")
 	}
 
 	// Lines: the header is record 1, data follows.
@@ -225,7 +225,7 @@ func TestImportFlowHTTP(t *testing.T) {
 	expect(t, b.do("PATCH", "/imports/"+id, map[string]any{"options": opts}), 200, "")
 
 	// The same bytes again: 409 with the existing import's id.
-	dup := b.upload("", "again.csv", pekao, "")
+	dup := b.upload("", "again.csv", statement, "")
 	expect(t, dup, 409, "duplicate_file")
 	if dup.body["existingImportId"] != id {
 		t.Errorf("existingImportId = %v, want %s", dup.body["existingImportId"], id)
@@ -267,7 +267,7 @@ func TestImportFlowHTTP(t *testing.T) {
 	}
 	file := b.do("GET", "/imports/"+id+"/file", nil)
 	expect(t, file, 200, "")
-	if file.raw != string(pekao) {
+	if file.raw != string(statement) {
 		t.Error("downloaded file differs from the upload")
 	}
 	if cd := file.header.Get("Content-Disposition"); !strings.Contains(cd, `filename=pekao-like.csv`) {

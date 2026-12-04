@@ -432,9 +432,9 @@ func TestSortOrder(t *testing.T) {
 	e := newEnv(t)
 	u := e.user()
 	csv := "Data;Kontrahent;Kwota;Saldo\n" +
-		"05.01.2025;zabka 10;-1,00;100,00\n" +
-		"05.01.2025;Żabka;-2,00;\n" +
-		"04.01.2025;zabka 2;-3,00;90,00\n" +
+		"05.01.2025;zurawik 10;-1,00;100,00\n" +
+		"05.01.2025;Żurawik;-2,00;\n" +
+		"04.01.2025;zurawik 2;-3,00;90,00\n" +
 		"04.01.2025;Ąbc;-4,00;80,00\n" +
 		"03.01.2025;abc;-5,00;\n" +
 		"03.01.2025;;-6,00;70,00\n" +
@@ -449,11 +449,11 @@ func TestSortOrder(t *testing.T) {
 		return out
 	}
 	// abc twice: the later date first (tie-break booked_on DESC).
-	want := []string{"abc|03", "abc|02", "Ąbc|04", "Bank|02", "zabka 2|04", "zabka 10|05", "Żabka|05", "|03"}
+	want := []string{"abc|03", "abc|02", "Ąbc|04", "Bank|02", "zurawik 2|04", "zurawik 10|05", "Żurawik|05", "|03"}
 	if got := payees(&query.Sort{Column: "payee"}); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("payee asc = %v\n want %v", got, want)
 	}
-	if got := payees(&query.Sort{Column: "payee", Desc: true}); got[len(got)-1] != "|03" || got[0] != "Żabka|05" {
+	if got := payees(&query.Sort{Column: "payee", Desc: true}); got[len(got)-1] != "|03" || got[0] != "Żurawik|05" {
 		t.Errorf("payee desc = %v (empty must stay last)", got)
 	}
 	var bal []string
@@ -464,10 +464,10 @@ func TestSortOrder(t *testing.T) {
 			bal = append(bal, r.Payee)
 		}
 	}
-	if strings.Join(bal, ",") != "zabka 10,zabka 2,Ąbc,,Bank,abc,-,-" {
+	if strings.Join(bal, ",") != "zurawik 10,zurawik 2,Ąbc,,Bank,abc,-,-" {
 		t.Errorf("balance desc = %v (NULLs last)", bal)
 	}
-	if got := payees(nil); got[0] != "zabka 10|05" || got[1] != "Żabka|05" {
+	if got := payees(nil); got[0] != "zurawik 10|05" || got[1] != "Żurawik|05" {
 		t.Errorf("default order = %v (newest first, file order within a day)", got)
 	}
 	if _, err := e.q.Page(e.ctx, u, query.PageRequest{Sort: &query.Sort{Column: "t.payee"}, Limit: 1}); err == nil {

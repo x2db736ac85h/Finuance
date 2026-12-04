@@ -9,15 +9,15 @@ import (
 func TestAccounts(t *testing.T) {
 	e := newEnv(t)
 	u := e.user()
-	a, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "  Konto Pekao ", Currency: " pln ", NumberHint: "1234", OpeningBalanceMinor: 100})
+	a, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "  Konto Lipa ", Currency: " pln ", NumberHint: "1234", OpeningBalanceMinor: 100})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.Name != "Konto Pekao" || a.Currency != "PLN" || a.NumberHint != "1234" {
+	if a.Name != "Konto Lipa" || a.Currency != "PLN" || a.NumberHint != "1234" {
 		t.Errorf("created = %+v", a)
 	}
 	// Same name after normalisation (case, accents, spacing) is a conflict.
-	_, err = e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "KONTO  pekao"})
+	_, err = e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "KONTO  lipa"})
 	isErr(t, err, ledger.ErrConflict)
 	for _, bad := range []ledger.AccountInput{{Name: ""}, {Name: "x", Currency: "XYZ"}, {Name: "x", NumberHint: "12a4"}} {
 		_, err := e.l.CreateAccount(e.ctx, u, bad)
@@ -29,11 +29,11 @@ func TestAccounts(t *testing.T) {
 	if err != nil || len(list) != 3 || list[0].Name != "Ąbc konto" || list[2].Name != "Zeta" {
 		t.Fatalf("list (natural Polish order) = %+v, %v", list, err)
 	}
-	up, err := e.l.UpdateAccount(e.ctx, u, a.ID, ledger.AccountInput{Name: "Pekao", Currency: "EUR", Archived: true})
+	up, err := e.l.UpdateAccount(e.ctx, u, a.ID, ledger.AccountInput{Name: "Lipa", Currency: "EUR", Archived: true})
 	if err != nil || up.Currency != "EUR" || up.ArchivedAt == nil || !up.ArchivedAt.Equal(clock.T) || up.NumberHint != "" {
 		t.Errorf("update = %+v, %v", up, err)
 	}
-	up, err = e.l.UpdateAccount(e.ctx, u, a.ID, ledger.AccountInput{Name: "Pekao", NumberHint: "9876"})
+	up, err = e.l.UpdateAccount(e.ctx, u, a.ID, ledger.AccountInput{Name: "Lipa", NumberHint: "9876"})
 	if err != nil || up.ArchivedAt != nil {
 		t.Errorf("unarchive = %+v, %v", up, err)
 	}

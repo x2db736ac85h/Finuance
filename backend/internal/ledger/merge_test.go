@@ -65,7 +65,7 @@ func TestMergeTypedIntoImported(t *testing.T) {
 	}
 	food := "Jedzenie"
 	day := platform.Date{Y: 2026, M: 11, D: 3}
-	typed, err := e.l.AddManual(e.ctx, u, ledger.ManualInput{AccountID: konto.ID, BookedOn: day, AmountMinor: -5430, Payee: "Biedronka",
+	typed, err := e.l.AddManual(e.ctx, u, ledger.ManualInput{AccountID: konto.ID, BookedOn: day, AmountMinor: -5430, Payee: "Sikorka",
 		CategoryName: &food, GroupID: &trip.ID, Note: "z Bo"})
 	if err != nil {
 		t.Fatal(err)
@@ -75,11 +75,11 @@ func TestMergeTypedIntoImported(t *testing.T) {
 		t.Fatal(err)
 	}
 	copies := e.sharedCopies(u)
-	if len(copies) != 1 || copies[0].bookedOn != "2026-11-03" || copies[0].payee != "Biedronka" {
+	if len(copies) != 1 || copies[0].bookedOn != "2026-11-03" || copies[0].payee != "Sikorka" {
 		t.Fatalf("copies before = %+v", copies)
 	}
 	e.commitCSV(u, konto.ID, "konto.csv", "Data operacji;Kontrahent;Tytuł;Kwota\n"+
-		"2026-11-04;BIEDRONKA SKLEP 123;zakupy;-54,30\n2026-11-05;KIOSK RUCH;prasa;-12,00\n2026-11-20;BIEDRONKA;zakupy;-54,30\n")
+		"2026-11-04;SIKORKA SKLEP 123;zakupy;-54,30\n2026-11-05;KIOSK RUCH;prasa;-12,00\n2026-11-20;SIKORKA;zakupy;-54,30\n")
 
 	list, err := e.l.MergeSuggestions(e.ctx, u)
 	if err != nil || len(list) != 2 {
@@ -119,12 +119,12 @@ func TestMergeTypedIntoImported(t *testing.T) {
 	}
 	got, err := e.l.GetTransaction(e.ctx, u, s.ImportedID)
 	if err != nil || got.Note != "z Bo" || got.GroupID == nil || *got.GroupID != trip.ID || got.CategorySource != "manual" ||
-		e.categoryOf(u)["BIEDRONKA SKLEP 123"][0] != "Jedzenie" {
+		e.categoryOf(u)["SIKORKA SKLEP 123"][0] != "Jedzenie" {
 		t.Errorf("the bank's row = %+v %v", got, err)
 	}
 	// the same shared expense, now with the bank's values
 	after := e.sharedCopies(u)
-	if len(after) != 1 || after[0].id != copies[0].id || after[0].bookedOn != "2026-11-04" || after[0].payee != "BIEDRONKA SKLEP 123" || after[0].note != "z Bo" {
+	if len(after) != 1 || after[0].id != copies[0].id || after[0].bookedOn != "2026-11-04" || after[0].payee != "SIKORKA SKLEP 123" || after[0].note != "z Bo" {
 		t.Errorf("copies after = %+v, before %+v", after, copies)
 	}
 

@@ -48,7 +48,7 @@ const (
 func TestCommitOverlapAndDelete(t *testing.T) {
 	e := newEnv(t)
 	u := e.user()
-	a := e.account(u, "Pekao")
+	a := e.account(u, "Lipa")
 	impA, resA := e.importFile(u, a.ID, fileA)
 	wantA := len(identities(t, fileA))
 	if resA.New != wantA || resA.Duplicates != 0 || e.countTransactions(u, a.ID) != wantA {

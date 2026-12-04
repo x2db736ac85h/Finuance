@@ -14,7 +14,7 @@ func TestProposalsPhase27(t *testing.T) {
 	e := newEnv(t)
 	u := e.user()
 	e.importFile(u, "Konto", []byte("Data operacji;Kontrahent;Tytuł;Kwota;Kategoria\n"+
-		"2026-10-01;BIEDRONKA;zakupy;-50,00;Jedzenie\n2026-10-03;KINO;bilety;-40,00;Rozrywka\n2026-10-05;KINO;popcorn;-15,00;Rozrywka\n"))
+		"2026-10-01;SIKORKA;zakupy;-50,00;Jedzenie\n2026-10-03;KINO;bilety;-40,00;Rozrywka\n2026-10-05;KINO;popcorn;-15,00;Rozrywka\n"))
 	if _, err := e.l.CreateAccount(e.ctx, u, ledger.AccountInput{Name: "Portfel", Kind: ledger.KindCash, Currency: "PLN"}); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestProposalsPhase27(t *testing.T) {
 		t.Errorf("the model was told %s", out.JSON)
 	}
 	// take a hand-set category off
-	out, m = run(`{"action":"set_category","payee":"BIEDRONKA","clear_category":true}`)
+	out, m = run(`{"action":"set_category","payee":"SIKORKA","clear_category":true}`)
 	if p := out.Proposal; p == nil || p.Action != ActionSetCategory || !p.ClearCategory || p.CategoryName != "" || p.Matched != 1 {
 		t.Fatalf("clear_category = %+v (%s)", out.Proposal, out.JSON)
 	}
