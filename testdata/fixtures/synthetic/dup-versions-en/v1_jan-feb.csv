@@ -1,0 +1,6 @@
+Booking date,Value date,Payee,Description,Amount,Currency,Reference,Type,Category
+2025-02-28,2025-02-28,Corner Market,Groceries February,-120.00,EUR,D000000000000005,Card payment,Uncategorised
+2025-02-14,2025-02-14,Bloom Florist,Flowers,-89.00,EUR,D000000000000004,Card payment,Uncategorised
+2025-02-02,2025-02-02,Harbourside Apartments,Rent February,-1150.00,EUR,D000000000000003,Standing order,Housing
+2025-01-15,2025-01-15,Shopnest,Order 1043,-210.40,EUR,D000000000000002,Online payment,Shopping
+2025-01-05,2025-01-05,Bean There Café,Coffee,-4.50,EUR,D000000000000001,Card payment,Restaurants & cafés

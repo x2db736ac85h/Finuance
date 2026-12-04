@@ -186,6 +186,14 @@ test-e2e-demo: $(ENV_FILE) web-dist ## Playwright's demo-mode specs against comp
 	status=0; (cd web && E2E_DEMO=1 E2E_BASE_URL=http://localhost:8000 npx playwright test) || status=$$?; \
 	  $(if $(KEEP),,$(COMPOSE_CI) -f deploy/compose/compose.demo.yaml down -v;) exit $$status
 
+.PHONY: screenshots
+screenshots: $(ENV_FILE) web-dist ## The README's pictures: its screenshot spec on a fresh compose.ci.yaml stack, copied into docs/screenshots/ (KEEP=1 leaves the stack running)
+	$(BUILD_ENV) $(COMPOSE_CI) up -d --build --wait
+	status=0; (cd web && E2E_BASE_URL=http://localhost:8000 npx playwright test e2e/screenshots.spec.ts -g 'pictures of the README') || status=$$?; \
+	  $(if $(KEEP),,$(COMPOSE_CI) down -v;) \
+	  if [ $$status -eq 0 ]; then cp web/screenshots/readme/*.png docs/screenshots/ && echo "screenshots: docs/screenshots/ renewed; look at them before committing"; fi; \
+	  exit $$status
+
 .PHONY: fuzz
 fuzz: ## All pure fuzz targets for FUZZTIME (default 30s each); *DB targets run in the nightly workflow
 	@cd backend && for pkg in $$(go list ./...); do \

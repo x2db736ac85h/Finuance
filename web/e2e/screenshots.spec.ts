@@ -1,5 +1,7 @@
 // The dark/light screenshot set (PLAN task 14.2): the main screens on the demo data, written to
-// web/screenshots/ and kept by CI as the "screenshots" artifact of every run.
+// web/screenshots/ and kept by CI as the "screenshots" artifact of every run. The data is the demo
+// year the "Load demo data" button makes (ADR 0055) and the files in samples/, so that no picture
+// shows one country's bank (task 30.14).
 import { mkdirSync } from 'node:fs';
 
 import { expect, test, type Page } from '@playwright/test';
@@ -8,10 +10,30 @@ import { fixture, importViaApi, sharedGroupViaApi, signUp } from './helpers';
 
 const DIR = 'screenshots';
 
+/** A file of samples/, the sample statements offered to newcomers (task 30.12). */
+const sample = (name: string) => `../samples/${name}`;
+
+/** The overview of the month before: the demo year ends yesterday, so this month has only begun. */
+async function lastWholeMonth(page: Page) {
+  await page.getByRole('button', { name: 'Previous month' }).click();
+  await expect(page.getByText(/Month in progress/)).toHaveCount(0);
+  await expect(page.getByText('Recurring payments').first()).toBeVisible();
+  await page.mouse.move(720, 890); // off the button, which would show its hover
+}
+
+/** The demo year of a new person (main currency EUR: the Europe pack and a travel card in dollars). */
+async function loadDemo(page: Page) {
+  await page.getByRole('button', { name: 'Load demo data' }).click();
+  await expect(page.getByRole('status')).toContainText(/Loaded demo data/);
+}
+
 async function shoot(page: Page, name: string) {
   for (const scheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await expect(page.locator('html')).toHaveAttribute('data-theme', scheme);
+    // a colour fades into the new theme (the drop zone's background takes 0.15 s): the picture
+    // waits for every running transition, or it shows the zone half light in the dark theme
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
     await page.screenshot({ path: `${DIR}/${name}-${scheme}.png` });
   }
 }
@@ -22,7 +44,7 @@ test('screenshots of the main screens in both themes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signUp(page);
   await shoot(page, 'empty');
-  await importViaApi(page, 'Demo', 'demo/demo-legacy.csv');
+  await loadDemo(page);
 
   await page.goto('/transactions/all');
   await expect(page.locator('tr[data-i]').first()).toBeVisible();
@@ -31,11 +53,12 @@ test('screenshots of the main screens in both themes', async ({ page }) => {
 
   await page.goto('/overview/all');
   await expect(page.getByText('Recurring payments').first()).toBeVisible();
+  await lastWholeMonth(page);
   await shoot(page, 'overview');
 
   await page.goto('/transactions/all');
   await expect(page.locator('tr[data-i]').first()).toBeVisible();
-  await page.locator('input[type=file]').first().setInputFiles(fixture('synthetic/banks/mbank-like.csv'));
+  await page.locator('input[type=file]').first().setInputFiles(sample('germany-lindenbank.csv'));
   await expect(page.getByRole('dialog')).toBeVisible();
   await shoot(page, 'import');
   await page.keyboard.press('Escape');
@@ -66,7 +89,7 @@ test('the pictures of the README in both themes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signUp(page);
   await shoot(page, 'readme/welcome');
-  await importViaApi(page, 'Demo', 'demo/demo-legacy.csv');
+  await loadDemo(page);
 
   await page.goto('/transactions/all');
   await expect(page.locator('tr[data-i]').first()).toBeVisible();
@@ -74,10 +97,10 @@ test('the pictures of the README in both themes', async ({ page }) => {
   await shoot(page, 'readme/table');
 
   // filters: a search and a condition, with their chips
-  await page.getByRole('textbox', { name: 'Search all columns' }).fill('warszawa');
+  await page.getByRole('textbox', { name: 'Search all columns' }).fill('market');
   await page.getByRole('button', { name: 'Filter and sort Amount' }).click({ force: true });
   const cond = page.getByRole('textbox', { name: 'Condition for Amount' });
-  await cond.fill('<-100');
+  await cond.fill('<-25');
   await cond.press('Enter');
   await expect(page.locator('.chip').first()).toBeVisible();
   await shoot(page, 'readme/filters');
@@ -107,11 +130,12 @@ test('the pictures of the README in both themes', async ({ page }) => {
 
   await page.goto('/overview/all');
   await expect(page.getByText('Recurring payments').first()).toBeVisible();
+  await lastWholeMonth(page);
   await shoot(page, 'readme/overview');
 
   await page.goto('/transactions/all');
   await expect(page.locator('tr[data-i]').first()).toBeVisible();
-  await page.locator('input[type=file]').first().setInputFiles(fixture('synthetic/banks/mbank-like.csv'));
+  await page.locator('input[type=file]').first().setInputFiles(sample('germany-lindenbank.csv'));
   await expect(page.getByRole('dialog')).toBeVisible();
   await shoot(page, 'readme/import');
   await page.keyboard.press('Escape');
@@ -123,7 +147,7 @@ test('the pictures of the README in both themes', async ({ page }) => {
   const panel = page.getByRole('complementary', { name: 'Assistant' });
   await expect(panel.getByRole('heading', { name: 'Ask about your money' })).toBeVisible();
   const box = page.getByRole('textbox', { name: 'Question' });
-  await box.fill('What did I pay at "kino"?');
+  await box.fill('What did I pay at "cinema"?');
   await box.press('Enter');
   await expect(panel.locator('.meta')).toContainText('1 lookup');
   // the lookup unfolded, so the picture shows what the model received
@@ -134,9 +158,9 @@ test('the pictures of the README in both themes', async ({ page }) => {
   // duplicates: two overlapping statements of one account
   const { accountId } = await importViaApi(
     page,
-    'Konto',
-    'synthetic/dup-versions/v1_jan-feb.csv',
-    'synthetic/dup-versions/v2_jan-mar.csv',
+    'Current account',
+    'synthetic/dup-versions-en/v1_jan-feb.csv',
+    'synthetic/dup-versions-en/v2_jan-mar.csv',
   );
   await page.goto(`/transactions/${accountId}`);
   await page.locator('footer.statusbar').getByRole('button', { name: '4 duplicates skipped' }).click();
@@ -150,7 +174,7 @@ test('screenshots of every colour theme', async ({ page }) => {
   mkdirSync(DIR, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 900 });
   await signUp(page);
-  await importViaApi(page, 'Demo', 'demo/demo-legacy.csv');
+  await loadDemo(page);
   for (const theme of ['Indigo', 'Fjord', 'Grove', 'Ember']) {
     await page.goto('/settings/general');
     await page
