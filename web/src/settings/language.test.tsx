@@ -8,7 +8,7 @@ import { locale } from '../i18n/locale';
 import { parsePrefs } from '../stores/prefs';
 import { collectUi, uiDefaults, useUi } from '../stores/uiStore';
 import { renderApp, warmUpApp } from '../test/render';
-import { db, resetDb, server } from '../test/server';
+import { account, db, resetDb, server } from '../test/server';
 
 beforeAll(async () => {
   server.listen({ onUnhandledFrame: 'error' });
@@ -51,6 +51,29 @@ describe('Settings → General → Language and formats', () => {
     await user.keyboard('auto{Enter}');
     expect(await screen.findByText('Language and formats')).toBeTruthy();
     expect(db.user.language).toBe('');
+  });
+
+  it('sets the main currency, the one “All accounts” opens in; Automatic follows the accounts', async () => {
+    db.accounts = [account({ currency: 'USD' })];
+    const user = userEvent.setup();
+    renderApp('/settings/general');
+    const field = await screen.findByRole('combobox', { name: 'Main currency' });
+    // nobody chose: what the accounts give
+    await waitFor(() => {
+      expect(field).toHaveProperty('value', 'Automatic (USD · US Dollar)');
+    });
+    await user.click(field);
+    await user.keyboard('swiss{Enter}');
+    await waitFor(() => {
+      expect(db.user.mainCurrency).toBe('CHF');
+    });
+    expect(screen.getByRole('combobox', { name: 'Main currency' })).toHaveProperty('value', 'CHF · Swiss Franc');
+    // back to the accounts' own
+    await user.click(screen.getByRole('combobox', { name: 'Main currency' }));
+    await user.keyboard('auto{Enter}');
+    await waitFor(() => {
+      expect(db.user.mainCurrency).toBe('');
+    });
   });
 
   it('starts in the language the person chose', async () => {

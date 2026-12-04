@@ -259,6 +259,83 @@ describe('shell', () => {
     });
   });
 
+  it('accounts in two currencies: an “All accounts” line for each, the main one first (ADR 0054)', async () => {
+    const [E, U1, U2] = ['e1', 'u1', 'u2'].map((x) => `00000000-0000-4000-8000-0000000000${x}`) as [
+      string,
+      string,
+      string,
+    ];
+    db.accounts = [
+      account({ id: U1, name: 'Travel card', currency: 'USD', txCount: 2 }),
+      account({ id: U2, name: 'Dollar savings', currency: 'USD', txCount: 1 }),
+      account({ id: E, name: 'Everyday', currency: 'EUR', txCount: 5 }),
+    ];
+    db.user = { ...db.user, mainCurrency: 'EUR' }; // chosen: it goes first although dollars have more accounts
+    db.viewCurrency = 'EUR';
+    const user = userEvent.setup();
+    const { router } = renderApp('/transactions/all');
+    await user.click(await screen.findByRole('button', { name: 'Accounts' }));
+    let menu = await screen.findByRole('menu', { name: 'Accounts' });
+    const lines = within(menu)
+      .getAllByRole('menuitem')
+      .map((m) => m.textContent);
+    // a line per currency with the rows of its accounts, then each account with its currency
+    expect(lines.slice(0, 5)).toEqual([
+      'All accounts · EUR5',
+      'All accounts · USD3',
+      'Travel card USD 2',
+      'Dollar savings USD 1',
+      'Everyday EUR 5',
+    ]);
+    expect(within(menu).getByRole('menuitem', { name: /All accounts · EUR/ }).className).toBe('mi on');
+    // the note is said with each "All accounts" line (a menu holds items only)
+    expect(within(menu).getByText('Currencies stay separate').id).toBe(
+      within(menu)
+        .getByRole('menuitem', { name: /All accounts · USD/ })
+        .getAttribute('aria-describedby'),
+    );
+
+    // the dollar line is a view of its own: it names its currency to the server and counts its rows
+    await user.click(within(menu).getByRole('menuitem', { name: /All accounts · USD/ }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/transactions/all-USD');
+    });
+    await waitFor(() => {
+      expect(db.queries.at(-1)?.context).toMatchObject({ currency: 'USD' });
+    });
+    expect(db.queries.at(-1)?.context.accountIds).toBeUndefined();
+    expect(await screen.findByText(/of 3 rows/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Accounts' }));
+    menu = await screen.findByRole('menu', { name: 'Accounts' });
+    expect(within(menu).getByRole('menuitem', { name: /All accounts · USD/ }).className).toBe('mi on');
+    expect(within(menu).getByRole('menuitem', { name: /All accounts · EUR/ }).className).toBe('mi');
+    await user.keyboard('{Escape}');
+
+    // the first currency names none (the server takes the same one), under either address; a
+    // currency no account has leads to it too
+    for (const address of ['/transactions/all-EUR', '/overview/all-CHF']) {
+      await router.navigate(address);
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe(address.replace(/all-\w+$/, 'all'));
+      });
+    }
+  });
+
+  it('accounts in one currency: one “All accounts”, without a currency or a note', async () => {
+    db.accounts = [account({ txCount: 3 }), account({ id: '00000000-0000-4000-8000-0000000000a2', name: 'Drugie' })];
+    const user = userEvent.setup();
+    const { router } = renderApp('/transactions/all');
+    await user.click(await screen.findByRole('button', { name: 'Accounts' }));
+    const menu = await screen.findByRole('menu', { name: 'Accounts' });
+    expect(within(menu).getAllByRole('menuitem')[0]?.textContent).toBe('All accounts3');
+    expect(within(menu).queryByText('Currencies stay separate')).toBeNull();
+    expect(db.queries.at(-1)?.context.currency).toBeUndefined();
+    await router.navigate('/transactions/all-PLN');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/transactions/all');
+    });
+  });
+
   it('explains a failed demo load', async () => {
     server.use(http.post(`${API}/demo-data`, () => problem(409, 'conflict', 'You already have a demo account.')));
     const user = userEvent.setup();

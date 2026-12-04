@@ -3,6 +3,7 @@
 // row with the typed row's category, note, group and shared copy; Keep both remembers the pair.
 // One suggestion at a time, in the view of its account (or All accounts).
 
+import { useViewScope } from '../api/hooks/currency';
 import { useMergeSuggestions, useMergeTransaction } from '../api/hooks/transactions';
 import { fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
@@ -14,7 +15,9 @@ import { toast } from '../ui/toastStore';
 export function MergeSuggestionCard({ viewId }: { viewId: string }) {
   const list = useMergeSuggestions().data;
   const merge = useMergeTransaction();
-  const s = list?.find((x) => viewId === 'all' || x.account.id === viewId);
+  const inView = useViewScope(viewId).accounts;
+  // in "All accounts" of a currency: a suggestion about one of its accounts
+  const s = list?.find((x) => inView.some((a) => a.id === x.account.id));
   if (!s) return null;
   const run = (keepApart: boolean) => {
     merge.mutate(

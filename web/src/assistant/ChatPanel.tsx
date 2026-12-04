@@ -7,6 +7,7 @@ import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type P
 import { useNavigate } from 'react-router';
 
 import { useAccounts } from '../api/hooks/accounts';
+import { useViewScope } from '../api/hooks/currency';
 import {
   useApplyProposal,
   useAssistantSettings,
@@ -118,7 +119,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
     if (ai.open && !showCfg) input.current?.focus();
   }, [ai.open, showCfg]);
 
-  const scoped = viewId === 'all' ? accounts : accounts.filter((a) => a.id === viewId);
+  const scoped = useViewScope(viewId).accounts;
   const rows = (ai.scope === 'view' ? scoped : accounts).reduce((n, a) => n + a.txCount, 0);
 
   /** `replaceFrom`: ask again from that question of the chat (a retry, or an edited question). */

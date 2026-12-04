@@ -2,7 +2,7 @@
 // and year of the view's data, and a custom range; months, years and custom ranges step with the
 // arrows. The period applies to the charts and the list alike.
 
-import { useAccounts } from '../api/hooks/accounts';
+import { useViewScope } from '../api/hooks/currency';
 import { addDays, addMonths, daysBetween, fmtMonthLong } from '../lib/dates';
 import type { CustomRange, PeriodPref } from '../stores/prefs';
 import { useViews, viewOf } from '../stores/viewStore';
@@ -17,8 +17,7 @@ type Props = {
 
 /** The data's first and last booking dates in the view's accounts (unfiltered, like the legacy dataset). */
 function useSpan(viewId: string): { first: string; last: string } | null {
-  const accounts = useAccounts().data ?? [];
-  const list = viewId === 'all' ? accounts : accounts.filter((a) => a.id === viewId);
+  const list = useViewScope(viewId).accounts;
   let first = '';
   let last = '';
   for (const a of list) {

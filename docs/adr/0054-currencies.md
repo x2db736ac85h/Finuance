@@ -68,6 +68,13 @@ An amount a person sets is compared with a sum, so it says which currency it is 
 - **The investment cards are in zloty** (PPK, IKE and IKZE are Polish products and their amounts are typed in zloty): the server sends their figures, and the overview shows the three cards, only for a view in zloty. Making them general is a Backlog item.
 - **At the upgrade** (migration 00044) an existing category budget takes the person's main currency in force, the one their overview showed it in; a group's budget takes the currency most of the group's transactions are in, else the main currency; a "reduce" goal in a currency none of the person's accounts has takes the main currency. Nothing is deleted. Going down again keeps one budget per category, the one set last.
 
+### The accounts menu and the views of the web app (task 30.7)
+
+- **"All accounts" is a view per currency.** With accounts in more than one currency the menu on the logo has a line for each ("All accounts · EUR", "All accounts · USD"), the main currency first when an account has it, then the currency of the most accounts, then by code: the order of the server's rule above, so the first line is what a request without a currency shows. Each line counts the rows of its accounts. Every account names its currency, and a short note in the accent colour, "Currencies stay separate", says why there are several lines. With one currency there is one "All accounts", as before, and no note.
+- **The first line keeps the address `all`** (`/transactions/all`, `/overview/all`) and names no currency in its requests; each other one is `all-USD` and sends `context.currency`. A view's own settings (filters, columns, period) are kept per address, as for an account. An address of a currency no account has, or of the first currency under its long name, leads to the view that exists.
+- **One place says what a view covers** (`web/src/lib/views.ts`): the rows a view counts, the accounts its duplicates and merge suggestions are about, the dates its period picker offers, where *Add* puts a transaction and what the assistant's "this view" means all follow it.
+- **"Main currency" is in Settings → General**, beside the language: a list of the currencies with "Automatic" first (the currency most accounts in use have). Changing it asks for the views' data again, because "All accounts" opens in it.
+
 ## Consequences (positive, negative, follow-ups)
 
 - One place answers "how many decimals": the server's table, for SQL (`query` scales by it), the importer, the assistant's tools, the command line and the web app.
@@ -75,7 +82,7 @@ An amount a person sets is compared with a sum, so it says which currency it is 
 - An instance that relied on PLN as the silent default must set it once in Administration → Defaults and features. People who have accounts are not affected: their main currency follows their accounts.
 - A file with several currencies (a multi-currency card) needs one import per currency, each into its own account. The preview says how many rows it left out and why.
 - The fingerprints of rescaled JPY and KRW rows no longer match what a new import of the same file would compute. Under the new rule those rows would be left out of that account anyway, so no duplicate can come of it.
-- Until the accounts menu has a line per currency (task 30.7), someone with accounts in two currencies reaches the second currency's totals through its accounts, one at a time. Until the assistant's tools take a currency (task 30.8), it answers about the main currency's accounts.
+- Until the assistant's tools take a currency (task 30.8), it answers about the main currency's accounts.
 - The numbers of "All accounts" change for an instance that mixed currencies: they were a sum of unlike amounts under one label.
 - A currency sign (`€`) instead of the code, a sort order of currency names, and exchange estimates are not part of this decision (Backlog).
 

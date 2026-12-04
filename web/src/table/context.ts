@@ -8,6 +8,7 @@ import type { Schemas } from '../api/client';
 import { addDays } from '../lib/dates';
 import type { PeriodPref } from '../stores/prefs';
 import { useViews, viewOf, type ViewState } from '../stores/viewStore';
+import { isAllView, namedCurrency } from '../lib/views';
 
 export type QueryContext = Schemas['QueryContext'];
 export type Sort = Schemas['Sort'];
@@ -39,7 +40,13 @@ export function contextOf(
   filters.sort((a, b) => a.column.localeCompare(b.column));
   const period = periodOf(v.period, v.custom);
   return {
-    ...(viewId === 'all' ? {} : { accountIds: [viewId] }),
+    // an account, or "All accounts" of one currency: "all" names none and the server takes the
+    // first one, "all-USD" names its own (lib/views.ts)
+    ...(isAllView(viewId)
+      ? namedCurrency(viewId)
+        ? { currency: namedCurrency(viewId) as string }
+        : {}
+      : { accountIds: [viewId] }),
     ...(v.search.trim() ? { search: v.search.trim() } : {}),
     ...(filters.length ? { filters } : {}),
     ...(period ? { period } : {}),

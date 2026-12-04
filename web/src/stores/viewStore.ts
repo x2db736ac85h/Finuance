@@ -6,6 +6,7 @@ import { create } from 'zustand';
 
 import type { Schemas } from '../api/client';
 import type { Column, ParsedPrefs, PersistedView } from './prefs';
+import { isAllView } from '../lib/views';
 
 export type FilterState = { cond: string; excluded: string[] };
 
@@ -44,7 +45,7 @@ export const newView = (id = 'all'): ViewState => ({
   sort: null,
   filters: {},
   search: '',
-  hidden: id === 'all' ? [...DEFAULT_HIDDEN] : [...DEFAULT_HIDDEN, 'account'],
+  hidden: isAllView(id) ? [...DEFAULT_HIDDEN] : [...DEFAULT_HIDDEN, 'account'],
   widths: {},
   selectedId: null,
   selectedIndex: null,
@@ -87,7 +88,7 @@ export const useViews = create<ViewStore>()((set) => ({
 
 /** A view's state, or the defaults for a view not opened yet (does not create it). */
 export function viewOf(views: Record<string, ViewState>, id: string): ViewState {
-  return views[id] ?? (id === 'all' ? DEFAULT_ALL : DEFAULT_ACCOUNT);
+  return views[id] ?? (isAllView(id) ? DEFAULT_ALL : DEFAULT_ACCOUNT);
 }
 const DEFAULT_ALL = newView('all');
 const DEFAULT_ACCOUNT = newView('account');
