@@ -178,7 +178,10 @@ func (l *Ledger) read(ctx context.Context, userID uuid.UUID, content []byte, o *
 		return reading{}, err
 	}
 	rd.im, rd.so = im, so
-	return rd, l.stage(ctx, userID, &rd, acc)
+	if err := l.stage(ctx, userID, &rd, acc); err != nil {
+		return reading{}, err
+	}
+	return rd, nil
 }
 
 // stage picks the import's currency for acc and stages rd's parsed table in it. It can run again
