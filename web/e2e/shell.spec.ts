@@ -1,5 +1,6 @@
 // First end-to-end flow (PLAN task 8.13): sign up → load demo data → the accounts menu shows the demo
-// account with its count; settings persist across a reload; sign out and back in.
+// account with its count and the travel card in dollars (ADR 0055); settings persist across a reload;
+// sign out and back in.
 import { expect, test } from '@playwright/test';
 
 import { PASSWORD as password, signUp } from './helpers';
@@ -18,13 +19,18 @@ test('sign up, load demo data, see the demo account in the accounts menu', async
   await expect(demo).toHaveClass(/\bon\b/);
   await expect(demo.locator('.tag')).toHaveText('demo');
   await expect(demo.locator('.hint')).toHaveText(/[1-9][\d\s,.  ]*$/);
+  // the travel card keeps its dollars apart: an "All accounts" line per currency, euros (the main
+  // currency) first
+  await expect(menu.getByRole('menuitem', { name: /Demo travel card/ })).toContainText('USD');
+  await expect(menu.getByRole('menuitem').nth(0)).toHaveText(/All accounts · EUR/);
+  await expect(menu.getByRole('menuitem').nth(1)).toHaveText(/All accounts · USD/);
   // ... and goes when the pointer has left it
   await page.mouse.move(640, 600);
   await expect(menu).toBeHidden();
   // by keyboard: Enter opens it on its first entry, which leads to every account
   await page.getByRole('button', { name: 'Accounts' }).focus();
   await page.keyboard.press('Enter');
-  await expect(menu.getByRole('menuitem', { name: /All accounts/ })).toBeFocused();
+  await expect(menu.getByRole('menuitem', { name: /All accounts · EUR/ })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/transactions\/all$/);
   await expect(menu).toBeHidden();

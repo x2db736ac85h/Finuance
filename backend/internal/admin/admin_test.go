@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"go/parser"
 	"go/token"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -62,7 +63,7 @@ func TestUsageIsCountsOnly(t *testing.T) {
 	ctx := context.Background()
 	boss := e.user(t, "boss@example.test", true)
 	alex := e.user(t, "alex@example.test", false)
-	seed, err := e.led.SeedDemo(ctx, alex.ID)
+	seed, err := e.led.SeedDemo(ctx, alex.ID, ledger.DemoOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +184,7 @@ func TestSorting(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := e.led.SeedDemo(ctx, alex.ID); err != nil {
+	if _, err := e.led.SeedDemo(ctx, alex.ID, ledger.DemoOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	order := func(in admin.ListInput) []string {
@@ -390,6 +391,26 @@ func TestLimitsAndSettings(t *testing.T) {
 	if err != nil || l.MaxAccounts != 3 || l.MaxUploadBytes != 1<<20 || l.AssistantPerHour != 30 {
 		t.Fatalf("alex's limits %+v, %v", l, err)
 	}
+	// Room counts down with each account and CheckCount refuses at none (the demo's travel card asks
+	// for room for two; ADR 0055); without a limit there is always room.
+	for want := int64(3); want >= 0; want-- {
+		room, err := e.adm.Room(ctx, u, admin.LimitAccounts)
+		if err != nil || room != want {
+			t.Fatalf("room = %d, %v; want %d", room, err, want)
+		}
+		var limit *instance.LimitError
+		if err := e.adm.CheckCount(ctx, u, admin.LimitAccounts); want > 0 && err != nil || want == 0 && !errors.As(err, &limit) {
+			t.Fatalf("check with room for %d: %v", want, err)
+		}
+		if want > 0 {
+			if _, err := e.led.CreateAccount(ctx, u.ID, ledger.AccountInput{Name: fmt.Sprint("Account ", want), Currency: "EUR"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if room, err := e.adm.Room(ctx, u, admin.LimitGroups); err != nil || room != math.MaxInt64 {
+		t.Errorf("room without a limit = %d, %v", room, err)
+	}
 	pub, err := e.adm.Public(ctx)
 	if err != nil || pub.Defaults.ThemeID == nil || *pub.Defaults.ThemeID != "fjord" {
 		t.Fatalf("public %+v, %v", pub, err)
@@ -506,7 +527,7 @@ func TestUsageHistory(t *testing.T) {
 	boss := e.user(t, "boss@example.test", true)
 	alex := e.user(t, "alex@example.test", false)
 	e.user(t, "cy@example.test", false) // created today
-	seed, err := e.led.SeedDemo(ctx, alex.ID)
+	seed, err := e.led.SeedDemo(ctx, alex.ID, ledger.DemoOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

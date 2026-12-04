@@ -3734,9 +3734,14 @@ type DeleteMeRequest struct {
 
 // DemoData defines model for DemoData.
 type DemoData struct {
-	AccountId    openapi_types.UUID `json:"accountId"`
-	ImportId     openapi_types.UUID `json:"importId"`
-	Transactions int                `json:"transactions"`
+	// AccountId The demo account (not the travel card).
+	AccountId openapi_types.UUID `json:"accountId"`
+
+	// ImportId The demo account's import.
+	ImportId openapi_types.UUID `json:"importId"`
+
+	// Transactions The transactions committed into both accounts.
+	Transactions int `json:"transactions"`
 }
 
 // DeveloperBuild defines model for DeveloperBuild.
@@ -7372,7 +7377,7 @@ type ClientInterface interface {
 	// StartDemo Try the demo
 	//
 	// Only on a demo instance (`FINUANCE_DEMO_MODE`, see `GET /meta`): creates an ephemeral demo user
-	// with the demo year imported, and signs it in. The user and all of its data are deleted
+	// with the demo data imported (as `POST /demo-data` makes it), and signs it in. The user and all of its data are deleted
 	// 24 hours after creation. At most 5 per hour per client address. Elsewhere `404`.
 	//
 	// Corresponds with POST /auth/demo (the `StartDemo` operationId).
@@ -7618,9 +7623,9 @@ type ClientInterface interface {
 	// Corresponds with POST /client-events (the `ReportClientEvent` operationId).
 	ReportClientEvent(ctx context.Context, body ReportClientEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// LoadDemoData Create a demo account with the generated demo year
+	// LoadDemoData Create the demo accounts with generated, fictional payments
 	//
-	// Creates "Demo account" (isDemo) and commits the fictional demo year (the legacy demo generator, dates shifted so the last day is yesterday) before answering. `409 conflict` when the user already has a demo account; it can be deleted like any other account.
+	// Creates "Demo account" (isDemo) with about fifteen months of fictional payments up to yesterday, and "Demo travel card" (isDemo) with a two-week trip in another currency, and commits both before answering (ADR 0055). The data comes from the region of the person's main currency: the United States for USD, Europe (EUR) for any other; the trip is to the other region. The travel card counts against the account limit and is left out when the limit has no room for it. `409 conflict` while the user has a demo account; they can be deleted like any other account.
 	//
 	// Corresponds with POST /demo-data (the `LoadDemoData` operationId).
 	LoadDemoData(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10213,7 +10218,7 @@ func (c *Client) AssistantStatus(ctx context.Context, params *AssistantStatusPar
 // StartDemo Try the demo
 //
 // Only on a demo instance (`FINUANCE_DEMO_MODE`, see `GET /meta`): creates an ephemeral demo user
-// with the demo year imported, and signs it in. The user and all of its data are deleted
+// with the demo data imported (as `POST /demo-data` makes it), and signs it in. The user and all of its data are deleted
 // 24 hours after creation. At most 5 per hour per client address. Elsewhere `404`.
 //
 // Corresponds with POST /auth/demo (the `StartDemo` operationId).
@@ -10729,9 +10734,9 @@ func (c *Client) ReportClientEvent(ctx context.Context, body ReportClientEventJS
 	return c.Client.Do(req)
 }
 
-// LoadDemoData Create a demo account with the generated demo year
+// LoadDemoData Create the demo accounts with generated, fictional payments
 //
-// Creates "Demo account" (isDemo) and commits the fictional demo year (the legacy demo generator, dates shifted so the last day is yesterday) before answering. `409 conflict` when the user already has a demo account; it can be deleted like any other account.
+// Creates "Demo account" (isDemo) with about fifteen months of fictional payments up to yesterday, and "Demo travel card" (isDemo) with a two-week trip in another currency, and commits both before answering (ADR 0055). The data comes from the region of the person's main currency: the United States for USD, Europe (EUR) for any other; the trip is to the other region. The travel card counts against the account limit and is left out when the limit has no room for it. `409 conflict` while the user has a demo account; they can be deleted like any other account.
 //
 // Corresponds with POST /demo-data (the `LoadDemoData` operationId).
 func (c *Client) LoadDemoData(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21710,7 +21715,7 @@ type ClientWithResponsesInterface interface {
 	// StartDemoWithResponse Try the demo
 	//
 	// Only on a demo instance (`FINUANCE_DEMO_MODE`, see `GET /meta`): creates an ephemeral demo user
-	// with the demo year imported, and signs it in. The user and all of its data are deleted
+	// with the demo data imported (as `POST /demo-data` makes it), and signs it in. The user and all of its data are deleted
 	// 24 hours after creation. At most 5 per hour per client address. Elsewhere `404`.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -21978,9 +21983,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /client-events (the `ReportClientEvent` operationId).
 	ReportClientEventWithResponse(ctx context.Context, body ReportClientEventJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportClientEventResponse, error)
 
-	// LoadDemoDataWithResponse Create a demo account with the generated demo year
+	// LoadDemoDataWithResponse Create the demo accounts with generated, fictional payments
 	//
-	// Creates "Demo account" (isDemo) and commits the fictional demo year (the legacy demo generator, dates shifted so the last day is yesterday) before answering. `409 conflict` when the user already has a demo account; it can be deleted like any other account.
+	// Creates "Demo account" (isDemo) with about fifteen months of fictional payments up to yesterday, and "Demo travel card" (isDemo) with a two-week trip in another currency, and commits both before answering (ADR 0055). The data comes from the region of the person's main currency: the United States for USD, Europe (EUR) for any other; the trip is to the other region. The travel card counts against the account limit and is left out when the limit has no room for it. `409 conflict` while the user has a demo account; they can be deleted like any other account.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -33238,7 +33243,7 @@ func (c *ClientWithResponses) AssistantStatusWithResponse(ctx context.Context, p
 // StartDemoWithResponse Try the demo
 //
 // Only on a demo instance (`FINUANCE_DEMO_MODE`, see `GET /meta`): creates an ephemeral demo user
-// with the demo year imported, and signs it in. The user and all of its data are deleted
+// with the demo data imported (as `POST /demo-data` makes it), and signs it in. The user and all of its data are deleted
 // 24 hours after creation. At most 5 per hour per client address. Elsewhere `404`.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -33668,9 +33673,9 @@ func (c *ClientWithResponses) ReportClientEventWithResponse(ctx context.Context,
 	return ParseReportClientEventResponse(rsp)
 }
 
-// LoadDemoDataWithResponse Create a demo account with the generated demo year
+// LoadDemoDataWithResponse Create the demo accounts with generated, fictional payments
 //
-// Creates "Demo account" (isDemo) and commits the fictional demo year (the legacy demo generator, dates shifted so the last day is yesterday) before answering. `409 conflict` when the user already has a demo account; it can be deleted like any other account.
+// Creates "Demo account" (isDemo) with about fifteen months of fictional payments up to yesterday, and "Demo travel card" (isDemo) with a two-week trip in another currency, and commits both before answering (ADR 0055). The data comes from the region of the person's main currency: the United States for USD, Europe (EUR) for any other; the trip is to the other region. The travel card counts against the account limit and is left out when the limit has no room for it. `409 conflict` while the user has a demo account; they can be deleted like any other account.
 //
 // Returns a wrapper object for the known response body format(s).
 //

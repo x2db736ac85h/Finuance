@@ -135,7 +135,7 @@ paths:
       summary: Try the demo
       description: |
         Only on a demo instance (`FINUANCE_DEMO_MODE`, see `GET /meta`): creates an ephemeral demo user
-        with the demo year imported, and signs it in. The user and all of its data are deleted
+        with the demo data imported (as `POST /demo-data` makes it), and signs it in. The user and all of its data are deleted
         24 hours after creation. At most 5 per hour per client address. Elsewhere `404`.
       tags: [auth]
       security: []
@@ -3022,11 +3022,15 @@ paths:
   /demo-data:
     post:
       operationId: loadDemoData
-      summary: Create a demo account with the generated demo year
+      summary: Create the demo accounts with generated, fictional payments
       description: >-
-        Creates "Demo account" (isDemo) and commits the fictional demo year (the legacy demo
-        generator, dates shifted so the last day is yesterday) before answering. `409 conflict` when
-        the user already has a demo account; it can be deleted like any other account.
+        Creates "Demo account" (isDemo) with about fifteen months of fictional payments up to
+        yesterday, and "Demo travel card" (isDemo) with a two-week trip in another currency, and
+        commits both before answering (ADR 0055). The data comes from the region of the person's
+        main currency: the United States for USD, Europe (EUR) for any other; the trip is to the
+        other region. The travel card counts against the account limit and is left out when the
+        limit has no room for it. `409 conflict` while the user has a demo account; they can be
+        deleted like any other account.
       tags: [demo]
       responses:
         "201":
@@ -6669,11 +6673,14 @@ components:
         accountId:
           type: string
           format: uuid
+          description: The demo account (not the travel card).
         importId:
           type: string
           format: uuid
+          description: The demo account's import.
         transactions:
           type: integer
+          description: The transactions committed into both accounts.
     InsightRequest:
       type: object
       additionalProperties: false

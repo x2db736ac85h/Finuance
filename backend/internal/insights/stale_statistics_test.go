@@ -42,8 +42,8 @@ func TestBeforeAutoanalyze(t *testing.T) {
 	exec("ANALYZE transactions, categories, accounts")
 	u := e.user()
 	start := time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC)
-	one := e.importFile(u, "One", []byte(demogen.CSV(start, start.AddDate(3, 6, 0))))
-	e.importFile(u, "Two", []byte(demogen.CSV(start.AddDate(0, 0, 3), start.AddDate(3, 6, 3))))
+	one := e.importFile(u, "One", []byte(demogen.LegacyCSV(start, start.AddDate(3, 6, 0))))
+	e.importFile(u, "Two", []byte(demogen.LegacyCSV(start.AddDate(0, 0, 3), start.AddDate(3, 6, 3))))
 
 	// the setup is what it claims: thousands of rows, estimated at a handful
 	rows, est := countAndEstimate(t, e, u)

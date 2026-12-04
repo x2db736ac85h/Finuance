@@ -167,7 +167,7 @@ func (a *api) StartDemo(ctx context.Context, _ gen.StartDemoRequestObject) (gen.
 	if err != nil {
 		return nil, err
 	}
-	if _, err := a.ledger.SeedDemo(ctx, u.ID); err != nil {
+	if _, err := a.seedDemo(ctx, u); err != nil {
 		return nil, errors.Join(err, a.auth.DiscardDemo(context.WithoutCancel(ctx), u.ID))
 	}
 	a.reclassifyAfter(ctx, u.ID)

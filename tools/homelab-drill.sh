@@ -210,7 +210,7 @@ sse() {
   curl "${h[@]}" -o /dev/null -X POST "$BASE/api/v1/demo-data"
   chat=$(curl "${h[@]}" -X POST "$BASE/api/v1/assistant/chats" | jq -r .id)
   # each line of the stream with the seconds since the request started
-  local t0 q=${SSE_QUESTION:-How much did I spend on groceries in February 2025?}
+  local t0 q=${SSE_QUESTION:-How much did I spend on groceries last month?}
   t0=$(date +%s.%N)
   curl "${h[@]}" -N --max-time "${SSE_TIMEOUT:-600}" -X POST "$BASE/api/v1/assistant/chats/$chat/messages" \
     --data "$(jq -cn --arg q "$q" '{text: $q, timeZone: "Europe/Warsaw", settings: {connection: "ollama", think: "off"}}')" \

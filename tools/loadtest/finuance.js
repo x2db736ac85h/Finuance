@@ -106,7 +106,7 @@ export function setup() {
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const userOf = (data) => data.users[(exec.vu.idInTest - 1) % data.users.length];
 
-const SEARCHES = ['', '', '', 'warszawa', 'kawiarnia', 'apteka', 'blik'];
+const SEARCHES = ['', '', '', 'card', 'bistro', 'pharmacy', 'transit'];
 const FILTERS = [
   [],
   [],

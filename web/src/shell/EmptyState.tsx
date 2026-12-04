@@ -49,7 +49,7 @@ export function EmptyState() {
           <Button
             onClick={loadDemo}
             disabled={demo.isPending}
-            title="Creates a demo account with 14 months of fictional transactions to preview the charts"
+            title="Creates a demo account with 14 months of fictional transactions, and a travel card in another currency"
           >
             {demo.isPending ? 'Loading demo data…' : 'Load demo data'}
           </Button>

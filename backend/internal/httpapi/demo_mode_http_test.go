@@ -38,10 +38,12 @@ func TestDemoHTTP(t *testing.T) {
 		t.Errorf("no session cookie: %v", start.header)
 	}
 	accs := v1.body2Get(t, "/accounts")
-	if len(accs) != 1 || num(accs[0]["txCount"]) < 800 { // a year of the demo generator, ending today
+	// the demo account (about fifteen months, ending yesterday) and the travel card
+	if len(accs) != 2 || num(accs[0]["txCount"])+num(accs[1]["txCount"]) < 800 {
 		t.Fatalf("accounts = %v", accs)
 	}
-	if got := actions(t, v1); len(got) != 2 || got[0] != "import.committed" || got[1] != "auth.login" {
+	// newest first: the sign-in after both demo imports
+	if got := actions(t, v1); len(got) != 3 || got[0] != "import.committed" || got[1] != "import.committed" || got[2] != "auth.login" {
 		t.Errorf("activity = %v", got)
 	}
 
@@ -54,7 +56,7 @@ func TestDemoHTTP(t *testing.T) {
 	// a second visitor sees only their own demo year
 	v2 := e.browser()
 	expect(t, v2.do("POST", "/auth/demo", nil), 200, "")
-	if a2 := v2.body2Get(t, "/accounts"); len(a2) != 1 || a2[0]["id"] == accs[0]["id"] {
+	if a2 := v2.body2Get(t, "/accounts"); len(a2) != 2 || a2[0]["id"] == accs[0]["id"] || a2[0]["id"] == accs[1]["id"] {
 		t.Errorf("second visitor's accounts = %v", a2)
 	}
 	// three more from this address, then 429
@@ -116,7 +118,7 @@ func TestDemoAssistantHTTP(t *testing.T) {
 	chat := b.do("POST", "/assistant/chats", nil)
 	expect(t, chat, 201, "")
 	path := "/assistant/chats/" + chat.body["id"].(string) + "/messages"
-	ask := b.do("POST", path, map[string]any{"text": `Show "warszawa"`, "settings": map[string]any{"maxRows": 50}})
+	ask := b.do("POST", path, map[string]any{"text": `Show "card"`, "settings": map[string]any{"maxRows": 50}})
 	expect(t, ask, 200, "")
 	step := parseSSE(t, ask.raw)[slicesIndexEv(parseSSE(t, ask.raw), "step")].data
 	if rows, _ := step["rows"].([]any); len(rows) > config.DemoMaxRows || num(step["matched"]) <= config.DemoMaxRows {

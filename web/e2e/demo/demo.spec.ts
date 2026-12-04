@@ -56,7 +56,9 @@ test('a visitor tries the demo and gets their own demo year', async ({ page, bro
   const theirs = (await (await p2.request.get('/api/v1/accounts', { headers: API_HEADERS })).json()) as {
     id: string;
   }[];
-  expect(theirs).toHaveLength(1);
-  expect(theirs[0]?.id).not.toBe(mine[0]?.id);
+  // the demo account and the travel card (ADR 0055), none of them the first visitor's
+  expect(theirs).toHaveLength(2);
+  expect(mine).toHaveLength(2);
+  for (const a of mine) expect(theirs.map((x) => x.id)).not.toContain(a.id);
   await other.close();
 });

@@ -1,0 +1,55 @@
+{
+  "id": "united-states",
+  "name": "United States",
+  "currency": "USD",
+  "seed": 2026120402,
+  "tripFrom": "europe",
+  "layout": {
+    "delimiter": ",",
+    "date": "mm/dd/yyyy",
+    "decimal": ".",
+    "thousands": ",",
+    "columns": [
+      { "field": "bookedOn", "name": "Date" },
+      { "field": "payee", "name": "Payee" },
+      { "field": "description", "name": "Description" },
+      { "field": "amount", "name": "Amount" },
+      { "field": "type", "name": "Type" },
+      { "field": "category", "name": "Category" },
+      { "field": "reference", "name": "Reference" }
+    ]
+  },
+  "monthly": [
+    { "day": 1, "payee": "Bluebird Logistics", "description": "Payroll {month}", "amount": [212000, 214500], "income": true, "type": "Direct deposit", "category": "Salary" },
+    { "day": 15, "payee": "Bluebird Logistics", "description": "Payroll {month}", "amount": [212000, 214500], "income": true, "type": "Direct deposit", "category": "Salary" },
+    { "day": 3, "payee": "Maple Court Residences", "description": "Rent {month}", "amount": [172500, 172500], "type": "ACH debit", "category": "Housing" },
+    { "day": 12, "payee": "Brightwave Power", "description": "Electric bill", "amount": [6800, 14500], "type": "ACH debit", "category": "Bills" },
+    { "day": 18, "payee": "Skyline Wireless", "description": "Phone and internet", "amount": [8999, 8999], "type": "ACH debit", "category": "Bills" }
+  ],
+  "daily": [
+    { "category": "Groceries", "payees": ["Main Street Grocer", "Harvest Foods", "Sunrise Bakery"], "perMille": 850, "amount": [450, 9500], "type": "Debit card" },
+    { "category": "Restaurants & cafés", "payees": ["Blue Door Diner", "Corner Coffee", "Slice House Pizza"], "perMille": 400, "amount": [500, 4800], "type": "Debit card" },
+    { "category": "Transport", "payees": ["Metro Transit", "Gas & Go", "Rideshare Now"], "perMille": 350, "amount": [275, 6500], "type": "Debit card" },
+    { "category": "Online shopping", "payees": ["Shopnest", "Marketplace Omega"], "perMille": 180, "amount": [999, 12900], "type": "Online purchase" },
+    { "category": "Sport", "payees": ["Peak Fitness", "Community Pool"], "perMille": 60, "amount": [1000, 4500], "type": "Debit card" },
+    { "category": "Health & beauty", "payees": ["Wellway Pharmacy", "Fresh Cuts Salon"], "perMille": 70, "amount": [600, 5500], "type": "Debit card" },
+    { "category": "Entertainment", "payees": ["Starlight Cinema", "Riverside Theater"], "perMille": 50, "amount": [1200, 6000], "type": "Debit card" },
+    { "category": "Home & garden", "payees": ["Green Thumb Garden Center"], "perMille": 30, "amount": [900, 7500], "type": "Debit card" },
+    { "category": "Other", "payees": ["Bank fee", "ATM withdrawal"], "perMille": 40, "amount": [300, 10000], "type": "Other" }
+  ],
+  "trip": {
+    "days": 14,
+    "startsBefore": 120,
+    "once": [
+      { "day": 0, "payee": "Own transfer", "description": "Travel money", "amount": [250000, 250000], "income": true, "type": "Deposit", "category": "" },
+      { "day": 1, "payee": "Lakeside Inn", "description": "Hotel, 13 nights", "amount": [125000, 145000], "type": "Debit card", "category": "Travel" }
+    ],
+    "daily": [
+      { "category": "Restaurants & cafés", "payees": ["Blue Door Diner", "Harbor Grill", "Corner Coffee"], "perMille": 1000, "amount": [1100, 6500], "type": "Debit card" },
+      { "category": "Transport", "payees": ["Metro Transit", "Rideshare Now"], "perMille": 700, "amount": [275, 4500], "type": "Debit card" },
+      { "category": "Groceries", "payees": ["Main Street Grocer"], "perMille": 300, "amount": [600, 3500], "type": "Debit card" },
+      { "category": "Travel", "payees": ["City Museum", "Harbor Cruise"], "perMille": 400, "amount": [1800, 5500], "type": "Debit card" },
+      { "category": "Shopping", "payees": ["Souvenir Corner"], "perMille": 200, "amount": [1000, 6000], "type": "Debit card" }
+    ]
+  }
+}
