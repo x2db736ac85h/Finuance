@@ -273,7 +273,7 @@ export interface components {
     };
     /** @description How much a new or rebuilt history holds (ADR 0044). */
     History: {
-      /** @description The day's spending drawn this many times (1 … 20; about 1.7 rows each). */
+      /** @description The day's spending drawn this many times (1 … 20; about two rows each). */
       density: number;
       /** @description The amounts' range in percent of the default (50 … 300). */
       spread: number;

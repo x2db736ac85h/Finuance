@@ -153,7 +153,10 @@ sample banks' layouts (`internal/demo`), and "Statements on demand" above reads 
 - **The rules above still hold.** A day's rows are a pure function of the persona, the day and the
   profile, and overlapping statements de-duplicate exactly; the streams are now
   `finuance-sim/v2 day` and `finuance-sim/v2 ref` (v1 drew the old rows), so a day's rows changed
-  once, with the accounts. The stamp is an `Export<delimiter><stamp>` line above everything else and
+  once, with the accounts. A day's rows now also depend on the two packs and the two sample banks'
+  layouts: a change to one of them changes the personas' past days as a new seed would (the
+  statements in `testdata/fixtures/sim/` show it in `TestSamples`), so it goes with a new stream
+  version and the note that a lab's accounts are rebuilt. The stamp is an `Export<delimiter><stamp>` line above everything else and
   changes no row. File names keep the range at their end (`otter-current-account-eur-2026-01-01-
   2026-01-31.csv`). No layout writes an account number, so there are none to keep at zero. Amounts
   are `int64` minor units of the persona's currency.
