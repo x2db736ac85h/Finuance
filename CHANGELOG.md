@@ -12,12 +12,24 @@ notes of their version.
   `admin@example.com` with a random password, which the codespace's first terminal shows once
   Finuance answers, so Administration and the assistant's connections can be tried without a command.
 
+- **A language for the interface, beta.** Settings → General has *Language* with a list to search
+  ("Polski" is found by "polish" too): English, and as beta Polish, German, French and Ukrainian.
+  Only the texts already moved are translated so far (these settings themselves); everything else
+  shows in English until the rest follows in this release. An administrator sets the language of
+  the instance in Administration → Defaults and features: the sign-in pages and everyone who has
+  not chosen one follow it, and a person's own choice wins. English stays the default (ADR 0053).
+- **Date format and number format** in Settings → General, chosen from examples (`31.12.2026`,
+  `31/12/2026`, `12/31/2026`, `2026-12-31`; `1 234,56`, `1,234.56`, `1.234,56`).
+
 ### Changed
 
-- **Month and weekday names are in the interface's language**, English for now, instead of the
-  browser's: a browser set to another language no longer puts its own month names into English
-  sentences. Numbers and dates in digits are written as before. The first step towards an interface
-  in several languages (ADR 0053).
+- **Month and weekday names are in the interface's language** instead of the browser's: a browser
+  set to another language no longer puts its own month names into English sentences (ADR 0053).
+- **Dates in digits follow the region your device is set to** until you choose a pattern: a browser
+  set to the United States now shows `12/31/2026` where it showed `31.12.2026`; most of Europe sees
+  no change. Numbers already did.
+- `PATCH /me` takes `language` besides `displayName`, each optional; `GET /me` returns `language`
+  (empty: the instance's default), and the instance's defaults have `language`.
 
 ## [0.9.1] - 2026-12-02
 

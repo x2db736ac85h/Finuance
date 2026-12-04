@@ -111,11 +111,11 @@ let asked = 0;
 /**
  * Switches the interface to a language from the list (or to the test-only long one). Its file is
  * fetched first, so the page never shows half of each; a language that isn't in the list, or whose
- * file fails to load, leaves English.
+ * file fails to load, leaves English. Resolves to the language then in force.
  */
-export async function switchLanguage(code: string): Promise<void> {
+export async function switchLanguage(code: string): Promise<string> {
   const mine = ++asked;
-  if (code === locale().language) return;
+  if (code === locale().language) return code;
   const entry = LANGUAGES.find((l) => l.code === code);
   let next: Catalog = {};
   let language = code === LONG ? LONG : 'en';
@@ -128,4 +128,5 @@ export async function switchLanguage(code: string): Promise<void> {
     }
   }
   if (mine === asked) setCatalog(language, next);
+  return locale().language;
 }

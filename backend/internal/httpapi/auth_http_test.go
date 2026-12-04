@@ -254,6 +254,42 @@ func testEmail(t *testing.T) string { return strings.ReplaceAll(t.Name(), "/", "
 
 const password = "correct horse battery"
 
+// The interface language is the person's own (30.2, ADR 0053): empty until they choose, changed
+// without touching the name, emptied again to follow the instance.
+func TestProfileLanguage(t *testing.T) {
+	e := newAuthEnv(t, config.EnvTest, false)
+	b := e.browser()
+	r := b.do("POST", "/auth/signup", map[string]any{"email": testEmail(t), "password": password, "displayName": "Alex"})
+	expect(t, r, 201, "")
+	if r.body["language"] != "" {
+		t.Errorf("a new account's language = %v, want empty (follow the instance)", r.body["language"])
+	}
+	r = b.do("PATCH", "/me", map[string]any{"language": "pl"})
+	expect(t, r, 200, "")
+	if r.body["language"] != "pl" || r.body["displayName"] != "Alex" {
+		t.Errorf("after choosing Polish: %v", r.body)
+	}
+	if got := b.do("GET", "/me", nil).body["language"]; got != "pl" {
+		t.Errorf("the session says language = %v", got)
+	}
+	r = b.do("PATCH", "/me", map[string]any{"displayName": "Alex K."})
+	expect(t, r, 200, "")
+	if r.body["language"] != "pl" || r.body["displayName"] != "Alex K." {
+		t.Errorf("after a new name alone: %v", r.body)
+	}
+	for _, bad := range []string{"Polski", "p", "pl_PL", "pl-", "xx-yyyyyyyyy"} {
+		expect(t, b.do("PATCH", "/me", map[string]any{"language": bad}), 422, "validation_failed")
+	}
+	r = b.do("PATCH", "/me", map[string]any{"language": "pt-BR"})
+	expect(t, r, 200, "")
+	r = b.do("PATCH", "/me", map[string]any{"language": ""})
+	expect(t, r, 200, "")
+	if r.body["language"] != "" || r.body["displayName"] != "Alex K." {
+		t.Errorf("after following the instance again: %v", r.body)
+	}
+	expect(t, b.do("PATCH", "/me", map[string]any{}), 200, "")
+}
+
 func TestAuthFlow(t *testing.T) {
 	e := newAuthEnv(t, config.EnvTest, false)
 	b := e.browser()

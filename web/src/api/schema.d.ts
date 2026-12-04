@@ -174,7 +174,10 @@ export interface paths {
         delete: operations["deleteMe"];
         options?: never;
         head?: never;
-        /** Change the display name */
+        /**
+         * Change the display name or the interface language
+         * @description A field left out stays as it is.
+         */
         patch: operations["updateMe"];
         trace?: never;
     };
@@ -2951,6 +2954,12 @@ export interface components {
             simulation: boolean;
         };
         User: {
+            /**
+             * @description The interface language this person chose, a tag such as `pl`; empty when they follow the
+             *     instance's default (`Meta.defaults.language`, English when that is missing). Which
+             *     languages the interface has is the web app's business; one it doesn't have shows English.
+             */
+            language: string;
             isAdmin: boolean;
             /** @description Signed in with a one-time password; every route but `/me`, `/me/password` and sign-out answers `403 password_change_required` until it is changed. */
             mustChangePassword: boolean;
@@ -3020,7 +3029,9 @@ export interface components {
             password: string;
         };
         UpdateMeRequest: {
-            displayName: string;
+            displayName?: string;
+            /** @description The interface language, a tag such as `pl`; empty to follow the instance's default again. */
+            language?: string;
         };
         ChangePasswordRequest: {
             currentPassword: string;
@@ -5308,6 +5319,11 @@ export interface components {
             cards?: ("sum" | "cat" | "flow" | "pace" | "payee" | "heat")[];
             cardOrder?: ("sum" | "cat" | "flow" | "pace" | "payee" | "heat")[];
             importFastPath?: boolean;
+            /**
+             * @description The interface language of everyone who has not chosen one, and of the sign-in pages;
+             *     English when missing. Not a preference key: a person's own choice is `User.language`.
+             */
+            language?: string;
         };
         /** @description Limits; a missing value means the next level decides (user → instance → the server's bound or none). */
         LimitOverrides: {

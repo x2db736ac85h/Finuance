@@ -5,6 +5,7 @@
 // parsePrefs is the only way a stored document enters the stores: it drops unknown keys and values
 // of the wrong type, so a document written by an older or newer build can't break the UI.
 
+import { DATE_STYLES, NUMBER_STYLES, type DateStyle, type NumberStyle } from '../i18n/locale';
 import { MANUAL_SCALES, SIZE_STEPS, type SizeStep, type UiScalePref } from '../styles/scale';
 import type { ThemePref } from '../styles/theme';
 import { parseMyThemes, type MyTheme } from '../styles/themeFile';
@@ -88,6 +89,9 @@ export type PrefsDoc = {
   navFolded?: boolean;
   ai: AiPrefs;
   importFastPath: boolean;
+  /** How dates in digits and numbers are written (ADR 0053); 'auto' follows the device's region. */
+  dateFormat: DateStyle;
+  numberFormat: NumberStyle;
   /** Rule suggestions the user dismissed or turned into a rule (`categoryId:payeeGroup`, PLAN 15.10). */
   ruleHints: string[];
   views: Record<string, PersistedView>;
@@ -230,6 +234,8 @@ export function parsePrefs(raw: unknown): ParsedPrefs {
   if (typeof raw['navFolded'] === 'boolean') out.navFolded = raw['navFolded'];
   if (raw['ai'] !== undefined) out.ai = parseAi(raw['ai']);
   if (typeof raw['importFastPath'] === 'boolean') out.importFastPath = raw['importFastPath'];
+  if (oneOf(raw['dateFormat'], DATE_STYLES)) out.dateFormat = raw['dateFormat'];
+  if (oneOf(raw['numberFormat'], NUMBER_STYLES)) out.numberFormat = raw['numberFormat'];
   if (isStrings(raw['ruleHints'])) out.ruleHints = raw['ruleHints'].slice(-MAX_RULE_HINTS);
   if (isObj(raw['views'])) {
     out.views = {};

@@ -26,6 +26,7 @@ export function applyPrefs(p: ParsedPrefs): void {
 
 /** Back to the defaults (sign-out, another user signing in). */
 export function resetStores(): void {
+  paused = null;
   useUi.setState(uiDefaults);
   useViews.getState().reset();
 }
@@ -48,6 +49,14 @@ export function resetSession(): void {
 }
 
 let current: PrefsSync | null = null;
+/**
+ * A sync whose screen was taken away, with what it was started from. A change of language or format
+ * draws every screen again (ADR 0053), and the gate that starts the sync with them: the same person
+ * with the same loaded document is no news, so the sync goes on from the stores as they are. Starting
+ * over would put the cached document back and lose what was changed a moment ago, the format itself
+ * first of all.
+ */
+let paused: { sync: PrefsSync; userId: string; doc: Preferences; defaults: unknown } | null = null;
 /** Whose data the in-memory stores hold (null: nobody's). */
 let sessionUser: string | null = null;
 
@@ -64,20 +73,29 @@ export function startPrefsSync(
   onError?: (e: unknown) => void,
   defaults?: Record<string, unknown>,
 ): () => void {
-  current?.stop();
-  // the same person again (their preferences were reloaded): only the settings start over
-  if (sessionUser !== userId) resetSession();
-  else resetStores();
-  sessionUser = userId;
-  const sync = new PrefsSync({
-    put: putPrefs,
-    collect: collectPrefs,
-    apply: applyPrefs,
-    ...(onError ? { onError } : {}),
-  });
-  // Instance defaults (an administrator's, Phase 19) under the saved document: only keys the user
-  // never saved take them; the first save then keeps them like any other setting.
-  sync.start(defaults ? { ...doc, prefs: { ...defaults, ...doc.prefs } } : doc);
+  const again =
+    paused && paused.userId === userId && paused.doc === doc && paused.defaults === defaults ? paused.sync : null;
+  let sync: PrefsSync;
+  if (again) {
+    paused = null;
+    sync = again;
+    sync.resume();
+  } else {
+    current?.stop();
+    // the same person again (their preferences were reloaded): only the settings start over
+    if (sessionUser !== userId) resetSession();
+    else resetStores();
+    sessionUser = userId;
+    sync = new PrefsSync({
+      put: putPrefs,
+      collect: collectPrefs,
+      apply: applyPrefs,
+      ...(onError ? { onError } : {}),
+    });
+    // Instance defaults (an administrator's, Phase 19) under the saved document: only keys the user
+    // never saved take them; the first save then keeps them like any other setting.
+    sync.start(defaults ? { ...doc, prefs: { ...defaults, ...doc.prefs } } : doc);
+  }
   current = sync;
   usePrefsReady.setState({ userId });
   const unsubUi = useUi.subscribe(() => {
@@ -98,6 +116,7 @@ export function startPrefsSync(
     sync.stop();
     if (current === sync) {
       current = null;
+      paused = { sync, userId, doc, defaults };
       usePrefsReady.setState({ userId: null });
     }
   };

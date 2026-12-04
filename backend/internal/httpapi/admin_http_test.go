@@ -232,6 +232,16 @@ func TestInstanceSettingsHTTP(t *testing.T) {
 	if f["overview"] != false || f["assistant"] != true || f["personalThemes"] != false || d["themeId"] != "grove" || d["noViz"] != true {
 		t.Errorf("meta = %v", meta.body)
 	}
+	// the instance's default language (30.2): a language tag, published for the sign-in pages
+	doc["defaults"] = map[string]any{"themeId": "grove", "language": "Deutsch"}
+	expect(t, boss.do("PUT", "/admin/settings", doc), 422, "validation_failed")
+	doc["defaults"] = map[string]any{"themeId": "grove", "language": "de"}
+	r = boss.do("PUT", "/admin/settings", doc)
+	expect(t, r, 200, "")
+	doc["version"] = r.body["version"]
+	if got := e.browser().do("GET", "/meta", nil).body["defaults"].(map[string]any)["language"]; got != "de" {
+		t.Errorf("meta says language = %v", got)
+	}
 	// people may make their own themes once an administrator says so (28.33)
 	doc["defaults"] = map[string]any{"themeId": "grove"}
 	doc["features"] = map[string]any{"overview": false, "personalThemes": true}

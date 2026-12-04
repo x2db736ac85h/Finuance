@@ -99,7 +99,7 @@ func (a *api) credentialAttempt(ctx context.Context, email string) error {
 
 func (a *api) userDTO(ctx context.Context, u auth.User) gen.User {
 	l := a.effectiveLimits(ctx, u)
-	return gen.User{Id: u.ID, Email: u.Email, DisplayName: u.DisplayName, IsDemo: u.IsDemo, CreatedAt: u.CreatedAt,
+	return gen.User{Id: u.ID, Email: u.Email, DisplayName: u.DisplayName, Language: u.Language, IsDemo: u.IsDemo, CreatedAt: u.CreatedAt,
 		IsAdmin: u.IsAdmin, MustChangePassword: u.MustChangePassword, SecondFactor: u.SecondFactor,
 		SecondFactorRequired: u.IsAdmin && !u.SecondFactor && a.adminsNeedSecondFactor(ctx),
 		Limits: gen.EffectiveLimits{MaxUploadBytes: l.MaxUploadBytes, ImportsPerDay: l.ImportsPerDay, MaxAccounts: l.MaxAccounts,

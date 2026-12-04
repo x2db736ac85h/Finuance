@@ -125,7 +125,7 @@ func (q *Queries) ListAccessTokens(ctx context.Context, userID uuid.UUID) ([]Acc
 
 const resolveAccessToken = `-- name: ResolveAccessToken :one
 SELECT t.id AS token_id, t.scope, t.last_used_at, t.user_id,
-       u.email, u.display_name, u.is_demo, u.created_at AS user_created_at,
+       u.email, u.display_name, u.language, u.is_demo, u.created_at AS user_created_at,
        u.is_admin, u.must_change_password, u.limits, u.kind
 FROM access_tokens t
 JOIN users u ON u.id = t.user_id
@@ -144,6 +144,7 @@ type ResolveAccessTokenRow struct {
 	UserID             uuid.UUID
 	Email              string
 	DisplayName        string
+	Language           string
 	IsDemo             bool
 	UserCreatedAt      time.Time
 	IsAdmin            bool
@@ -163,6 +164,7 @@ func (q *Queries) ResolveAccessToken(ctx context.Context, arg ResolveAccessToken
 		&i.UserID,
 		&i.Email,
 		&i.DisplayName,
+		&i.Language,
 		&i.IsDemo,
 		&i.UserCreatedAt,
 		&i.IsAdmin,

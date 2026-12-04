@@ -74,7 +74,7 @@ Phase 30. One line per finished task: what, the pull request, the proof.
 
 Batch A, the base for languages
 - [x] 30.1 The helper (`web/src/i18n/`: `t`, `tn`, `tx`, `msg`/`tm`, `<T>`), formats that follow the chosen language and pattern, the test-only long language, ADR 0053 (pull request 180): 23 new tests (Polish and Ukrainian plural forms, the English fallback, a redraw on a switch), 663 web tests green, the initial bundle 249.6 of 250 KB. `plural()`'s call sites move with their areas in 30.15.
-- [ ] 30.2 Settings: `users.language`, `users.main_currency`, the instance's default language and currency; Language, Date format and Number format in General settings.
+- [x] 30.2 Settings (this pull request): `users.language` (migration 00042), `PATCH /me {language}`, the instance's `defaults.language`; Language (a list to search), Date format and Number format in General settings, the default language in Defaults and features; the first four language files (beta) and the glossary. "Automatic" formats follow the device's region. Found and fixed: the redraw restarted the preferences sync and lost the change just made. Go tests of the profile and the instance default, 19 new web tests, two E2E specs.
 - [x] 30.3 Guards (pull request 181): `web/scripts/i18n.mjs` collects the texts into `web/src/i18n/messages.json` and checks every language file (`make check-i18n`, in `make check`); ESLint selectors against plain text in a screen (`web/eslint.i18n.js`), on per folder as 30.15 moves each area. 22 selector tests and the script's self-test.
 
 Batch B, currencies (`v0.10.0-rc.1`)
@@ -117,7 +117,10 @@ In `docs/PLAN.md` §9, each with its findings, decisions, tasks, acceptance crit
 
 ## Deviations from the plan (with reason)
 
-None open. The deviations of Phases 21–29 are in [the archive](archive/PROGRESS-phases-21-29.md) under the same heading; a new phase lists its own here.
+The deviations of Phases 21–29 are in [the archive](archive/PROGRESS-phases-21-29.md) under the same heading.
+
+- **30.2 has no `users.main_currency` and no default currency of the instance:** both move to batch B (30.4 and 30.7), where the list of currencies they must be checked against is made and where they are first used.
+- **30.3 was built before 30.2**, so that the settings' new texts were collected and checked from the start.
 
 ## Follow-ups (must be done in a later phase)
 

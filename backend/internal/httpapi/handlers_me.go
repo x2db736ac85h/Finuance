@@ -18,9 +18,9 @@ func (a *api) GetMe(ctx context.Context, _ gen.GetMeRequestObject) (gen.GetMeRes
 	return gen.GetMe200JSONResponse(a.userDTO(ctx, identity(ctx).User)), nil
 }
 
-// UpdateMe changes the display name.
+// UpdateMe changes the display name, the interface language, or both; a field left out stays.
 func (a *api) UpdateMe(ctx context.Context, req gen.UpdateMeRequestObject) (gen.UpdateMeResponseObject, error) {
-	u, err := a.auth.UpdateDisplayName(ctx, identity(ctx), req.Body.DisplayName)
+	u, err := a.auth.UpdateProfile(ctx, identity(ctx), auth.Profile{DisplayName: req.Body.DisplayName, Language: req.Body.Language})
 	if err != nil {
 		return nil, err
 	}

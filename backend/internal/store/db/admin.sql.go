@@ -68,7 +68,7 @@ func (q *Queries) AdminCountUsersMatching(ctx context.Context, search string) (i
 
 const adminListUsers = `-- name: AdminListUsers :many
 
-SELECT users.id, users.email, users.password_hash, users.display_name, users.is_demo, users.created_at, users.last_login_at, users.is_admin, users.disabled_at, users.must_change_password, users.limits, users.digest_due_at, users.kind FROM users
+SELECT users.id, users.email, users.password_hash, users.display_name, users.is_demo, users.created_at, users.last_login_at, users.is_admin, users.disabled_at, users.must_change_password, users.limits, users.digest_due_at, users.kind, users.language FROM users
 WHERE ($1::text = '' OR email ILIKE '%' || $1::text || '%')
 ORDER BY
   CASE WHEN $2::text = 'account' AND NOT $3::boolean THEN lower(email) END ASC,
@@ -139,6 +139,7 @@ func (q *Queries) AdminListUsers(ctx context.Context, arg AdminListUsersParams) 
 			&i.Limits,
 			&i.DigestDueAt,
 			&i.Kind,
+			&i.Language,
 		); err != nil {
 			return nil, err
 		}
@@ -257,7 +258,7 @@ func (q *Queries) CreateTheme(ctx context.Context, arg CreateThemeParams) (Theme
 const createUserWithRole = `-- name: CreateUserWithRole :one
 INSERT INTO users (id, email, password_hash, display_name, is_admin, must_change_password)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, email, password_hash, display_name, is_demo, created_at, last_login_at, is_admin, disabled_at, must_change_password, limits, digest_due_at, kind
+RETURNING id, email, password_hash, display_name, is_demo, created_at, last_login_at, is_admin, disabled_at, must_change_password, limits, digest_due_at, kind, language
 `
 
 type CreateUserWithRoleParams struct {
@@ -293,6 +294,7 @@ func (q *Queries) CreateUserWithRole(ctx context.Context, arg CreateUserWithRole
 		&i.Limits,
 		&i.DigestDueAt,
 		&i.Kind,
+		&i.Language,
 	)
 	return i, err
 }

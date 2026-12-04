@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/mail"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -61,8 +62,11 @@ type User struct {
 	ID          uuid.UUID
 	Email       string
 	DisplayName string
-	IsDemo      bool
-	CreatedAt   time.Time
+	// Language: the interface language the person chose ("pl"); "" follows the instance's default
+	// (ADR 0053). The assistant answers in it.
+	Language  string
+	IsDemo    bool
+	CreatedAt time.Time
 	// Phase 19 (ADR 0025): the administrator flag, a pending forced password change (after a
 	// one-time password) and the per-user limit overrides.
 	IsAdmin            bool
@@ -79,7 +83,7 @@ type User struct {
 
 func userOf(u db.User) User {
 	limits, _ := instance.ParseLimits(u.Limits) // the admin service validated them when it stored them
-	return User{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, IsDemo: u.IsDemo, CreatedAt: u.CreatedAt,
+	return User{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Language: u.Language, IsDemo: u.IsDemo, CreatedAt: u.CreatedAt,
 		IsAdmin: u.IsAdmin, MustChangePassword: u.MustChangePassword, Limits: limits, Disabled: u.DisabledAt != nil,
 		Synthetic: u.Kind == KindSynthetic}
 }
@@ -432,17 +436,48 @@ func (s *Service) setPassword(ctx context.Context, userID uuid.UUID, password st
 	return token, err
 }
 
-// UpdateDisplayName changes the signed-in user's display name.
-func (s *Service) UpdateDisplayName(ctx context.Context, id Identity, name string) (User, error) {
+// Profile is what a person may change about themselves in one request; a nil field stays as it is.
+type Profile struct {
+	DisplayName *string
+	// Language: a language tag, or "" to follow the instance's default again.
+	Language *string
+}
+
+// MaxLanguage bounds a language tag ("pl", "pt-BR", "zh-Hant-TW").
+const MaxLanguage = 16
+
+var languageTag = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$`)
+
+// ValidLanguage reports whether s is a language tag the server stores. Which languages the
+// interface has is the web app's business; a tag it doesn't know shows English.
+func ValidLanguage(s string) bool {
+	return len(s) <= MaxLanguage && languageTag.MatchString(s)
+}
+
+// UpdateProfile changes the signed-in user's display name, language, or both.
+func (s *Service) UpdateProfile(ctx context.Context, id Identity, in Profile) (User, error) {
 	ve := &platform.ValidationError{}
-	name = cleanDisplayName(name, ve)
+	var name string
+	if in.DisplayName != nil {
+		name = cleanDisplayName(*in.DisplayName, ve)
+	}
+	if in.Language != nil && *in.Language != "" && !ValidLanguage(*in.Language) {
+		ve.Add("language", "must be a language tag such as \"pl\", or empty to follow the instance's default")
+	}
 	if err := ve.Err(); err != nil {
 		return User{}, err
 	}
 	var out User
 	err := s.st.WithoutUser(ctx, func(q *db.Queries, _ pgx.Tx) error {
-		if err := q.SetUserDisplayName(ctx, db.SetUserDisplayNameParams{ID: id.User.ID, DisplayName: name}); err != nil {
-			return err
+		if in.DisplayName != nil {
+			if err := q.SetUserDisplayName(ctx, db.SetUserDisplayNameParams{ID: id.User.ID, DisplayName: name}); err != nil {
+				return err
+			}
+		}
+		if in.Language != nil {
+			if err := q.SetUserLanguage(ctx, db.SetUserLanguageParams{ID: id.User.ID, Language: *in.Language}); err != nil {
+				return err
+			}
 		}
 		u, err := q.GetUser(ctx, id.User.ID)
 		out = userOf(u)

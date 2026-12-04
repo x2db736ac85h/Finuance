@@ -238,6 +238,19 @@ func TestParseSettings(t *testing.T) {
 
 // TestModelChoice: the administrator picks the assistant's model unless the settings say people do
 // (a document saved before Phase 20's follow-ups has no assistant part); values are checked.
+func TestDefaultLanguage(t *testing.T) {
+	for lang, ok := range map[string]bool{"pl": true, "de": true, "pt-BR": true, "zh-Hant-TW": true,
+		"": false, "Polski": false, "p": false, "pl_PL": false, "en-x-long-and-longer": false} {
+		s := Settings{Defaults: Defaults{Language: &lang}}
+		if err := s.Validate(); (err == nil) != ok {
+			t.Errorf("language %q: err = %v, want ok = %v", lang, err, ok)
+		}
+	}
+	if err := (Settings{}).Validate(); err != nil {
+		t.Errorf("no default language (English): %v", err)
+	}
+}
+
 func TestModelChoice(t *testing.T) {
 	var none *Assistant
 	if none.PeopleChoose() || none.Connection() != "" {

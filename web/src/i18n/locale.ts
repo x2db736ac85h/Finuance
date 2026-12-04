@@ -1,9 +1,9 @@
 // The language and the formats in force (ADR 0053). This file has no imports on purpose:
 // lib/format.ts and lib/dates.ts read it, and i18n/core.ts (which uses them) sets it.
 
-/** How numbers are written: as the browser does, or one fixed pattern. */
+/** How numbers are written: as the device's region does ('auto'), or one fixed pattern. */
 export type NumberStyle = 'auto' | 'space-comma' | 'comma-point' | 'point-comma';
-/** How a date without a month name is written; 'auto' is dd.mm.yyyy, the app's form since Phase 7. */
+/** How a date in digits is written: as the device's region does ('auto'), or one fixed pattern. */
 export type DateStyle = 'auto' | 'dmy-dot' | 'dmy-slash' | 'mdy-slash' | 'ymd-dash';
 
 export type Locale = {
@@ -35,6 +35,24 @@ export function setLocale(next: Partial<Locale>): void {
   if (merged.language === current.language && merged.numbers === current.numbers && merged.dates === current.dates)
     return;
   current = merged;
+  version++;
+  for (const fn of listeners) fn();
+}
+
+let autoDates: string | undefined;
+
+/**
+ * The region whose habits 'auto' dates follow: the device's own (undefined), which is what a
+ * person gets. Tests name one, because hundreds of them read dates as 31.12.2026 while the machines
+ * they run on are set to another region; the 'auto' pattern itself has tests of its own.
+ */
+export function autoDateRegion(): string | undefined {
+  return autoDates;
+}
+
+export function pinAutoDates(region: string | undefined): void {
+  if (region === autoDates) return;
+  autoDates = region;
   version++;
   for (const fn of listeners) fn();
 }

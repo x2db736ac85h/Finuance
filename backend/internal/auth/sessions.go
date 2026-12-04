@@ -104,7 +104,7 @@ func (s *Service) Resolve(ctx context.Context, token string) (Identity, error) {
 			return err
 		}
 		limits, _ := instance.ParseLimits(row.Limits)
-		id = Identity{TokenHash: hash, User: User{ID: row.UserID, Email: row.Email, DisplayName: row.DisplayName,
+		id = Identity{TokenHash: hash, User: User{ID: row.UserID, Email: row.Email, DisplayName: row.DisplayName, Language: row.Language,
 			IsDemo: row.IsDemo, CreatedAt: row.UserCreatedAt, IsAdmin: row.IsAdmin,
 			MustChangePassword: row.MustChangePassword, Limits: limits, SecondFactor: row.SecondFactor,
 			Synthetic: row.Kind == KindSynthetic}}

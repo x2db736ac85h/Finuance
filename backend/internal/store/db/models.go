@@ -664,6 +664,7 @@ type User struct {
 	Limits             []byte
 	DigestDueAt        *time.Time
 	Kind               string
+	Language           string
 }
 
 type UserPicture struct {

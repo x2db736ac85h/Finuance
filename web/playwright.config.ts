@@ -2,6 +2,16 @@ import { defineConfig, devices } from '@playwright/test';
 
 const chrome = { ...devices['Desktop Chrome'] };
 
+const BASE_URL = process.env['E2E_BASE_URL'] ?? 'http://localhost:8000';
+
+// Dates in digits follow the region of the device (ADR 0053), and this browser's is the United
+// States. The specs read dates as 31.12.2026, so every page starts with the test-only key that
+// names a region for them (src/i18n/boot.ts); e2e/language.spec.ts chooses patterns itself.
+const storageState = {
+  cookies: [],
+  origins: [{ origin: new URL(BASE_URL).origin, localStorage: [{ name: 'finuance.test-dates', value: 'de-DE' }] }],
+};
+
 // E2E runs against a running stack (make up locally, compose.ci.yaml in CI).
 // - e2e/demo needs a demo-mode stack (compose.demo.yaml, make test-e2e-demo); the rest needs sign-ups.
 // - e2e/sim needs the lab and its simulator (make sim-up, make test-e2e-sim).
@@ -18,7 +28,8 @@ export default defineConfig({
   // github: failures become annotations on the CI run (readable without the log)
   reporter: process.env['CI'] ? [['html', { open: 'never' }], ['list'], ['github']] : 'list',
   use: {
-    baseURL: process.env['E2E_BASE_URL'] ?? 'http://localhost:8000',
+    baseURL: BASE_URL,
+    storageState,
     trace: 'retain-on-failure',
   },
   projects: process.env['E2E_SIM']

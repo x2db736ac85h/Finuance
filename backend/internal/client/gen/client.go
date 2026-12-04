@@ -5834,7 +5834,10 @@ type TransferPeer struct {
 
 // UpdateMeRequest defines model for UpdateMeRequest.
 type UpdateMeRequest struct {
-	DisplayName string `json:"displayName"`
+	DisplayName *string `json:"displayName,omitempty"`
+
+	// Language The interface language, a tag such as `pl`; empty to follow the instance's default again.
+	Language *string `json:"language,omitempty"`
 }
 
 // UsageHistoryDay The instance on one UTC day, in counts.
@@ -5873,6 +5876,11 @@ type User struct {
 	Id      openapi_types.UUID `json:"id"`
 	IsAdmin bool               `json:"isAdmin"`
 	IsDemo  bool               `json:"isDemo"`
+
+	// Language The interface language this person chose, a tag such as `pl`; empty when they follow the
+	// instance's default (`Meta.defaults.language`, English when that is missing). Which
+	// languages the interface has is the web app's business; one it doesn't have shows English.
+	Language string `json:"language"`
 
 	// Limits The limits that apply to the signed-in user; 0 means no limit.
 	Limits EffectiveLimits `json:"limits"`
@@ -5927,6 +5935,10 @@ type ViewDefaults struct {
 	CardOrder      *[]ViewDefaultsCardOrder `json:"cardOrder,omitempty"`
 	Cards          *[]ViewDefaultsCards     `json:"cards,omitempty"`
 	ImportFastPath *bool                    `json:"importFastPath,omitempty"`
+
+	// Language The interface language of everyone who has not chosen one, and of the sign-in pages;
+	// English when missing. Not a preference key: a person's own choice is `User.language`.
+	Language *string `json:"language,omitempty"`
 
 	// NoViz Insights pane hidden.
 	NoViz   *bool              `json:"noViz,omitempty"`
@@ -7916,14 +7928,18 @@ type ClientInterface interface {
 	// Corresponds with GET /me (the `GetMe` operationId).
 	GetMe(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateMeWithBody Change the display name
+	// UpdateMeWithBody Change the display name or the interface language
+	//
+	// A field left out stays as it is.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /me (the `UpdateMe` operationId).
 	UpdateMeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateMe Change the display name
+	// UpdateMe Change the display name or the interface language
+	//
+	// A field left out stays as it is.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11597,7 +11613,9 @@ func (c *Client) GetMe(ctx context.Context, reqEditors ...RequestEditorFn) (*htt
 	return c.Client.Do(req)
 }
 
-// UpdateMeWithBody Change the display name
+// UpdateMeWithBody Change the display name or the interface language
+//
+// A field left out stays as it is.
 //
 // Takes any type of body and a specified content type.
 //
@@ -11614,7 +11632,9 @@ func (c *Client) UpdateMeWithBody(ctx context.Context, contentType string, body 
 	return c.Client.Do(req)
 }
 
-// UpdateMe Change the display name
+// UpdateMe Change the display name or the interface language
+//
+// A field left out stays as it is.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -22261,14 +22281,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /me (the `GetMe` operationId).
 	GetMeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMeResponse, error)
 
-	// UpdateMeWithBodyWithResponse Change the display name
+	// UpdateMeWithBodyWithResponse Change the display name or the interface language
+	//
+	// A field left out stays as it is.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /me (the `UpdateMe` operationId).
 	UpdateMeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMeResponse, error)
 
-	// UpdateMeWithResponse Change the display name
+	// UpdateMeWithResponse Change the display name or the interface language
+	//
+	// A field left out stays as it is.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -34289,7 +34313,9 @@ func (c *ClientWithResponses) GetMeWithResponse(ctx context.Context, reqEditors 
 	return ParseGetMeResponse(rsp)
 }
 
-// UpdateMeWithBodyWithResponse Change the display name
+// UpdateMeWithBodyWithResponse Change the display name or the interface language
+//
+// A field left out stays as it is.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -34302,7 +34328,9 @@ func (c *ClientWithResponses) UpdateMeWithBodyWithResponse(ctx context.Context, 
 	return ParseUpdateMeResponse(rsp)
 }
 
-// UpdateMeWithResponse Change the display name
+// UpdateMeWithResponse Change the display name or the interface language
+//
+// A field left out stays as it is.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

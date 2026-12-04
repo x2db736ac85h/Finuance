@@ -4,6 +4,7 @@
 
 import { create } from 'zustand';
 
+import { setLocale, type DateStyle, type NumberStyle } from '../i18n/locale';
 import type { SizeStep, UiScalePref } from '../styles/scale';
 import type { ThemePref } from '../styles/theme';
 import { MY_THEMES_MAX, myThemeId, type MyTheme } from '../styles/themeFile';
@@ -39,6 +40,9 @@ export type UiState = {
   cfg: ChartCfg;
   ai: AiPrefs;
   importFastPath: boolean;
+  /** How dates in digits and numbers are written; 'auto' follows the device's region (ADR 0053). */
+  dateFormat: DateStyle;
+  numberFormat: NumberStyle;
   ruleHints: string[];
   /** Keyboard shortcuts window (not persisted). */
   keysOpen: boolean;
@@ -62,6 +66,7 @@ export type UiState = {
   setAi: (change: Partial<AiPrefs>) => void;
   setKeysOpen: (open: boolean) => void;
   setImportFastPath: (on: boolean) => void;
+  setFormats: (change: { dateFormat?: DateStyle; numberFormat?: NumberStyle }) => void;
   /** Hides a rule suggestion for good (dismissed, or made into a rule). */
   dismissRuleHint: (key: string) => void;
   /** Insight pane height as a CSS length ('' = the default 50vh). */
@@ -88,6 +93,8 @@ export const uiDefaults = {
   cfg: DEFAULT_CFG,
   ai: DEFAULT_AI,
   importFastPath: true,
+  dateFormat: 'auto',
+  numberFormat: 'auto',
   ruleHints: [] as string[],
   keysOpen: false,
 } satisfies Partial<UiState>;
@@ -142,6 +149,11 @@ export const useUi = create<UiState>()((set, get) => ({
   setImportFastPath: (importFastPath) => {
     set({ importFastPath });
   },
+  setFormats: (change) => {
+    set(change);
+    const s = get();
+    setLocale({ dates: s.dateFormat, numbers: s.numberFormat });
+  },
   dismissRuleHint: (key) => {
     set((s) => (s.ruleHints.includes(key) ? {} : { ruleHints: [...s.ruleHints, key].slice(-MAX_RULE_HINTS) }));
   },
@@ -176,8 +188,12 @@ export const useUi = create<UiState>()((set, get) => ({
       cfg: { ...s.cfg, ...p.cfg },
       ai: { ...s.ai, ...p.ai },
       importFastPath: p.importFastPath ?? s.importFastPath,
+      dateFormat: p.dateFormat ?? s.dateFormat,
+      numberFormat: p.numberFormat ?? s.numberFormat,
       ruleHints: p.ruleHints ?? s.ruleHints,
     }));
+    const s = get();
+    setLocale({ dates: s.dateFormat, numbers: s.numberFormat });
   },
 }));
 
@@ -198,6 +214,9 @@ export function collectUi(s: UiState): Omit<PrefsDoc, 'v' | 'views'> {
     ...(s.navFolded ? { navFolded: true } : {}),
     ai: s.ai,
     importFastPath: s.importFastPath,
+    // 'auto' is written too: a key left out of a save keeps the value the server has
+    dateFormat: s.dateFormat,
+    numberFormat: s.numberFormat,
     ruleHints: s.ruleHints,
   };
 }

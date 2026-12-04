@@ -7,7 +7,7 @@ import { renderApp } from '../test/render';
 import { bootLocale, languageLocked } from './boot';
 import { LONG, msg, setCatalog, switchLanguage, t, tm, tn, tx, type Catalog } from './core';
 import { LANGUAGES } from './languages';
-import { locale, setLocale } from './locale';
+import { locale, pinAutoDates, setLocale } from './locale';
 import { T } from './T';
 
 const pl: Catalog = {
@@ -202,7 +202,12 @@ describe('formats', () => {
     expect(fmtMoney(money, { whole: true })).toBe('-1.235');
   });
 
-  it('write dates in the chosen pattern, dd.mm.yyyy when none is chosen', () => {
+  it("write dates as the device's region does until a pattern is chosen", () => {
+    pinAutoDates('en-US');
+    expect(fmtDay('2026-12-31')).toBe('12/31/2026');
+    pinAutoDates('en-GB');
+    expect(fmtDay('2026-01-05')).toBe('05/01/2026');
+    pinAutoDates('pl-PL');
     expect(fmtDay('2026-12-31')).toBe('31.12.2026');
     setLocale({ dates: 'mdy-slash' });
     expect(fmtDay('2026-12-31')).toBe('12/31/2026');

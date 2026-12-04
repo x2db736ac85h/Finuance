@@ -120,7 +120,7 @@ func (a *api) ExportMe(ctx context.Context, _ gen.ExportMeRequestObject) (gen.Ex
 	now := time.Now().UTC()
 	docs["preferences.json"] = map[string]any{"version": prefs.Version, "prefs": prefs.Prefs}
 	docs["manifest.json"] = map[string]any{"format": "finuance-export", "version": ExportFormatVersion, "exportedAt": now,
-		"user": map[string]any{"id": u, "email": id.User.Email, "displayName": id.User.DisplayName, "createdAt": id.User.CreatedAt}}
+		"user": map[string]any{"id": u, "email": id.User.Email, "displayName": id.User.DisplayName, "language": id.User.Language, "createdAt": id.User.CreatedAt}}
 
 	pr, pw := io.Pipe()
 	go func() {
