@@ -99,7 +99,7 @@ func perfEnv(t *testing.T) (*env, int) {
 	total := 0
 	for k := range 14 {
 		start := time.Date(2015, 1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, 7*k)
-		csv := demogen.CSV(start, start.AddDate(10, 0, 0))
+		csv := demogen.LegacyCSV(start, start.AddDate(10, 0, 0))
 		total += strings.Count(csv, "\n")
 		e.importFile(e.u, fmt.Sprintf("Account %02d", k+1), []byte(csv))
 	}

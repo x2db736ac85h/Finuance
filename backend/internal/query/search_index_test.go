@@ -18,7 +18,7 @@ func TestSearchReadsOnlyTheUsersEntries(t *testing.T) {
 	// Eight years of the demo generator each (~6,000 rows): the user's own rows outnumber what a
 	// rare word matches by far, as with a real history, so the trigram index is worth reading.
 	start := time.Date(2018, 1, 1, 0, 0, 0, 0, time.UTC)
-	content := []byte(demogen.CSV(start, start.AddDate(8, 0, 0)))
+	content := []byte(demogen.LegacyCSV(start, start.AddDate(8, 0, 0)))
 	for range 3 {
 		e.importFile(e.user(), "Other", content)
 	}

@@ -13,7 +13,7 @@ import (
 // years of fictional transactions).
 func demo100k(b *testing.B) []byte {
 	b.Helper()
-	csv := demo.CSV(time.Date(1890, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	csv := demo.LegacyCSV(time.Date(1890, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	lines := strings.SplitN(csv, "\n", 100_002)
 	if len(lines) < 100_001 {
 		b.Fatalf("generator produced only %d rows", len(lines)-1)

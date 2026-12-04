@@ -127,6 +127,7 @@ The deviations of Phases 21–29 are in [the archive](archive/PROGRESS-phases-21
 - **30.3 was built before 30.2**, so that the settings' new texts were collected and checked from the start.
 - **30.5 also took the PLN default out of a new shared group and a new goal** (planned for 30.6): with accounts starting in the main currency, a group made beside them would otherwise refuse their payments. Budgets and the assistant's own fallbacks stay for 30.6 and 30.8.
 - **30.8's evals were not run against a model:** the four currency questions are checked by the suite's own test (their reference lookups resolve and are not zero) and wait for a run with a key (task 30.22 rebuilds `docs/evals.md`; the README's counts stay at the 78 questions of the recorded runs until then).
+- **30.10 keeps the legacy demo generator for tests** (the maintainer's choice of 2026-12-04): its byte-for-byte test, the benchmarks and the performance tests stay on it, so `ALLOWED_DIFFS.md` gets no row. The demo is a main account by the main currency's region pack and a travel card in the other one (the maintainer's choice), not a fixed EUR plus USD pair.
 - **30.6 went out as two pull requests** (a view's currency first, then what a person sets: budgets, group totals, goals, the investment cards), and the assistant's budget proposal already takes the currency of the view it looks at; its goals and receipts keep their guess until 30.8.
 
 ## Follow-ups (must be done in a later phase)

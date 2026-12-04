@@ -381,11 +381,12 @@ func TestSeedDemo(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Every demo row is distinct (unique DEMO references), so each one becomes a transaction.
-	rows := strings.Count(demo.Recent(now), "\n")
-	yesterday := platform.DateOf(now.AddDate(0, 0, -1), now.Location())
+	// seed-demo makes the demo account alone (no travel card), from the default pack.
+	year := demo.PackFor("EUR").Recent(now)
+	rows, last := year.Rows, platform.DateOf(year.Last, time.UTC)
 	if len(accounts) != 1 || !accounts[0].IsDemo || accounts[0].Name != ledger.DemoAccountName || int(accounts[0].TxCount) != rows ||
-		accounts[0].LastOn == nil || *accounts[0].LastOn != yesterday {
-		t.Fatalf("accounts = %+v, want one demo account with %d transactions up to %s", accounts, rows, yesterday)
+		accounts[0].LastOn == nil || *accounts[0].LastOn != last || last.Before(platform.DateOf(now, now.Location()).AddDays(-4)) {
+		t.Fatalf("accounts = %+v, want one demo account with %d transactions up to %s", accounts, rows, last)
 	}
 	if err := SeedDemo(ctx, cfg, SeedInput{Email: email, Clock: clock}, log); !errors.Is(err, ledger.ErrConflict) {
 		t.Errorf("second seed: %v, want a conflict", err)

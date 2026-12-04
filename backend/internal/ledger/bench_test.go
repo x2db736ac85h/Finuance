@@ -24,7 +24,7 @@ func BenchmarkCreateImport_100k(b *testing.B) {
 		b.Skip("needs Postgres (run without -short)")
 	}
 	ctx := context.Background()
-	csv := demo.CSV(time.Date(1890, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	csv := demo.LegacyCSV(time.Date(1890, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	lines := strings.SplitN(csv, "\n", 100_002)
 	content := []byte(strings.Join(lines[:100_001], "\n"))
 	res, err := ingest.Parse(ctx, content, ingest.Options{})

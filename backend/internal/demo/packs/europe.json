@@ -1,0 +1,56 @@
+{
+  "id": "europe",
+  "name": "Europe",
+  "currency": "EUR",
+  "seed": 2026120401,
+  "tripFrom": "united-states",
+  "layout": {
+    "delimiter": ";",
+    "date": "dd.mm.yyyy",
+    "decimal": ",",
+    "thousands": ".",
+    "columns": [
+      { "field": "bookedOn", "name": "Booking date" },
+      { "field": "valueOn", "name": "Value date" },
+      { "field": "payee", "name": "Payee" },
+      { "field": "description", "name": "Description" },
+      { "field": "amount", "name": "Amount" },
+      { "field": "currency", "name": "Currency" },
+      { "field": "reference", "name": "Reference" },
+      { "field": "type", "name": "Transaction type" },
+      { "field": "category", "name": "Category" }
+    ]
+  },
+  "monthly": [
+    { "day": 25, "payee": "Northwind Analytics", "description": "Salary {month}", "amount": [298000, 306000], "income": true, "type": "Incoming transfer", "category": "Salary" },
+    { "day": 1, "payee": "Harbourside Apartments", "description": "Rent {month}", "amount": [125000, 125000], "type": "Standing order", "category": "Housing" },
+    { "day": 14, "payee": "Brightwave Energy", "description": "Electricity", "amount": [4200, 7500], "type": "Direct debit", "category": "Bills" },
+    { "day": 20, "payee": "Skyline Telecom", "description": "Internet and phone", "amount": [2999, 2999], "type": "Direct debit", "category": "Bills" }
+  ],
+  "daily": [
+    { "category": "Groceries", "payees": ["Corner Market", "Fresh Fields", "Daily Bread Bakery"], "perMille": 900, "amount": [350, 3800], "type": "Card payment" },
+    { "category": "Restaurants & cafés", "payees": ["Bean There Café", "Green Bistro", "Sunny Slice Pizza"], "perMille": 350, "amount": [420, 3300], "type": "Card payment" },
+    { "category": "Transport", "payees": ["City Transit", "Fuel Point", "Quick Cab"], "perMille": 300, "amount": [150, 5200], "type": "Mobile payment" },
+    { "category": "Online shopping", "payees": ["Shopnest", "Marketplace Omega"], "perMille": 150, "amount": [700, 10500], "type": "Online payment" },
+    { "category": "Sport", "payees": ["Pulse Fitness Club", "City Pool"], "perMille": 80, "amount": [600, 2800], "type": "Card payment" },
+    { "category": "Health & beauty", "payees": ["Green Cross Pharmacy", "Studio Cut & Care"], "perMille": 70, "amount": [450, 4200], "type": "Card payment" },
+    { "category": "Entertainment", "payees": ["Starlight Cinema", "Little Theatre"], "perMille": 50, "amount": [700, 3700], "type": "Card payment" },
+    { "category": "Home & garden", "payees": ["Greenleaf Garden Centre"], "perMille": 30, "amount": [600, 4600], "type": "Card payment" },
+    { "category": "Other", "payees": ["Bank fee", "Cash withdrawal"], "perMille": 40, "amount": [120, 7000], "type": "Other" }
+  ],
+  "trip": {
+    "days": 14,
+    "startsBefore": 120,
+    "once": [
+      { "day": 0, "payee": "Own transfer", "description": "Travel money", "amount": [180000, 180000], "income": true, "type": "Incoming transfer", "category": "" },
+      { "day": 1, "payee": "Seaside Hotel", "description": "Hotel, 13 nights", "amount": [98000, 112000], "type": "Card payment", "category": "Travel" }
+    ],
+    "daily": [
+      { "category": "Restaurants & cafés", "payees": ["Harbour Café", "Market Square Bistro", "Old Town Pizzeria"], "perMille": 1000, "amount": [900, 4500], "type": "Card payment" },
+      { "category": "Transport", "payees": ["Regional Rail", "City Transit"], "perMille": 600, "amount": [250, 3500], "type": "Card payment" },
+      { "category": "Groceries", "payees": ["Corner Market"], "perMille": 300, "amount": [400, 2500], "type": "Card payment" },
+      { "category": "Travel", "payees": ["City Museum", "River Cruise"], "perMille": 400, "amount": [1200, 4000], "type": "Card payment" },
+      { "category": "Shopping", "payees": ["Souvenir Corner"], "perMille": 200, "amount": [800, 4000], "type": "Card payment" }
+    ]
+  }
+}

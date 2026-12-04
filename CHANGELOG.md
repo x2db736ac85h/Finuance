@@ -118,6 +118,12 @@ and `/meta`); nothing is removed.
 - **An administrator can set the instance's default currency** in Defaults and features. Without
   one, a new account of someone who has no account yet starts in EUR; it was PLN. If your instance
   relied on that, set PLN there once.
+- **The demo data belongs to no country** (ADR 0055). *Load demo data* and *Try the demo* used to
+  import a Polish demo year in złoty; they now make an English one with invented shops, in dollars
+  for someone whose main currency is USD and in euros for everyone else, and a **travel card** with a
+  two-week trip in the other currency, so the accounts menu shows how currencies stay separate. The
+  travel card counts against an account limit and is left out when the limit has no room for it.
+  `POST /demo-data` answers with the transactions of both accounts.
 
 ### Fixed
 

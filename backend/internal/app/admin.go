@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"strings"
 
 	"go.opentelemetry.io/otel/trace/noop"
@@ -224,7 +223,7 @@ func SeedDemo(ctx context.Context, cfg config.Config, in SeedInput, out func(for
 	led := ledger.New(st, clock)
 	days := 0
 	if in.Rows > 0 {
-		days = int(math.Ceil(float64(in.Rows) / ledger.DemoRowsPerDay))
+		days = ledger.DemoDaysFor(in.Rows)
 	}
 	seed := func(u auth.User) error {
 		s, err := led.SeedDemoDays(ctx, u.ID, days)

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/x2db736ac85h/finuance/backend/internal/ledger"
 	"github.com/x2db736ac85h/finuance/backend/testutil"
 )
 
@@ -19,7 +20,7 @@ func TestBulkCommitForANewUser(t *testing.T) {
 	// Statistics taken while the tables held only a small demo year, as autoanalyze leaves them on
 	// an instance with few users (the owner role may ANALYZE).
 	small := e.user()
-	if _, err := e.l.SeedDemo(e.ctx, small); err != nil {
+	if _, err := e.l.SeedDemo(e.ctx, small, ledger.DemoOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := testutil.Require(t, testDB).Owner.Exec(e.ctx, "ANALYZE transactions, import_rows"); err != nil {

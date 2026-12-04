@@ -1,7 +1,10 @@
-// Package demo generates the fictional "demo year" of transactions (port of legacy demoCSV). The
-// output for the legacy date range is byte-identical to testdata/fixtures/demo/demo-legacy.csv,
-// which the tests check. Longer ranges produce more rows for benchmarks.
 package demo
+
+// The legacy generator: the Polish demo year of the old single-file app (port of legacy demoCSV).
+// Its output for the legacy date range is byte-identical to testdata/fixtures/demo/demo-legacy.csv,
+// which the tests check. Since Phase 30 (ADR 0055) nobody sees it: it is test data, for the tests
+// and benchmarks that search its Polish words or compare with the old app's recorded results.
+// Longer ranges produce more rows for benchmarks.
 
 import (
 	"math"
@@ -11,8 +14,8 @@ import (
 	"time"
 )
 
-// Header is the Pekao-style header of the demo file.
-const Header = "Data księgowania;Data waluty;Nadawca / Odbiorca;Adres nadawcy / odbiorcy;Rachunek źródłowy;Rachunek docelowy;Tytułem;Kwota operacji;Waluta;Numer referencyjny;Typ operacji;Kategoria"
+// LegacyHeader is the Pekao-style header of the legacy demo file.
+const LegacyHeader = "Data księgowania;Data waluty;Nadawca / Odbiorca;Adres nadawcy / odbiorcy;Rachunek źródłowy;Rachunek docelowy;Tytułem;Kwota operacji;Waluta;Numer referencyjny;Typ operacji;Kategoria"
 
 // Legacy date range: 1 January 2024 up to (excluding) 18 March 2025.
 var (
@@ -20,14 +23,14 @@ var (
 	LegacyEnd   = time.Date(2025, 3, 18, 0, 0, 0, 0, time.UTC)
 )
 
-// Recent is the demo file shifted to end yesterday: the legacy range's length (442 days), up to
+// LegacyRecent is the legacy demo file shifted to end yesterday: the legacy range's length (442 days), up to
 // (excluding) today's date in UTC.
-func Recent(today time.Time) string {
+func LegacyRecent(today time.Time) string {
 	end := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
-	return CSV(end.Add(-LegacyEnd.Sub(LegacyStart)), end)
+	return LegacyCSV(end.Add(-LegacyEnd.Sub(LegacyStart)), end)
 }
 
-type category struct {
+type legacyCategory struct {
 	name   string
 	payees []string
 	p      float64 // daily probability
@@ -35,7 +38,7 @@ type category struct {
 	kind   string  // operation type
 }
 
-var categories = []category{
+var legacyCategories = []legacyCategory{
 	{"Artykuły spożywcze", []string{"MARKET NA ROGU       WARSZAWA", "DELIKATESY POD LIPĄ  WARSZAWA", "PIEKARNIA ZIARNO     WARSZAWA"}, .9, 15, 160, "TRANSAKCJA KARTĄ PŁATNICZĄ"},
 	{"Restauracje i kawiarnie", []string{"KAWIARNIA PODWÓRKO   WARSZAWA", "BISTRO ZIELONE       WARSZAWA", "PIZZERIA SŁONECZNA   WARSZAWA"}, .35, 18, 140, "TRANSAKCJA KARTĄ PŁATNICZĄ"},
 	{"Transport", []string{"KOMUNIKACJA MIEJSKA", "STACJA PALIW POLNA   WARSZAWA", "TAXI MIEJSKIE"}, .3, 4, 220, "PŁATNOŚĆ BLIK"},
@@ -47,23 +50,23 @@ var categories = []category{
 	{"Bez kategorii", []string{"PRZELEW WŁASNY", "OPŁATA ZA KARTĘ"}, .04, 5, 300, "PRZELEW MOBILE"},
 }
 
-// rng is the legacy Park–Miller generator: seed = seed·16807 mod (2³¹−1), value = seed / (2³¹−1).
+// parkMiller is the legacy Park–Miller generator: seed = seed·16807 mod (2³¹−1), value = seed / (2³¹−1).
 // The products stay below 2⁵³, so float64 arithmetic is exact, exactly as in JavaScript.
-type rng struct{ seed float64 }
+type parkMiller struct{ seed float64 }
 
-func (r *rng) next() float64 {
+func (r *parkMiller) next() float64 {
 	r.seed = math.Mod(r.seed*16807, 2147483647)
 	return r.seed / 2147483647
 }
 
-// CSV returns the legacy demo file for days in [start, end) (newest row first, no trailing
-// newline). CSV(LegacyStart, LegacyEnd) reproduces the legacy demo data exactly.
+// LegacyCSV returns the legacy demo file for days in [start, end) (newest row first, no trailing
+// newline). LegacyCSV(LegacyStart, LegacyEnd) reproduces the legacy demo data exactly.
 //
 // The order of random draws matters for byte-identity and mirrors JavaScript's left-to-right
 // evaluation: for a category purchase the payee is picked first, then the amount's two draws, then
 // (inside the row) the value-date draw and the two demo reference numbers.
-func CSV(start, end time.Time) string {
-	r := &rng{seed: 7}
+func LegacyCSV(start, end time.Time) string {
+	r := &parkMiller{seed: 7}
 	var rows []string
 	day := 24 * time.Hour
 	line := func(t time.Time, who string, amount float64, kind, cat string) {
@@ -87,7 +90,7 @@ func CSV(start, end time.Time) string {
 		case 20:
 			line(t, "OPERATOR INTERNETU", -79.99, "PRZELEW MOBILE", "Rachunki")
 		}
-		for _, c := range categories {
+		for _, c := range legacyCategories {
 			if r.next() < c.p {
 				who := c.payees[int(math.Floor(r.next()*float64(len(c.payees))))]
 				a, b := r.next(), r.next()
@@ -98,7 +101,7 @@ func CSV(start, end time.Time) string {
 	for i, j := 0, len(rows)-1; i < j; i, j = i+1, j-1 {
 		rows[i], rows[j] = rows[j], rows[i]
 	}
-	return Header + "\n" + strings.Join(rows, "\n")
+	return LegacyHeader + "\n" + strings.Join(rows, "\n")
 }
 
 func dstr(t time.Time) string { return t.Format("02.01.2006") }

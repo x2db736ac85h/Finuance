@@ -99,6 +99,7 @@ flowchart TB
         rules["rules<br/>categorisation, transfers"]
         legacy["legacyimport"]
         invest["investments"]
+        demo["demo<br/>region packs: the demo data"]
     end
 
     subgraph people["People"]

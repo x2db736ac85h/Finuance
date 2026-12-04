@@ -58,3 +58,4 @@ One file per decision, numbered in the order they were taken. A record is not re
 | [0052](0052-compose-install-with-caddy.md) | The Compose install ships Caddy for HTTPS: certificates by themselves, one address, the template does the rest | accepted | 2026-12-01 |
 | [0053](0053-interface-languages.md) | Interface languages: English text as the key, a helper of our own, one file per language | accepted | 2026-12-04 |
 | [0054](0054-currencies.md) | Currencies: one list with ISO 4217's decimals in the server, the account owns its currency, no total across currencies | accepted | 2026-12-04 |
+| [0055](0055-neutral-demo-data.md) | Demo data that belongs to no country: region packs, a main account and a travel card | accepted | 2026-12-04 |

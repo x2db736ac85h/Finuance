@@ -53,7 +53,7 @@ func TestAdminCannotReadFinancialData(t *testing.T) {
 	}
 	row := users[0].(map[string]any)
 	usage := row["usage"].(map[string]any)
-	if usage["transactions"].(float64) < 100 || usage["accounts"].(float64) != 1 {
+	if usage["transactions"].(float64) < 100 || usage["accounts"].(float64) != 2 { // the demo account and the travel card
 		t.Errorf("usage = %v", usage)
 	}
 	// sorting and pages (Phase 28): the answer says how many match and which page it is, the account
