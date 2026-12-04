@@ -96,7 +96,7 @@ Batch C, neutral sample data
 - [x] 30.14 The README's pictures retaken on the new demo year, the German sample and a new English pair of overlapping statements (`dup-versions-en`, the maintainer's choice), both themes; `make screenshots` takes them on a fresh stack and copies them into `docs/screenshots/` (pull request 198). Every picture looked at; found on the way: the dark drop zone looked light because the picture was taken during the theme's colour fade (the spec now waits for it).
 
 Batch D, the interface's text and the languages (`v0.10.0-rc.2`)
-- [ ] 30.15 The text moved, area by area: (a) shell and sign-in, (b) table and filters, (c) import, (d) overview and goals, (e) charts, (f) settings, (g) administration, (h) assistant, (i) shared groups and friends, (j) rules, groups, duplicates, cash.
+- [ ] 30.15 The text moved, area by area: (a) shell and sign-in (pull request 199: the guard on for `shell`, `auth`, `ui`; a long-language test of every screen, `test/untranslated.ts`), (b) table and filters, (c) import, (d) overview and goals, (e) charts, (f) settings, (g) administration, (h) assistant, (i) shared groups and friends, (j) rules, groups, duplicates, cash.
 - [ ] 30.16 Text from the server (error codes, period labels, "Source").
 - [ ] 30.17 The glossary, then Polish, German, French, Ukrainian.
 - [ ] 30.18 Fit and proof (the long language, an E2E in Polish, axe).

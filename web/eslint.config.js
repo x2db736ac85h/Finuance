@@ -20,7 +20,15 @@ const NO_HTML = [
  * The folders whose texts all go through src/i18n (ADR 0053): plain text in a screen is an error
  * there. A folder is added when its texts have been moved (task 30.15).
  */
-const TRANSLATED = ['src/i18n/**/*.tsx', 'src/settings/Language.tsx', 'src/ui/SearchSelect.tsx'];
+const TRANSLATED = [
+  'src/i18n/**/*.tsx',
+  'src/settings/Language.tsx',
+  // (a) the shell, sign-in and the shared components
+  'src/*.tsx',
+  'src/shell/**/*.tsx',
+  'src/auth/**/*.tsx',
+  'src/ui/**/*.tsx',
+];
 
 export default defineConfig(
   {
@@ -53,7 +61,8 @@ export default defineConfig(
   },
   {
     files: TRANSLATED,
-    ignores: ['**/*.test.tsx'],
+    // the gallery of the components is a page for developers, never built for production
+    ignores: ['**/*.test.tsx', 'src/ui/Gallery.tsx'],
     // a later entry replaces the rule's options, so the HTML selectors are repeated
     rules: { 'no-restricted-syntax': ['error', ...NO_HTML, ...I18N_SYNTAX] },
   },

@@ -8,6 +8,8 @@ import { TextInput } from '../ui/inputs';
 import { AuthCard } from './AuthCard';
 import { safeNext } from './next';
 import { txPath } from '../lib/paths';
+import { t } from '../i18n/core';
+import { T } from '../i18n/T';
 
 export function Login() {
   const [params] = useSearchParams();
@@ -26,7 +28,7 @@ export function Login() {
 
   const submitCode = () => {
     if (!code.trim()) {
-      setError('Enter the code from your authenticator app.');
+      setError(t('Enter the code from your authenticator app.'));
       return;
     }
     setError('');
@@ -44,7 +46,7 @@ export function Login() {
 
   const submit = () => {
     if (!email.trim() || !password) {
-      setError('Enter your email and password.');
+      setError(t('Enter your email and password.'));
       return;
     }
     setError('');
@@ -79,15 +81,15 @@ export function Login() {
   if (challenge)
     return (
       <AuthCard
-        title="Enter your code"
-        lead="Type the six-digit code from your authenticator app, or one of your recovery codes."
+        title={t('Enter your code')}
+        lead={t('Type the six-digit code from your authenticator app, or one of your recovery codes.')}
         onSubmit={submitCode}
       >
         <TextInput
           name="code"
           inputMode="numeric"
           placeholder="123456"
-          aria-label="Code"
+          aria-label={t('Code')}
           autoComplete="one-time-code"
           autoFocus
           maxLength={32}
@@ -97,7 +99,7 @@ export function Login() {
           }}
         />
         <Button type="submit" variant="primary" disabled={second.isPending}>
-          {second.isPending ? 'Checking…' : 'Sign in'}
+          {second.isPending ? t('Checking…') : t('Sign in')}
         </Button>
         <div className="lock-err" role="alert">
           {error}
@@ -112,19 +114,19 @@ export function Login() {
               setError('');
             }}
           >
-            Start again with your password
+            {t('Start again with your password')}
           </button>
         </p>
       </AuthCard>
     );
 
   return (
-    <AuthCard title="Sign in" lead="Sign in to see your accounts and transactions." onSubmit={submit}>
+    <AuthCard title={t('Sign in')} lead={t('Sign in to see your accounts and transactions.')} onSubmit={submit}>
       <TextInput
         type="email"
         name="email"
-        placeholder="Email"
-        aria-label="Email"
+        placeholder={t('Email')}
+        aria-label={t('Email')}
         autoComplete="username"
         autoFocus
         value={email}
@@ -135,8 +137,8 @@ export function Login() {
       <TextInput
         type="password"
         name="password"
-        placeholder="Password"
-        aria-label="Password"
+        placeholder={t('Password')}
+        aria-label={t('Password')}
         autoComplete="current-password"
         value={password}
         onChange={(e) => {
@@ -144,7 +146,7 @@ export function Login() {
         }}
       />
       <Button type="submit" variant="primary" disabled={login.isPending}>
-        {login.isPending ? 'Signing in…' : 'Sign in'}
+        {login.isPending ? t('Signing in…') : t('Sign in')}
       </Button>
       <div className="lock-err" role="alert">
         {error}
@@ -152,14 +154,14 @@ export function Login() {
       {meta.data?.demoMode && (
         <div className="auth-demo">
           <Button type="button" onClick={tryDemo} disabled={demo.isPending}>
-            {demo.isPending ? 'Preparing the demo…' : 'Try the demo'}
+            {demo.isPending ? t('Preparing the demo…') : t('Try the demo')}
           </Button>
-          <p className="auth-alt">A year of sample transactions, yours alone and deleted after 24 hours.</p>
+          <p className="auth-alt">{t('A year of sample transactions, yours alone and deleted after 24 hours.')}</p>
         </div>
       )}
       {meta.data?.signupEnabled && (
         <p className="auth-alt">
-          New here? <Link to="/signup">Create an account</Link>
+          <T text="New here? <a>Create an account</a>" a={<Link to="/signup" />} />
         </p>
       )}
     </AuthCard>

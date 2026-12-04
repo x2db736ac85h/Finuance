@@ -3,53 +3,64 @@
 // and every colour of both variants, and the pairs that are too hard to read (WCAG AA, 4.5:1).
 
 import { HEX_COLOUR, THEME_KEYS, contrastReport, type Mode, type ThemeTokens } from '../styles/themes';
+import { msg, t, tm, tx, type Msg } from '../i18n/core';
+import { fmtDay } from '../lib/dates';
+import { fmtMoney } from '../lib/format';
+import { PRODUCT } from '../lib/product';
 import { TextInput } from './inputs';
 
 /** What each token colours, for the editor's labels. */
-export const KEY_LABEL: Record<string, string> = {
-  bg: 'Page background',
-  panel: 'Panels',
-  elev: 'Menus and cards',
-  input: 'Input fields',
-  border: 'Borders',
-  text: 'Text',
-  muted: 'Secondary text',
-  accent: 'Accent (links, selection)',
-  'accent-solid': 'Filled buttons',
-  'on-accent': 'Text on filled buttons',
-  'accent-soft': 'Accent tint (chips)',
-  sel: 'Selected row tint',
-  pos: 'Money in',
-  neg: 'Money out',
-  'logo-a': 'Logo, top',
-  'logo-b': 'Logo, bottom',
+export const KEY_LABEL: Record<string, Msg> = {
+  bg: msg('Page background'),
+  panel: msg('Panels'),
+  elev: msg('Menus and cards'),
+  input: msg('Input fields'),
+  border: msg('Borders'),
+  text: msg('Text'),
+  muted: msg('Secondary text'),
+  accent: msg('Accent (links, selection)'),
+  'accent-solid': msg('Filled buttons'),
+  'on-accent': msg('Text on filled buttons'),
+  'accent-soft': msg('Accent tint (chips)'),
+  sel: msg('Selected row tint'),
+  pos: msg('Money in'),
+  neg: msg('Money out'),
+  'logo-a': msg('Logo, top'),
+  'logo-b': msg('Logo, bottom'),
 };
+
+/** A token's label in the language in force, or its key when it has none. */
+const labelOf = (k: string): string => (KEY_LABEL[k] ? tm(KEY_LABEL[k]) : k);
+
+/** "dark" or "light", as a word of a sentence. */
+const modeWord = (mode: Mode): string =>
+  mode === 'dark' ? tx("a theme's variant", 'dark') : tx("a theme's variant", 'light');
 
 /** The preview: a small piece of the app drawn with the edited colours (scoped to this element). */
 function Preview({ colours, mode }: { colours: Record<string, string>; mode: Mode }) {
   const style: Record<string, string> = {};
   for (const k of THEME_KEYS) if (colours[k]) style[`--${k}`] = colours[k];
   return (
-    <div className="adm-preview" style={style} aria-label={`${mode} preview`}>
+    <div className="adm-preview" style={style} aria-label={mode === 'dark' ? t('Dark preview') : t('Light preview')}>
       <div className="adm-pv-bar">
         <span className="logo" aria-hidden="true" />
-        <b>Finuance</b>
-        <span className="adm-pv-chip">Payee contains cinema</span>
+        <b>{PRODUCT}</b>
+        <span className="adm-pv-chip">{t('Payee contains cinema')}</span>
       </div>
       <div className="adm-pv-row">
-        <span>12.03.2025</span>
-        <span>Starlight Cinema</span>
-        <span className="adm-pv-neg">-60,58</span>
+        <span>{fmtDay('2025-03-12')}</span>
+        <span>{t('Starlight Cinema')}</span>
+        <span className="adm-pv-neg">{fmtMoney({ amountMinor: -6058, currency: 'EUR' })}</span>
       </div>
       <div className="adm-pv-row sel">
-        <span>15.03.2025</span>
-        <span>Salary</span>
-        <span className="adm-pv-pos">+9 580,00</span>
+        <span>{fmtDay('2025-03-15')}</span>
+        <span>{t('Salary')}</span>
+        <span className="adm-pv-pos">+{fmtMoney({ amountMinor: 958000, currency: 'EUR' })}</span>
       </div>
       <div className="adm-pv-foot">
-        <span className="adm-pv-muted">917 of 917 rows</span>
-        <span className="adm-pv-link">Show in table</span>
-        <span className="adm-pv-btn">Apply</span>
+        <span className="adm-pv-muted">{t('{shown} of {total} rows', { shown: 917, total: 917 })}</span>
+        <span className="adm-pv-link">{t('Show in table')}</span>
+        <span className="adm-pv-btn">{t('Apply')}</span>
       </div>
     </div>
   );
@@ -67,7 +78,7 @@ export function ThemeColours({ tokens, onChange: set }: Props) {
       <div className="adm-editor">
         {(['dark', 'light'] as const).map((mode) => (
           <div key={mode} className="adm-variant">
-            <div className="lbl sub">{mode === 'dark' ? 'Dark variant' : 'Light variant'}</div>
+            <div className="lbl sub">{mode === 'dark' ? t('Dark variant') : t('Light variant')}</div>
             <Preview colours={tokens[mode]} mode={mode} />
             {THEME_KEYS.map((k) => {
               const v = tokens[mode][k] ?? '';
@@ -76,17 +87,17 @@ export function ThemeColours({ tokens, onChange: set }: Props) {
                 <div key={k} className="adm-colour">
                   <input
                     type="color"
-                    aria-label={`${KEY_LABEL[k] ?? k}, ${mode}, picker`}
+                    aria-label={t('{colour}, {variant}, picker', { colour: labelOf(k), variant: modeWord(mode) })}
                     value={ok ? v.slice(0, 7) : '#000000'}
                     onChange={(e) => {
                       set(mode, k, e.target.value + (v.length === 9 ? v.slice(7) : ''));
                     }}
                   />
                   <label>
-                    <span>{KEY_LABEL[k] ?? k}</span>
+                    <span>{labelOf(k)}</span>
                     <TextInput
                       mono
-                      aria-label={`${KEY_LABEL[k] ?? k}, ${mode}`}
+                      aria-label={t('{colour}, {variant}', { colour: labelOf(k), variant: modeWord(mode) })}
                       aria-invalid={!ok}
                       value={v}
                       onChange={(e) => {
@@ -100,33 +111,33 @@ export function ThemeColours({ tokens, onChange: set }: Props) {
           </div>
         ))}
       </div>
-      <div className="lbl sub">Readability</div>
+      <div className="lbl sub">{t('Readability')}</div>
       {failing.length === 0 ? (
         <p className="hint" role="status">
-          Every text colour reaches 4.5:1 on its surfaces in both variants.
+          {t('Every text colour reaches 4.5:1 on its surfaces in both variants.')}
         </p>
       ) : (
-        <table className="adm-table" aria-label="Colour pairs below 4.5:1">
+        <table className="adm-table" aria-label={t('Colour pairs below 4.5:1')}>
           <thead>
             <tr>
-              <th scope="col">Variant</th>
-              <th scope="col">Text</th>
-              <th scope="col">On</th>
+              <th scope="col">{t('Variant')}</th>
+              <th scope="col">{tx('a colour', 'Text')}</th>
+              <th scope="col">{tx('a colour drawn over another', 'On')}</th>
               <th scope="col" className="num">
-                Contrast
+                {t('Contrast')}
               </th>
             </tr>
           </thead>
           <tbody>
             {failing.map((r) => (
               <tr key={`${r.mode}:${r.fg}:${r.bg}`}>
-                <td>{r.mode}</td>
-                <td>{KEY_LABEL[r.fg] ?? r.fg}</td>
+                <td>{modeWord(r.mode)}</td>
+                <td>{labelOf(r.fg)}</td>
                 <td>
                   {r.bg
                     .split('/')
-                    .map((k) => KEY_LABEL[k] ?? k)
-                    .join(' over ')}
+                    .map(labelOf)
+                    .reduce((top, under) => t('{top} over {under}', { top, under }))}
                 </td>
                 <td className="num">{r.ratio.toFixed(2)}:1</td>
               </tr>

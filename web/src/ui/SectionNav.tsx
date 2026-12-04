@@ -10,6 +10,7 @@ import { useUi } from '../stores/uiStore';
 import { Icon } from './Icon';
 import { IconButton } from './IconButton';
 import type { IconName } from './icons';
+import { msg, t, tm } from '../i18n/core';
 
 export type NavItem = { to: string; icon: IconName; label: string };
 
@@ -17,7 +18,7 @@ export type NavItem = { to: string; icon: IconName; label: string };
  * The longest section name of Settings and Administration (28.37): both side lists are as wide as
  * this name needs in the font in use, so they have one width wherever they are drawn.
  */
-export const NAV_WIDEST = 'Defaults and features';
+export const NAV_WIDEST = msg('Defaults and features');
 
 /** Below this width (in rem) of the page's own area the list folds by itself. */
 export const NAV_NARROW_REM = 46;
@@ -55,7 +56,7 @@ export function SectionNav({ label, items }: { label: string; items: readonly Na
       <div className="sec-h">
         <IconButton
           icon="sidebar"
-          title={icons ? 'Show the section names' : 'Show icons only'}
+          title={icons ? t('Show the section names') : t('Show icons only')}
           aria-expanded={!icons}
           onClick={() => {
             if (narrow) setOverAt(over ? null : pathname);
@@ -67,7 +68,7 @@ export function SectionNav({ label, items }: { label: string; items: readonly Na
       {/* sets the list's width: an item with the longest name, never seen or read out */}
       <span className="mi nav-sizer" aria-hidden="true">
         <Icon name="cog" />
-        <span className="nav-l">{NAV_WIDEST}</span>
+        <span className="nav-l">{tm(NAV_WIDEST)}</span>
       </span>
       {items.map((i) => (
         <NavLink

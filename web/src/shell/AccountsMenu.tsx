@@ -12,7 +12,7 @@ import { useMatch, useNavigate } from 'react-router';
 import type { Account } from '../api/hooks/accounts';
 import { useMainCurrency } from '../api/hooks/currency';
 import { useCashDialogs } from '../cash/store';
-import { t } from '../i18n/core';
+import { t, tx } from '../i18n/core';
 import { fmtInt } from '../lib/format';
 import { txPath } from '../lib/paths';
 import { allViewId, viewCurrencies } from '../lib/views';
@@ -20,6 +20,7 @@ import { allAccountsLabel } from './Views';
 import { Icon } from '../ui/Icon';
 import { Logo } from '../ui/Logo';
 import { Menu, MenuItem } from '../ui/Menu';
+import { PRODUCT } from '../lib/product';
 
 /** How long the pointer rests on the logo before the menu opens, and how long it may be away. */
 const OPEN_MS = 220;
@@ -67,8 +68,8 @@ export function AccountsMenu({ accounts, total }: Props) {
         className={open ? 'brand brand-b on' : 'brand brand-b'}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Accounts"
-        title={open ? undefined : 'Accounts'}
+        aria-label={t('Accounts')}
+        title={open ? undefined : t('Accounts')}
         onClick={(e) => {
           stay();
           setAnchor(open ? null : e.currentTarget);
@@ -82,14 +83,14 @@ export function AccountsMenu({ accounts, total }: Props) {
         }}
       >
         <Logo />
-        <span className="name">Finuance</span>
+        <span className="name">{PRODUCT}</span>
         <Icon name="chev" />
       </button>
       <Menu
         open={open}
         anchor={anchor}
         onClose={close}
-        label="Accounts"
+        label={t('Accounts')}
         width={280}
         className="bubble"
         onPointerEnter={stay}
@@ -129,7 +130,7 @@ export function AccountsMenu({ accounts, total }: Props) {
             )}
           </>
         ) : (
-          <div className="fi-empty">No accounts yet</div>
+          <div className="fi-empty">{t('No accounts yet')}</div>
         )}
         <div className="pop-sep" />
         <MenuItem
@@ -139,7 +140,7 @@ export function AccountsMenu({ accounts, total }: Props) {
             useCashDialogs.getState().openNewAccount();
           }}
         >
-          New cash account
+          {t('New cash account')}
         </MenuItem>
         <MenuItem
           icon="upload"
@@ -147,7 +148,7 @@ export function AccountsMenu({ accounts, total }: Props) {
             go('/settings/data');
           }}
         >
-          Import files…
+          {t('Import files…')}
         </MenuItem>
       </Menu>
     </>
@@ -186,7 +187,7 @@ function AllItem({
 
 function AccountItem({ account: a, onGo }: { account: Account; onGo: (to: string) => void }) {
   const on = useMatch(txPath(a.id)) !== null;
-  const tag = a.kind === 'cash' ? 'cash' : a.isDemo ? 'demo' : '';
+  const tag = a.kind === 'cash' ? tx("an account's kind", 'cash') : a.isDemo ? tx("an account's kind", 'demo') : '';
   return (
     <MenuItem
       icon="folder"

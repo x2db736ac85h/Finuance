@@ -13,6 +13,7 @@ import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { AuthCard } from './AuthCard';
 import { MIN_PASSWORD } from './Signup';
+import { t } from '../i18n/core';
 
 export function ChoosePassword() {
   const qc = useQueryClient();
@@ -25,15 +26,15 @@ export function ChoosePassword() {
 
   const submit = () => {
     if (next.length < MIN_PASSWORD) {
-      setError(`Use a new password of at least ${MIN_PASSWORD} characters.`);
+      setError(t('Use a new password of at least {min} characters.', { min: MIN_PASSWORD }));
       return;
     }
     if (next !== repeat) {
-      setError("The new passwords don't match. Type the same password twice.");
+      setError(t("The new passwords don't match. Type the same password twice."));
       return;
     }
     if (next === current) {
-      setError('Choose a password of your own, not the one-time password.');
+      setError(t('Choose a password of your own, not the one-time password.'));
       return;
     }
     setError('');
@@ -50,15 +51,15 @@ export function ChoosePassword() {
 
   return (
     <AuthCard
-      title="Choose a new password"
-      lead="You signed in with a one-time password from an administrator. Choose your own to continue."
+      title={t('Choose a new password')}
+      lead={t('You signed in with a one-time password from an administrator. Choose your own to continue.')}
       onSubmit={submit}
     >
       <input type="text" autoComplete="username" hidden readOnly />
       <TextInput
         type="password"
-        placeholder="One-time password"
-        aria-label="One-time password"
+        placeholder={t('One-time password')}
+        aria-label={t('One-time password')}
         autoComplete="current-password"
         value={current}
         onChange={(e) => {
@@ -67,8 +68,8 @@ export function ChoosePassword() {
       />
       <TextInput
         type="password"
-        placeholder={`New password (${MIN_PASSWORD}+ characters)`}
-        aria-label="New password"
+        placeholder={t('New password ({min}+ characters)', { min: MIN_PASSWORD })}
+        aria-label={t('New password')}
         autoComplete="new-password"
         value={next}
         onChange={(e) => {
@@ -77,8 +78,8 @@ export function ChoosePassword() {
       />
       <TextInput
         type="password"
-        placeholder="Repeat the new password"
-        aria-label="Repeat the new password"
+        placeholder={t('Repeat the new password')}
+        aria-label={t('Repeat the new password')}
         autoComplete="new-password"
         value={repeat}
         onChange={(e) => {
@@ -86,7 +87,7 @@ export function ChoosePassword() {
         }}
       />
       <Button type="submit" variant="primary" disabled={!current || !next || change.isPending}>
-        Save and continue
+        {t('Save and continue')}
       </Button>
       <div className="lock-err" role="alert">
         {error}
@@ -97,7 +98,7 @@ export function ChoosePassword() {
           void signOut();
         }}
       >
-        Sign out
+        {t('Sign out')}
       </Button>
     </AuthCard>
   );

@@ -13,6 +13,7 @@ import { Icon } from '../ui/Icon';
 import type { Account } from '../api/hooks/accounts';
 import { IconButton } from '../ui/IconButton';
 import { AccountsMenu } from './AccountsMenu';
+import { t } from '../i18n/core';
 import { modKey } from '../ui/Kbd';
 import { Menu, MenuItem } from '../ui/Menu';
 import { usePopover } from '../ui/Popover';
@@ -70,7 +71,7 @@ export function TitleBar({
     <header className="titlebar">
       <IconButton
         icon="chart"
-        title="Transactions, with the charts pane (T)"
+        title={t('Transactions, with the charts pane ({key})', { key: 'T' })}
         on={mode !== 'ov' && vizOpen && !away}
         aria-pressed={mode !== 'ov' && vizOpen && !away}
         onClick={() => {
@@ -85,7 +86,7 @@ export function TitleBar({
       {features?.overview !== false && (
         <IconButton
           icon="dash"
-          title="Personal finance overview (O)"
+          title={t('Personal finance overview ({key})', { key: 'O' })}
           on={mode === 'ov' && !away}
           aria-pressed={mode === 'ov' && !away}
           onClick={() => {
@@ -94,14 +95,20 @@ export function TitleBar({
         />
       )}
       {(features?.sharedGroups !== false || features.friends) && !user.isDemo && (
-        <IconButton icon="swap" title="Shared (S)" on={inShared} aria-pressed={inShared} onClick={onToggleShared} />
+        <IconButton
+          icon="swap"
+          title={t('Shared ({key})', { key: 'S' })}
+          on={inShared}
+          aria-pressed={inShared}
+          onClick={onToggleShared}
+        />
       )}
       <div className="brand">
         <AccountsMenu accounts={accounts} total={total} />
         {/* a lab for the traffic simulator (Phase 25): most of its users are synthetic */}
         {meta?.simulation && (
-          <span className="tag lab" title="A lab instance: the traffic simulator's synthetic users work here">
-            Lab
+          <span className="tag lab" title={t("A lab instance: the traffic simulator's synthetic users work here")}>
+            {t('Lab')}
           </span>
         )}
       </div>
@@ -110,30 +117,30 @@ export function TitleBar({
         <button
           type="button"
           className={aiOpen ? 'btn sm aibtn on' : 'btn sm aibtn'}
-          title={`AI assistant (${modKey('J')})`}
+          title={t('AI assistant ({key})', { key: modKey('J') })}
           aria-pressed={aiOpen}
           onClick={() => {
             setAiOpen(!aiOpen);
           }}
         >
           <Icon name="ai" />
-          <span className="bl">Assistant</span>
+          <span className="bl">{t('Assistant')}</span>
         </button>
       )}
       <NotificationsButton />
-      <IconButton icon="cog" title="Settings" aria-expanded={settings.open} onClick={settings.toggle} />
+      <IconButton icon="cog" title={t('Settings')} aria-expanded={settings.open} onClick={settings.toggle} />
       <button
         type="button"
         className={account.open ? 'avatar on' : 'avatar'}
         title={user.displayName || user.email}
-        aria-label="Account menu"
+        aria-label={t('Account menu')}
         aria-expanded={account.open}
         onClick={account.toggle}
       >
         {mine === undefined ? initial(user) : <img src={pictureUrl(user.id, mine)} alt="" draggable={false} />}
       </button>
       <SettingsPopover open={settings.open} anchor={settings.anchor} onClose={settings.close} />
-      <Menu open={account.open} anchor={account.anchor} onClose={account.close} label="Account" width={240}>
+      <Menu open={account.open} anchor={account.anchor} onClose={account.close} label={t('Account')} width={240}>
         {/* who is signed in, their profile and signing out; everything else is under Settings */}
         <div className="who">
           <span className="avatar" aria-hidden="true">
@@ -151,7 +158,7 @@ export function TitleBar({
             void navigate('/settings/profile');
           }}
         >
-          Profile
+          {t('Profile')}
         </MenuItem>
         <MenuItem
           icon="x"
@@ -160,7 +167,7 @@ export function TitleBar({
             void signOut();
           }}
         >
-          Sign out
+          {t('Sign out')}
         </MenuItem>
       </Menu>
     </header>
@@ -218,8 +225,8 @@ function SearchBox({
         ref={inputRef}
         id="search"
         type="text"
-        placeholder="Search all columns…"
-        aria-label="Search all columns"
+        placeholder={t('Search all columns…')}
+        aria-label={t('Search all columns')}
         autoComplete="off"
         spellCheck={false}
         disabled={disabled}
@@ -239,7 +246,7 @@ function SearchBox({
         <IconButton
           icon="x"
           size="sm"
-          title="Clear search"
+          title={t('Clear search')}
           onClick={() => {
             commit('', 0);
             inputRef.current?.focus();

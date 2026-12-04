@@ -33,6 +33,7 @@ import { StatusBar } from './StatusBar';
 import { TitleBar } from './TitleBar';
 import { inSharedPath, isViewPath, modeOf, sharedPath, txPath, viewIdOf, viewPath } from '../lib/paths';
 import { isAllView } from '../lib/views';
+import { t } from '../i18n/core';
 
 export type ShellContext = { hasData: boolean; user: User };
 
@@ -183,7 +184,7 @@ export function AppShell({ user }: { user: User }) {
     <div className={cls} id="app">
       {user.isDemo && (
         <div className="demo-banner" role="status">
-          Demo — your data is deleted after 24 hours.
+          {t('Demo — your data is deleted after 24 hours.')}
         </div>
       )}
       <TitleBar
