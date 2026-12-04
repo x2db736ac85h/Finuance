@@ -1,0 +1,44 @@
+{
+  "file": "poland-bank-jarzebina.csv",
+  "bank": "Bank Jarzębina",
+  "country": "Poland",
+  "shows": "Windows-1250 (Central European), the import works it out; a preamble and a footer; semicolons; one signed amount, `-1 234,56`; two dates; a balance after each payment.",
+  "currency": "PLN",
+  "seed": 3012008,
+  "from": "2026-09-01",
+  "to": "2026-12-01",
+  "opening": 731000,
+  "months": ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"],
+  "layout": {
+    "delimiter": ";",
+    "date": "dd.mm.yyyy",
+    "decimal": ",",
+    "thousands": " ",
+    "encoding": "windows-1250",
+    "crlf": true,
+    "preamble": ["Bank Jarzębina – historia rachunku", "Okres: {from} – {to}", "Saldo początkowe;{opening} PLN", ""],
+    "footer": ["", "Saldo końcowe;{closing} PLN"],
+    "columns": [
+      { "field": "bookedOn", "name": "Data operacji" },
+      { "field": "valueOn", "name": "Data waluty" },
+      { "field": "type", "name": "Typ operacji" },
+      { "field": "payee", "name": "Nadawca/Odbiorca" },
+      { "field": "description", "name": "Tytuł" },
+      { "field": "amount", "name": "Kwota" },
+      { "field": "currency", "name": "Waluta" },
+      { "field": "balance", "name": "Saldo po operacji" }
+    ]
+  },
+  "monthly": [
+    { "day": 10, "payee": "Pracownia Szkła Wrzos sp. z o.o.", "description": "Wynagrodzenie za {month}", "amount": [742000, 742000], "income": true, "type": "Przelew przychodzący", "category": "Wynagrodzenie" },
+    { "day": 11, "payee": "Wspólnota Mieszkaniowa Pod Klonem", "description": "Czynsz za {month}", "amount": [92000, 92000], "type": "Zlecenie stałe", "category": "Mieszkanie" },
+    { "day": 15, "payee": "Prąd Słoneczny", "description": "Rachunek za prąd", "amount": [14800, 22600], "type": "Polecenie zapłaty", "category": "Rachunki" },
+    { "day": 22, "payee": "Telefonia Jaskółka", "description": "Abonament", "amount": [5999, 5999], "type": "Polecenie zapłaty", "category": "Rachunki" }
+  ],
+  "daily": [
+    { "category": "Jedzenie", "payees": ["Sklep Pod Lipą", "Piekarnia Kłos", "Warzywniak u Zosi"], "perMille": 800, "amount": [350, 21000], "type": "Płatność kartą" },
+    { "category": "Restauracje", "payees": ["Kawiarnia Filiżanka", "Bar Mleczny Pierożek"], "perMille": 240, "amount": [900, 9800], "type": "Płatność kartą" },
+    { "category": "Transport", "payees": ["Stacja Paliw Zefir", "Bilet komunikacji miejskiej"], "perMille": 200, "amount": [480, 26000], "type": "Płatność kartą" },
+    { "category": "Zdrowie", "payees": ["Apteka Rumianek"], "perMille": 70, "amount": [900, 12000], "type": "Płatność kartą" }
+  ]
+}

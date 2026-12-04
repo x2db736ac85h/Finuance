@@ -1,9 +1,11 @@
 // The legacy empty state (`.empty #bigDrop`): the big drop zone with Browse and Load demo data,
-// and three tips. Clicking the zone opens the file picker, as in the legacy app.
+// three sample statements to download (task 30.12; the files are web/public/samples/, made by
+// `make samples`) and three tips. Clicking the zone opens the file picker, as in the legacy app.
 
 import { useNavigate } from 'react-router';
 
 import { useLoadDemo } from '../api/hooks/accounts';
+import { t } from '../i18n/core';
 import { errorMessage } from '../lib/errors';
 import { plural } from '../lib/format';
 import { Button } from '../ui/Button';
@@ -34,7 +36,7 @@ export function EmptyState() {
       <div
         className="dz"
         onClick={(e) => {
-          if (!(e.target as Element).closest('button, .tips')) openFilePicker();
+          if (!(e.target as Element).closest('button, a, .tips')) openFilePicker();
         }}
       >
         <div className="dz-ico">
@@ -63,6 +65,20 @@ export function EmptyState() {
             New cash account
           </Button>
         </div>
+        <p className="dz-samples">
+          {t('No statement at hand? Try a sample:')}{' '}
+          <a href="/samples/germany-lindenbank.csv" download>
+            {t('Germany')} · EUR
+          </a>
+          {', '}
+          <a href="/samples/united-kingdom-hollyhock-bank.csv" download>
+            {t('United Kingdom')} · GBP
+          </a>
+          {', '}
+          <a href="/samples/united-states-cedar-ridge-credit-union.csv" download>
+            {t('United States')} · USD
+          </a>
+        </p>
         <div className="tips">
           <div className="tip">
             <b>Search</b>Every column, accent-insensitive. <kbd>{modKey('F')}</kbd>

@@ -6,7 +6,7 @@ set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/testdata" "$tmp/docs"
+mkdir -p "$tmp/testdata" "$tmp/docs" "$tmp/samples"
 fails=0
 
 # refused NAME FILE-RELATIVE-TO-TMP CONTENT
@@ -55,6 +55,7 @@ refused "a mail address in a commit trailer" docs/a.md "Co-authored-by: Someone 
 refused "a tailnet host name" docs/a.md "https://box.tail1a2b3c.$tsnet"
 refused "a short tailnet host name" docs/a.md "host: finuance.cat-dog.$tsnet"
 refused "a postcode in test data" testdata/a.csv "UL. DLUGA 1 60-198 MIASTO"
+refused "a postcode in a sample statement" samples/a.csv "UL. DLUGA 1 60-198 MIASTO"
 refused "a Visa card number" docs/a.md "card $visa"
 refused "a Mastercard number in groups of four" testdata/a.csv "${master:0:4} ${master:4:4} ${master:8:4} ${master:12:4};-12,00"
 refused "an Amex number in groups 4-6-5" docs/a.md "${amex:0:4}-${amex:4:6}-${amex:10:5}"

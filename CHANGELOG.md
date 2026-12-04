@@ -48,6 +48,11 @@ and `/meta`); nothing is removed.
 - **The assistant answers in your language.** When you chose a language in Settings → General,
   answers and digests are written in it. With "Automatic" an answer follows the language of your
   question, as before, and a digest the instance's language.
+- **Sample bank statements to try the import with:** [`samples/`](samples/) holds the statements
+  of ten invented banks (Germany, France, the United Kingdom, the United States, Ukraine, Japan,
+  Sweden, Poland, Turkey and Switzerland), each in its country's language, encoding and layout, and
+  each imports without a setting changed. The start screen offers three of them to download, and the
+  Codespaces greeting points to them. The import also recognises Japanese column names.
 - **Date format and number format** in Settings → General, chosen from examples (`31.12.2026`,
   `31/12/2026`, `12/31/2026`, `2026-12-31`; `1 234,56`, `1,234.56`, `1.234,56`).
 

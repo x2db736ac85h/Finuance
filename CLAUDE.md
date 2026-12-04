@@ -53,4 +53,5 @@ It began as a rebuild of a single-file app, which was retired in Phase 28 (its f
 - `make up` / `make down` — full stack via Docker Compose (web on http://localhost:8000)
 - `make dev-api`, `make dev-worker`, `make dev-web` — local dev processes
 - `make fixtures` — regenerate the synthetic CSV fixtures (`make fixtures-check` is part of `make check`)
+- `make samples` — regenerate the sample statements in `samples/` (the Go unit tests check them)
 - `make eval-assistant CONNECTION=… MODEL=…` — assistant eval suite against a real model (not part of CI)

@@ -1,0 +1,41 @@
+{
+  "file": "ukraine-bank-kalyna.csv",
+  "bank": "Банк «Калина»",
+  "country": "Ukraine",
+  "shows": "Windows-1251 (Cyrillic), the import works it out; semicolons; one signed amount column, `-1 234,56`; a category, currency and balance column.",
+  "currency": "UAH",
+  "seed": 3012005,
+  "from": "2026-09-01",
+  "to": "2026-12-01",
+  "opening": 3265000,
+  "months": ["січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"],
+  "layout": {
+    "delimiter": ";",
+    "date": "dd.mm.yyyy",
+    "decimal": ",",
+    "thousands": " ",
+    "encoding": "windows-1251",
+    "crlf": true,
+    "columns": [
+      { "field": "bookedOn", "name": "Дата операції" },
+      { "field": "payee", "name": "Опис операції" },
+      { "field": "category", "name": "Категорія" },
+      { "field": "amount", "name": "Сума" },
+      { "field": "currency", "name": "Валюта" },
+      { "field": "balance", "name": "Залишок" }
+    ]
+  },
+  "monthly": [
+    { "day": 25, "payee": "ТОВ «Світанок Софт» зарплата", "description": "Зарплата за {month}", "amount": [4850000, 4850000], "income": true, "type": "Зарахування", "category": "Зарплата" },
+    { "day": 2, "payee": "Оренда квартири", "description": "Оренда за {month}", "amount": [1600000, 1600000], "type": "Переказ", "category": "Житло" },
+    { "day": 12, "payee": "Комунальні послуги", "description": "Комунальні послуги", "amount": [210000, 210000], "type": "Платіж", "category": "Рахунки" },
+    { "day": 9, "payee": "Мобільний зв'язок «Хвиля»", "description": "Поповнення", "amount": [25000, 25000], "type": "Платіж", "category": "Рахунки" }
+  ],
+  "daily": [
+    { "category": "Продукти", "payees": ["Крамниця «Колосок»", "Пекарня «Пшеничка»", "Овочі від Марії"], "perMille": 800, "amount": [3500, 120000], "type": "Картка" },
+    { "category": "Кафе та ресторани", "payees": ["Кав'ярня «Ранок»", "Їдальня «Смачно»"], "perMille": 250, "amount": [6000, 65000], "type": "Картка" },
+    { "category": "Транспорт", "payees": ["АЗС «Шлях»", "Міський транспорт"], "perMille": 220, "amount": [1500, 150000], "type": "Картка" },
+    { "category": "Здоров'я", "payees": ["Аптека «Ромашка»"], "perMille": 70, "amount": [4000, 60000], "type": "Картка" },
+    { "category": "Розваги", "payees": ["Кінотеатр «Зоря»", "Книгарня «Абетка»"], "perMille": 70, "amount": [15000, 70000], "type": "Картка" }
+  ]
+}

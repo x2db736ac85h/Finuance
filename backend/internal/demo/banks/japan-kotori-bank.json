@@ -1,0 +1,38 @@
+{
+  "file": "japan-kotori-bank.csv",
+  "bank": "ことり銀行 (Kotori Bank)",
+  "country": "Japan",
+  "shows": "Yen, a currency without decimals, `1,234円`; the year first, `2026/12/31`; withdrawals and deposits in two columns; a balance. Real Japanese banks often write Shift_JIS, which the import doesn't read yet: this one is UTF-8.",
+  "currency": "JPY",
+  "seed": 3012006,
+  "from": "2026-09-01",
+  "to": "2026-12-01",
+  "opening": 412300,
+  "layout": {
+    "delimiter": ",",
+    "date": "yyyy/mm/dd",
+    "decimal": ".",
+    "thousands": ",",
+    "suffix": "円",
+    "oldestFirst": true,
+    "columns": [
+      { "field": "bookedOn", "name": "日付" },
+      { "field": "payee", "name": "摘要" },
+      { "field": "debit", "name": "お引出し" },
+      { "field": "credit", "name": "お預入れ" },
+      { "field": "balance", "name": "残高" }
+    ]
+  },
+  "monthly": [
+    { "day": 25, "payee": "給与 カ)ミナトギケン", "description": "給与", "amount": [312000, 312000], "income": true, "type": "振込", "category": "給与" },
+    { "day": 27, "payee": "家賃 ヒナタハイツ", "description": "家賃", "amount": [78000, 78000], "type": "振込", "category": "住居" },
+    { "day": 6, "payee": "電気料金 ソラデンキ", "description": "電気料金", "amount": [6500, 9800], "type": "口座振替", "category": "光熱費" },
+    { "day": 10, "payee": "携帯電話 ツバメモバイル", "description": "携帯電話", "amount": [3980, 3980], "type": "口座振替", "category": "通信費" }
+  ],
+  "daily": [
+    { "category": "食費", "payees": ["カード ひまわりマート", "カード パン工房こむぎ", "カード 八百屋みどり"], "perMille": 750, "amount": [180, 4800], "type": "カード" },
+    { "category": "外食", "payees": ["カード カフェ木もれび", "カード 定食屋つばき"], "perMille": 280, "amount": [600, 3800], "type": "カード" },
+    { "category": "交通費", "payees": ["交通系IC チャージ"], "perMille": 150, "amount": [1000, 5000], "type": "カード" },
+    { "category": "日用品", "payees": ["カード そよかぜ薬局"], "perMille": 100, "amount": [300, 4200], "type": "カード" }
+  ]
+}

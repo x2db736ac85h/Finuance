@@ -248,6 +248,10 @@ fixtures: ## Regenerate testdata/fixtures/synthetic/ from make-fixtures.mjs
 fixtures-check: ## Fail if the synthetic fixtures differ from the generator
 	@node $(FIXTURES)/make-fixtures.mjs --check
 
+.PHONY: samples
+samples: ## Regenerate samples/ and web/public/samples/ from backend/internal/demo/banks (the unit tests check them)
+	cd backend && go test ./internal/demo -run '^TestSamples$$' -count=1 -update
+
 ##@ Local database
 
 $(ENV_FILE):

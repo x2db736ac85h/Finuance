@@ -54,6 +54,7 @@ echo
 echo "    ${secret}$(cat "$pw")${off}"
 echo
 echo "${dim}It is kept in ~/finuance/admin-password. After signing in, press Load demo data.${off}"
+echo "${dim}For testing, use the sample statements in samples/ (right-click → Download, then drop one on the page).${off}"
 echo "${dim}The assistant needs a cloud provider's key: Administration → Assistant → Add a connection.${off}"
 echo "${dim}Show this again: bash .devcontainer/hello.sh${off}"
 if [ "${1:-}" = --once ]; then
