@@ -40,7 +40,7 @@ export type Db = {
   /** Rows of the view in another currency than it, as the query endpoint reports them. */
   otherCurrencies: { currency: string; rows: number }[];
   /** Groups; their stats are computed from `transactions`. */
-  groups: { id: string; name: string; color: number; budgetMinor?: number }[];
+  groups: { id: string; name: string; color: number; budgetMinor?: number; budgetCurrency?: string }[];
   bulks: Schemas['BulkUpdate'][];
   /** Answers of GET /rules/suggestions. */
   ruleSuggestions: Schemas['RuleSuggestion'][];
@@ -339,6 +339,7 @@ export const server = setupServer(
       name: b.name,
       color: b.color ?? 0,
       ...(b.budgetMinor ? { budgetMinor: b.budgetMinor } : {}),
+      ...(b.budgetMinor && b.budgetCurrency ? { budgetCurrency: b.budgetCurrency } : {}),
     };
     db.groups.push(g);
     return HttpResponse.json(groupOf(g), { status: 201 });
@@ -349,17 +350,22 @@ export const server = setupServer(
     if (!g) return problem(404, 'not_found');
     g.name = b.name;
     g.color = b.color ?? g.color;
-    if (b.budgetMinor === 0) delete g.budgetMinor;
-    else if (b.budgetMinor !== undefined) g.budgetMinor = b.budgetMinor;
+    if (b.budgetMinor === 0) {
+      delete g.budgetMinor;
+      delete g.budgetCurrency;
+    } else if (b.budgetMinor !== undefined) {
+      g.budgetMinor = b.budgetMinor;
+      if (b.budgetCurrency) g.budgetCurrency = b.budgetCurrency;
+    }
     db.transactions = db.transactions.map((t) =>
       t.group?.id === g.id ? { ...t, group: { id: g.id, name: g.name } } : t,
     );
     return HttpResponse.json(groupOf(g));
   }),
-  http.get(`${API}/groups/:id/report`, ({ params }) => {
+  http.get(`${API}/groups/:id/report`, ({ params, request }) => {
     const g = db.groups.find((x) => x.id === params['id']);
     if (!g) return problem(404, 'not_found');
-    return HttpResponse.json(groupReportOf(g));
+    return HttpResponse.json(groupReportOf(g, new URL(request.url).searchParams.get('currency') ?? undefined));
   }),
   http.delete(`${API}/groups/:id`, ({ params }) => {
     db.groups = db.groups.filter((g) => g.id !== params['id']);
@@ -473,25 +479,50 @@ function ungrouped(t: Schemas['TransactionRow']): Schemas['TransactionRow'] {
   return out;
 }
 
+/** A group with its totals per currency, the currency with the most rows first, like the server. */
 function groupOf(g: Db['groups'][number]): Schemas['Group'] {
   const rows = db.transactions.filter((t) => t.group?.id === g.id);
-  const spent = rows.reduce((n, t) => n + Math.max(0, -t.amount.amountMinor), 0);
-  const income = rows.reduce((n, t) => n + Math.max(0, t.amount.amountMinor), 0);
+  const by = new Map<string, Schemas['GroupTotal']>();
+  for (const t of rows) {
+    const currency = t.amount.currency;
+    const e = by.get(currency) ?? {
+      count: 0,
+      spent: { amountMinor: 0, currency },
+      income: { amountMinor: 0, currency },
+    };
+    e.count++;
+    e.spent.amountMinor += Math.max(0, -t.amount.amountMinor);
+    e.income.amountMinor += Math.max(0, t.amount.amountMinor);
+    by.set(currency, e);
+  }
+  const empty = g.budgetCurrency ?? 'PLN';
+  const totals = by.size
+    ? [...by.values()].sort((a, b) => b.count - a.count || a.spent.currency.localeCompare(b.spent.currency))
+    : [{ count: 0, spent: { amountMinor: 0, currency: empty }, income: { amountMinor: 0, currency: empty } }];
+  const main = totals[0] as Schemas['GroupTotal'];
   const days = rows.map((t) => t.bookedOn).sort();
   const [first, last] = [days[0], days.at(-1)];
   return {
     ...g,
+    ...(g.budgetMinor === undefined ? {} : { budgetCurrency: g.budgetCurrency ?? main.spent.currency }),
     count: rows.length,
-    spent: { amountMinor: spent, currency: 'PLN' },
-    income: { amountMinor: income, currency: 'PLN' },
+    spent: main.spent,
+    income: main.income,
+    totals,
     ...(first && last ? { firstOn: first, lastOn: last } : {}),
   };
 }
 
-/** The group window's report, computed from `transactions` like the server (top 10 payees). */
-function groupReportOf(g: Db['groups'][number]): Schemas['GroupReport'] {
+/**
+ * The group window's report in one currency (the group's main one unless asked), computed from
+ * `transactions` like the server (top 10 payees).
+ */
+function groupReportOf(g: Db['groups'][number], asked?: string): Schemas['GroupReport'] {
   const group = groupOf(g);
-  const out = db.transactions.filter((t) => t.group?.id === g.id && t.amount.amountMinor < 0);
+  const currency = asked ?? group.spent.currency;
+  const inCurrency = db.transactions.filter((t) => t.group?.id === g.id && t.amount.currency === currency);
+  const out = inCurrency.filter((t) => t.amount.amountMinor < 0);
+  const spent = out.reduce((n, t) => n - t.amount.amountMinor, 0);
   const sum = (key: (t: Schemas['TransactionRow']) => string) => {
     const m = new Map<string, { v: number; n: number }>();
     for (const t of out) {
@@ -501,23 +532,22 @@ function groupReportOf(g: Db['groups'][number]): Schemas['GroupReport'] {
     }
     return [...m].sort((a, b) => b[1].v - a[1].v);
   };
-  const days =
-    group.firstOn && group.lastOn
-      ? Math.round((Date.parse(group.lastOn) - Date.parse(group.firstOn)) / 86_400_000) + 1
-      : 1;
+  const on = inCurrency.map((t) => t.bookedOn).sort();
+  const [first, last] = [on[0], on.at(-1)];
+  const days = first && last ? Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000) + 1 : 1;
   const payees = sum((t) => t.payee);
   return {
     group,
-    currency: 'PLN',
+    currency,
     days,
-    avgPerDayMinor: Math.round(group.spent.amountMinor / days),
+    avgPerDayMinor: Math.round(spent / days),
     daily: sum((t) => t.bookedOn)
       .map(([date, e]) => ({ date, spentMinor: e.v, count: e.n }))
       .sort((a, b) => a.date.localeCompare(b.date)),
     categories: sum((t) => t.category?.name ?? '').map(([name, e], i) => ({
       ...(name ? { category: { id: `cat-${name}`, name } } : {}),
       spentMinor: e.v,
-      share: e.v / group.spent.amountMinor,
+      share: e.v / spent,
       ...(i < 7 ? { colorSlot: i + 1 } : {}),
     })),
     payees: payees.slice(0, 10).map(([payee, e]) => ({ payee, spentMinor: e.v, count: e.n })),

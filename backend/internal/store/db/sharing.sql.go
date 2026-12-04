@@ -290,22 +290,26 @@ func (q *Queries) GetSharedMember(ctx context.Context, arg GetSharedMemberParams
 }
 
 const groupCategorySpend = `-- name: GroupCategorySpend :many
-SELECT t.group_id::uuid AS group_id, coalesce(c.name, '')::text AS category,
+SELECT t.group_id::uuid AS group_id, t.currency::text AS currency, coalesce(c.name, '')::text AS category,
        sum(-t.amount_minor)::bigint AS spent_minor, count(*)::bigint AS tx_count
 FROM transactions t
+JOIN accounts a ON a.id = t.account_id
 LEFT JOIN categories c ON c.id = t.category_id
-WHERE t.user_id = $1 AND t.group_id IS NOT NULL AND t.amount_minor < 0
-GROUP BY t.group_id, c.name
+WHERE t.user_id = $1 AND t.group_id IS NOT NULL AND t.amount_minor < 0 AND t.currency = a.currency
+GROUP BY t.group_id, t.currency, c.name
 `
 
 type GroupCategorySpendRow struct {
 	GroupID    uuid.UUID
+	Currency   string
 	Category   string
 	SpentMinor int64
 	TxCount    int64
 }
 
-// Money out per personal group and category (the timeline's largest categories and hints).
+// Money out per personal group, currency and category (the timeline's largest categories and
+// hints, which take the rows of the group's own currency). Only a transaction in its account's
+// currency counts (ADR 0054).
 func (q *Queries) GroupCategorySpend(ctx context.Context, userID uuid.UUID) ([]GroupCategorySpendRow, error) {
 	rows, err := q.db.Query(ctx, groupCategorySpend, userID)
 	if err != nil {
@@ -317,6 +321,7 @@ func (q *Queries) GroupCategorySpend(ctx context.Context, userID uuid.UUID) ([]G
 		var i GroupCategorySpendRow
 		if err := rows.Scan(
 			&i.GroupID,
+			&i.Currency,
 			&i.Category,
 			&i.SpentMinor,
 			&i.TxCount,

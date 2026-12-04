@@ -34,22 +34,27 @@ SELECT count(*) FROM goals WHERE user_id = @user_id;
 UPDATE goals SET category_id = @into_id::uuid WHERE user_id = @user_id AND category_id = @from_id::uuid;
 
 -- name: GoalNet :one
--- A save goal without an account: income minus spending of every account in the currency between
--- two days (inclusive), transfers between the user's own accounts left out.
-SELECT coalesce(sum(amount_minor), 0)::bigint FROM transactions
-WHERE user_id = @user_id AND currency = @currency AND NOT is_transfer AND booked_on BETWEEN @from_on AND @to_on;
+-- A save goal without an account: income minus spending of every account in the goal's currency
+-- between two days (inclusive), transfers between the user's own accounts left out. A row counts
+-- when it is in that currency itself (ADR 0054: no sum crosses currencies).
+SELECT coalesce(sum(t.amount_minor), 0)::bigint FROM transactions t
+WHERE t.user_id = @user_id AND t.currency = @currency AND NOT t.is_transfer AND t.booked_on BETWEEN @from_on AND @to_on
+  AND t.account_id IN (SELECT a.id FROM accounts a WHERE a.user_id = @user_id AND a.currency = @currency);
 
 -- name: GoalAccountGrowth :one
--- A save goal on one account: everything that came in and went out (transfers included).
+-- A save goal on one account: everything that came in and went out (transfers included), in the
+-- goal's currency, which is the account's.
 SELECT coalesce(sum(amount_minor), 0)::bigint FROM transactions
-WHERE user_id = @user_id AND account_id = @account_id AND booked_on BETWEEN @from_on AND @to_on;
+WHERE user_id = @user_id AND account_id = @account_id AND currency = @currency AND booked_on BETWEEN @from_on AND @to_on;
 
 -- name: GoalCategoryMonths :many
--- A reduce goal: money out per month for the category between two days (inclusive).
-SELECT date_trunc('month', booked_on)::date AS month, coalesce(sum(-amount_minor), 0)::bigint AS spent_minor
-FROM transactions
-WHERE user_id = @user_id AND category_id = @category_id AND amount_minor < 0 AND NOT is_transfer
-  AND booked_on BETWEEN @from_on AND @to_on
+-- A reduce goal: money out per month for the category between two days (inclusive), in the
+-- accounts of the goal's currency.
+SELECT date_trunc('month', t.booked_on)::date AS month, coalesce(sum(-t.amount_minor), 0)::bigint AS spent_minor
+FROM transactions t
+WHERE t.user_id = @user_id AND t.category_id = @category_id AND t.amount_minor < 0 AND NOT t.is_transfer
+  AND t.booked_on BETWEEN @from_on AND @to_on AND t.currency = @currency
+  AND t.account_id IN (SELECT a.id FROM accounts a WHERE a.user_id = @user_id AND a.currency = @currency)
 GROUP BY 1 ORDER BY 1;
 
 -- name: AIGoalIDs :many

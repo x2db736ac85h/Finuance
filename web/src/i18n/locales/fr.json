@@ -1,6 +1,7 @@
 {
   "Automatic ({example})": "Automatique ({example})",
   "Automatic formats follow the region your device is set to. Month names are always in the language of the interface.": "Les formats automatiques suivent la région définie sur votre appareil. Les noms des mois sont toujours dans la langue de l’interface.",
+  "Budget currency": "Devise du budget",
   "Currency": "Devise",
   "Date format": "Format de date",
   "For a new account of someone who has no account yet and has not chosen a main currency.": "Pour le nouveau compte d’une personne qui n’a pas encore de compte et n’a pas choisi de devise principale.",
@@ -12,6 +13,7 @@
   "No currency matches": "Aucune devise ne correspond",
   "No language matches": "Aucune langue ne correspond",
   "Number format": "Format des nombres",
+  "The budget is compared with what the group spent in this currency.": "Le budget est comparé aux dépenses du groupe dans cette devise.",
   "The currency of this file. An account without transactions takes it.": "La devise de ce fichier. Un compte sans opération la reprend.",
   "The totals here are in {currency}. A transaction in another currency stays in the list and is in no total.": "Les totaux sont ici en {currency}. Une opération dans une autre devise reste dans la liste et n’entre dans aucun total.",
   "This account has transactions in {currency}: its currency can no longer change.": "Ce compte a des opérations en {currency} : sa devise ne peut plus être modifiée.",
@@ -20,5 +22,10 @@
     "one": "{n} opération en {currencies} n’est pas comptée",
     "many": "{n} opérations en {currencies} ne sont pas comptées",
     "other": "{n} opérations en {currencies} ne sont pas comptées"
+  },
+  "{n} transaction in {currency}. Currencies stay separate.": {
+    "one": "{n} transaction en {currency}. Les devises restent séparées.",
+    "many": "{n} transactions en {currency}. Les devises restent séparées.",
+    "other": "{n} transactions en {currency}. Les devises restent séparées."
   }
 }

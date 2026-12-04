@@ -178,4 +178,72 @@ describe('group window', () => {
       expect(db.groups.find((g) => g.name === 'Ski')?.budgetMinor).toBe(400000);
     });
   });
+
+  it('a group in two currencies: a sum per currency, the budget in its own, a report for each (ADR 0054)', async () => {
+    // a journey paid in zloty (four rows, as above) and in euros (two rows); the budget is in euros
+    db.groups = [{ id: ITALY, name: 'Italy', color: 2, budgetMinor: 50000, budgetCurrency: 'EUR' }];
+    const g = { group: { id: ITALY, name: 'Italy' } };
+    db.transactions = [
+      ...db.transactions,
+      txRow(6, {
+        ...g,
+        payee: 'Trattoria',
+        bookedOn: '2025-06-02',
+        amount: { amountMinor: -30000, currency: 'EUR' },
+        category: cat('Jedzenie'),
+      }),
+      txRow(7, { ...g, payee: 'Museo', bookedOn: '2025-06-03', amount: { amountMinor: -10000, currency: 'EUR' } }),
+    ];
+    const user = userEvent.setup();
+    let menu = await openMenu(user);
+    // both sums, each with its code, and never the 2,600 of both; 500 − 400 euros of the budget are left
+    const row = within(menu).getByRole('button', { name: /^Italy/ });
+    expect(row.textContent).toContain('6 · 2,200 PLN · 400 EUR');
+    expect(row.textContent).not.toContain('2,600');
+    expect(within(menu).getByText(/100 left/)).toBeTruthy();
+
+    await user.click(within(menu).getByRole('button', { name: 'Report for Italy' }));
+    const win = await screen.findByRole('dialog', { name: 'Italy' });
+    const spent = () => within(win).getByRole('group', { name: 'Spent' }).textContent;
+    // it opens in the currency most of its transactions are in
+    await waitFor(() => {
+      expect(within(win).getByRole('group', { name: 'Span' }).textContent).toContain('5 days');
+    });
+    expect(spent()).toMatch(/2,200\.00/);
+    expect(within(win).getByText('4 transactions in PLN. Currencies stay separate.')).toBeTruthy();
+    const pick = within(win).getByRole('group', { name: 'Currency' });
+    expect(within(pick).getByRole('button', { name: 'PLN' }).getAttribute('aria-pressed')).toBe('true');
+
+    await user.click(within(pick).getByRole('button', { name: 'EUR' }));
+    await waitFor(() => {
+      expect(within(win).getByRole('group', { name: 'Span' }).textContent).toContain('2 days');
+    });
+    expect(spent()).toMatch(/400\.00/);
+    expect(within(win).getByRole('group', { name: 'Per day' }).textContent).toMatch(/200\.00/);
+    expect(within(win).getByText('2 transactions in EUR. Currencies stay separate.')).toBeTruthy();
+    const payees = within(within(win).getByRole('list', { name: 'Top payees' })).getAllByRole('listitem');
+    expect(payees.map((p) => p.textContent)).toEqual([
+      expect.stringMatching(/^Trattoria1×300/),
+      expect.stringMatching(/^Museo1×100/),
+    ]);
+    // the budget stays the euro one whichever currency is shown
+    expect(within(win).getByRole('region', { name: 'Budget' }).textContent).toMatch(/100 left/);
+    await user.keyboard('{Escape}');
+
+    // the form offers the group's currencies for the budget and sends the one chosen
+    await user.click(screen.getByRole('button', { name: /Groups/ }));
+    menu = await screen.findByRole('dialog', { name: 'Groups' });
+    await user.click(within(menu).getByRole('button', { name: 'Edit Italy' }));
+    const form = await screen.findByRole('dialog', { name: 'Edit group' });
+    const currency = within(form).getByRole<HTMLSelectElement>('combobox', { name: 'Budget currency' });
+    expect(currency.value).toBe('EUR');
+    expect([...currency.options].map((o) => o.value)).toEqual(['EUR', 'PLN']);
+    await user.selectOptions(currency, 'PLN');
+    const budget = within(form).getByRole('textbox', { name: 'Group budget' });
+    await user.clear(budget);
+    await user.type(budget, '3000{Enter}');
+    await waitFor(() => {
+      expect(db.groups[0]).toMatchObject({ budgetMinor: 300000, budgetCurrency: 'PLN' });
+    });
+  });
 });

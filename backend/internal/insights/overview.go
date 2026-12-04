@@ -181,6 +181,11 @@ func (s *Service) Overview(ctx context.Context, userID uuid.UUID, c query.Contex
 		out.Balance = balanceSeries(opening, totals, out.Months[0].Month, ov.m.AddMonths(1))
 		out.Highlights = highlights(&out, ov, cats, days, unit)
 
+		// the investment data is in zloty: a view in another currency has no investment cards,
+		// because they would add its dividends and month flows to zloty positions
+		if out.Currency != investments.Currency {
+			return nil
+		}
 		detected, err := in.DividendIncome(ov.m.AddMonths(-11), ov.m.AddMonths(1))
 		if err != nil {
 			return err

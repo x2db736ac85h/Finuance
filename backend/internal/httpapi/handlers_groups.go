@@ -11,10 +11,19 @@ import (
 // Groups and bulk labelling (PLAN task 10.10, §4.7).
 
 func groupDTO(g ledger.GroupStat) gen.Group {
-	return gen.Group{Id: g.ID, Name: g.Name, Color: g.Color, Count: g.Count,
+	out := gen.Group{Id: g.ID, Name: g.Name, Color: g.Color, Count: g.Count,
 		Spent:   gen.Money{AmountMinor: g.SpentMinor, Currency: g.Currency},
 		Income:  gen.Money{AmountMinor: g.IncomeMinor, Currency: g.Currency},
+		Totals:  make([]gen.GroupTotal, len(g.Totals)),
 		FirstOn: dateDTO(g.FirstOn), LastOn: dateDTO(g.LastOn), BudgetMinor: g.BudgetMinor, SharedGroupId: g.SharedGroupID}
+	for i, t := range g.Totals {
+		out.Totals[i] = gen.GroupTotal{Count: t.Count, Spent: gen.Money{AmountMinor: t.SpentMinor, Currency: t.Currency},
+			Income: gen.Money{AmountMinor: t.IncomeMinor, Currency: t.Currency}}
+	}
+	if g.BudgetMinor != nil {
+		out.BudgetCurrency = &g.BudgetCurrency
+	}
+	return out
 }
 
 // budgetIn reads GroupInput.budgetMinor: omitted keeps the budget, 0 removes it.
@@ -52,7 +61,7 @@ func (a *api) CreateGroup(ctx context.Context, req gen.CreateGroupRequestObject)
 	if req.Body.Color != nil {
 		color = *req.Body.Color
 	}
-	g, err := a.ledger.CreateGroupWith(ctx, userID, req.Body.Name, color, budgetIn(req.Body.BudgetMinor))
+	g, err := a.ledger.CreateGroupWith(ctx, userID, req.Body.Name, color, budgetIn(req.Body.BudgetMinor), deref(req.Body.BudgetCurrency))
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +79,7 @@ func (a *api) UpdateGroup(ctx context.Context, req gen.UpdateGroupRequestObject)
 	if req.Body.Color != nil {
 		color = *req.Body.Color
 	}
-	if _, err := a.ledger.EditGroup(ctx, userID, req.Id, req.Body.Name, color, budgetIn(req.Body.BudgetMinor)); err != nil {
+	if _, err := a.ledger.EditGroup(ctx, userID, req.Id, req.Body.Name, color, budgetIn(req.Body.BudgetMinor), deref(req.Body.BudgetCurrency)); err != nil {
 		return nil, err
 	}
 	st, err := a.ledger.GroupStatOf(ctx, userID, req.Id)
@@ -87,7 +96,7 @@ func (a *api) GroupReport(ctx context.Context, req gen.GroupReportRequestObject)
 	if err != nil {
 		return nil, err
 	}
-	r, err := a.insights.GroupReport(ctx, userID, req.Id, "")
+	r, err := a.insights.GroupReport(ctx, userID, req.Id, deref(req.Params.Currency))
 	if err != nil {
 		return nil, err
 	}

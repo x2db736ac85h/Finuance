@@ -135,21 +135,24 @@ func (q *Queries) GetGoalForUpdate(ctx context.Context, arg GetGoalForUpdatePara
 
 const goalAccountGrowth = `-- name: GoalAccountGrowth :one
 SELECT coalesce(sum(amount_minor), 0)::bigint FROM transactions
-WHERE user_id = $1 AND account_id = $2 AND booked_on BETWEEN $3 AND $4
+WHERE user_id = $1 AND account_id = $2 AND currency = $3 AND booked_on BETWEEN $4 AND $5
 `
 
 type GoalAccountGrowthParams struct {
 	UserID    uuid.UUID
 	AccountID uuid.UUID
+	Currency  string
 	FromOn    platform.Date
 	ToOn      platform.Date
 }
 
-// A save goal on one account: everything that came in and went out (transfers included).
+// A save goal on one account: everything that came in and went out (transfers included), in the
+// goal's currency, which is the account's.
 func (q *Queries) GoalAccountGrowth(ctx context.Context, arg GoalAccountGrowthParams) (int64, error) {
 	row := q.db.QueryRow(ctx, goalAccountGrowth,
 		arg.UserID,
 		arg.AccountID,
+		arg.Currency,
 		arg.FromOn,
 		arg.ToOn,
 	)
@@ -159,10 +162,11 @@ func (q *Queries) GoalAccountGrowth(ctx context.Context, arg GoalAccountGrowthPa
 }
 
 const goalCategoryMonths = `-- name: GoalCategoryMonths :many
-SELECT date_trunc('month', booked_on)::date AS month, coalesce(sum(-amount_minor), 0)::bigint AS spent_minor
-FROM transactions
-WHERE user_id = $1 AND category_id = $2 AND amount_minor < 0 AND NOT is_transfer
-  AND booked_on BETWEEN $3 AND $4
+SELECT date_trunc('month', t.booked_on)::date AS month, coalesce(sum(-t.amount_minor), 0)::bigint AS spent_minor
+FROM transactions t
+WHERE t.user_id = $1 AND t.category_id = $2 AND t.amount_minor < 0 AND NOT t.is_transfer
+  AND t.booked_on BETWEEN $3 AND $4 AND t.currency = $5
+  AND t.account_id IN (SELECT a.id FROM accounts a WHERE a.user_id = $1 AND a.currency = $5)
 GROUP BY 1 ORDER BY 1
 `
 
@@ -171,6 +175,7 @@ type GoalCategoryMonthsParams struct {
 	CategoryID *uuid.UUID
 	FromOn     platform.Date
 	ToOn       platform.Date
+	Currency   string
 }
 
 type GoalCategoryMonthsRow struct {
@@ -178,13 +183,15 @@ type GoalCategoryMonthsRow struct {
 	SpentMinor int64
 }
 
-// A reduce goal: money out per month for the category between two days (inclusive).
+// A reduce goal: money out per month for the category between two days (inclusive), in the
+// accounts of the goal's currency.
 func (q *Queries) GoalCategoryMonths(ctx context.Context, arg GoalCategoryMonthsParams) ([]GoalCategoryMonthsRow, error) {
 	rows, err := q.db.Query(ctx, goalCategoryMonths,
 		arg.UserID,
 		arg.CategoryID,
 		arg.FromOn,
 		arg.ToOn,
+		arg.Currency,
 	)
 	if err != nil {
 		return nil, err
@@ -205,8 +212,9 @@ func (q *Queries) GoalCategoryMonths(ctx context.Context, arg GoalCategoryMonths
 }
 
 const goalNet = `-- name: GoalNet :one
-SELECT coalesce(sum(amount_minor), 0)::bigint FROM transactions
-WHERE user_id = $1 AND currency = $2 AND NOT is_transfer AND booked_on BETWEEN $3 AND $4
+SELECT coalesce(sum(t.amount_minor), 0)::bigint FROM transactions t
+WHERE t.user_id = $1 AND t.currency = $2 AND NOT t.is_transfer AND t.booked_on BETWEEN $3 AND $4
+  AND t.account_id IN (SELECT a.id FROM accounts a WHERE a.user_id = $1 AND a.currency = $2)
 `
 
 type GoalNetParams struct {
@@ -216,8 +224,9 @@ type GoalNetParams struct {
 	ToOn     platform.Date
 }
 
-// A save goal without an account: income minus spending of every account in the currency between
-// two days (inclusive), transfers between the user's own accounts left out.
+// A save goal without an account: income minus spending of every account in the goal's currency
+// between two days (inclusive), transfers between the user's own accounts left out. A row counts
+// when it is in that currency itself (ADR 0054: no sum crosses currencies).
 func (q *Queries) GoalNet(ctx context.Context, arg GoalNetParams) (int64, error) {
 	row := q.db.QueryRow(ctx, goalNet,
 		arg.UserID,

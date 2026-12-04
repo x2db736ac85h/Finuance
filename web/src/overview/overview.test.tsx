@@ -291,6 +291,25 @@ describe('overview page', () => {
     expect(viewOf(useViews.getState().views, 'all').search).toBe('');
   });
 
+  it('a view in another currency has no investment cards: they are in zloty (ADR 0054)', async () => {
+    db.overview = { currency: 'EUR', data: overviewData() };
+    renderApp('/overview/all');
+    await screen.findByText('Projected spend · EUR');
+    const titles = [...document.querySelectorAll('.ov-card .card-h > span:first-child')].map((s) => s.textContent);
+    expect(titles).toEqual([
+      'Highlights',
+      'Cash flow',
+      'Budgets',
+      'Recurring payments',
+      'Goals',
+      'Money flow',
+      'Largest expenses',
+      'Savings rate',
+      'Spending by weekday',
+      'Account balance',
+    ]);
+  });
+
   it('a complete month shows the average per day; the month selector and arrows pick months', async () => {
     db.overview = {
       currency: 'PLN',

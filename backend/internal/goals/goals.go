@@ -414,7 +414,7 @@ func progress(ctx context.Context, q *db.Queries, userID uuid.UUID, g *db.Goal, 
 		var saved int64
 		var err error
 		if g.AccountID != nil {
-			saved, err = q.GoalAccountGrowth(ctx, db.GoalAccountGrowthParams{UserID: userID, AccountID: *g.AccountID, FromOn: g.StartsOn, ToOn: to})
+			saved, err = q.GoalAccountGrowth(ctx, db.GoalAccountGrowthParams{UserID: userID, AccountID: *g.AccountID, Currency: g.Currency, FromOn: g.StartsOn, ToOn: to})
 		} else {
 			saved, err = q.GoalNet(ctx, db.GoalNetParams{UserID: userID, Currency: g.Currency, FromOn: g.StartsOn, ToOn: to})
 		}
@@ -431,7 +431,7 @@ func progress(ctx context.Context, q *db.Queries, userID uuid.UUID, g *db.Goal, 
 			return Progress{State: StateNeedsAttention}, nil
 		}
 		from, _ := BaselineRange(g.StartsOn, int(g.BaselineMonths))
-		rows, err := q.GoalCategoryMonths(ctx, db.GoalCategoryMonthsParams{UserID: userID, CategoryID: g.CategoryID, FromOn: from, ToOn: today})
+		rows, err := q.GoalCategoryMonths(ctx, db.GoalCategoryMonthsParams{UserID: userID, CategoryID: g.CategoryID, Currency: g.Currency, FromOn: from, ToOn: today})
 		if err != nil {
 			return Progress{}, err
 		}

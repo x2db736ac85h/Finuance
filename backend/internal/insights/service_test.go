@@ -1,15 +1,18 @@
 package insights_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/insights"
 	"github.com/x2db736ac85h/finuance/backend/internal/investments"
+	"github.com/x2db736ac85h/finuance/backend/internal/ledger"
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/query"
 )
@@ -179,5 +182,51 @@ func TestOverviewCadences(t *testing.T) {
 		if h.Kind == insights.HLRecurring && (h.Count != 3 || h.Other != 130000+58800+60000 || h.Amount != (130000+58800+60000)/12) {
 			t.Errorf("recurring highlight: %+v", h)
 		}
+	}
+}
+
+// TestInvestmentCardsOnlyInZloty: the investment data is in zloty, so a view in another currency
+// gets no investment figures (ADR 0054: its dividends and month flows are not added to zloty
+// positions). The view in zloty has them as before.
+func TestInvestmentCardsOnlyInZloty(t *testing.T) {
+	e := newEnv(t)
+	e.u = e.user()
+	e.importFile(e.u, "Konto", []byte("Data;Kwota;Kontrahent;Kategoria\n01.01.2025;-900,00;A;Czynsz\n03.02.2025;5000,00;Pracodawca;Wynagrodzenie\n"))
+	euro, err := e.l.CreateAccount(e.ctx, e.u, ledger.AccountInput{Name: "Euro", Currency: "EUR"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := e.l.CreatePreview(e.ctx, e.u, ledger.Upload{Filename: "e.csv",
+		Content: []byte("Data;Kwota;Kontrahent;Kategoria\n01.01.2025;-90,00;B;Miete\n03.02.2025;500,00;Arbeitgeber;Gehalt\n"), AccountID: &euro.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.l.StartCommit(e.ctx, e.u, p.Import.ID, func(context.Context, pgx.Tx) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.l.CommitImport(e.ctx, e.u, p.Import.ID); err != nil {
+		t.Fatal(err)
+	}
+	doc := investments.Empty()
+	doc.Positions = []investments.Position{{ID: platform.NewID(), Name: "ETF", Type: "ETF", InvestedMinor: 100_000, ValueMinor: 120_000, AnnualIncomeMinor: 3_000}}
+
+	zloty, err := e.svc.Overview(e.ctx, e.u, query.Context{Currency: "PLN"}, nil, 12, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if zloty.Currency != "PLN" || zloty.Investment.Value != 120_000 || zloty.Fire.AnnualExpenses == 0 || len(zloty.YieldOnCost.Positions) != 1 {
+		t.Errorf("the zloty view: %s, investment %+v, FIRE %+v, yield %+v", zloty.Currency, zloty.Investment, zloty.Fire, zloty.YieldOnCost)
+	}
+	euros, err := e.svc.Overview(e.ctx, e.u, query.Context{Currency: "EUR"}, nil, 12, doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if euros.Currency != "EUR" || euros.Investment.Value != 0 || euros.Investment.Count != 0 || euros.Fire.AnnualExpenses != 0 ||
+		len(euros.YieldOnCost.Positions) != 0 {
+		t.Errorf("the euro view has investment figures: %+v, FIRE %+v, yield %+v", euros.Investment, euros.Fire, euros.YieldOnCost)
+	}
+	// and its own money is its own
+	if m := euros.Months[len(euros.Months)-1]; m.IncomeMinor != 50_000 {
+		t.Errorf("the euro view's last month has an income of %d, want 50000", m.IncomeMinor)
 	}
 }

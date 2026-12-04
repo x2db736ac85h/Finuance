@@ -316,19 +316,29 @@ type Querier interface {
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserMainCurrency(ctx context.Context, id uuid.UUID) (string, error)
 	GetUserPicture(ctx context.Context, userID uuid.UUID) (GetUserPictureRow, error)
-	// A save goal on one account: everything that came in and went out (transfers included).
+	// A save goal on one account: everything that came in and went out (transfers included), in the
+	// goal's currency, which is the account's.
 	GoalAccountGrowth(ctx context.Context, arg GoalAccountGrowthParams) (int64, error)
-	// A reduce goal: money out per month for the category between two days (inclusive).
+	// A reduce goal: money out per month for the category between two days (inclusive), in the
+	// accounts of the goal's currency.
 	GoalCategoryMonths(ctx context.Context, arg GoalCategoryMonthsParams) ([]GoalCategoryMonthsRow, error)
-	// A save goal without an account: income minus spending of every account in the currency between
-	// two days (inclusive), transfers between the user's own accounts left out.
+	// A save goal without an account: income minus spending of every account in the goal's currency
+	// between two days (inclusive), transfers between the user's own accounts left out. A row counts
+	// when it is in that currency itself (ADR 0054: no sum crosses currencies).
 	GoalNet(ctx context.Context, arg GoalNetParams) (int64, error)
-	// Money out per personal group and category (the timeline's largest categories and hints).
+	// Money out per personal group, currency and category (the timeline's largest categories and
+	// hints, which take the rows of the group's own currency). Only a transaction in its account's
+	// currency counts (ADR 0054).
 	GroupCategorySpend(ctx context.Context, userID uuid.UUID) ([]GroupCategorySpendRow, error)
+	// The currency most of a group's transactions are in (no row for an empty group). Only a
+	// transaction in its account's own currency counts (ADR 0054).
+	GroupCurrency(ctx context.Context, arg GroupCurrencyParams) (string, error)
 	GroupLinkedTo(ctx context.Context, arg GroupLinkedToParams) (uuid.UUID, error)
-	// Every group with its transactions over all the user's accounts, ignoring filters (PLAN §4.7):
-	// count, money out and in (minor units, transfers included as in the legacy), first and last day.
-	// The currency is the most common one among the group's transactions.
+	// Every group with its transactions over all the user's accounts, ignoring filters (PLAN §4.7).
+	// A group has one row per currency of its transactions, the currency with the most rows first
+	// (an empty group: one row with currency ''): money out and in are never added across currencies
+	// (ADR 0054; minor units, transfers included as in the legacy). Only a transaction in its
+	// account's own currency is in a sum. tx_count, first_on and last_on are of the whole group.
 	GroupStats(ctx context.Context, userID uuid.UUID) ([]GroupStatsRow, error)
 	// A run of the user is queued or running (legacy_imports_one_active allows one).
 	HasActiveLegacyImport(ctx context.Context, userID uuid.UUID) (bool, error)
@@ -614,7 +624,8 @@ type Querier interface {
 	// friendships has forced RLS: either side sees, adds and removes the pair (user_a < user_b).
 	// One code per user: a new one replaces the previous.
 	SetFriendCode(ctx context.Context, arg SetFriendCodeParams) error
-	// NULL removes the budget.
+	// NULL removes the budget, and its currency with it. The currency says what the amount is in
+	// (migration 00044): the budget is compared with the group's money out in that currency only.
 	SetGroupBudget(ctx context.Context, arg SetGroupBudgetParams) (int64, error)
 	// Moves an import along previewed → committing → committed | failed. from_status guards the move,
 	// so two concurrent commits can't both start. committed_at is the first commit time and survives a

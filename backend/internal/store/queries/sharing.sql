@@ -174,13 +174,16 @@ FROM shared_expenses e
 GROUP BY e.group_id;
 
 -- name: GroupCategorySpend :many
--- Money out per personal group and category (the timeline's largest categories and hints).
-SELECT t.group_id::uuid AS group_id, coalesce(c.name, '')::text AS category,
+-- Money out per personal group, currency and category (the timeline's largest categories and
+-- hints, which take the rows of the group's own currency). Only a transaction in its account's
+-- currency counts (ADR 0054).
+SELECT t.group_id::uuid AS group_id, t.currency::text AS currency, coalesce(c.name, '')::text AS category,
        sum(-t.amount_minor)::bigint AS spent_minor, count(*)::bigint AS tx_count
 FROM transactions t
+JOIN accounts a ON a.id = t.account_id
 LEFT JOIN categories c ON c.id = t.category_id
-WHERE t.user_id = @user_id AND t.group_id IS NOT NULL AND t.amount_minor < 0
-GROUP BY t.group_id, c.name;
+WHERE t.user_id = @user_id AND t.group_id IS NOT NULL AND t.amount_minor < 0 AND t.currency = a.currency
+GROUP BY t.group_id, t.currency, c.name;
 
 -- name: SharedCategorySpend :many
 -- Spending per shared group and category name, over the groups the user can see.

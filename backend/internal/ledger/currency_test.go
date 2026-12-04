@@ -3,6 +3,7 @@ package ledger_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -367,4 +368,97 @@ func TestCommitRefusesAnotherCurrency(t *testing.T) {
 	if err != nil || p.Currency != "EUR" || !p.CurrencyFixed || p.Stats.Rows != 0 {
 		t.Fatalf("the preview made again: %+v, %v", p, err)
 	}
+}
+
+// TestGroupTotalsPerCurrency: a group's money is never added across currencies (ADR 0054). A
+// journey paid from a dollar card, a euro account and in yen has three totals, the currency with
+// the most transactions first; its budget is in one currency, written down, and stays there.
+func TestGroupTotalsPerCurrency(t *testing.T) {
+	e := newEnv(t)
+	e.instanceCurrency("")
+	u := e.user()
+	const head = "Date;Payee;Amount\n"
+	usd := e.accountIn(u, "Card", "USD")
+	eur := e.accountIn(u, "Everyday", "EUR")
+	yen := e.accountIn(u, "Yen", "JPY")
+	for acc, rows := range map[uuid.UUID]string{
+		usd.ID: "2026-03-01;Diner;-7.00\n2026-03-02;Motel;-50.00\n2026-03-05;Refund;5.00\n",
+		eur.ID: "2026-03-03;Train;-20,00\n",
+		yen.ID: "2026-03-04;Ramen;-1234\n",
+	} {
+		a := acc
+		p := e.previewOf(u, "s.csv", head+rows, &a)
+		e.commitPreview(u, p.Import.ID)
+	}
+	var ids []uuid.UUID
+	for _, a := range []ledger.Account{usd, eur, yen} {
+		ids = append(ids, e.transactionIDs(u, a.ID)...)
+	}
+	g, err := e.l.CreateGroupWith(e.ctx, u, "Journey", -1, 100_00, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// nothing in the group yet: the budget takes the person's main currency (most accounts: a tie, the oldest)
+	if g.BudgetCurrency != "USD" {
+		t.Errorf("an empty group's budget is in %q, want the main currency USD", g.BudgetCurrency)
+	}
+	if _, err := e.l.Annotate(e.ctx, u, ids, ledger.AnnotationPatch{SetGroup: true, GroupID: &g.ID}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := e.l.GroupStatOf(e.ctx, u, g.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []ledger.GroupTotal{
+		{Currency: "USD", Count: 3, SpentMinor: 57_00, IncomeMinor: 5_00},
+		{Currency: "EUR", Count: 1, SpentMinor: 20_00},
+		{Currency: "JPY", Count: 1, SpentMinor: 1234},
+	}
+	if !slices.Equal(st.Totals, want) {
+		t.Errorf("totals = %+v\n   want %+v", st.Totals, want)
+	}
+	if st.Count != 5 || st.Currency != "USD" || st.SpentMinor != 57_00 || st.IncomeMinor != 5_00 {
+		t.Errorf("the group = %d rows, %d out and %d in, in %s; want 5 rows and the dollars", st.Count, st.SpentMinor, st.IncomeMinor, st.Currency)
+	}
+	if got := st.TotalIn("JPY"); got.SpentMinor != 1234 {
+		t.Errorf("TotalIn(JPY) = %+v", got)
+	}
+	if got := st.TotalIn("CHF"); got != (ledger.GroupTotal{Currency: "CHF"}) {
+		t.Errorf("TotalIn(CHF) = %+v, want nothing", got)
+	}
+
+	// a row an account holds in another currency is in the group's count and in no total
+	if err := e.st.WithUser(e.ctx, u, func(_ *db.Queries, tx pgx.Tx) error {
+		_, err := tx.Exec(e.ctx, "UPDATE transactions SET currency = 'GBP' WHERE account_id = $1", eur.ID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if st, err = e.l.GroupStatOf(e.ctx, u, g.ID); err != nil {
+		t.Fatal(err)
+	}
+	if st.Count != 5 || !slices.Equal(st.Totals, []ledger.GroupTotal{want[0], want[2]}) {
+		t.Errorf("with a row in pounds in the euro account: %d rows, totals %+v", st.Count, st.Totals)
+	}
+
+	// the budget: a rename keeps it and its currency; a new amount keeps the currency; a named one changes it
+	edited, err := e.l.EditGroup(e.ctx, u, g.ID, "Journey 2026", -1, ledger.KeepBudget, "")
+	if err != nil || edited.BudgetMinor == nil || *edited.BudgetMinor != 100_00 || edited.BudgetCurrency != "USD" {
+		t.Errorf("renamed: %+v (%v)", edited, err)
+	}
+	if edited, err = e.l.EditGroup(e.ctx, u, g.ID, "Journey 2026", -1, 150_00, ""); err != nil || edited.BudgetCurrency != "USD" || *edited.BudgetMinor != 150_00 {
+		t.Errorf("a new amount: %+v (%v)", edited, err)
+	}
+	if edited, err = e.l.EditGroup(e.ctx, u, g.ID, "Journey 2026", -1, 20000, " jpy "); err != nil || edited.BudgetCurrency != "JPY" {
+		t.Errorf("a budget in yen: %+v (%v)", edited, err)
+	}
+	if edited, err = e.l.EditGroup(e.ctx, u, g.ID, "Journey 2026", -1, ledger.NoBudget, ""); err != nil || edited.BudgetMinor != nil || edited.BudgetCurrency != "" {
+		t.Errorf("no budget: %+v (%v)", edited, err)
+	}
+	// set again without a currency: the one most of the group's transactions are in
+	if edited, err = e.l.EditGroup(e.ctx, u, g.ID, "Journey 2026", -1, 90_00, ""); err != nil || edited.BudgetCurrency != "USD" {
+		t.Errorf("a budget set again: %+v (%v)", edited, err)
+	}
+	_, err = e.l.EditGroup(e.ctx, u, g.ID, "Journey 2026", -1, 90_00, "XXX")
+	isErr(t, err, ledger.ErrInvalid)
 }

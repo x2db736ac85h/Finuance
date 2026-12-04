@@ -17,6 +17,11 @@ import (
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 )
 
+// Currency is the one currency of the investment data: amounts are entered in zloty (PPK, IKE and
+// IKZE are Polish products), so the three cards belong to views in zloty only (ADR 0054: nothing is
+// added across currencies). Making them general is a Backlog item.
+const Currency = "PLN"
+
 // Doc is a user's investment document. Version is the optimistic-concurrency counter: 0 until the
 // first save, which must send 0 (as preferences).
 type Doc struct {

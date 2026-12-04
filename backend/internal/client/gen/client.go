@@ -4044,23 +4044,38 @@ type GoalUpdateStatus string
 
 // Group defines model for Group.
 type Group struct {
-	// BudgetMinor The money out the group should stay under (e.g. a trip budget), in `spent`'s currency; absent without a budget.
-	BudgetMinor *int64              `json:"budgetMinor,omitempty"`
-	Color       int                 `json:"color"`
-	Count       int                 `json:"count"`
-	FirstOn     *openapi_types.Date `json:"firstOn,omitempty"`
-	Id          openapi_types.UUID  `json:"id"`
-	Income      Money               `json:"income"`
-	LastOn      *openapi_types.Date `json:"lastOn,omitempty"`
-	Name        string              `json:"name"`
+	// BudgetCurrency The currency of `budgetMinor`, present with it. The budget is compared with the money out in that currency only (the entry of `totals` in it).
+	BudgetCurrency *string `json:"budgetCurrency,omitempty"`
+
+	// BudgetMinor The money out the group should stay under (e.g. a trip budget), in `budgetCurrency`; absent without a budget.
+	BudgetMinor *int64 `json:"budgetMinor,omitempty"`
+	Color       int    `json:"color"`
+
+	// Count Every transaction of the group, in whatever currency.
+	Count   int                 `json:"count"`
+	FirstOn *openapi_types.Date `json:"firstOn,omitempty"`
+	Id      openapi_types.UUID  `json:"id"`
+
+	// Income Money in, in the group's main currency.
+	Income Money               `json:"income"`
+	LastOn *openapi_types.Date `json:"lastOn,omitempty"`
+	Name   string              `json:"name"`
 
 	// SharedGroupId The shared group this personal group is linked to (its transactions are copied there).
 	SharedGroupId *openapi_types.UUID `json:"sharedGroupId,omitempty"`
-	Spent         Money               `json:"spent"`
+
+	// Spent Money out in the group's main currency (the first of `totals`).
+	Spent Money `json:"spent"`
+
+	// Totals The group's money per currency of its transactions, the currency with the most transactions first; amounts of two currencies are never added (ADR 0054). An empty group has one entry of nothing, in its budget's currency or the person's main one.
+	Totals []GroupTotal `json:"totals"`
 }
 
 // GroupInput defines model for GroupInput.
 type GroupInput struct {
+	// BudgetCurrency The currency of the budget being set. Omitted: the budget's own when it has one, else the currency most of the group's transactions are in, else the person's main currency.
+	BudgetCurrency *string `json:"budgetCurrency,omitempty"`
+
 	// BudgetMinor Sets the group budget; `0` removes it. Omitted on an update keeps it.
 	BudgetMinor *int64 `json:"budgetMinor,omitempty"`
 	Color       *int   `json:"color,omitempty"`
@@ -4074,12 +4089,14 @@ type GroupReport struct {
 
 	// Categories Money out per category, largest first, with all-time colour slots.
 	Categories []CategorySpend `json:"categories"`
-	Currency   string          `json:"currency"`
+
+	// Currency The one currency of every figure below; `group.totals` has the group's money in it.
+	Currency string `json:"currency"`
 
 	// Daily Every day with money out, oldest first.
 	Daily []DaySpend `json:"daily"`
 
-	// Days Days from the first to the last transaction, inclusive (1 for an empty group).
+	// Days Days from the first to the last transaction in `currency`, inclusive (1 when there is none).
 	Days  int   `json:"days"`
 	Group Group `json:"group"`
 
@@ -4095,6 +4112,14 @@ type GroupTimeline struct {
 	Groups []TimelineGroup `json:"groups"`
 	Hints  []TimelineHint  `json:"hints"`
 	Years  []TimelineYear  `json:"years"`
+}
+
+// GroupTotal defines model for GroupTotal.
+type GroupTotal struct {
+	// Count The group's transactions in this currency.
+	Count  int   `json:"count"`
+	Income Money `json:"income"`
+	Spent  Money `json:"spent"`
 }
 
 // Highlight One highlight sentence's facts; the client writes the sentence. Fields a kind doesn't use are 0 or empty.
@@ -6216,6 +6241,12 @@ type CreateGroupParams struct {
 	XAssistantAuto *AssistantAutoHeader `json:"X-Assistant-Auto,omitempty"`
 }
 
+// GroupReportParams defines parameters for GroupReport.
+type GroupReportParams struct {
+	// Currency The currency of the report, one of the group's `totals`.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty"`
+}
+
 // ListImportsParams defines parameters for ListImports.
 type ListImportsParams struct {
 	AccountId *openapi_types.UUID `form:"accountId,omitempty" json:"accountId,omitempty"`
@@ -7701,10 +7732,10 @@ type ClientInterface interface {
 
 	// GroupReport A group's report (the group window)
 	//
-	// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one most of the group's transactions are in.
+	// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one asked for, else the one most of the group's transactions are in. `group.totals` lists the currencies the group has.
 	//
 	// Corresponds with GET /groups/{id}/report (the `GroupReport` operationId).
-	GroupReport(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GroupReport(ctx context.Context, id Id, params *GroupReportParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListImports Imports, newest first
 	//
@@ -11036,11 +11067,11 @@ func (c *Client) UpdateGroup(ctx context.Context, id Id, body UpdateGroupJSONReq
 
 // GroupReport A group's report (the group window)
 //
-// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one most of the group's transactions are in.
+// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one asked for, else the one most of the group's transactions are in. `group.totals` lists the currencies the group has.
 //
 // Corresponds with GET /groups/{id}/report (the `GroupReport` operationId).
-func (c *Client) GroupReport(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGroupReportRequest(c.Server, id)
+func (c *Client) GroupReport(ctx context.Context, id Id, params *GroupReportParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGroupReportRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -17233,7 +17264,7 @@ func NewUpdateGroupRequestWithBody(server string, id Id, contentType string, bod
 }
 
 // NewGroupReportRequest constructs an http.Request for the GroupReport method
-func NewGroupReportRequest(server string, id Id) (*http.Request, error) {
+func NewGroupReportRequest(server string, id Id, params *GroupReportParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -17256,6 +17287,33 @@ func NewGroupReportRequest(server string, id Id) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Currency != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "currency", *params.Currency, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -22044,12 +22102,12 @@ type ClientWithResponsesInterface interface {
 
 	// GroupReportWithResponse A group's report (the group window)
 	//
-	// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one most of the group's transactions are in.
+	// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one asked for, else the one most of the group's transactions are in. `group.totals` lists the currencies the group has.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /groups/{id}/report (the `GroupReport` operationId).
-	GroupReportWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*GroupReportResponse, error)
+	GroupReportWithResponse(ctx context.Context, id Id, params *GroupReportParams, reqEditors ...RequestEditorFn) (*GroupReportResponse, error)
 
 	// ListImportsWithResponse Imports, newest first
 	//
@@ -33866,13 +33924,13 @@ func (c *ClientWithResponses) UpdateGroupWithResponse(ctx context.Context, id Id
 
 // GroupReportWithResponse A group's report (the group window)
 //
-// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one most of the group's transactions are in.
+// The group's transactions over all accounts, ignoring filters and with transfers included (like its stats): the group with its totals and budget, the date span and money out per day, money out per day, per category and for the top payees (PLAN 15.9). Every figure is in one currency (`currency`): the one asked for, else the one most of the group's transactions are in. `group.totals` lists the currencies the group has.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /groups/{id}/report (the `GroupReport` operationId).
-func (c *ClientWithResponses) GroupReportWithResponse(ctx context.Context, id Id, reqEditors ...RequestEditorFn) (*GroupReportResponse, error) {
-	rsp, err := c.GroupReport(ctx, id, reqEditors...)
+func (c *ClientWithResponses) GroupReportWithResponse(ctx context.Context, id Id, params *GroupReportParams, reqEditors ...RequestEditorFn) (*GroupReportResponse, error) {
+	rsp, err := c.GroupReport(ctx, id, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

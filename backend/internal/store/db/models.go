@@ -308,14 +308,15 @@ type GooseDbVersion struct {
 }
 
 type Group struct {
-	ID            uuid.UUID
-	UserID        uuid.UUID
-	Name          string
-	NameN         string
-	Color         int16
-	CreatedAt     time.Time
-	BudgetMinor   *int64
-	SharedGroupID *uuid.UUID
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	Name           string
+	NameN          string
+	Color          int16
+	CreatedAt      time.Time
+	BudgetMinor    *int64
+	SharedGroupID  *uuid.UUID
+	BudgetCurrency *string
 }
 
 type Import struct {

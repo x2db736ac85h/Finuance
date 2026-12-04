@@ -169,3 +169,100 @@ func TestViewCurrencyHTTP(t *testing.T) {
 	expect(t, b.do("POST", "/transactions/query", map[string]any{"context": map[string]any{"currency": "XXX"}, "limit": 50}), 422, "validation_failed")
 	expect(t, b.do("POST", "/insights/summary", map[string]any{"context": map[string]any{"currency": "XXX"}}), 422, "validation_failed")
 }
+
+// TestGroupCurrenciesHTTP: a group with transactions in two currencies has a total for each and a
+// report for each, and its budget says which currency it is in (ADR 0054, task 30.6).
+func TestGroupCurrenciesHTTP(t *testing.T) {
+	e := newTestEnv(t, nil, true)
+	b := signedIn(t, e, testEmail(t))
+	account := func(name, currency, rows string) string {
+		t.Helper()
+		acc := b.do("POST", "/accounts", map[string]any{"name": name, "currency": currency})
+		expect(t, acc, 201, "")
+		id := acc.body["id"].(string)
+		up := b.upload("", name+".csv", []byte("Date;Payee;Amount\n"+rows), id)
+		expect(t, up, 201, "")
+		b.commit(obj(t, up.body, "import")["id"].(string))
+		return id
+	}
+	account("Euro", "EUR", "2026-10-01;Grocer;-10,00\n")
+	account("Dollar", "USD", "2026-10-03;Diner;-7.00\n2026-10-05;Motel;-50.00\n")
+
+	g := b.do("POST", "/groups", map[string]any{"name": "Journey", "budgetMinor": 100_00, "budgetCurrency": "EUR"})
+	expect(t, g, 201, "")
+	gid := g.body["id"].(string)
+	if g.body["budgetCurrency"] != "EUR" {
+		t.Errorf("a new group's budget is in %v, want EUR", g.body["budgetCurrency"])
+	}
+	var ids []string
+	for _, cur := range []string{"EUR", "USD"} {
+		page := b.do("POST", "/transactions/query", map[string]any{"context": map[string]any{"currency": cur}, "limit": 50})
+		expect(t, page, 200, "")
+		for _, r := range page.body["rows"].([]any) {
+			ids = append(ids, r.(map[string]any)["id"].(string))
+		}
+	}
+	expect(t, b.do("POST", "/transactions/bulk", map[string]any{"ids": ids, "set": map[string]any{"groupId": gid}}), 200, "")
+
+	list := b.do("GET", "/groups", nil)
+	expect(t, list, 200, "")
+	var groups []struct {
+		Count int `json:"count"`
+		Spent struct {
+			AmountMinor int64
+			Currency    string
+		}
+		Totals []struct {
+			Count int `json:"count"`
+			Spent struct {
+				AmountMinor int64  `json:"amountMinor"`
+				Currency    string `json:"currency"`
+			} `json:"spent"`
+		} `json:"totals"`
+		BudgetMinor    int64  `json:"budgetMinor"`
+		BudgetCurrency string `json:"budgetCurrency"`
+	}
+	if err := json.Unmarshal([]byte(list.raw), &groups); err != nil || len(groups) != 1 {
+		t.Fatalf("groups = %s (%v)", list.raw, err)
+	}
+	got := groups[0]
+	if got.Count != 3 || len(got.Totals) != 2 || got.Totals[0].Spent.Currency != "USD" || got.Totals[0].Spent.AmountMinor != 57_00 ||
+		got.Totals[0].Count != 2 || got.Totals[1].Spent.Currency != "EUR" || got.Totals[1].Spent.AmountMinor != 10_00 {
+		t.Errorf("the group's totals = %s", list.raw)
+	}
+	if got.Spent.Currency != "USD" || got.Spent.AmountMinor != 57_00 || got.BudgetMinor != 100_00 || got.BudgetCurrency != "EUR" {
+		t.Errorf("the group = %s", list.raw)
+	}
+
+	for query, want := range map[string]struct {
+		currency string
+		days     float64
+		perDay   float64
+	}{
+		"":              {"USD", 3, 19_00}, // the currency most of its transactions are in
+		"?currency=EUR": {"EUR", 1, 10_00},
+		"?currency=USD": {"USD", 3, 19_00},
+		"?currency=CHF": {"CHF", 1, 0}, // nothing in it
+	} {
+		rep := b.do("GET", "/groups/"+gid+"/report"+query, nil)
+		expect(t, rep, 200, "")
+		if rep.body["currency"] != want.currency || rep.body["days"] != want.days || rep.body["avgPerDayMinor"] != want.perDay {
+			t.Errorf("report%s: %v, %v days, %v a day; want %s, %v, %v", query, rep.body["currency"], rep.body["days"], rep.body["avgPerDayMinor"],
+				want.currency, want.days, want.perDay)
+		}
+	}
+	expect(t, b.do("GET", "/groups/"+gid+"/report?currency=XXX", nil), 422, "validation_failed")
+
+	// a rename keeps the budget and its currency; an unknown currency is refused
+	ren := b.do("PATCH", "/groups/"+gid, map[string]any{"name": "Journey 2026"})
+	expect(t, ren, 200, "")
+	if ren.body["budgetCurrency"] != "EUR" || num(ren.body["budgetMinor"]) != 100_00 {
+		t.Errorf("renamed = %s", ren.raw)
+	}
+	expect(t, b.do("PATCH", "/groups/"+gid, map[string]any{"name": "Journey 2026", "budgetMinor": 5, "budgetCurrency": "XXX"}), 422, "validation_failed")
+	gone := b.do("PATCH", "/groups/"+gid, map[string]any{"name": "Journey 2026", "budgetMinor": 0})
+	expect(t, gone, 200, "")
+	if _, has := gone.body["budgetCurrency"]; has || gone.body["budgetMinor"] != nil {
+		t.Errorf("without a budget = %s", gone.raw)
+	}
+}

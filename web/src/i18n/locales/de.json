@@ -1,6 +1,7 @@
 {
   "Automatic ({example})": "Automatisch ({example})",
   "Automatic formats follow the region your device is set to. Month names are always in the language of the interface.": "Automatische Formate richten sich nach der Region, die auf deinem Gerät eingestellt ist. Monatsnamen stehen immer in der Sprache der Oberfläche.",
+  "Budget currency": "Währung des Budgets",
   "Currency": "Währung",
   "Date format": "Datumsformat",
   "For a new account of someone who has no account yet and has not chosen a main currency.": "Für ein neues Konto von jemandem, der noch kein Konto hat und keine Hauptwährung gewählt hat.",
@@ -12,6 +13,7 @@
   "No currency matches": "Keine passende Währung",
   "No language matches": "Keine passende Sprache",
   "Number format": "Zahlenformat",
+  "The budget is compared with what the group spent in this currency.": "Das Budget wird mit den Ausgaben der Gruppe in dieser Währung verglichen.",
   "The currency of this file. An account without transactions takes it.": "Die Währung dieser Datei. Ein Konto ohne Buchungen übernimmt sie.",
   "The totals here are in {currency}. A transaction in another currency stays in the list and is in no total.": "Die Summen hier sind in {currency}. Eine Buchung in einer anderen Währung bleibt in der Liste und zählt in keiner Summe mit.",
   "This account has transactions in {currency}: its currency can no longer change.": "Dieses Konto hat Buchungen in {currency}: Seine Währung lässt sich nicht mehr ändern.",
@@ -19,5 +21,9 @@
   "{n} transaction in {currencies} is not counted": {
     "one": "{n} Buchung in {currencies} wird nicht mitgezählt",
     "other": "{n} Buchungen in {currencies} werden nicht mitgezählt"
+  },
+  "{n} transaction in {currency}. Currencies stay separate.": {
+    "one": "{n} Transaktion in {currency}. Währungen bleiben getrennt.",
+    "other": "{n} Transaktionen in {currency}. Währungen bleiben getrennt."
   }
 }

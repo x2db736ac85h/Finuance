@@ -29,18 +29,29 @@ func (s *Service) Timeline(ctx context.Context, userID uuid.UUID) (insights.Time
 		if err != nil {
 			return err
 		}
+		// a personal group is on the timeline with the money of its main currency (ADR 0054)
+		main := map[uuid.UUID]string{}
+		for i := range personal {
+			main[personal[i].ID] = personal[i].Currency
+		}
 		byGroup := map[uuid.UUID][]insights.NamedSpend{}
 		for _, c := range cats {
-			byGroup[c.GroupID] = append(byGroup[c.GroupID], insights.NamedSpend{Name: c.Category, Spent: c.SpentMinor, Count: c.TxCount})
+			if c.Currency == main[c.GroupID] {
+				byGroup[c.GroupID] = append(byGroup[c.GroupID], insights.NamedSpend{Name: c.Category, Spent: c.SpentMinor, Count: c.TxCount})
+			}
 		}
 		for i := range personal {
 			p := &personal[i]
 			if p.Count == 0 || p.SharedGroupID != nil {
 				continue
 			}
+			budget := p.BudgetMinor
+			if p.BudgetCurrency != p.Currency { // a budget in another currency is not compared with this money
+				budget = nil
+			}
 			in = append(in, insights.TripGroup{ID: p.ID, Source: "personal", Name: p.Name, Color: p.Color, Kind: "personal",
-				Currency: p.Currency, FirstOn: p.FirstOn, LastOn: p.LastOn, Spent: p.SpentMinor, Count: int64(p.Count),
-				BudgetMinor: p.BudgetMinor, Categories: byGroup[p.ID]})
+				Currency: p.Currency, FirstOn: p.FirstOn, LastOn: p.LastOn, Spent: p.SpentMinor, Count: int64(p.Totals[0].Count),
+				BudgetMinor: budget, Categories: byGroup[p.ID]})
 		}
 		stats, err := q.SharedTimelineStats(ctx)
 		if err != nil {

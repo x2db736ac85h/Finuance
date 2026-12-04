@@ -200,10 +200,8 @@ func (t *Tools) group(ctx context.Context, userID uuid.UUID, sc Scope, a args) (
 	if err != nil {
 		return Outcome{}, err
 	}
+	// the report is in the currency most of the group's transactions are in, as the group's own sums
 	cur := g.Currency
-	if cur == "" {
-		cur = emptyGroupCurrency
-	}
 	r := groupResult{Group: g.Name, Currency: cur, Transactions: g.Count, Spent: amount(g.SpentMinor, cur), Income: amount(g.IncomeMinor, cur),
 		Net: amount(g.IncomeMinor-g.SpentMinor, cur), Days: rep.Days, SpentPerDay: amount(rep.AvgPerDayMinor, cur),
 		Categories: []groupCat{}, TopPayees: []groupPayee{},
@@ -211,7 +209,7 @@ func (t *Tools) group(ctx context.Context, userID uuid.UUID, sc Scope, a args) (
 	if g.FirstOn != nil && g.LastOn != nil {
 		r.FirstDay, r.LastDay = g.FirstOn.String(), g.LastOn.String()
 	}
-	if g.BudgetMinor != nil {
+	if g.BudgetMinor != nil && g.BudgetCurrency == cur { // a budget in another currency is not this money's
 		b, left := amount(*g.BudgetMinor, cur), amount(*g.BudgetMinor-g.SpentMinor, cur)
 		r.Budget, r.BudgetLeft = &b, &left
 	}
@@ -227,7 +225,3 @@ func (t *Tools) group(ctx context.Context, userID uuid.UUID, sc Scope, a args) (
 	}
 	return outcome(r, "group summary · "+g.Name), nil
 }
-
-// emptyGroupCurrency is the currency of an empty group (no transactions to take it from), as in
-// the group stats.
-const emptyGroupCurrency = "PLN"
