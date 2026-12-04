@@ -30,7 +30,7 @@ An import is read in **one** currency, picked in this order:
 
 1. the account's, when the account has payments: it is fixed, and the import's settings only show it;
 2. the one chosen in the import's settings (`options.currencyFallback`; the name is from the time it was a fallback);
-3. what the file's currency column says: the account's currency when the file has rows in it, else the currency most rows name;
+3. what the file says, by its currency column or, without one, by the code or sign written beside its amounts ("-31,43 PLN"): the account's currency when the file has rows in it, else the currency most rows name;
 4. the account's;
 5. with no account chosen yet and nothing in the file, the person's main currency.
 

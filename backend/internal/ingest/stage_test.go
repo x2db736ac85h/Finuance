@@ -334,6 +334,27 @@ func TestCurrencyCounts(t *testing.T) {
 	}
 }
 
+// TestAmountCurrencyCounts: a file without a currency column that writes the currency beside each
+// amount.
+func TestAmountCurrencyCounts(t *testing.T) {
+	tb := table([]string{"Date", "Out", "In"},
+		[]string{"2026-01-01", "-31,43 PLN", ""}, []string{"2026-01-02", "", "1 234,56 zł"}, []string{"2026-01-03", "€ 12.00", ""},
+		[]string{"2026-01-04", "-5,00", ""}, []string{"2026-01-05", "(7.00) CR", ""}, []string{"2026-01-06", "12 points left", ""},
+		[]string{"2026-01-07", "-1,00 PLN", "2,00 PLN"}, []string{"2026-01-08"})
+	got := AmountCurrencyCounts(tb, []int{1, 2, NoColumn}, "")
+	if want := []CurrencyCount{{"PLN", 3}, {"EUR", 1}}; !slices.Equal(got, want) {
+		t.Errorf("counts = %v, want %v", got, want)
+	}
+	if got := AmountCurrencyCounts(tb, []int{NoColumn}, ""); got != nil {
+		t.Errorf("without an amount column: %v", got)
+	}
+	for cell, want := range map[string]string{"-31,43 PLN": "PLN", "€ 12.00": "€", "1 234,56 zł": "zł", "−1’000.50": "", "a long remark 12": "", "": ""} {
+		if got := besideAmount(cell); got != want {
+			t.Errorf("besideAmount(%q) = %q, want %q", cell, got, want)
+		}
+	}
+}
+
 // TestStageWronglyMappedCurrency: a "currency" column that holds something else leaves every row
 // out, and the statistics stay small: long texts are cut and the many groups are counted together.
 func TestStageWronglyMappedCurrency(t *testing.T) {

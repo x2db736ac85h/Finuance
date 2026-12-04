@@ -189,7 +189,12 @@ func (l *Ledger) read(ctx context.Context, userID uuid.UUID, content []byte, o *
 func (l *Ledger) stage(ctx context.Context, userID uuid.UUID, rd *reading, acc accountCurrency) error {
 	chosen := rd.so.ImportCurrency // the import's settings (options.currencyFallback), checked by Resolve
 	rd.fixed = acc.fixed
-	rd.currency = importCurrency(acc, chosen, ingest.CurrencyCounts(rd.res.Table, rd.im.Currency, acc.code))
+	// what the file says: its currency column, else the code or sign written beside its amounts
+	file := ingest.CurrencyCounts(rd.res.Table, rd.im.Currency, acc.code)
+	if len(file) == 0 {
+		file = ingest.AmountCurrencyCounts(rd.res.Table, []int{rd.im.Amount, rd.im.Debit, rd.im.Credit}, acc.code)
+	}
+	rd.currency = importCurrency(acc, chosen, file)
 	if rd.currency == "" { // nothing says: no account yet, no choice, no currency in the file
 		var err error
 		if rd.currency, err = l.MainCurrency(ctx, userID); err != nil {

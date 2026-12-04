@@ -38,8 +38,8 @@ notes of their version.
   MXN join EUR, GBP, PLN, SEK, CZK, HUF, CHF, USD, NOK and DKK (ADR 0054). The cash-account window
   and the import settings offer all of them, in a list to search by code or by name.
 - **An account has one currency, and a file is imported in one.** The import settings have
-  *Currency*: proposed from the file's currency column (signs such as `zł`, `€` and `Kč` are read
-  too), else the account's, and yours to change. Rows the file gives in another currency are left
+  *Currency*: proposed from the file's currency column or from the currency written beside its
+  amounts (signs such as `zł`, `€` and `Kč` are read too), else the account's, and yours to change. Rows the file gives in another currency are left
   out and the preview says how many ("12 rows in USD were left out"); import the file again into an
   account of that currency to get them. A new account takes the currency of its first statement,
   and once it has transactions its currency no longer changes. Until now such rows went into the

@@ -79,8 +79,9 @@ func currencyOf(a Account) accountCurrency {
 //
 //  1. the account's, when the account has payments: it is fixed;
 //  2. the one chosen in the import's settings;
-//  3. by the file's currency column: the account's when the file has rows in it (a statement of
-//     several currencies goes into one account per currency), else the currency most rows name;
+//  3. by what the file says (its currency column, else the code or sign beside its amounts): the
+//     account's when the file has rows in it (a statement of several currencies goes into one
+//     account per currency), else the currency most rows name;
 //  4. the account's.
 //
 // "" when nothing says (no account yet and no currency in the file): the caller takes the person's

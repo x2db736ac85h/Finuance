@@ -320,6 +320,13 @@ func TestImportWithoutACurrencyColumn(t *testing.T) {
 	if cur := e.currenciesOf(u, yen.ID); len(cur) != 1 || cur[0] != "JPY" {
 		t.Fatalf("currencies = %v", cur)
 	}
+
+	// A bank that writes the currency beside each amount: that is what the file says.
+	const beside = "Date;Payee;Amount\n2026-10-03;Shop C;-31,43 PLN\n2026-10-04;Shop D;284,30 PLN\n"
+	p = e.previewOf(u, "beside.csv", beside, nil)
+	if p.Currency != "PLN" || p.Stats.Errors != 0 || p.SampleRows[0].AmountMinor == nil || *p.SampleRows[0].AmountMinor != -3143 {
+		t.Fatalf("the currency beside the amounts: %s, %+v", p.Currency, p.Stats)
+	}
 }
 
 // TestCommitRefusesAnotherCurrency: a preview made while the account was empty, then the account

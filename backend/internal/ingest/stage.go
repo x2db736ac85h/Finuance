@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/money"
@@ -445,26 +446,76 @@ func CurrencyCounts(t *Table, col int, expected string) []CurrencyCount {
 	if col < 0 {
 		return nil
 	}
-	at := map[string]int{}
-	var out []CurrencyCount
+	var c currencyCounter
 	for _, row := range t.Rows {
-		if col >= len(row) {
-			continue
+		if col < len(row) {
+			c.add(money.CodeOf(jsTrim(row[col]), expected))
 		}
-		code := money.CodeOf(jsTrim(row[col]), expected)
-		if !money.Known(code) {
-			continue
-		}
-		i, ok := at[code]
-		if !ok {
-			i = len(out)
-			at[code] = i
-			out = append(out, CurrencyCount{Code: code})
-		}
-		out[i].Rows++
 	}
-	slices.SortStableFunc(out, func(a, b CurrencyCount) int { return b.Rows - a.Rows })
-	return out
+	return c.sorted()
+}
+
+// AmountCurrencyCounts is CurrencyCounts for a file without a currency column: it reads the code
+// or sign a bank writes beside each amount ("-31,43 PLN", "€ 12.00", "1 234,56 zł") in the amount
+// columns cols (NoColumn entries are skipped). A row counts once, by the first column that names a
+// known currency.
+func AmountCurrencyCounts(t *Table, cols []int, expected string) []CurrencyCount {
+	var c currencyCounter
+	for _, row := range t.Rows {
+		for _, col := range cols {
+			if col < 0 || col >= len(row) {
+				continue
+			}
+			if code := money.CodeOf(besideAmount(row[col]), expected); money.Known(code) {
+				c.add(code)
+				break
+			}
+		}
+	}
+	return c.sorted()
+}
+
+// besideAmount returns what an amount cell holds besides the number: the cell without digits,
+// spaces, separators, signs and brackets. More than a short token is not a currency ("").
+func besideAmount(cell string) string {
+	rest := strings.Map(func(r rune) rune {
+		if unicode.IsDigit(r) || unicode.IsSpace(r) || strings.ContainsRune(".,'’+-−–()", r) {
+			return -1
+		}
+		return r
+	}, cell)
+	if utf8.RuneCountInString(rest) > 4 {
+		return ""
+	}
+	return rest
+}
+
+// currencyCounter counts rows per known currency in the order the currencies were first seen.
+type currencyCounter struct {
+	at  map[string]int
+	out []CurrencyCount
+}
+
+func (c *currencyCounter) add(code string) {
+	if !money.Known(code) {
+		return
+	}
+	if c.at == nil {
+		c.at = map[string]int{}
+	}
+	i, ok := c.at[code]
+	if !ok {
+		i = len(c.out)
+		c.at[code] = i
+		c.out = append(c.out, CurrencyCount{Code: code})
+	}
+	c.out[i].Rows++
+}
+
+// sorted returns the counts, the most common first and of two as common the one seen first.
+func (c *currencyCounter) sorted() []CurrencyCount {
+	slices.SortStableFunc(c.out, func(a, b CurrencyCount) int { return b.Rows - a.Rows })
+	return c.out
 }
 
 // A currency column that holds something else (a wrongly mapped column) would give one group per
