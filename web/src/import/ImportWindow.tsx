@@ -6,6 +6,7 @@
 // - committed: the stored rows and settings; "Reprocess" applies changed settings.
 // - failed: the error and "Try again" (commit again).
 
+import { ApiError } from '../api/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -21,7 +22,7 @@ import {
 } from '../api/hooks/imports';
 import { t, tn, tx } from '../i18n/core';
 import { fmtDay } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
+import { english, errorMessage } from '../lib/errors';
 import { fmtSize } from '../lib/format';
 import { TableView } from '../shell/Views';
 import { Button } from '../ui/Button';
@@ -36,6 +37,7 @@ import { PreviewTable } from './PreviewTable';
 import { committedMessage, reprocessedMessage, settle, stepOf, useImportQueue, waitForCommit } from './queue';
 import { RawLines } from './RawLines';
 import { requiredChecks } from './roles';
+import { warningText } from './warnings';
 import { txPath } from '../lib/paths';
 
 /** /imports/:importId: the window over the transactions view. */
@@ -171,17 +173,23 @@ export function ImportWindow({ id }: { id: string }) {
             )}
             {state.problem && (
               <div className="conn-err" role="alert">
-                {state.problem.errors?.length
-                  ? state.problem.errors.map((e) => e.message).join(' · ')
-                  : (state.problem.detail ?? state.problem.title)}
+                {/* every field's message in English; in another language the code's sentence (30.16) */}
+                {english()
+                  ? state.problem.errors?.length
+                    ? state.problem.errors.map((e) => e.message).join(' · ')
+                    : (state.problem.detail ?? state.problem.title)
+                  : errorMessage(new ApiError(state.problem))}
               </div>
             )}
-            {/* the server writes the warnings' words (task 30.16) */}
-            {p.warnings.map((w) => (
-              <div key={w.code} className="conn-err">
-                {w.message}
-              </div>
-            ))}
+            {p.warnings.map((w) => {
+              const [said, ...more] = warningText(w, p).split('\n');
+              return (
+                <div key={w.code} className="conn-err">
+                  {said}
+                  {more.length > 0 && <span className="sub">{more.join(' ')}</span>}
+                </div>
+              );
+            })}
             {mode === 'stored' && status === 'committed' && (
               <div className="hint">
                 {t('Changes apply when you reprocess. Manual edits survive wherever a transaction stays the same.')}

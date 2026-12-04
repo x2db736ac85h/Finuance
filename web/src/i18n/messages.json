@@ -87,6 +87,7 @@
   "Archived": "Archived",
   "Assistant": "Assistant",
   "Assistant: switch between auto and manual": "Assistant: switch between auto and manual",
+  "Assistant||where a row came from: the assistant": "Assistant",
   "Auto-detect": "Auto-detect",
   "Automatic": "Automatic",
   "Automatic ({example})": "Automatic ({example})",
@@ -113,6 +114,7 @@
   "Balance after operation": "Balance after operation",
   "Balance before the first imported operation": "Balance before the first imported operation",
   "Bank category": "Bank category",
+  "Bank||where a row came from: a bank's file": "Bank",
   "Bars": "Bars",
   "Behind": "Behind",
   "Below your {n}-month average by <b>{amount}</b>.": {
@@ -377,8 +379,10 @@
   "Logo, bottom": "Logo, bottom",
   "Logo, top": "Logo, top",
   "Main currency": "Main currency",
+  "Manual||where a row came from: added by hand": "Manual",
   "Map every column detection recognised to its meaning": "Map every column detection recognised to its meaning",
   "Map the date and amount columns first": "Map the date and amount columns first",
+  "Map the required columns before importing.": "Map the required columns before importing.",
   "Mark as transfer": "Mark as transfer",
   "Marked as a transfer": "Marked as a transfer",
   "Meaning of {column}": "Meaning of {column}",
@@ -694,6 +698,7 @@
   "The assistant isn't available right now.": "The assistant isn't available right now.",
   "The budget is compared with what the group spent in this currency.": "The budget is compared with what the group spent in this currency.",
   "The code is not valid, or the sign-in took too long. Sign in again.": "The code is not valid, or the sign-in took too long. Sign in again.",
+  "The currency column has a value that isn't a currency Finuance knows.": "The currency column has a value that isn't a currency Finuance knows.",
   "The currency of this file. An account without transactions takes it.": "The currency of this file. An account without transactions takes it.",
   "The file is too large.": "The file is too large.",
   "The import did not finish in time. Try again.": "The import did not finish in time. Try again.",
@@ -781,6 +786,7 @@
   "Wrong email or password.": "Wrong email or password.",
   "Year": "Year",
   "Year to date": "Year to date",
+  "Year to date {year}": "Year to date {year}",
   "Yearly savings": "Yearly savings",
   "Years to FI": "Years to FI",
   "Yield on cost": "Yield on cost",
@@ -954,9 +960,14 @@
   "{file} was already imported on {date}.": "{file} was already imported on {date}.",
   "{file} was already imported.": "{file} was already imported.",
   "{file}: {message}": "{file}: {message}",
+  "{from} – {to}": "{from} – {to}",
   "{kept} of {n} month kept": {
     "one": "{kept} of {n} month kept",
     "other": "{kept} of {n} months kept"
+  },
+  "{list} was left out: this import is in {currency}. Import the file into an account of the other currency to get it.": {
+    "one": "{list} was left out: this import is in {currency}. Import the file into an account of the other currency to get it.",
+    "other": "{list} were left out: this import is in {currency}. Import the file into an account of the other currency to get them."
   },
   "{message} (Reference: {id})": "{message} (Reference: {id})",
   "{name} (matches the file)": "{name} (matches the file)",
@@ -1041,6 +1052,10 @@
     "one": "{n} no-spend day that month.",
     "other": "{n} no-spend days that month."
   },
+  "{n} of {rows} rows can't be imported (see the errors).": {
+    "one": "{n} of {rows} rows can't be imported (see the errors).",
+    "other": "{n} of {rows} rows can't be imported (see the errors)."
+  },
   "{n} operation": {
     "one": "{n} operation",
     "other": "{n} operations"
@@ -1057,9 +1072,21 @@
     "one": "{n} row in between",
     "other": "{n} rows in between"
   },
+  "{n} row in other currencies": {
+    "one": "{n} row in other currencies",
+    "other": "{n} rows in other currencies"
+  },
+  "{n} row in {currency}": {
+    "one": "{n} row in {currency}",
+    "other": "{n} rows in {currency}"
+  },
   "{n} row with errors": {
     "one": "{n} row with errors",
     "other": "{n} rows with errors"
+  },
+  "{n} short summary row was left out.": {
+    "one": "{n} short summary row was left out.",
+    "other": "{n} short summary rows were left out."
   },
   "{n} summary row skipped": {
     "one": "{n} summary row skipped",

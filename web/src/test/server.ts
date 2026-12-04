@@ -39,6 +39,8 @@ export type Db = {
   viewCurrency: string;
   /** Rows of the view in another currency than it, as the query endpoint reports them. */
   otherCurrencies: { currency: string; rows: number }[];
+  /** The period the query endpoint resolves a view's period to, when the test gives one. */
+  period?: Schemas['ResolvedPeriod'];
   /** Groups; their stats are computed from `transactions`. */
   groups: { id: string; name: string; color: number; budgetMinor?: number; budgetCurrency?: string }[];
   bulks: Schemas['BulkUpdate'][];
@@ -323,6 +325,7 @@ export const server = setupServer(
       duplicatesSkipped: db.duplicatesSkipped,
       stats,
       ...(db.otherCurrencies.length ? { otherCurrencies: db.otherCurrencies } : {}),
+      ...(db.period && q.context.period ? { period: db.period } : {}),
     });
   }),
   http.post(`${API}/insights/:name`, async ({ params, request }) => {

@@ -21,6 +21,8 @@ import { committedMessage, importFiles, reprocessedMessage, resetQueue, stepOf }
 
 /** The bank's own column names and cells (test/importFixtures.ts), and the file's facts. */
 const FILE = ['wyciag.csv', 'Data', 'Opis', 'Kwota', 'Saldo', 'Konto', 'Shop', 'utf-8', 'ISO-8859-2'];
+/** The server's words about a currency it doesn't know, shown below the interface's sentence. */
+const UNKNOWN = 'the currency column says "Dollars", which is not a currency Finuance knows';
 /** What a row's error says is the server's (task 30.16). */
 const ROW_ERROR = 'No date in this row';
 /**
@@ -186,9 +188,20 @@ describe('the import window in the long language', () => {
       },
       // no account chosen yet: the one the file names is offered
       suggestedAccount: { id: SAVINGS },
-      stats: { ...base.stats, errors: 2, dropped: 1, duplicatesEstimate: 1, newEstimate: 76 },
+      stats: {
+        ...base.stats,
+        errors: 2,
+        dropped: 1,
+        duplicatesEstimate: 1,
+        newEstimate: 76,
+        otherCurrencies: [{ currency: 'USD', rows: 2 }],
+      },
       sampleRows: rows,
       dateOrder: 'mdy',
+      // every warning: the web app says them from the preview's numbers (task 30.16)
+      warnings: ['other_currencies', 'row_errors', 'rows_dropped', 'mapping_incomplete', 'unknown_currency'].map(
+        (code) => ({ code, message: code === 'unknown_currency' ? UNKNOWN : `the server's words for ${code}` }),
+      ),
     };
     // the file doesn't show its decimal mark
     delete cur.decimalMark;
@@ -201,12 +214,15 @@ describe('the import window in the long language', () => {
     expect(within(dlg).getByText(/ígnóréd/)).toBeTruthy();
     expect(within(dlg).getByText(/nót máppéd/)).toBeTruthy();
     expect(within(dlg).getByText(/dúplícáté/)).toBeTruthy();
-    expect(untranslated(dlg, DATA)).toEqual([]);
+    expect(dlg.querySelectorAll('.conn-err')).toHaveLength(5);
+    // the second line of the unknown currency's warning is the server's own
+    const data = [...DATA, 'USD', UNKNOWN];
+    expect(untranslated(dlg, data)).toEqual([]);
 
     // an account chosen: the footer counts what is new and what is there already
     fireEvent.change(within(dlg).getByRole('combobox', { name: /Áccóúnt/ }), { target: { value: SAVINGS } });
     await within(dlg).findByText(/76 néw/);
-    expect(untranslated(dlg, DATA)).toEqual([]);
+    expect(untranslated(dlg, data)).toEqual([]);
 
     fireEvent.click(within(dlg).getByRole('button', { name: /Opis/ }));
     const menu = await screen.findByRole('menu', { name: /Méáníng óf Opis/ });
@@ -217,7 +233,7 @@ describe('the import window in the long language', () => {
     // the rows with errors, one page of more
     fireEvent.click(within(dlg).getByRole('button', { name: /2 róws wíth érrórs/ }));
     await within(dlg).findByRole('button', { name: /Shów móré/ });
-    expect(untranslated(dlg, DATA)).toEqual([]);
+    expect(untranslated(dlg, data)).toEqual([]);
   });
 
   it('the column meanings, read from a profile, in two columns of money out and in', async () => {

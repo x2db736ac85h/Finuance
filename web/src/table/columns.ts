@@ -20,8 +20,10 @@ export type ColumnDef = {
   label: Msg;
   type: ColumnType;
   width: number;
-  /** The text shown (and copied, and searched for highlights). */
+  /** The text shown (and copied, and searched for highlights); Copy as JSON writes it as it is. */
   text: (r: Row) => string;
+  /** A value of the column on the screen, when the server sends a word of its own (the Source). */
+  shown?: (value: string) => string;
   /** Sign of a number cell, for `.neg`. */
   negative?: (r: Row) => boolean;
 };
@@ -65,7 +67,7 @@ export const COLUMNS: readonly ColumnDef[] = [
   { id: 'note', label: msg('Note'), type: 'text', width: 200, text: (r) => r.note },
   { id: 'group', label: msg('Group'), type: 'text', width: 140, text: (r) => r.group?.name ?? '' },
   // Bank, Manual or Assistant (a row the assistant added; ADR 0030)
-  { id: 'source', label: msg('Source'), type: 'text', width: 100, text: (r) => r.source },
+  { id: 'source', label: msg('Source'), type: 'text', width: 100, text: (r) => r.source, shown: sourceName },
 ];
 
 export const columnById = (id: ColumnId): ColumnDef | undefined => COLUMNS.find((c) => c.id === id);
@@ -125,4 +127,20 @@ export function availableColumns(a: Availability): ColumnDef[] {
 /** Width of the row-number gutter for `total` rows (legacy gutterW), in logical pixels. */
 export function gutterWidth(total: number): number {
   return Math.max(44, String(Math.max(1, total)).length * 7.5 + 22);
+}
+
+/**
+ * Where a row came from, as the screen names it: the server sends Bank, Manual or Assistant in
+ * English (task 30.16), which stays the filter's value and what Copy as JSON writes.
+ */
+export function sourceName(source: string): string {
+  switch (source) {
+    case 'Bank':
+      return tx("where a row came from: a bank's file", 'Bank');
+    case 'Manual':
+      return tx('where a row came from: added by hand', 'Manual');
+    case 'Assistant':
+      return tx('where a row came from: the assistant', 'Assistant');
+  }
+  return source;
 }

@@ -5,14 +5,15 @@
 import { useViewScope } from '../api/hooks/currency';
 import { msg, t, tm, tx, type Msg } from '../i18n/core';
 import { addDays, addMonths, daysBetween, fmtMonthLong } from '../lib/dates';
+import { periodLabel, type Resolved } from '../lib/periods';
 import type { CustomRange, PeriodPref } from '../stores/prefs';
 import { useViews, viewOf } from '../stores/viewStore';
 import { IconButton } from '../ui/IconButton';
 
 type Props = {
   viewId: string;
-  /** The resolved period of the current query (label for periods outside the data, custom default). */
-  resolved: { from: string; to: string; label: string } | undefined;
+  /** The resolved period of the current query (named for periods outside the data, custom default). */
+  resolved: Resolved | undefined;
   dataRange: { min: string; max: string } | undefined;
 };
 
@@ -140,8 +141,7 @@ export function PeriodPicker({ viewId, resolved, dataRange }: Props) {
             <option value="custom">{t('Custom range…')}</option>
           </>
         )}
-        {/* the server's period label is task 30.16's */}
-        {!known && <option value={period}>{resolved?.label ?? period}</option>}
+        {!known && <option value={period}>{resolved ? periodLabel(resolved, period) : period}</option>}
       </select>
       <IconButton
         icon="right"
