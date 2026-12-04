@@ -54,13 +54,13 @@ func TestProposalsV2(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	g, err := e.l.CreateGroup(e.ctx, u, "Praga", -1)
+	g, err := e.l.CreateGroup(e.ctx, u, "Góry", -1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	notes := notify.New(e.st, platform.SystemClock{})
 	sh := sharing.New(e.st, e.l, notes, platform.SystemClock{})
-	sg, err := sh.Create(e.ctx, u, sharing.GroupInput{Name: "Wyjazd do Pragi", FromGroupID: &g.ID})
+	sg, err := sh.Create(e.ctx, u, sharing.GroupInput{Name: "Wyjazd w góry", FromGroupID: &g.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,10 +106,10 @@ func TestProposalsV2(t *testing.T) {
 	}
 
 	// add_to_shared_group: the personal group linked to the shared one, the rows the filter selects
-	out, m = run(`{"action":"add_to_shared_group","shared_group":"wyjazd do pragi","payee":"KINO"}`)
+	out, m = run(`{"action":"add_to_shared_group","shared_group":"wyjazd w góry","payee":"KINO"}`)
 	p = out.Proposal
-	if p == nil || p.GroupID == nil || *p.GroupID != g.ID || p.SharedGroupID == nil || p.SharedGroupName != "Wyjazd do Pragi" ||
-		p.Matched != 2 || len(p.IDs) != 2 || m["shared_group"] != "Wyjazd do Pragi" {
+	if p == nil || p.GroupID == nil || *p.GroupID != g.ID || p.SharedGroupID == nil || p.SharedGroupName != "Wyjazd w góry" ||
+		p.Matched != 2 || len(p.IDs) != 2 || m["shared_group"] != "Wyjazd w góry" {
 		t.Fatalf("add_to_shared_group = %+v %s", p, out.JSON)
 	}
 
@@ -129,8 +129,8 @@ func TestProposalsV2(t *testing.T) {
 		`{"action":"add_expense","date":"2026-11-05","amount":0,"payee":"x"}`:                       "amount must be",
 		`{"action":"add_expense","date":"2026-11-05","amount":5}`:                                   "payee must",
 		`{"action":"add_expense","account":"Skarbonka","date":"2026-11-05","amount":5,"payee":"x"}`: "There is no account",
-		`{"action":"add_to_shared_group","shared_group":"Wakacje","payee":"KINO"}`:                  "shared_group must be one of: Wyjazd do Pragi",
-		`{"action":"add_to_shared_group","shared_group":"Wyjazd do Pragi"}`:                         "Give a filter",
+		`{"action":"add_to_shared_group","shared_group":"Wakacje","payee":"KINO"}`:                  "shared_group must be one of: Wyjazd w góry",
+		`{"action":"add_to_shared_group","shared_group":"Wyjazd w góry"}`:                           "Give a filter",
 	} {
 		out, _ := run(args)
 		if want == "" {
@@ -174,23 +174,23 @@ func TestProposalsV2(t *testing.T) {
 	if _, err := e.l.Annotate(e.ctx, u, kino, ledger.AnnotationPatch{SetGroup: true, GroupID: &g.ID}); err != nil {
 		t.Fatal(err)
 	}
-	out, _ = run(`{"action":"split_expense","shared_group":"Wyjazd do Pragi","payee":"kino","date":"2026-10-03","members":[{"name":"me"},{"name":"bo"}]}`)
+	out, _ = run(`{"action":"split_expense","shared_group":"Wyjazd w góry","payee":"kino","date":"2026-10-03","members":[{"name":"me"},{"name":"bo"}]}`)
 	p = out.Proposal
 	if p == nil || p.ExpenseID == nil || p.SharedGroupID == nil || *p.SharedGroupID != sg.ID || p.Date != "2026-10-03" || p.AmountMinor != 4000 ||
 		p.Split == nil || p.Split.Mode != "equal" || len(p.Split.Members) != 2 || p.Split.Members[1].Name != "Bo" || p.PaidBy == nil {
 		t.Fatalf("split_expense = %+v %s", p, out.JSON)
 	}
-	out, _ = run(`{"action":"split_expense","shared_group":"Wyjazd do Pragi","payee":"kino","date":"2026-10-03","split_mode":"exact",` +
+	out, _ = run(`{"action":"split_expense","shared_group":"Wyjazd w góry","payee":"kino","date":"2026-10-03","split_mode":"exact",` +
 		`"members":[{"name":"me","amount":30},{"name":"Bo","amount":10}]}`)
 	if p := out.Proposal; p == nil || p.Split.Mode != "exact" || p.Split.Members[0].AmountMinor != 3000 || p.Split.Members[1].AmountMinor != 1000 {
 		t.Fatalf("exact split = %+v %s", out.Proposal, out.JSON)
 	}
 	for args, want := range map[string]string{
-		`{"action":"split_expense","shared_group":"Wyjazd do Pragi","payee":"kino"}`:                                                                               "2 expenses match; give the date",
-		`{"action":"split_expense","shared_group":"Wyjazd do Pragi","payee":"teatr"}`:                                                                              "theirs are:",
-		`{"action":"split_expense","shared_group":"Wyjazd do Pragi","payee":"kino","date":"2026-10-03","members":[{"name":"Cy"}]}`:                                 `is not an active member of Wyjazd do Pragi; the members are: Alex, Bo`,
-		`{"action":"split_expense","shared_group":"Wyjazd do Pragi","payee":"kino","date":"2026-10-03","split_mode":"exact","members":[{"name":"me","amount":5}]}`: "add up to 5, the expense is 40",
-		`{"action":"split_expense","shared_group":"Wyjazd do Pragi","payee":"kino","date":"2026-10-03","split_mode":"halves"}`:                                     "split_mode must be",
+		`{"action":"split_expense","shared_group":"Wyjazd w góry","payee":"kino"}`:                                                                               "2 expenses match; give the date",
+		`{"action":"split_expense","shared_group":"Wyjazd w góry","payee":"teatr"}`:                                                                              "theirs are:",
+		`{"action":"split_expense","shared_group":"Wyjazd w góry","payee":"kino","date":"2026-10-03","members":[{"name":"Cy"}]}`:                                 `is not an active member of Wyjazd w góry; the members are: Alex, Bo`,
+		`{"action":"split_expense","shared_group":"Wyjazd w góry","payee":"kino","date":"2026-10-03","split_mode":"exact","members":[{"name":"me","amount":5}]}`: "add up to 5, the expense is 40",
+		`{"action":"split_expense","shared_group":"Wyjazd w góry","payee":"kino","date":"2026-10-03","split_mode":"halves"}`:                                     "split_mode must be",
 	} {
 		out, _ := run(args)
 		if out.Proposal != nil || !strings.Contains(out.JSON, want) {
@@ -229,9 +229,9 @@ func TestProposalsV2(t *testing.T) {
 	// another user has none of it
 	other := e.user()
 	for args, want := range map[string]string{
-		`{"action":"set_budget","to_category":"Jedzenie","amount":100}`:                    "There is no category",
-		`{"action":"add_expense","date":"2026-11-05","amount":5,"payee":"x"}`:              "has no cash account",
-		`{"action":"add_to_shared_group","shared_group":"Wyjazd do Pragi","payee":"KINO"}`: "in no shared group",
+		`{"action":"set_budget","to_category":"Jedzenie","amount":100}`:                  "There is no category",
+		`{"action":"add_expense","date":"2026-11-05","amount":5,"payee":"x"}`:            "has no cash account",
+		`{"action":"add_to_shared_group","shared_group":"Wyjazd w góry","payee":"KINO"}`: "in no shared group",
 	} {
 		out, err := tools.Run(e.ctx, other, Scope{MaxRows: 50}, ToolPropose, args)
 		if err != nil || out.Proposal != nil || !strings.Contains(out.JSON, want) {

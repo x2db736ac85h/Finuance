@@ -19,7 +19,7 @@ describe('the blanks of a prompt (28.29)', () => {
       { text: '[category]', blank: true },
     ]);
     // one blank changed: the other is still marked
-    expect(markBlanks('put Lidl into [category]', blanks).filter((p) => p.blank)).toEqual([
+    expect(markBlanks('put Modrak into [category]', blanks).filter((p) => p.blank)).toEqual([
       { text: '[category]', blank: true },
     ]);
     // brackets the person typed are not the prompt's
@@ -69,7 +69,7 @@ describe('the question field (28.29)', () => {
     const { container } = render(<Field initial="put [payee] here" blanks={['[payee]']} />);
     expect(container.querySelector('.q-mirror mark')?.textContent).toBe('[payee]');
     expect(screen.getByRole('textbox', { name: 'Question' }).getAttribute('aria-describedby')).toBe('q-blanks');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Question' }), { target: { value: 'put Lidl here' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Question' }), { target: { value: 'put Modrak here' } });
     expect(container.querySelector('.q-mirror')).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Question' }).hasAttribute('aria-describedby')).toBe(false);
   });

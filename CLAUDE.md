@@ -47,7 +47,7 @@ It began as a rebuild of a single-file app, which was retired in Phase 28 (its f
 - New architectural decision → ADR in `docs/adr/` (template `0000-template.md`).
 
 ## Commands
-- `make check` — lint, typecheck, unit tests, codegen drift, interface texts, private-data check
+- `make check` — lint, typecheck, unit tests, codegen drift, interface texts, private-data and real-name checks
 - `make test-integration` — Go tests with Postgres (Docker required)
 - `make gen` — sqlc + oapi-codegen + openapi-typescript
 - `make up` / `make down` — full stack via Docker Compose (web on http://localhost:8000)

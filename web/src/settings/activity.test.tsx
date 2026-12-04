@@ -208,7 +208,7 @@ describe('activity', () => {
       ev(100 - i, 'auth.login', { ip: '192.0.2.4', browser: 'Firefox on Linux' }),
     );
     first[0] = ev(100, 'auth.login_failed', { ip: '203.0.113.9', browser: 'Chrome on Windows' });
-    first[1] = ev(99, 'import.committed', { meta: { file: 'pekao.csv', new: 12, duplicates: 3 } });
+    first[1] = ev(99, 'import.committed', { meta: { file: 'lipa.csv', new: 12, duplicates: 3 } });
     const asked: (string | null)[] = [];
     server.use(
       http.get(`${API}/me/activity`, ({ request }) => {
@@ -229,7 +229,7 @@ describe('activity', () => {
     expect(items[0]?.textContent).toContain('Failed sign-in: wrong password');
     expect(items[0]?.textContent).toContain('attention');
     expect(items[0]?.textContent).toContain('203.0.113.9 · Chrome on Windows');
-    expect(items[1]?.textContent).toContain('Imported pekao.csv: 12 new transactions, 3 already there');
+    expect(items[1]?.textContent).toContain('Imported lipa.csv: 12 new transactions, 3 already there');
     expect(items[1]?.textContent).toContain('in the background');
 
     await user.click(screen.getByRole('button', { name: 'Load more' }));

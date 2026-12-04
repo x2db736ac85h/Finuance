@@ -18,7 +18,7 @@ func TestDetectCodePage(t *testing.T) {
 		{"Ukrainian", "Дата операції;Опис;Категорія;Сума;Валюта\n03.12.2026;Супермаркет «Колос», їжа;Продукти;-412,60;UAH\n04.12.2026;Аптека;Здоров'я;-58,40;UAH\n",
 			charmap.Windows1251, EncodingWindows1251},
 		{"Russian", "Дата;Описание операции;Сумма;Остаток\n03.12.2026;Оплата товаров и услуг;-1 250,00;10 000,00\n", charmap.Windows1251, EncodingWindows1251},
-		{"Ukrainian with Latin shop names", "Дата;Деталі операції;Сума\n03.12.2026;Оплата в GROCER MARKET 12, Київ;-88,00\n04.12.2026;Переказ на картку;-500,00\n05.12.2026;NETFLIX.COM;-9,99\n",
+		{"Ukrainian with Latin shop names", "Дата;Деталі операції;Сума\n03.12.2026;Оплата в GROCER MARKET 12;-88,00\n04.12.2026;Переказ на картку;-500,00\n05.12.2026;MOVIEBOX.COM;-9,99\n",
 			charmap.Windows1251, EncodingWindows1251},
 		{"Turkish", "İşlem Tarihi;Açıklama;Tutar;Bakiye\n03.12.2026;Market alışverişi, İstanbul;-412,60;1.250,00\n04.12.2026;Maaş ödemesi;15.000,00;16.250,00\n05.12.2026;Doğalgaz faturası, Şişli;-320,10;15.929,90\n",
 			charmap.Windows1254, EncodingWindows1254},

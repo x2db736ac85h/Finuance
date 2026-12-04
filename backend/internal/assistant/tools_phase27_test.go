@@ -68,12 +68,12 @@ func TestProposalsPhase27(t *testing.T) {
 		t.Fatalf("a bank account = %+v (%s)", out.Proposal, out.JSON)
 	}
 	// a payment of that amount is there already (two days away): no proposal, and the model is told
-	out, m = run(`{"action":"add_expense","account":"Konto","date":"2026-10-05","amount":40,"payee":"Kino Helios"}`)
+	out, m = run(`{"action":"add_expense","account":"Konto","date":"2026-10-05","amount":40,"payee":"Kino Kometa"}`)
 	if out.Proposal != nil || !strings.Contains(fmt.Sprint(m["error"]), "already has a payment of this amount on 2026-10-03") {
 		t.Errorf("a twin = %s", out.JSON)
 	}
 	// … unless the user said it is a second one
-	out, _ = run(`{"action":"add_expense","account":"Konto","date":"2026-10-05","amount":40,"payee":"Kino Helios","add_anyway":true}`)
+	out, _ = run(`{"action":"add_expense","account":"Konto","date":"2026-10-05","amount":40,"payee":"Kino Kometa","add_anyway":true}`)
 	if out.Proposal == nil || out.Proposal.AmountMinor != -4000 {
 		t.Errorf("add_anyway = %s", out.JSON)
 	}

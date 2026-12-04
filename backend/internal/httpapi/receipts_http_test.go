@@ -48,7 +48,7 @@ func TestReceiptsHTTP(t *testing.T) {
 	typed := b.do("POST", "/transactions", map[string]any{"accountId": accID, "bookedOn": "2026-11-04", "amountMinor": -1200, "payee": "Kiosk",
 		"note": "gazeta"})
 	expect(t, typed, 201, "")
-	up2 := b.upload("", "b.csv", []byte("Data operacji;Kontrahent;Tytuł;Kwota\n2026-11-05;KIOSK RUCH;prasa;-12,00\n"), accID)
+	up2 := b.upload("", "b.csv", []byte("Data operacji;Kontrahent;Tytuł;Kwota\n2026-11-05;KIOSK NA ROGU;prasa;-12,00\n"), accID)
 	expect(t, up2, 201, "")
 	b.commit(obj(t, up2.body, "import")["id"].(string))
 	list := b.do("GET", "/transactions/merge-suggestions", nil)
@@ -58,7 +58,7 @@ func TestReceiptsHTTP(t *testing.T) {
 		t.Fatalf("suggestions = %s", list.raw)
 	}
 	s := sugs[0].(map[string]any)
-	if s["typedId"] != typed.body["id"] || s["importedPayee"] != "KIOSK RUCH" || obj(t, s, "account")["name"] != "Konto" || s["typedNote"] != "gazeta" {
+	if s["typedId"] != typed.body["id"] || s["importedPayee"] != "KIOSK NA ROGU" || obj(t, s, "account")["name"] != "Konto" || s["typedNote"] != "gazeta" {
 		t.Errorf("suggestion = %v", s)
 	}
 	expect(t, b.do("POST", "/transactions/"+s["importedId"].(string)+"/merge", map[string]any{"into": s["typedId"]}), 422, "")

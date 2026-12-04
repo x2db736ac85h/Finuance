@@ -31,7 +31,7 @@ export function RawLines({ importId, options, headerAt, disabled, onOptions }: P
     options.skipRows,
     options.dropShort,
   ]);
-  // The legacy showed 18 lines; a header further down (mBank: record 26) is included and scrolled to.
+  // The legacy showed 18 lines; a header further down (the mbank-like fixture: record 26) is included and scrolled to.
   const lines = useImportLines(importId, key, Math.min(200, Math.max(18, headerAt + 4)));
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {

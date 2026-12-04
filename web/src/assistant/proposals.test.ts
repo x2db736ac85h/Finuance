@@ -88,15 +88,15 @@ describe('receipt proposals (ADR 0032)', () => {
       key: '00000000000000c1',
       action: 'attach_receipt',
       ids: ['t1'],
-      payee: 'BIEDRONKA SKLEP 123',
+      payee: 'SIKORKA SKLEP 123',
       date: '2026-11-03',
       amount: { amountMinor: -5430, currency: 'PLN' },
       accountName: 'Konto',
-      note: 'zakupy\nReceipt: Biedronka · chleb',
-      receiptLine: 'Receipt: Biedronka · chleb',
+      note: 'zakupy\nReceipt: Sikorka · chleb',
+      receiptLine: 'Receipt: Sikorka · chleb',
     });
     expect(proposalTitle(p)).toMatch(
-      /^Add the receipt to “BIEDRONKA SKLEP 123” \(03\.11\.2026, .*54.*\) in Konto: Biedronka · chleb$/,
+      /^Add the receipt to “SIKORKA SKLEP 123” \(03\.11\.2026, .*54.*\) in Konto: Sikorka · chleb$/,
     );
     const calls: Call[] = [];
     record(calls);
@@ -108,7 +108,7 @@ describe('receipt proposals (ADR 0032)', () => {
         chat: CHAT,
         key: '00000000000000c1',
         auto: null,
-        body: { note: 'zakupy\nReceipt: Biedronka · chleb' },
+        body: { note: 'zakupy\nReceipt: Sikorka · chleb' },
       },
     ]);
   });
@@ -252,8 +252,8 @@ describe('proposals v2 (ADR 0030)', () => {
         }),
       ),
     ).toMatch(/^Add .*25.* paid to “Kawiarnia” on 05\.11\.2026 to Portfel · Kawa$/);
-    expect(proposalTitle(base({ action: 'add_to_shared_group', matched: 2, sharedGroupName: 'Wyjazd do Pragi' }))).toBe(
-      'Share 2 transactions with “Wyjazd do Pragi”',
+    expect(proposalTitle(base({ action: 'add_to_shared_group', matched: 2, sharedGroupName: 'Wyjazd w góry' }))).toBe(
+      'Share 2 transactions with “Wyjazd w góry”',
     );
   });
 
@@ -262,7 +262,7 @@ describe('proposals v2 (ADR 0030)', () => {
       key: '00000000000000a5',
       action: 'split_expense',
       sharedGroupId: 'sg1',
-      sharedGroupName: 'Wyjazd do Pragi',
+      sharedGroupName: 'Wyjazd w góry',
       expenseId: 'x1',
       date: '2026-10-03',
       amount: { amountMinor: 4000, currency: 'PLN' },
@@ -278,7 +278,7 @@ describe('proposals v2 (ADR 0030)', () => {
       },
     });
     expect(proposalTitle(split)).toMatch(
-      /^Split “KINO” \(03\.10\.2026, .*40.*\) in “Wyjazd do Pragi” exactly: Alex .*30.*, Bo .*10.*$/,
+      /^Split “KINO” \(03\.10\.2026, .*40.*\) in “Wyjazd w góry” exactly: Alex .*30.*, Bo .*10.*$/,
     );
     expect(proposalTitle({ ...split, split: { mode: 'equal', members: [{ memberId: 'm2', name: 'Bo' }] } })).toMatch(
       /all for Bo$/,

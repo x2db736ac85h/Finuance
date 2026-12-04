@@ -55,12 +55,12 @@ func TestMergeTypedIntoImported(t *testing.T) {
 		t.Fatal(err)
 	}
 	konto := e.account(u, "Konto")
-	trip, err := e.l.CreateGroup(e.ctx, u, "Praga", -1)
+	trip, err := e.l.CreateGroup(e.ctx, u, "Góry", -1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sharing.New(e.st, e.l, notify.New(e.st, platform.SystemClock{}), platform.SystemClock{}).
-		Create(e.ctx, u, sharing.GroupInput{Name: "Wyjazd do Pragi", FromGroupID: &trip.ID}); err != nil {
+		Create(e.ctx, u, sharing.GroupInput{Name: "Wyjazd w góry", FromGroupID: &trip.ID}); err != nil {
 		t.Fatal(err)
 	}
 	food := "Jedzenie"
@@ -79,7 +79,7 @@ func TestMergeTypedIntoImported(t *testing.T) {
 		t.Fatalf("copies before = %+v", copies)
 	}
 	e.commitCSV(u, konto.ID, "konto.csv", "Data operacji;Kontrahent;Tytuł;Kwota\n"+
-		"2026-11-04;SIKORKA SKLEP 123;zakupy;-54,30\n2026-11-05;KIOSK RUCH;prasa;-12,00\n2026-11-20;SIKORKA;zakupy;-54,30\n")
+		"2026-11-04;SIKORKA SKLEP 123;zakupy;-54,30\n2026-11-05;KIOSK NA ROGU;prasa;-12,00\n2026-11-20;SIKORKA;zakupy;-54,30\n")
 
 	list, err := e.l.MergeSuggestions(e.ctx, u)
 	if err != nil || len(list) != 2 {

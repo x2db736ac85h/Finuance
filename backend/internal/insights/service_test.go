@@ -152,10 +152,10 @@ func TestOverviewCadences(t *testing.T) {
 		add(start.AddDays(7*i), "-25,00", "SILOWNIA", "Sport") // weekly, last 2025-03-21
 	}
 	for y := range 3 {
-		add(platform.Date{Y: 2022 + y, M: 3, D: 10}, "-600,00", "PZU", "Ubezpieczenia") // yearly, last 2024-03-10
+		add(platform.Date{Y: 2022 + y, M: 3, D: 10}, "-600,00", "TARCZA", "Ubezpieczenia") // yearly, last 2024-03-10
 	}
 	for m := range 3 {
-		add(platform.Date{Y: 2025, M: 1, D: 5}.AddMonths(m), "-49,00", "NETFLIX", "Rozrywka")
+		add(platform.Date{Y: 2025, M: 1, D: 5}.AddMonths(m), "-49,00", "MOVIEBOX", "Rozrywka")
 	}
 	for _, d := range []int{1, 2, 3, 15, 16, 28, 40, 41, 60, 75} {
 		add(start.AddDays(d), "-"+[]string{"12,00", "80,00", "7,50"}[d%3], "ZURAWIK", "Jedzenie")
@@ -172,8 +172,8 @@ func TestOverviewCadences(t *testing.T) {
 	}
 	want := []string{
 		"SILOWNIA weekly 130000 2025-03-28 active=true",
-		"PZU yearly 60000 2025-03-10 active=true",
-		"NETFLIX monthly 58800 2025-04-05 active=true",
+		"TARCZA yearly 60000 2025-03-10 active=true",
+		"MOVIEBOX monthly 58800 2025-04-05 active=true",
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("recurring (-want +got):\n%s", diff)

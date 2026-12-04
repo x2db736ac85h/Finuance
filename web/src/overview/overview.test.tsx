@@ -616,7 +616,7 @@ describe('overview cards (fixed data)', () => {
         recurring: [
           ...monthly.recurring,
           gym,
-          { ...gym, payee: 'PZU', medianMinor: 60000, yearlyMinor: 60000, cadence: 'yearly', active: false },
+          { ...gym, payee: 'TARCZA', medianMinor: 60000, yearlyMinor: 60000, cadence: 'yearly', active: false },
         ],
       },
       'PLN',
@@ -636,7 +636,7 @@ describe('overview cards (fixed data)', () => {
     expect(p.table?.rows.map((r) => r.slice(0, 3))).toEqual([
       ['WSPÓLNOTA MIESZKANIOWA', 'Mieszkanie', 'monthly'],
       ['SILOWNIA', 'Sport', 'weekly'],
-      ['PZU', 'Sport', 'yearly'],
+      ['TARCZA', 'Sport', 'yearly'],
     ]);
     const { container } = render(<>{p.body}</>);
     expect([...container.querySelectorAll('.tag.cad')].map((t) => t.textContent)).toEqual(['weekly', 'yearly']);

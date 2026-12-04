@@ -40,7 +40,7 @@ const detailOf = (r: Schemas['TransactionRow']): Schemas['TransactionDetail'] =>
   sources: [
     {
       importId: '00000000-0000-4000-8000-0000000000f1',
-      filename: 'pekao.csv',
+      filename: 'lipa.csv',
       committedAt: '2026-10-01T10:00:00Z',
       rowIndex: 4,
       raw: [],
@@ -56,7 +56,7 @@ beforeEach(() => {
   db.accounts = [account({ txCount: 3 })];
   db.transactions = [
     txRow(1, { payee: 'KINO POD GWIAZDAMI', category: { id: cats[0]?.id ?? '', name: 'Rozrywka' } }),
-    txRow(2, { payee: 'Sklep Żabka', amount: { amountMinor: 250000, currency: 'PLN' } }),
+    txRow(2, { payee: 'Sklep Żurawik', amount: { amountMinor: 250000, currency: 'PLN' } }),
     txRow(3, { payee: 'Apteka' }),
   ];
   server.use(
@@ -105,7 +105,7 @@ describe('inspector', () => {
     const ins = await openRow(user, 'KINO POD GWIAZDAMI');
     expect(await ins.findByText('Data księgowania')).toBeTruthy();
     expect(ins.getByText('-10,01')).toBeTruthy();
-    expect(ins.getByRole('link', { name: 'pekao.csv' }).getAttribute('href')).toBe(
+    expect(ins.getByRole('link', { name: 'lipa.csv' }).getAttribute('href')).toBe(
       '/imports/00000000-0000-4000-8000-0000000000f1',
     );
     expect(ins.getByText(/row 5/)).toBeTruthy();
@@ -116,7 +116,7 @@ describe('inspector', () => {
     expect(document.getElementById('app')?.className).toContain('has-insp');
 
     await user.click(ins.getByRole('button', { name: 'Next row (↓)' }));
-    expect(await ins.findByText('Sklep Żabka', { selector: '.fv' })).toBeTruthy();
+    expect(await ins.findByText('Sklep Żurawik', { selector: '.fv' })).toBeTruthy();
     expect(ins.getByText('2 / 3')).toBeTruthy();
     expect(within(status()).getByText('Row 2')).toBeTruthy();
 

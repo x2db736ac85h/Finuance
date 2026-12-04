@@ -48,7 +48,7 @@ beforeEach(() => {
   patched = [];
   deleted = [];
   db.accounts = [account({ txCount: 1 })];
-  db.transactions = [txRow(1, { payee: 'Sklep Żabka' })];
+  db.transactions = [txRow(1, { payee: 'Sklep Żurawik' })];
   server.use(
     http.post(`${API}/accounts`, async ({ request }) => {
       const b = (await request.json()) as Schemas['AccountInput'];
@@ -186,14 +186,14 @@ describe('cash accounts', () => {
 
   it('asks for the amount and the payee; Add and N work in every account, with a choice when all are in view', async () => {
     db.accounts = [account({ txCount: 1 }), account({ id: WALLET, name: 'Portfel', kind: 'cash', txCount: 0 })];
-    db.transactions = [txRow(1, { payee: 'Sklep Żabka', source: 'Manual' }), txRow(2, { payee: 'Kino Helios' })];
+    db.transactions = [txRow(1, { payee: 'Sklep Żurawik', source: 'Manual' }), txRow(2, { payee: 'Kino Kometa' })];
     const user = userEvent.setup();
     renderApp('/transactions/all');
     // a row typed by hand carries a green plus; a bank's row doesn't (Phase 27)
-    const typed = (await screen.findByText('Sklep Żabka')).closest('td') as HTMLElement;
+    const typed = (await screen.findByText('Sklep Żurawik')).closest('td') as HTMLElement;
     expect(within(typed).getByTitle('Added by hand').textContent).toBe('+');
     expect(
-      within((await screen.findByText('Kino Helios')).closest('td') as HTMLElement).queryByTitle('Added by hand'),
+      within((await screen.findByText('Kino Kometa')).closest('td') as HTMLElement).queryByTitle('Added by hand'),
     ).toBeNull();
     // with all accounts in view the form asks which one, starting on the cash account
     await user.keyboard('n');

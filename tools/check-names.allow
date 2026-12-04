@@ -1,0 +1,56 @@
+# Where tools/check-names.sh lets a real name stay, each with its reason.
+#
+#   path/            everything under a folder of that name
+#   path             one file
+#   path TEXT        only the lines of that file that contain TEXT (case ignored)
+#
+# Paths match from a folder boundary, so testdata/ covers every folder named testdata.
+
+# The frozen test data and what made it: fixtures, the oracle and recordings (CLAUDE.md, ADR 0051)
+testdata/
+tools/fixtures/make-fixtures.mjs
+backend/internal/demo/legacy.go
+backend/internal/demo/legacy_test.go
+
+# The assistant's eval suite asks in Polish on purpose (PLAN 30.13), with the eval user's data
+evals/
+backend/internal/assistant/eval/
+
+# History: decisions, plans, the changelog, closed phases and measurements taken on the old demo year
+docs/adr/
+docs/archive/
+docs/PLAN.md
+CHANGELOG.md
+docs/perf.md
+docs/perf-phase7-plans.md
+
+# Tests and tools that search the frozen demo year or the oracle: the words are its rows
+backend/internal/httpapi/transactions_http_test.go "search": "warszawa"
+backend/internal/insights/overview_parity_test.go search: "warszawa"
+backend/internal/insights/parity_test.go "warszawa"
+backend/internal/insights/perf_test.go blik warszawa
+backend/internal/query/perf_test.go blik warszawa
+backend/internal/query/search_index_test.go blik
+backend/internal/query/sql_test.go KINO POD GWIAZDAMI
+web/e2e/assistant.spec.ts PIEKARNIA ZIARNO WARSZAWA
+tools/perf/grid.mjs blik warszawa
+tools/perf/grid.mjs MARKET NA ROGU WARSZAWA
+tools/query-smoke.sh płatność blik
+
+# The check that the demo year contains none of these words
+backend/internal/demo/demo_test.go "WARSZAWA", "Warsaw", "BLIK"
+
+# The anonymiser reads real exports on purpose
+backend/cmd/anonymize/
+
+# The simulator: task 30.11 moves it to neutral data
+backend/internal/sim/
+backend/cmd/finuance-sim/
+
+# The README's screenshots: task 30.14 retakes them on the new demo year
+web/e2e/screenshots.spec.ts
+
+# This check: its own list of words, the allowlist and its self-test
+tools/check-names.sh
+tools/check-names.allow
+tools/check-names-test.sh

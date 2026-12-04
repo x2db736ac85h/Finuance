@@ -169,9 +169,10 @@ func shape(raw [][]string, o ShapeOptions, owned bool) (*Table, error) {
 //
 //  1. headerBeforeData: the record just before the first record that holds both a date and a
 //     number, when that record is text only (≥ 2 non-empty cells, none a date or a number). This
-//     finds the real header in bank layouts where the legacy rule fails: PKO BP (descriptions spill
-//     into unnamed columns, so data rows are fuller than the header) and mBank (a long preamble and
-//     rows ending in ";;", so the modal width belongs to the data rows and the address lines).
+//     finds the real header in bank layouts where the legacy rule fails: pko-bp-like (descriptions
+//     spill into unnamed columns, so data rows are fuller than the header) and mbank-like (a long
+//     preamble and rows ending in ";;", so the modal width belongs to the data rows and the address
+//     lines); the names are the fixtures' in testdata/fixtures/synthetic/banks.
 //  2. Otherwise the legacy rule, legacyHeader.
 //
 // For a file with a plain header on top, or a preamble the legacy rule already skips, both rules
@@ -245,7 +246,7 @@ func looksLikeHeader(r []string) bool {
 //  3. record 0 if nothing qualifies.
 //
 // It picks a data row or a preamble line when data rows have more filled cells than the header
-// (PKO BP) or more fields (mBank); findHeader tries headerBeforeData first for that reason.
+// (pko-bp-like) or more fields (mbank-like); findHeader tries headerBeforeData first for that reason.
 func legacyHeader(rows [][]string) int {
 	mode := modalWidth(rows, true)
 	top := rows[:min(len(rows), 50)]

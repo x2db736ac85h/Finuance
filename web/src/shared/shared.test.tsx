@@ -31,7 +31,7 @@ const bo = member(BO, 'Bo');
 
 const group = (over: Partial<Schemas['SharedGroup']> = {}): Schemas['SharedGroup'] => ({
   id: GID,
-  name: 'Kraków',
+  name: 'Góry',
   color: 2,
   currency: 'PLN',
   kind: 'trip',
@@ -117,7 +117,7 @@ beforeEach(() => {
           {
             id: GID,
             source: 'shared',
-            name: 'Kraków',
+            name: 'Góry',
             color: 2,
             kind: 'trip',
             currency: 'PLN',
@@ -133,7 +133,7 @@ beforeEach(() => {
           {
             id: '00000000-0000-4000-8000-0000000005b2',
             source: 'personal',
-            name: 'Gdańsk',
+            name: 'Wybrzeże',
             color: 1,
             kind: 'personal',
             currency: 'PLN',
@@ -223,9 +223,9 @@ describe('split arithmetic', () => {
 
 describe('hint sentences', () => {
   it('words each kind', () => {
-    const g = { name: 'Kraków', kind: 'trip' } as Schemas['TimelineGroup'];
+    const g = { name: 'Góry', kind: 'trip' } as Schemas['TimelineGroup'];
     expect(hintText({ groupId: GID, kind: 'per_day_high', ratio: 2 }, g)).toBe(
-      'Kraków cost 2,0× per day what your other trips usually do.',
+      'Góry cost 2,0× per day what your other trips usually do.',
     );
     expect(hintText({ groupId: GID, kind: 'over_budget', ratio: 1.25 }, g)).toMatch(/over its budget: 1,3×/);
     expect(hintText({ groupId: GID, kind: 'category_high', category: 'Jedzenie', ratio: 2.5 }, g)).toMatch(
@@ -239,12 +239,12 @@ describe('the Shared tab', () => {
     const user = userEvent.setup();
     renderApp('/shared');
     const timeline = await screen.findByRole('region', { name: 'Timeline' });
-    expect(await within(timeline).findByText(/Gdańsk/)).toBeTruthy();
+    expect(await within(timeline).findByText(/Wybrzeże/)).toBeTruthy();
     expect(screen.getByText(/2,5× your usual per day on Kultura/)).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Per year' })).getAllByRole('row')).toHaveLength(3);
     // the title bar's toggle is on
     expect(screen.getByRole('button', { name: /^Shared/ }).getAttribute('aria-pressed')).toBe('true');
-    await user.click(within(timeline).getByRole('button', { name: 'Kraków' }));
+    await user.click(within(timeline).getByRole('button', { name: 'Góry' }));
     expect(await screen.findByRole('region', { name: 'Balances' })).toBeTruthy();
   });
 
@@ -263,7 +263,7 @@ describe('the Shared tab', () => {
     });
     // a member is named by the group: the picture comes from the group's address, by member id
     const timeline = await screen.findByRole('region', { name: 'Timeline' });
-    await user.click(await within(timeline).findByRole('button', { name: 'Kraków' }));
+    await user.click(await within(timeline).findByRole('button', { name: 'Góry' }));
     const members = await screen.findByRole('list', { name: 'Members' });
     const rows = within(members).getAllByRole('listitem');
     expect(rows[1]?.querySelector('img')?.getAttribute('src')).toBe(
@@ -278,7 +278,7 @@ describe('the Shared tab', () => {
     const user = userEvent.setup();
     renderApp('/shared');
     const timeline = await screen.findByRole('region', { name: 'Timeline' });
-    await within(timeline).findByText(/Gdańsk/);
+    await within(timeline).findByText(/Wybrzeże/);
     // the order of the page: friends, per year, timeline; and no Friends button that leads nowhere
     const friends = screen.getByRole('region', { name: 'Friends' });
     const years = screen.getByRole('region', { name: 'Per year' });
@@ -292,7 +292,7 @@ describe('the Shared tab', () => {
     expect(within(cards[0] as HTMLElement).getByText('Friends')).toBeTruthy();
     expect(within(cards[1] as HTMLElement).getByRole('button', { name: 'Generate my friend code' })).toBeTruthy();
     expect(within(cards[1] as HTMLElement).getByLabelText('Their code')).toBeTruthy();
-    // the curve: 400 zł from Gdańsk, then 490 zł with Kraków
+    // the curve: 400 zł from Wybrzeże, then 490 zł with Góry
     const curve = within(years).getByRole('img', { name: /^Spent in all groups over time: / });
     expect(curve.getAttribute('aria-label')).toMatch(/490[.,]00/);
     expect(curve.querySelectorAll('circle')).toHaveLength(2);
@@ -304,11 +304,11 @@ describe('the Shared tab', () => {
         .map((b) => b.textContent),
     ).toEqual(['All', 'Personal', 'Shared']);
     await user.click(within(show).getByRole('radio', { name: 'Personal' }));
-    expect(within(timeline).queryByRole('button', { name: 'Kraków' })).toBeNull();
-    expect(within(timeline).getByRole('button', { name: 'Gdańsk' })).toBeTruthy();
+    expect(within(timeline).queryByRole('button', { name: 'Góry' })).toBeNull();
+    expect(within(timeline).getByRole('button', { name: 'Wybrzeże' })).toBeTruthy();
     await user.click(within(show).getByRole('radio', { name: 'Shared' }));
-    expect(within(timeline).queryByRole('button', { name: 'Gdańsk' })).toBeNull();
-    expect(within(timeline).getByRole('button', { name: 'Kraków' })).toBeTruthy();
+    expect(within(timeline).queryByRole('button', { name: 'Wybrzeże' })).toBeNull();
+    expect(within(timeline).getByRole('button', { name: 'Góry' })).toBeTruthy();
     expect(within(show).getByRole('radio', { name: 'Shared' }).getAttribute('aria-checked')).toBe('true');
   });
 
@@ -317,16 +317,16 @@ describe('the Shared tab', () => {
     const { router } = renderApp('/shared');
     const timeline = await screen.findByRole('region', { name: 'Timeline' });
     // every group has its colour dot (the class is sized by app.css's `.gdot-i`, anywhere)
-    const row = (await within(timeline).findByRole('button', { name: 'Gdańsk' })).closest('tr') as HTMLElement;
+    const row = (await within(timeline).findByRole('button', { name: 'Wybrzeże' })).closest('tr') as HTMLElement;
     expect(row.querySelector<HTMLElement>('.gdot-i')?.style.background).toBe('var(--s2)');
     expect(appCss).toMatch(/^\.gdot-i \{[^}]*width: 0\.65rem/m);
     expect(appCss).not.toMatch(/\.gr \.gdot-i/);
-    await user.click(within(timeline).getByRole('button', { name: 'Gdańsk' }));
+    await user.click(within(timeline).getByRole('button', { name: 'Wybrzeże' }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/transactions/all');
     });
     const view = viewOf(useViews.getState().views, 'all');
-    expect(view.filters).toEqual({ group: { cond: '=Gdańsk', excluded: [] } });
+    expect(view.filters).toEqual({ group: { cond: '=Wybrzeże', excluded: [] } });
     expect(view.period).toBe('all');
     expect(view.hidden).not.toContain('group');
   });
@@ -350,7 +350,7 @@ describe('the Shared tab', () => {
     await user.click(within(colours).getByRole('radio', { name: 'Colour 6' }));
     await user.click(within(dlg).getByRole('button', { name: 'Save' }));
     await waitFor(() => {
-      expect(posted.find((p) => p.path === 'update')?.body).toMatchObject({ name: 'Kraków', color: 5 });
+      expect(posted.find((p) => p.path === 'update')?.body).toMatchObject({ name: 'Góry', color: 5 });
     });
   });
 
@@ -423,7 +423,7 @@ describe('the Shared tab', () => {
     };
     renderApp(`/shared/${GID}`);
     const inv = await screen.findByRole('region', { name: 'Invitation' });
-    expect(inv.textContent).toMatch(/Bo invited you to Kraków/);
+    expect(inv.textContent).toMatch(/Bo invited you to Góry/);
     expect(screen.queryByRole('region', { name: 'Expenses' })).toBeNull();
     await user.click(within(inv).getByRole('button', { name: 'Join' }));
     expect(await screen.findByRole('region', { name: 'Balances' })).toBeTruthy();

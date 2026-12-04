@@ -36,7 +36,7 @@ twice.
 
 - The old app's AI server address and key: the assistant here uses the connections your admin set up.
 - Per-file table layouts (hidden columns, widths, sorting): the table here has its own columns.
-- A file the old app read with a different header row than Finuance (an mBank or PKO BP export
+- A file the old app read with a different header row than Finuance (an export laid out like the mbank-like or pko-bp-like fixture
   imported without choosing the header row): its transactions are imported, but labels on it can't
   be matched; the report lists the file.
 
