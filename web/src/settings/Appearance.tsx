@@ -6,6 +6,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { useMeta } from '../api/hooks/me';
+import { t, tm, tn, tx, type Msg } from '../i18n/core';
 import { fmtPct } from '../lib/format';
 import { SIZE_STEPS, sliderStep, uiScale, type SizeStep } from '../styles/scale';
 import { LIGHT_QUERY, resolveLook, resolveTheme, type ThemePref } from '../styles/theme';
@@ -25,10 +26,11 @@ import { Icon } from '../ui/Icon';
 import { toast } from '../ui/toastStore';
 import { ThemeMaker } from './ThemeMaker';
 
-const THEMES: [ThemePref, string][] = [
-  ['system', 'System'],
-  ['dark', 'Dark'],
-  ['light', 'Light'],
+/** The three modes, in the language in force. */
+const modes = (): [ThemePref, string][] => [
+  ['system', tx("the colour mode that follows the computer's", 'System')],
+  ['dark', tx('a colour mode', 'Dark')],
+  ['light', tx('a colour mode', 'Light')],
 ];
 
 /** The scale in effect, refreshed on resize (auto follows the browser zoom). */
@@ -41,17 +43,21 @@ function useCurrentScale(): number {
       setScale(uiScale());
     };
     // after the appearance effect has applied the new preference
-    const t = setTimeout(update, 0);
+    const timer = setTimeout(update, 0);
     window.addEventListener('resize', update);
     return () => {
-      clearTimeout(t);
+      clearTimeout(timer);
       window.removeEventListener('resize', update);
     };
   }, [pref, step]);
   return scale;
 }
 
+/** A theme as a card shows it; `name` is a proper name, `description` already in the language in force. */
 type ThemeChoice = { id: string; name: string; description: string; tokens: ThemeTokens };
+
+/** The built-in themes, their descriptions (written with msg() in styles/themes.ts) in the language in force. */
+const builtins = (): ThemeChoice[] => BUILTIN_THEMES.map((th) => ({ ...th, description: tm(th.description as Msg) }));
 
 /** The colours a theme card shows: page, panel, text, accent and the solid button. */
 function Swatch({ tokens }: { tokens: ThemeTokens }) {
@@ -60,7 +66,7 @@ function Swatch({ tokens }: { tokens: ThemeTokens }) {
       {(['dark', 'light'] as const).map((m) => (
         <span key={m} className="theme-sw-half" style={{ background: tokens[m]['bg'] }}>
           <span className="theme-sw-panel" style={{ background: tokens[m]['panel'], color: tokens[m]['text'] }}>
-            Aa
+            {tx("two letters that show a theme's text colour", 'Aa')}
           </span>
           <span className="theme-sw-dot" style={{ background: tokens[m]['accent'] }} />
           <span className="theme-sw-dot" style={{ background: tokens[m]['accent-solid'] }} />
@@ -82,33 +88,33 @@ export function ThemePicker({ compact = false, aside }: { compact?: boolean; asi
   const { setThemeId } = useUi.getState();
   const meta = useMeta().data;
   const choices: ThemeChoice[] = [
-    ...BUILTIN_THEMES,
-    ...myThemes.map((t) => ({ id: t.id, name: t.name, description: 'Imported by you', tokens: t.tokens })),
-    ...(meta?.themes ?? []).map((t) => ({
-      id: t.id,
-      name: t.name,
-      description: 'Approved by an administrator',
-      tokens: t.tokens,
+    ...builtins(),
+    ...myThemes.map((th) => ({ id: th.id, name: th.name, description: t('Imported by you'), tokens: th.tokens })),
+    ...(meta?.themes ?? []).map((th) => ({
+      id: th.id,
+      name: th.name,
+      description: t('Approved by an administrator'),
+      tokens: th.tokens,
     })),
   ];
   const current = resolveLook(themeId, meta?.themes ?? [], meta?.defaults.themeId, myThemes).id;
   const cards = (
     <div className={compact ? 'theme-cards compact' : 'theme-cards'} role="radiogroup" aria-labelledby={labelId}>
-      {choices.map((t) => (
+      {choices.map((th) => (
         <button
-          key={t.id}
+          key={th.id}
           type="button"
           role="radio"
-          aria-checked={current === t.id}
-          className={current === t.id ? 'theme-card on' : 'theme-card'}
-          title={t.description}
+          aria-checked={current === th.id}
+          className={current === th.id ? 'theme-card on' : 'theme-card'}
+          title={th.description}
           onClick={() => {
-            setThemeId(t.id);
+            setThemeId(th.id);
             setOpen(false);
           }}
         >
-          <Swatch tokens={t.tokens} />
-          <span className="theme-name">{t.name}</span>
+          <Swatch tokens={th.tokens} />
+          <span className="theme-name">{th.name}</span>
         </button>
       ))}
     </div>
@@ -116,15 +122,15 @@ export function ThemePicker({ compact = false, aside }: { compact?: boolean; asi
   if (!compact)
     return (
       <div className="st-col">
-        <span id={labelId}>Colour theme</span>
+        <span id={labelId}>{t('Colour theme')}</span>
         {cards}
       </div>
     );
-  const shown = choices.find((t) => t.id === current) ?? choices[0];
+  const shown = choices.find((th) => th.id === current) ?? choices[0];
   return (
     <div className="st-col">
       <span id={labelId} className="sr-only">
-        Colour theme
+        {t('Colour theme')}
       </span>
       <div className="qs-look">
         <button
@@ -149,9 +155,9 @@ export function ThemePicker({ compact = false, aside }: { compact?: boolean; asi
 
 /** Words for a slider position. */
 function sizeWord(fixed: boolean, step: SizeStep): string {
-  if (fixed) return 'Fixed';
-  if (step === 0) return 'Auto';
-  return step < 0 ? 'Smaller' : 'Larger';
+  if (fixed) return tx('an interface size that does not follow the zoom', 'Fixed');
+  if (step === 0) return tx('the interface size that follows the zoom', 'Auto');
+  return step < 0 ? t('Smaller') : t('Larger');
 }
 
 /**
@@ -184,7 +190,7 @@ export function SizeSlider({ minimal = false }: { minimal?: boolean }) {
   if (minimal)
     return (
       <div className="size-slider minimal">
-        <label htmlFor={id}>Interface size</label>
+        <label htmlFor={id}>{t('Interface size')}</label>
         {range}
         <span className="hint">{sizeWord(pref !== 'auto', at)}</span>
       </div>
@@ -192,14 +198,14 @@ export function SizeSlider({ minimal = false }: { minimal?: boolean }) {
   return (
     <div className="st-col size-slider">
       <span className="size-h">
-        <label htmlFor={id}>Interface size</label>
+        <label htmlFor={id}>{t('Interface size')}</label>
         <span className="hint">{shown}</span>
       </span>
       {range}
       <span className="size-ticks" aria-hidden="true">
-        <span>Smaller</span>
-        <span>Auto</span>
-        <span>Larger</span>
+        <span>{t('Smaller')}</span>
+        <span>{tx('the interface size that follows the zoom', 'Auto')}</span>
+        <span>{t('Larger')}</span>
       </span>
     </div>
   );
@@ -227,8 +233,8 @@ export function DarkSwitch() {
       type="button"
       role="switch"
       aria-checked={dark}
-      aria-label="Dark mode"
-      title={dark ? 'Dark mode is on' : 'Dark mode is off'}
+      aria-label={t('Dark mode')}
+      title={dark ? t('Dark mode is on') : t('Dark mode is off')}
       className={dark ? 'mode-switch on' : 'mode-switch'}
       onClick={() => {
         useUi.getState().setTheme(dark ? 'light' : 'dark');
@@ -267,15 +273,15 @@ function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
   const personal = meta?.features.personalThemes === true;
   const [maker, setMaker] = useState<{ editing?: MyTheme } | null>(null);
   const all: ThemeChoice[] = [
-    ...BUILTIN_THEMES,
-    ...myThemes.map((t) => ({ ...t, description: '' })),
-    ...(meta?.themes ?? []).map((t) => ({ id: t.id, name: t.name, description: '', tokens: t.tokens })),
+    ...builtins(),
+    ...myThemes.map((th) => ({ ...th, description: '' })),
+    ...(meta?.themes ?? []).map((th) => ({ id: th.id, name: th.name, description: '', tokens: th.tokens })),
   ];
   const currentId = resolveLook(themeId, meta?.themes ?? [], meta?.defaults.themeId, myThemes).id;
-  const current = all.find((t) => t.id === currentId) ?? BUILTIN_THEMES[0];
+  const current = all.find((th) => th.id === currentId) ?? all[0];
   const read = async (file: File) => {
     if (file.size > THEME_FILE_MAX_BYTES) {
-      setProblems(['The file is too large to be a theme.']);
+      setProblems([t('The file is too large to be a theme.')]);
       return;
     }
     const r = parseThemeFile(await file.text());
@@ -284,15 +290,26 @@ function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
       return;
     }
     if (myThemes.length >= MY_THEMES_MAX) {
-      setProblems([`You keep at most ${String(MY_THEMES_MAX)} imported themes. Remove one first.`]);
+      setProblems([
+        tn(
+          MY_THEMES_MAX,
+          'You keep at most {n} imported theme. Remove one first.',
+          'You keep at most {n} imported themes. Remove one first.',
+        ),
+      ]);
       return;
     }
     setProblems([]);
     useUi.getState().addMyTheme(r.name, r.tokens);
     toast(
       r.lowContrast
-        ? `Imported ${r.name}. ${String(r.lowContrast)} of its text colours are hard to read on their background.`
-        : `Imported the theme ${r.name}`,
+        ? tn(
+            r.lowContrast,
+            'Imported {name}. {n} of its text colours is hard to read on its background.',
+            'Imported {name}. {n} of its text colours are hard to read on their background.',
+            { name: r.name },
+          )
+        : t('Imported the theme {name}', { name: r.name }),
     );
   };
   const actions = (
@@ -301,18 +318,18 @@ function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
         <Button
           size="sm"
           icon="plus"
-          title="Make a colour theme of your own; only you see it"
+          title={t('Make a colour theme of your own; only you see it')}
           onClick={() => {
             setMaker({});
           }}
         >
-          Create new
+          {t('Create new')}
         </Button>
       )}
       <Button
         size="sm"
         icon="download"
-        title="Save the theme in use as a file"
+        title={t('Save the theme in use as a file')}
         onClick={() => {
           if (!current) return;
           saveBlob(
@@ -321,24 +338,26 @@ function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
           );
         }}
       >
-        Export theme
+        {t('Export theme')}
       </Button>
       <Button
         size="sm"
         icon="upload"
-        title="A theme file holds colours only, for the dark and the light variant. An imported theme is yours alone."
+        title={t(
+          'A theme file holds colours only, for the dark and the light variant. An imported theme is yours alone.',
+        )}
         onClick={() => {
           input.current?.click();
         }}
       >
-        Import theme
+        {t('Import theme')}
       </Button>
       <input
         ref={input}
         type="file"
         accept=".json,application/json"
         className="sr-only"
-        aria-label="Theme file"
+        aria-label={t('Theme file')}
         tabIndex={-1}
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -350,10 +369,10 @@ function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
   );
   const makerWindow = maker && (
     <ThemeMaker
-      starts={[...(current ? [current] : []), ...all.filter((t) => t.id !== current?.id)].map((t) => ({
-        id: t.id,
-        name: t.name,
-        tokens: t.tokens,
+      starts={[...(current ? [current] : []), ...all.filter((th) => th.id !== current?.id)].map((th) => ({
+        id: th.id,
+        name: th.name,
+        tokens: th.tokens,
       }))}
       editing={maker.editing}
       onClose={() => {
@@ -366,7 +385,7 @@ function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
     <div className="st-col theme-files">
       {problems.length > 0 && (
         <div className="set-err" role="alert">
-          This file can’t be used as a theme:
+          {t('This file can’t be used as a theme:')}
           <ul>
             {problems.map((p) => (
               <li key={p}>{p}</li>
@@ -375,34 +394,34 @@ function useThemeFiles(): { actions: ReactNode; below: ReactNode } {
         </div>
       )}
       {myThemes.length > 0 && (
-        <ul className="set-list" aria-label="Your themes">
-          {myThemes.map((t) => (
-            <li key={t.id}>
+        <ul className="set-list" aria-label={t('Your themes')}>
+          {myThemes.map((th) => (
+            <li key={th.id}>
               <div className="set-li-main">
-                <b>{t.name}</b>
-                <span className="tag src">yours</span>
+                <b>{th.name}</b>
+                <span className="tag src">{t('yours')}</span>
               </div>
               {personal && (
                 <Button
                   size="sm"
-                  aria-label={`Change the theme ${t.name}`}
+                  aria-label={t('Change the theme {name}', { name: th.name })}
                   onClick={() => {
-                    setMaker({ editing: t });
+                    setMaker({ editing: th });
                   }}
                 >
-                  Change
+                  {tx('verb', 'Change')}
                 </Button>
               )}
               <Button
                 size="sm"
                 variant="danger"
-                aria-label={`Remove the theme ${t.name}`}
+                aria-label={t('Remove the theme {name}', { name: th.name })}
                 onClick={() => {
-                  useUi.getState().removeMyTheme(t.id);
-                  toast(`Removed the theme ${t.name}`);
+                  useUi.getState().removeMyTheme(th.id);
+                  toast(t('Removed the theme {name}', { name: th.name }));
                 }}
               >
-                Remove
+                {t('Remove')}
               </Button>
             </li>
           ))}
@@ -423,15 +442,15 @@ export function AppearanceControls() {
   return (
     <>
       <div className="set-head">
-        <div className="lbl">Appearance</div>
+        <div className="lbl">{t('Appearance')}</div>
         {files.actions}
       </div>
       <ThemePicker />
       {files.below}
       <div className="st-line">
-        <span id={modeId}>Mode</span>
+        <span id={modeId}>{t('Mode')}</span>
         <span className="seg seg-l" role="group" aria-labelledby={modeId}>
-          {THEMES.map(([k, label]) => (
+          {modes().map(([k, label]) => (
             <button
               key={k}
               type="button"
