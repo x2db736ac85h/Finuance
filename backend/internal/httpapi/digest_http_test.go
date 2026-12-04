@@ -37,7 +37,7 @@ func TestAssistantDigestHTTP(t *testing.T) {
 
 	st := b.do("GET", "/assistant/settings", nil)
 	expect(t, st, 200, "")
-	if d := obj(t, st.body, "digest"); d["schedule"] != "off" || num(d["hour"]) != 7 || num(d["weekday"]) != 1 || d["timeZone"] != "Europe/Warsaw" ||
+	if d := obj(t, st.body, "digest"); d["schedule"] != "off" || num(d["hour"]) != 7 || num(d["weekday"]) != 1 || d["timeZone"] != "UTC" ||
 		st.body["digestNextAt"] != nil || num(st.body["tokensToday"]) != 0 {
 		t.Errorf("settings = %s", st.raw)
 	}

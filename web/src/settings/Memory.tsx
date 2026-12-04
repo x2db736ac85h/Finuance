@@ -228,7 +228,7 @@ function MemoryDialog({ file, onClose }: { file: MemoryFile | null; onClose: () 
             value={whenToUse}
             maxLength={200}
             disabled={pinned}
-            placeholder="rent, bills, the flat, czynsz, rachunki"
+            placeholder="rent, bills, the flat, Miete, loyer"
             onChange={(e) => {
               setWhenToUse(e.target.value);
             }}
@@ -251,7 +251,7 @@ function MemoryDialog({ file, onClose }: { file: MemoryFile | null; onClose: () 
             rows={8}
             value={body}
             aria-invalid={over || undefined}
-            placeholder="The rent is split with Kasia half and half. Electricity is in my name."
+            placeholder="The rent is split with Sam half and half. Electricity is in my name."
             onChange={(e) => {
               setBody(e.target.value);
             }}

@@ -125,8 +125,11 @@ func TestSystemPromptPieces(t *testing.T) {
 	if p := SystemPrompt(UserTime(late, "America/New_York"), nil, Scope{}, ToolsetFull, false); !strings.Contains(p, "Today is 2025-03-19 (Wednesday)") {
 		t.Errorf("New York: %s", p)
 	}
-	if p := SystemPrompt(UserTime(late, "Mars/Olympus"), nil, Scope{}, ToolsetFull, false); !strings.Contains(p, "2025-03-20") {
-		t.Errorf("unknown zone falls back to Warsaw: %s", p)
+	// an unknown zone, or none, is UTC: still 19 March
+	for _, zone := range []string{"Mars/Olympus", ""} {
+		if p := SystemPrompt(UserTime(late, zone), nil, Scope{}, ToolsetFull, false); !strings.Contains(p, "Today is 2025-03-19 (Wednesday)") {
+			t.Errorf("zone %q falls back to UTC: %s", zone, p)
+		}
 	}
 	f := &Facts{Rows: 3}
 	view := SystemPrompt(frozenNow, f, Scope{View: true}, ToolsetCompact, false)

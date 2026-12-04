@@ -173,7 +173,7 @@ export function RuleEditor({ title, initial, rule, onClose, onSaved }: Props) {
               <TextInput
                 mono
                 aria-label={`Condition ${String(i + 1)}`}
-                placeholder="kawiarnia, =ZABKA, <-100, 2025-03 …"
+                placeholder="coffee, =CORNER MARKET, <-100, 2025-03 …"
                 value={f.cond}
                 onChange={(e) => {
                   setFilter(i, { cond: e.target.value });

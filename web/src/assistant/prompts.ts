@@ -12,7 +12,7 @@ export const PROMPT_GALLERY: readonly PromptGroup[] = [
     title: 'Actions',
     about: 'Changes it proposes and you apply. Every one can be undone in Settings → Activity.',
     prompts: [
-      { title: 'Add an expense', text: 'Add an expense: [24,50] at [Piekarnia Ziarno] today, paid in cash.' },
+      { title: 'Add an expense', text: 'Add an expense: [24.50] at [Daily Bread Bakery] today, paid in cash.' },
       {
         title: 'Make a rule',
         text: 'Make a rule that puts every payment to [payee] into the category [category], and apply it to the ones I already have.',

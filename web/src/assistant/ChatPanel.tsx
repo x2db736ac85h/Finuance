@@ -22,7 +22,7 @@ import {
   type Step,
 } from '../api/hooks/assistant';
 import { keys } from '../api/keys';
-import { fmtDateTime } from '../lib/dates';
+import { browserTimeZone, fmtDateTime } from '../lib/dates';
 import { ApiError } from '../api/client';
 import { errorMessage } from '../lib/errors';
 import { plural } from '../lib/format';
@@ -144,7 +144,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
       {
         scope: view ? 'view' : 'all',
         ...(view ? { context: withoutTransfers(contextOf(viewId, v)) } : {}),
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        timeZone: browserTimeZone(),
         ...(replaceFrom === undefined ? {} : { replaceFrom }),
         settings: {
           connection: conn.name,

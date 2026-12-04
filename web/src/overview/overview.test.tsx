@@ -441,7 +441,13 @@ describe('overview page', () => {
       expect(db.accountPatches).toEqual([
         {
           id: ACC,
-          body: { name: 'Konto', currency: 'PLN', numberHint: '1234', archived: false, openingBalanceMinor: -8050 },
+          body: {
+            name: 'Main account',
+            currency: 'PLN',
+            numberHint: '1234',
+            archived: false,
+            openingBalanceMinor: -8050,
+          },
         },
       ]);
     });

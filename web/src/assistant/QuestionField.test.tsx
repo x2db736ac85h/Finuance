@@ -6,7 +6,7 @@ import { blankAt, blanksOf, markBlanks, QuestionField } from './QuestionField';
 
 describe('the blanks of a prompt (28.29)', () => {
   it('finds the words in brackets', () => {
-    expect(blanksOf('Add [24,50] at [Piekarnia Ziarno] today')).toEqual(['[24,50]', '[Piekarnia Ziarno]']);
+    expect(blanksOf('Add [24,50] at [Daily Bread Bakery] today')).toEqual(['[24,50]', '[Daily Bread Bakery]']);
     expect(blanksOf('no blanks')).toEqual([]);
   });
 

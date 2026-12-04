@@ -3737,7 +3737,7 @@ export interface components {
         SharedGroupInput: {
             name: string;
             color?: number;
-            /** @description Create only (default PLN, or the linked group's currency). */
+            /** @description Create only (default the owner's main currency). */
             currency?: string;
             kind?: components["schemas"]["SharedGroupKind"];
             /** Format: date */
@@ -5005,7 +5005,7 @@ export interface components {
             hour: number;
             /** @description ISO weekday (1 = Monday), for weekly digests. */
             weekday: number;
-            /** @description An IANA time zone such as Europe/Warsaw. */
+            /** @description An IANA time zone such as Europe/Berlin or America/New_York; the web app sends the browser's. */
             timeZone: string;
             connection: string;
             model: string;
@@ -5192,8 +5192,8 @@ export interface components {
             scope: "all" | "view";
             context?: components["schemas"]["QueryContext"];
             /**
-             * @description The browser's IANA time zone, for "today" (default Europe/Warsaw).
-             * @example Europe/Warsaw
+             * @description The browser's IANA time zone, for "today" (UTC when missing or unknown).
+             * @example Europe/Berlin
              */
             timeZone?: string;
             settings?: components["schemas"]["AssistantRunSettings"];
@@ -5262,13 +5262,13 @@ export interface components {
         Money: {
             /**
              * Format: int64
-             * @description Signed amount in minor units (grosze for PLN). Negative = money out.
+             * @description Signed amount in minor units (cents for EUR, none for JPY; `Meta.currencies` has each one's exponent). Negative = money out.
              * @example -4498
              */
             amountMinor: number;
             /**
              * @description ISO 4217 code.
-             * @example PLN
+             * @example EUR
              */
             currency: string;
         };
