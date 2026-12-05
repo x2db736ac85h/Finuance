@@ -4,6 +4,7 @@
 import { useState } from 'react';
 
 import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
+import { fmtOneDecimal } from '../lib/format';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { attachmentUrl, type Step } from '../api/hooks/assistant';
@@ -117,7 +118,7 @@ export function metaLine(turn: AiTurn): string {
   const m = turn.meta;
   if (!m) return '';
   const parts = [
-    t('{seconds} s', { seconds: (m.durationMs / 1000).toFixed(1) }),
+    t('{seconds} s', { seconds: fmtOneDecimal(m.durationMs / 1000) }),
     tn(m.approxTokensSent, '~{n} token sent', '~{n} tokens sent'),
     tn(m.lookups, '{n} lookup', '{n} lookups'),
   ];

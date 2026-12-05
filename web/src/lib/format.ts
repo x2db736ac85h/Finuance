@@ -1,10 +1,12 @@
 // Number formatting (web/CLAUDE.md: format money and dates only here and in dates.ts). Numbers are
-// written as the browser does unless the person chose a pattern (i18n/locale.ts, ADR 0053).
+// written as the browser does unless the person chose a pattern (i18n/locale.ts, ADR 0053). A
+// pattern sets the group and decimal marks only: a percent sign's space, a unit and a short
+// number's word are the interface language's (the maintainer, 2026-12-05).
 
 // core imports fmtInt from here: the two only call each other's functions when a text is made,
 // never while a module loads, so the cycle is harmless.
-import { tn } from '../i18n/core';
-import { locale, localeVersion } from '../i18n/locale';
+import { tn, tx } from '../i18n/core';
+import { intlLanguage, locale, localeVersion } from '../i18n/locale';
 
 /** Group and decimal marks of the fixed patterns; 'auto' leaves both to the browser. */
 const MARKS = {
@@ -15,16 +17,24 @@ const MARKS = {
 
 type Format = (value: number | `${number}`) => string;
 
-/** A number format in the pattern in force. A fixed pattern is en-US's digits with the marks swapped. */
+/**
+ * A number format in the pattern in force. A fixed pattern is the interface language's format with
+ * its group and decimal marks set, grouping from the thousands as the pattern's example shows
+ * (Polish and Spanish would leave 1234 ungrouped); "Automatic" is the browser's own.
+ */
 function numberFormat(options?: Intl.NumberFormatOptions): Format {
   const style = locale().numbers;
   if (style === 'auto') {
     const nf = new Intl.NumberFormat(undefined, options);
     return (value) => nf.format(value);
   }
-  const nf = new Intl.NumberFormat('en-US', options);
+  const nf = new Intl.NumberFormat(intlLanguage(), { useGrouping: 'always', ...options });
   const [group, decimal] = MARKS[style];
-  return (value) => nf.format(value).replace(/[,.]/g, (c) => (c === ',' ? group : decimal));
+  return (value) =>
+    nf
+      .formatToParts(value)
+      .map((p) => (p.type === 'group' ? group : p.type === 'decimal' ? decimal : p.value))
+      .join('');
 }
 
 /** A value built once per language and format: a change of either rebuilds it at its next use. */
@@ -59,9 +69,29 @@ export function fmtInt(n: number): string {
   return intf()(n);
 }
 
+const percent = perLocale(() => new Map<number, Format>());
+
+/** A share as a percentage with `digits` decimals, in the language's way: 0.4412 → "44.1%", "44,1 %" in French. */
+function percentOf(x: number, digits: number): string {
+  const formats = percent();
+  let nf = formats.get(digits);
+  if (!nf) {
+    nf = numberFormat({ style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits });
+    formats.set(digits, nf);
+  }
+  return nf(x);
+}
+
 /** A scale factor as a whole percentage: 1.12 → "112%". */
 export function fmtPct(x: number): string {
-  return `${Math.round(x * 100)}%`;
+  return percentOf(x, 0);
+}
+
+const oneDecimalFixed = perLocale(() => numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+
+/** A number with one decimal (a ratio, seconds): 2.5 → "2.5", "2,5" with a decimal comma. */
+export function fmtOneDecimal(r: number): string {
+  return oneDecimalFixed()(r);
 }
 
 /** A money amount in minor units with its ISO 4217 code (the API's Money). */
@@ -124,13 +154,6 @@ export function fmtMoney(m: Money, opts: { currency?: boolean; whole?: boolean }
   return opts.currency ? `${s} ${m.currency}` : s;
 }
 
-/** "1.2 MB" (legacy fmtSize). */
-export function fmtSize(bytes: number): string {
-  if (bytes < 1024) return `${fmtInt(bytes)} B`;
-  if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1048576).toFixed(1)} MB`;
-}
-
 const compact = perLocale(() => numberFormat({ notation: 'compact', maximumFractionDigits: 1 }));
 
 /** Compact axis numbers without currency: "12.3K" (legacy cpt). */
@@ -138,9 +161,9 @@ export function fmtCompact(m: Money): string {
   return compact()(minorToDecimal(m.amountMinor, currencyExponent(m.currency)));
 }
 
-/** A ratio as a percentage with fixed decimals, 0.4412 → "44.1%" (legacy toFixed, not localised). */
+/** A ratio as a percentage with fixed decimals: 0.4412 → "44.1%" with one, "44,1 %" in French. */
 export function fmtShare(x: number, digits = 0): string {
-  return `${(x * 100).toFixed(digits)}%`;
+  return percentOf(x, digits);
 }
 
 /**
@@ -185,13 +208,21 @@ export function moneyInputText(minor: number, currency: string): string {
 
 const oneDecimal = perLocale(() => numberFormat({ maximumFractionDigits: 1 }));
 
+/** The binary units' symbols, which some languages write their own way (French Kio, Ukrainian КіБ). */
+const binaryUnits = () => [
+  tx('a unit of 1,024 bytes', 'KiB'),
+  tx('a unit of 1,024 KiB', 'MiB'),
+  tx('a unit of 1,024 MiB', 'GiB'),
+  tx('a unit of 1,024 GiB', 'TiB'),
+];
+
 /**
  * A size in binary units: 512 → "512 bytes", 2048 → "2 KiB", 20971520 → "20 MiB". The word for
- * bytes is the language's; the unit symbols are the same in every language.
+ * bytes and the units' symbols are the language's.
  */
 export function fmtBytes(n: number): string {
   if (n < 1024) return tn(n, '{n} byte', '{n} bytes');
-  const units = ['KiB', 'MiB', 'GiB', 'TiB'];
+  const units = binaryUnits();
   let v = n / 1024;
   let i = 0;
   while (v >= 1024 && i < units.length - 1) {

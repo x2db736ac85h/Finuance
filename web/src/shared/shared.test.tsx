@@ -6,6 +6,7 @@ import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Schemas } from '../api/client';
+import { setLocale } from '../i18n/locale';
 import { useViews, viewOf } from '../stores/viewStore';
 import { renderApp, warmUpApp } from '../test/render';
 import { API, db, resetDb, server } from '../test/server';
@@ -225,12 +226,20 @@ describe('hint sentences', () => {
   it('words each kind', () => {
     const g = { name: 'Góry', kind: 'trip' } as Schemas['TimelineGroup'];
     expect(hintText({ groupId: GID, kind: 'per_day_high', ratio: 2 }, g)).toBe(
-      'Góry cost 2,0× per day what your other trips usually do.',
+      'Góry cost 2.0× per day what your other trips usually do.',
     );
-    expect(hintText({ groupId: GID, kind: 'over_budget', ratio: 1.25 }, g)).toMatch(/over its budget: 1,3×/);
+    expect(hintText({ groupId: GID, kind: 'over_budget', ratio: 1.25 }, g)).toMatch(/over its budget: 1\.3×/);
     expect(hintText({ groupId: GID, kind: 'category_high', category: 'Jedzenie', ratio: 2.5 }, g)).toMatch(
-      /2,5× your usual per day on Jedzenie/,
+      /2\.5× your usual per day on Jedzenie/,
     );
+  });
+
+  it('write the ratio in the number format in force (it had a comma whatever the format)', () => {
+    const g = { name: 'Góry', kind: 'trip' } as Schemas['TimelineGroup'];
+    setLocale({ numbers: 'space-comma' });
+    expect(hintText({ groupId: GID, kind: 'over_budget', ratio: 2.5 }, g)).toMatch(/over its budget: 2,5×/);
+    setLocale({ numbers: 'comma-point' });
+    expect(hintText({ groupId: GID, kind: 'over_budget', ratio: 2.5 }, g)).toMatch(/over its budget: 2\.5×/);
   });
 });
 
@@ -240,7 +249,7 @@ describe('the Shared tab', () => {
     renderApp('/shared');
     const timeline = await screen.findByRole('region', { name: 'Timeline' });
     expect(await within(timeline).findByText(/Wybrzeże/)).toBeTruthy();
-    expect(screen.getByText(/2,5× your usual per day on Kultura/)).toBeTruthy();
+    expect(screen.getByText(/2\.5× your usual per day on Kultura/)).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Per year' })).getAllByRole('row')).toHaveLength(3);
     // the title bar's toggle is on
     expect(screen.getByRole('button', { name: /^Shared/ }).getAttribute('aria-pressed')).toBe('true');

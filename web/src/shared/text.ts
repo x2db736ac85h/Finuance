@@ -3,6 +3,7 @@
 
 import type { SharedKind, TimelineGroup, TimelineHint } from '../api/hooks/shared';
 import { msg, t, type Msg } from '../i18n/core';
+import { fmtOneDecimal } from '../lib/format';
 
 export const KIND_LABEL: Record<SharedKind, Msg> = {
   trip: msg('Trip'),
@@ -15,8 +16,6 @@ export const TIMELINE_KIND_LABEL: Record<TimelineGroup['kind'], Msg> = {
   personal: msg('Personal group'),
   ...KIND_LABEL,
 };
-
-const times = (r: number) => r.toFixed(1).replace('.', ',');
 
 /** "… what your other trips usually do": a sentence per kind, so a language can decline the noun. */
 function perDayHigh(name: string, ratio: string, kind: TimelineGroup['kind']): string {
@@ -36,7 +35,7 @@ function perDayHigh(name: string, ratio: string, kind: TimelineGroup['kind']): s
 
 /** A hint as a sentence about its group (a sentence of its own when the group isn't known). */
 export function hintText(h: TimelineHint, g: TimelineGroup | undefined): string {
-  const ratio = times(h.ratio);
+  const ratio = fmtOneDecimal(h.ratio);
   const category = h.category;
   if (!g) {
     switch (h.kind) {

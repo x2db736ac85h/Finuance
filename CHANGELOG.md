@@ -24,11 +24,13 @@ and `/meta`); nothing is removed.
   Finuance answers, so Administration and the assistant's connections can be tried without a command.
 
 - **A language for the interface, beta.** Settings → General has *Language* with a list to search
-  ("Polski" is found by "polish" too): English, and as beta Polish, German, French and Ukrainian.
-  Only the texts already moved are translated so far (these settings themselves); everything else
-  shows in English until the rest follows in this release. An administrator sets the language of
-  the instance in Administration → Defaults and features: the sign-in pages and everyone who has
-  not chosen one follow it, and a person's own choice wins. English stays the default (ADR 0053).
+  ("Polski" is found by "polish" too): English, and as beta Polish, German, French and Ukrainian,
+  each with every text of the interface (machine-made against one glossary; corrections are
+  welcome). The server's error messages show in the chosen language with their detail in English;
+  the import of the old app's backup (Settings → Data) stays English. An administrator sets the
+  language of the instance in Administration → Defaults and features: the sign-in pages and
+  everyone who has not chosen one follow it, and a person's own choice wins. English stays the
+  default (ADR 0053).
 - **Statements of more countries import as they are.** The import now works out what it used to
   ask for or get wrong: whether a file writes month first (`12/31/2026`), which mark is the decimal
   one in each amount column (`1,234` is 1234 in a file that writes `1,234.56`), and whether money
@@ -55,7 +57,9 @@ and `/meta`); nothing is removed.
   each imports without a setting changed. The start screen offers three of them to download, and the
   Codespaces greeting points to them. The import also recognises Japanese column names.
 - **Date format and number format** in Settings → General, chosen from examples (`31.12.2026`,
-  `31/12/2026`, `12/31/2026`, `2026-12-31`; `1 234,56`, `1,234.56`, `1.234,56`).
+  `31/12/2026`, `12/31/2026`, `2026-12-31`; `1 234,56`, `1,234.56`, `1.234,56`). The number pattern
+  sets the marks of every number, percentages and the shared groups' ratios included; the language
+  decides the rest (a space before `%`, short forms like `12.3K`, the units of a file's size).
 
 ### Changed
 

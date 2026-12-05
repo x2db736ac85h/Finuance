@@ -18,7 +18,7 @@ export function deltaText(s: InsightSummary): { text: string; dir?: 'up' | 'dn' 
   const d = s.spentDelta;
   if (d === undefined) return { text: t('no spending in previous period') };
   if (Math.abs(d) < 0.005) return { text: t('same as previous') };
-  return { text: `${d > 0 ? '▲' : '▼'} ${Math.abs(d * 100).toFixed(0)}%`, dir: d > 0 ? 'up' : 'dn' };
+  return { text: `${d > 0 ? '▲' : '▼'} ${fmtShare(Math.abs(d))}`, dir: d > 0 ? 'up' : 'dn' };
 }
 
 export function summaryParts(s: InsightSummary, env: Pick<ChartEnv, 'actions' | 'period'>): ChartParts {
