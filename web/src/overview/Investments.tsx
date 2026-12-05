@@ -615,8 +615,9 @@ export function fireParts(d: OverviewData, _cur: string, env: ChartEnv): ChartPa
         [t('Years to FI'), f.reachable ? String(f.years) : '–'],
       ],
     },
+    // it scrolls when its text is longer than the card (a longer language): a region the keyboard reaches
     body: (
-      <div className="fire">
+      <div className="fire" tabIndex={0} role="region" aria-label={t('FI/RE number, details')}>
         <div className="fire-n">{money(f.fiNumberMinor, PLN)}</div>
         <div className="hint">
           {f.months < 12

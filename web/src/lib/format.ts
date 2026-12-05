@@ -218,7 +218,8 @@ const binaryUnits = () => [
 
 /**
  * A size in binary units: 512 → "512 bytes", 2048 → "2 KiB", 20971520 → "20 MiB". The word for
- * bytes and the units' symbols are the language's.
+ * bytes and the units' symbols are the language's; a no-break space keeps a unit on its number's
+ * line in a narrow column.
  */
 export function fmtBytes(n: number): string {
   if (n < 1024) return tn(n, '{n} byte', '{n} bytes');
@@ -229,5 +230,5 @@ export function fmtBytes(n: number): string {
     v /= 1024;
     i++;
   }
-  return `${oneDecimal()(v)} ${units[i] ?? ''}`;
+  return `${oneDecimal()(v)}\u00a0${units[i] ?? ''}`;
 }

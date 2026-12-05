@@ -97,7 +97,7 @@ describe('Administration → Usage', () => {
     // another figure: the same days, its own numbers and units
     await user.click(within(tiles).getByRole('button', { name: /Stored files/ }));
     const files = await screen.findByRole('img', { name: /^Stored files from/ });
-    expect(files.getAttribute('aria-label')).toContain('1 MiB at the start, 10 MiB at the end');
+    expect(files.getAttribute('aria-label')).toContain('1\u00a0MiB at the start, 10\u00a0MiB at the end');
     expect(
       within(tiles)
         .getByRole('button', { name: /Stored files/ })
@@ -108,7 +108,7 @@ describe('Administration → Usage', () => {
         .getByRole('button', { name: /Transactions/ })
         .getAttribute('aria-pressed'),
     ).toBe('false');
-    expect(within(twin).getAllByRole('row')[1]?.textContent).toBe('10.11.202610 MiB');
+    expect(within(twin).getAllByRole('row')[1]?.textContent).toBe('10.11.202610\u00a0MiB');
     // a figure of the day itself is named so
     await user.click(within(tiles).getByRole('button', { name: /Assistant tokens in 30 days/ }));
     expect(await screen.findByText('Assistant tokens a day')).toBeTruthy();

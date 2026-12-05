@@ -15,25 +15,33 @@ import {
 } from './locale';
 
 const KEY = 'finuance.locale';
-/** Set by automated tests alone: the long language, kept whatever the account's settings say. */
+/**
+ * Set by automated tests alone: a language kept whatever the account's settings say (the long one,
+ * or one from the list, so that a spec can look at German without changing a shared account).
+ */
 const TEST_KEY = 'finuance.test-language';
 /** Set by automated tests alone: the region 'auto' dates follow, whatever the test machine's is. */
 const TEST_DATES_KEY = 'finuance.test-dates';
 
 let locked = false;
 
-/** True while a test holds the long language: the account's own language is then not applied. */
+/** True while a test holds a language: the account's own language is then not applied. */
 export function languageLocked(): boolean {
   return locked;
 }
 
 /**
- * Holds the test-only long language, whatever the account's settings say, or lets go of it back to
- * English. Playwright asks for it through the stored test key, Vitest's tests call it directly.
+ * Holds a language, whatever the account's settings say, or (null) lets go of it back to English.
+ * Playwright asks for one through the stored test key; a code that isn't a language leaves English.
  */
+export async function holdLanguage(code: string | null): Promise<void> {
+  locked = code !== null;
+  await switchLanguage(code ?? 'en');
+}
+
+/** Holds the test-only long language, or lets go of it (Vitest's tests call it directly). */
 export async function holdLongLanguage(on: boolean): Promise<void> {
-  locked = on;
-  await switchLanguage(on ? LONG : 'en');
+  await holdLanguage(on ? LONG : null);
 }
 
 function stored(): unknown {
@@ -58,8 +66,8 @@ export async function bootLocale(): Promise<void> {
   const numbers = NUMBER_STYLES.find((s) => s === rec.numbers) ?? ('auto' satisfies NumberStyle);
   const dates = DATE_STYLES.find((s) => s === rec.dates) ?? ('auto' satisfies DateStyle);
   setLocale({ numbers, dates });
-  if (test === LONG) {
-    await holdLongLanguage(true);
+  if (test) {
+    await holdLanguage(test);
   } else if (typeof rec.language === 'string') {
     await switchLanguage(rec.language);
   }

@@ -36,10 +36,6 @@ const DATA = [
   'kim@example.com',
   'demo@example.com',
   'new@example.com',
-  // the units lib/format writes after a size
-  'KiB',
-  'MiB',
-  'GiB',
   // products, providers, models and the built-in themes: names
   'Anthropic Messages',
   'Anthropic',

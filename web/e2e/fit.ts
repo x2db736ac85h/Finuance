@@ -55,17 +55,35 @@ export async function fitProblems(page: Page): Promise<string[]> {
   });
 }
 
+/**
+ * The languages the fit specs look at every page in (30.18; the maintainer, 2026-12-05): English,
+ * the test-only long language (every text a third longer) and German (long words that can't wrap).
+ */
+export const FIT_LANGUAGES = [
+  { name: 'English', code: '' },
+  { name: 'the long language', code: 'en-x-long' },
+  { name: 'German', code: 'de' },
+] as const;
+
+/**
+ * Holds a language for the rest of the test, whatever the account's settings say (the test key of
+ * src/i18n/boot.ts), so that a spec can look at German without changing a shared account. '' is
+ * English, as the account has it.
+ */
+export async function holdTestLanguage(page: Page, code: string): Promise<void> {
+  if (!code) return;
+  await page.addInitScript((c) => {
+    localStorage.setItem('finuance.test-language', c);
+  }, code);
+}
+
 /** Opens the assistant's panel if it is closed and drags it as wide as it goes (half the room). */
 export async function widenAssistant(page: Page): Promise<void> {
   // the saved choice (panel open or not) arrives with the preferences, after the page itself
   await page.waitForLoadState('networkidle');
-  // the title bar's own button: by its name alone it is one of two on Administration → Usage, whose
-  // tile is "Assistant tokens in 30 days" (seen 2026-12-04, when the panel was closed on that page)
-  if ((await page.locator('.app.has-chat').count()) === 0)
-    await page
-      .locator('.titlebar')
-      .getByRole('button', { name: /^Assistant/ })
-      .click();
+  // the title bar's own button, found by its place: its name is in the page's language, and by its
+  // name alone it is one of two on Administration → Usage (seen 2026-12-04)
+  if ((await page.locator('.app.has-chat').count()) === 0) await page.locator('.titlebar .aibtn').click();
   const handle = page.locator('.chat-rz');
   await handle.waitFor();
   const box = await handle.boundingBox();
@@ -89,10 +107,29 @@ export async function resetAssistant(page: Page): Promise<void> {
     await page.locator('.titlebar .aibtn').click();
   }
   await page.locator('.app.has-chat').waitFor({ state: 'detached' });
+  await savedAssistant(page, (ai) => ai?.open !== true && !ai?.width);
+}
+
+/**
+ * Closes the assistant's panel if it is open and waits for that to be saved, so that the next page
+ * doesn't open it again; its width stays as it was. For a person of the spec's own: a shared one
+ * gets resetAssistant.
+ */
+export async function closeAssistant(page: Page): Promise<void> {
+  // the saved choice (panel open or not) arrives with the preferences, after the page itself
+  await page.waitForLoadState('networkidle');
+  if ((await page.locator('.app.has-chat').count()) > 0) await page.locator('.titlebar .aibtn').click();
+  await page.locator('.app.has-chat').waitFor({ state: 'detached' });
+  await savedAssistant(page, (ai) => ai?.open !== true);
+}
+
+type AssistantPrefs = { open?: boolean; width?: number } | undefined;
+
+/** Waits (up to ten seconds) until the saved state of the assistant's panel is as `done` wants it. */
+async function savedAssistant(page: Page, done: (ai: AssistantPrefs) => boolean): Promise<void> {
   const saved = async () => {
     const r = await page.request.get('/api/v1/preferences');
-    const ai = ((await r.json()) as { prefs?: { ai?: { open?: boolean; width?: number } } }).prefs?.ai;
-    return ai?.open !== true && !ai?.width;
+    return done(((await r.json()) as { prefs?: { ai?: AssistantPrefs } }).prefs?.ai);
   };
   for (let i = 0; i < 40 && !(await saved()); i++) await page.waitForTimeout(250);
   if (!(await saved())) throw new Error("the assistant panel's closed state was not saved");

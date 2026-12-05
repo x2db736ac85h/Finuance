@@ -2993,8 +2993,9 @@ textarea.inp.memory-text {
 /* ---------------------------------------------------------------------------------------------
    Phase 28 (28.37): Settings and Administration redesigned like the assistant's settings.
    --------------------------------------------------------------------------------------------- */
-/* one width for both side lists: as wide as an item with the longest name (ui/SectionNav's sizer,
-   "Defaults and features") in the font in use; e2e/fit.spec.ts checks that every name fits */
+/* one width for both side lists: as wide as an item with the longest name (ui/SectionNav's sizer
+   holds every name of both lists in one grid cell) in the language and font in use;
+   e2e/fit.spec.ts checks that every name fits */
 .set-nav {
   width: max-content;
   overflow: visible;
@@ -3004,6 +3005,12 @@ textarea.inp.memory-text {
   overflow: hidden;
   visibility: hidden;
   pointer-events: none;
+}
+.set-nav .nav-sizer .nav-l {
+  display: grid;
+}
+.set-nav .nav-sizer .nav-l > span {
+  grid-area: 1 / 1;
 }
 .set-nav.icons .nav-sizer {
   display: none;
