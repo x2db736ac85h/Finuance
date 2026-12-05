@@ -16,6 +16,14 @@ const NO_HTML = [
   { selector: "MemberExpression[property.name='outerHTML']", message: 'No outerHTML (PLAN §7.1).' },
 ];
 
+/** An error's toast keeps the error, for the (i) of Show error details (30.20). */
+const ERROR_TOAST = [
+  {
+    selector: "CallExpression[callee.name=/^(toast|aiToast)$/] CallExpression[callee.name='errorMessage']",
+    message: "An error's toast is errorToast(e) or errorToast(e, sentence), which keeps the error for its (i).",
+  },
+];
+
 /**
  * Every text of the web app goes through src/i18n (ADR 0053): plain text in a screen is an error.
  * Since task 30.15 moved the last area this covers every file, so a new folder starts guarded. Left
@@ -50,14 +58,14 @@ export default defineConfig(
       ...reactHooks.configs.recommended.rules,
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
-      'no-restricted-syntax': ['error', ...NO_HTML],
+      'no-restricted-syntax': ['error', ...NO_HTML, ...ERROR_TOAST],
     },
   },
   {
     files: TRANSLATED,
     ignores: ['**/*.test.tsx', 'src/legacy/**', 'src/ui/Gallery.tsx'],
     // a later entry replaces the rule's options, so the HTML selectors are repeated
-    rules: { 'no-restricted-syntax': ['error', ...NO_HTML, ...I18N_SYNTAX] },
+    rules: { 'no-restricted-syntax': ['error', ...NO_HTML, ...ERROR_TOAST, ...I18N_SYNTAX] },
   },
   // The config files and the build scripts are plain JS: no type-aware rules.
   { files: ['eslint.config.js', 'eslint.i18n.js', 'scripts/*.mjs'], ...tseslint.configs.disableTypeChecked },

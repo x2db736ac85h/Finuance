@@ -12,7 +12,7 @@ import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { Segmented, StepSlider, type Step } from '../ui/Controls';
 import { TextInput } from '../ui/inputs';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 /** How long a new token lives, in the language in force. */
 const lifetimes = (): Step<string>[] => [
@@ -44,7 +44,7 @@ export function TokensSettings() {
   const [password, setPassword] = useState('');
   const [now] = useState(() => Date.now()); // for which tokens are still live (read once)
   const fail = (e: unknown) => {
-    toast(errorMessage(e), { kind: 'error' });
+    errorToast(e);
   };
   return (
     <>

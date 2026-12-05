@@ -71,7 +71,7 @@ func (a *api) GetMeta(ctx context.Context, _ gen.GetMetaRequestObject) (gen.GetM
 		ConfirmPassword: a.cfg.ConfirmPassword, Simulation: a.cfg.Simulation,
 		AssistantEnabled: a.conns().Enabled() && f.Assistant, Themes: []gen.PublicTheme{},
 		Features: gen.Features{Overview: f.Overview, Assistant: f.Assistant, AssistantDigests: f.AssistantDigests && !a.cfg.DemoMode,
-			Friends: f.Friends, SharedGroups: f.SharedGroups, PersonalThemes: f.PersonalThemes && !a.cfg.DemoMode},
+			Friends: f.Friends, SharedGroups: f.SharedGroups, PersonalThemes: f.PersonalThemes && !a.cfg.DemoMode, ErrorDetails: f.ErrorDetails},
 		TranslateUrl: instance.ProjectTranslateGuide}
 	for _, c := range money.Currencies() {
 		out.Currencies = append(out.Currencies, gen.Currency{Code: c.Code, Exponent: c.Exponent})

@@ -8643,7 +8643,7 @@ components:
       type: object
       additionalProperties: false
       description: Parts of the app the instance offers (an administrator can switch them off).
-      required: [overview, assistant, assistantDigests, friends, sharedGroups, personalThemes]
+      required: [overview, assistant, assistantDigests, friends, sharedGroups, personalThemes, errorDetails]
       properties:
         overview:
           type: boolean
@@ -8661,6 +8661,11 @@ components:
           description: |
             People may make their own colour themes (Settings → General); seen by their maker only.
             Off: themes are managed centrally by administrators (the default).
+        errorDetails:
+          type: boolean
+          description: |
+            Every error message has an (i) with its code, status, request id, time and the server's
+            detail (Show error details). Off unless an administrator switches it on.
     ViewDefaults:
       type: object
       additionalProperties: false
@@ -8786,8 +8791,9 @@ components:
           type: object
           additionalProperties: false
           description: |
-            Switches that are off; a missing one is on. Except `personalThemes`, which is on only when
-            true (themes are managed centrally unless an administrator lets people make their own).
+            Switches that are off; a missing one is on. Except `personalThemes` and `errorDetails`,
+            which are on only when true (themes are managed centrally unless an administrator lets
+            people make their own; error details are shown once an administrator switches them on).
           properties:
             overview:
               type: boolean
@@ -8800,6 +8806,8 @@ components:
             sharedGroups:
               type: boolean
             personalThemes:
+              type: boolean
+            errorDetails:
               type: boolean
         limits:
           $ref: "#/components/schemas/LimitOverrides"

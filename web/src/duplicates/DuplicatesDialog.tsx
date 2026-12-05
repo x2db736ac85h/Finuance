@@ -23,7 +23,7 @@ import { columnById } from '../table/columns';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
-import { toast } from '../ui/toastStore';
+import { errorToast } from '../ui/toastStore';
 import { useDupDialog } from './store';
 
 type Field = DuplicateGroup['differingFields'][number];
@@ -152,7 +152,7 @@ const Group = memo(function Group({ g, account }: { g: DuplicateGroup; account: 
   const amount = g.keyFields.amount;
   const target = { accountId: g.accountId, fingerprint: g.fingerprint };
   const fail = (e: unknown) => {
-    toast(errorMessage(e), { kind: 'error' });
+    errorToast(e);
   };
 
   return (

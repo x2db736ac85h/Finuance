@@ -9,11 +9,11 @@ import type { ImportChanges, ImportOptions, ImportPreview } from '../api/hooks/i
 import { t, tx } from '../i18n/core';
 import { T } from '../i18n/T';
 import { currencyOptions } from '../lib/currencies';
-import { errorMessage } from '../lib/errors';
+
 import { Button } from '../ui/Button';
 import { Checkbox, Select, TextInput, type Option } from '../ui/inputs';
 import { SearchSelect } from '../ui/SearchSelect';
-import { toast } from '../ui/toastStore';
+import { errorToast } from '../ui/toastStore';
 import type { Effective } from './editor';
 
 type Props = {
@@ -310,7 +310,7 @@ function AccountPicker({
           setCreating(false);
         },
         onError: (e) => {
-          toast(errorMessage(e), { kind: 'error' });
+          errorToast(e);
         },
       });
     };

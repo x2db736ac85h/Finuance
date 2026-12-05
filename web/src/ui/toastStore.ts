@@ -3,6 +3,7 @@
 
 import { create } from 'zustand';
 
+import { errorDetails, errorMessage, type ErrorDetails } from '../lib/errors';
 import type { IconName } from './icons';
 
 export type ToastKind = 'ok' | 'error';
@@ -15,8 +16,16 @@ export type ToastItem = {
   actions: ToastAction[];
   /** Whose message it is, when that matters: the assistant's carry its sparkle (Phase 26, U10). */
   icon?: IconName;
+  /** An error's details, for its (i) (30.20). */
+  details?: ErrorDetails;
 };
-export type ToastOptions = { kind?: ToastKind; ms?: number; actions?: ToastAction[]; icon?: IconName };
+export type ToastOptions = {
+  kind?: ToastKind;
+  ms?: number;
+  actions?: ToastAction[];
+  icon?: IconName;
+  details?: ErrorDetails;
+};
 
 type ToastStore = {
   queue: ToastItem[];
@@ -44,6 +53,7 @@ export const useToasts = create<ToastStore>()((set) => ({
                 ms: opts?.ms ?? 2200,
                 actions: opts?.actions ?? [],
                 ...(opts?.icon ? { icon: opts.icon } : {}),
+                ...(opts?.details ? { details: opts.details } : {}),
               },
             ],
           },
@@ -57,6 +67,16 @@ export const useToasts = create<ToastStore>()((set) => ({
 /** A message of the assistant's (an applied proposal, a digest on its way): a toast with its sparkle. */
 export function aiToast(msg: string, opts: ToastOptions = {}): void {
   toast(msg, { ...opts, icon: 'ai' });
+}
+
+/**
+ * An error as a toast: its sentence (or `text`, a sentence that has it inside) and, for the (i)
+ * of Show error details, its details (30.20). Every error toast goes through here.
+ */
+export function errorToast(e: unknown, text?: string, opts: Omit<ToastOptions, 'kind' | 'details'> = {}): void {
+  const details = errorDetails(e);
+  const message = text ?? errorMessage(e);
+  toast(message, { ...opts, kind: 'error', ...(details ? { details } : {}) });
 }
 
 /** Shows a short message at the bottom of the window. Errors and toasts with actions stay longer. */

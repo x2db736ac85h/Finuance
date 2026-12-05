@@ -102,6 +102,11 @@ reload (`409`).
   setting (ADR 0033). Switching **Friends** off hides Friends on the Shared page and its routes (ADR 0027); switching
   **Shared groups** off hides the Shared tab, *Share…* and their routes ([sharing.md](sharing.md)).
   **Colour themes**: *Centrally managed themes* (the default) or *Allow to create/edit themes*; see Colour themes below.
+  **Show error details** (Phase 30, off unless you switch it on): an error message gets an (i)
+  with the error's code, status, request id, time, the request's path and the server's own words.
+  Resting the pointer on it shows them, a click copies them, so that someone can pass them on to you;
+  the request id finds the request's lines in the api's log (`request_id`). Nothing more is logged,
+  and a sentence the app writes itself (a field left empty) has no (i).
 - **Signing in**: *Administrators must use two-step sign-in* (ADR 0040). An administrator who
   hasn't set it up can still sign in and use their own data, but Administration stays closed and the
   app sends them to Settings → Security. You can switch this on once you use two-step sign-in

@@ -21,7 +21,7 @@ import { T } from '../i18n/T';
 import { errorMessage } from '../lib/errors';
 import { browserTimeZone, fmtDateTime } from '../lib/dates';
 import { fmtInt } from '../lib/format';
-import { aiToast as toast } from '../ui/toastStore';
+import { aiToast as toast, errorToast } from '../ui/toastStore';
 import { THINKING, type AiPrefs, type Thinking } from '../stores/prefs';
 import { useUi } from '../stores/uiStore';
 import { Button } from '../ui/Button';
@@ -236,7 +236,7 @@ function DigestSettings({
                 toast(t('A digest is being written. The bell tells you when it is ready.'));
               },
               onError: (e) => {
-                toast(errorMessage(e), { kind: 'error' });
+                errorToast(e, undefined, { icon: 'ai' });
               },
             });
           }}

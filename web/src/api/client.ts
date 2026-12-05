@@ -12,6 +12,8 @@ export type FieldError = components['schemas']['FieldError'];
 /** A failed request, carrying the server's RFC 9457 problem (or one made up for network errors). */
 export class ApiError extends Error {
   readonly problem: Problem;
+  /** When the answer came: an error's details say it (30.20). */
+  readonly at = new Date();
   constructor(problem: Problem) {
     super(problem.detail ?? problem.title);
     this.name = 'ApiError';

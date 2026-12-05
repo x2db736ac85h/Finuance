@@ -24,7 +24,7 @@ import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 /** The Shared page's Friends part (`/shared#friends`): the people shared groups can be shared with. */
 export function FriendsPanel() {
@@ -82,7 +82,7 @@ function MyCode() {
     make.mutate(undefined, {
       onSuccess: setCode,
       onError: (e) => {
-        toast(errorMessage(e), { kind: 'error' });
+        errorToast(e);
       },
     });
   };
@@ -244,7 +244,7 @@ function FriendList() {
                     toast(t('Removed {name}', { name }));
                   },
                   onError: (e) => {
-                    toast(errorMessage(e), { kind: 'error' });
+                    errorToast(e);
                   },
                 });
               }}

@@ -8,11 +8,11 @@ import { useMergeSuggestions, useMergeTransaction } from '../api/hooks/transacti
 import { t } from '../i18n/core';
 import { T } from '../i18n/T';
 import { fmtDay } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
+
 import { fmtMoney } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 export function MergeSuggestionCard({ viewId }: { viewId: string }) {
   const list = useMergeSuggestions().data;
@@ -29,7 +29,7 @@ export function MergeSuggestionCard({ viewId }: { viewId: string }) {
           toast(keepApart ? t('Kept both') : t("Merged into the bank's {date} row", { date: fmtDay(s.importedOn) }));
         },
         onError: (e) => {
-          toast(errorMessage(e), { kind: 'error' });
+          errorToast(e);
         },
       },
     );

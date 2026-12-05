@@ -20,7 +20,7 @@ import { BUILTIN_THEMES, completeTokens, contrastReport, type Mode, type ThemeTo
 import { Button } from '../ui/Button';
 import { Select, TextInput } from '../ui/inputs';
 import { ThemeColours } from '../ui/ThemeColours';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 /** A theme's state, shown with tm(). */
 const STATUS: Record<AdminTheme['status'], Msg> = {
@@ -77,7 +77,7 @@ function NewTheme({ onCreated }: { onCreated: (id: string) => void }) {
           toast(t('Created the draft {name}', { name: made.name }));
         },
         onError: (e) => {
-          toast(errorMessage(e), { kind: 'error' });
+          errorToast(e);
         },
       },
     );
@@ -133,7 +133,7 @@ function ThemeRow({
   const status = useSetThemeStatus();
   const del = useDeleteTheme();
   const fail = (e: unknown) => {
-    toast(errorMessage(e), { kind: 'error' });
+    errorToast(e);
   };
   const set = (to: AdminTheme['status'], done: string) => {
     status.mutate(
@@ -229,7 +229,7 @@ function ThemeEditor({ theme }: { theme: AdminTheme }) {
       );
       return;
     }
-    toast(errorMessage(e), { kind: 'error' });
+    errorToast(e);
   };
   const save = () => {
     // mutateAsync: the new version remounts the editor, and mutate()'s callbacks would be dropped

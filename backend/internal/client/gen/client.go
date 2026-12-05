@@ -3942,8 +3942,12 @@ type Features struct {
 
 	// AssistantDigests Daily or weekly digests written in the background (off with the assistant too).
 	AssistantDigests bool `json:"assistantDigests"`
-	Friends          bool `json:"friends"`
-	Overview         bool `json:"overview"`
+
+	// ErrorDetails Every error message has an (i) with its code, status, request id, time and the server's
+	// detail (Show error details). Off unless an administrator switches it on.
+	ErrorDetails bool `json:"errorDetails"`
+	Friends      bool `json:"friends"`
+	Overview     bool `json:"overview"`
 
 	// PersonalThemes People may make their own colour themes (Settings → General); seen by their maker only.
 	// Off: themes are managed centrally by administrators (the default).
@@ -4518,11 +4522,13 @@ type InstanceSettingsDoc struct {
 	// preferences, so only keys the user never saved take them (names as in `Preferences.prefs`).
 	Defaults ViewDefaults `json:"defaults"`
 
-	// Features Switches that are off; a missing one is on. Except `personalThemes`, which is on only when
-	// true (themes are managed centrally unless an administrator lets people make their own).
+	// Features Switches that are off; a missing one is on. Except `personalThemes` and `errorDetails`,
+	// which are on only when true (themes are managed centrally unless an administrator lets
+	// people make their own; error details are shown once an administrator switches them on).
 	Features struct {
 		Assistant        *bool `json:"assistant,omitempty"`
 		AssistantDigests *bool `json:"assistantDigests,omitempty"`
+		ErrorDetails     *bool `json:"errorDetails,omitempty"`
 		Friends          *bool `json:"friends,omitempty"`
 		Overview         *bool `json:"overview,omitempty"`
 		PersonalThemes   *bool `json:"personalThemes,omitempty"`

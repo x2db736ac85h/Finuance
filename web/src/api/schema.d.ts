@@ -5412,6 +5412,11 @@ export interface components {
              *     Off: themes are managed centrally by administrators (the default).
              */
             personalThemes: boolean;
+            /**
+             * @description Every error message has an (i) with its code, status, request id, time and the server's
+             *     detail (Show error details). Off unless an administrator switches it on.
+             */
+            errorDetails: boolean;
         };
         /**
          * @description The preferences a view starts from; the web app applies them under the user's own saved
@@ -5485,8 +5490,9 @@ export interface components {
             version: number;
             defaults: components["schemas"]["ViewDefaults"];
             /**
-             * @description Switches that are off; a missing one is on. Except `personalThemes`, which is on only when
-             *     true (themes are managed centrally unless an administrator lets people make their own).
+             * @description Switches that are off; a missing one is on. Except `personalThemes` and `errorDetails`,
+             *     which are on only when true (themes are managed centrally unless an administrator lets
+             *     people make their own; error details are shown once an administrator switches them on).
              */
             features: {
                 overview?: boolean;
@@ -5495,6 +5501,7 @@ export interface components {
                 friends?: boolean;
                 sharedGroups?: boolean;
                 personalThemes?: boolean;
+                errorDetails?: boolean;
             };
             limits: components["schemas"]["LimitOverrides"];
             serverLimits?: components["schemas"]["ServerLimits"];

@@ -19,7 +19,7 @@ import { GroupDots } from '../groups/GroupDots';
 import { GroupForm } from '../groups/GroupForm';
 import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { fmtDateTime, fmtDay } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
+
 import { fmtInt, fmtMoney } from '../lib/format';
 import { norm, searchTokens } from '../lib/text';
 import { useViews, viewOf } from '../stores/viewStore';
@@ -27,7 +27,7 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { Modal } from '../ui/Modal';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 import { useCashDialogs } from '../cash/store';
 import { COLUMNS, textMark, type ColumnDef } from './columns';
 import { useQueryContext } from './context';
@@ -148,7 +148,7 @@ function ManualActions({ d, viewId }: { d: TransactionDetail; viewId: string }) 
                     toast(t('Deleted {payee}', { payee: d.payee }));
                   },
                   onError: (e) => {
-                    toast(errorMessage(e), { kind: 'error' });
+                    errorToast(e);
                   },
                 });
               }}
@@ -192,7 +192,7 @@ function Details({ d, tokens }: { d: TransactionDetail; tokens: readonly string[
         toast(done);
       },
       onError: (e) => {
-        toast(errorMessage(e), { kind: 'error' });
+        errorToast(e);
       },
     });
   };
@@ -379,7 +379,7 @@ function GroupRow({ d }: { d: TransactionDetail }) {
           toast(g ? t('Added to “{group}”', { group: g.name }) : t('Removed from its group'));
         },
         onError: (e) => {
-          toast(errorMessage(e), { kind: 'error' });
+          errorToast(e);
         },
       },
     );

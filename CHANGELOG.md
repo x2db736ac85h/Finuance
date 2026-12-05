@@ -63,6 +63,12 @@ and `/meta`); nothing is removed.
   `make check` keeps current. An administrator can point the link to a page of their own or hide it
   (Administration → Defaults and features → Links; `links.translate` in the instance settings, and
   `translateUrl` in `/meta`).
+- **Show error details** (Administration → Defaults and features; off unless an administrator
+  switches it on): an error message at the bottom of the window gets an (i) with the error's code,
+  status, request id, time and the server's own words. Resting the pointer on it shows them and a
+  click copies them, to pass on to the administrator, who finds the request in the log by its id.
+- **A message with buttons stays while you use it:** an Undo, or an error's (i), no longer leaves
+  while the pointer or the keyboard's focus is on it or its details are open; it goes a moment after.
 - **Date format and number format** in Settings → General, chosen from examples (`31.12.2026`,
   `31/12/2026`, `12/31/2026`, `2026-12-31`; `1 234,56`, `1,234.56`, `1.234,56`). The number pattern
   sets the marks of every number, percentages and the shared groups' ratios included; the language

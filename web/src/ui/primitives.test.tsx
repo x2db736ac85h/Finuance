@@ -1,8 +1,11 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { ApiError, type Schemas } from '../api/client';
+import { keys } from '../api/keys';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { useLayers } from './layers';
@@ -10,7 +13,7 @@ import { Menu, MenuItem } from './Menu';
 import { Modal } from './Modal';
 import { Popover, usePopover } from './Popover';
 import { Toaster } from './Toast';
-import { toast, useToasts } from './toastStore';
+import { errorToast, toast, useToasts } from './toastStore';
 
 describe('Button', () => {
   it('wraps a label of words so that it can shorten, and leaves other content alone (Phase 28)', () => {
@@ -157,11 +160,43 @@ describe('Modal', () => {
   });
 });
 
+/** The Toaster as the app has it: under a query client whose /meta says whether error details show. */
+function renderToaster(errorDetails = false) {
+  const qc = new QueryClient();
+  const meta: Schemas['Meta'] = {
+    version: 'test',
+    signupEnabled: false,
+    confirmPassword: false,
+    demoMode: false,
+    simulation: false,
+    assistantEnabled: false,
+    features: {
+      overview: true,
+      assistant: true,
+      assistantDigests: true,
+      friends: true,
+      sharedGroups: true,
+      personalThemes: false,
+      errorDetails,
+    },
+    defaults: {},
+    currencies: [],
+    themes: [],
+    translateUrl: '',
+  };
+  qc.setQueryData(keys.meta, meta);
+  return render(
+    <QueryClientProvider client={qc}>
+      <Toaster />
+    </QueryClientProvider>,
+  );
+}
+
 describe('Toast', () => {
   it('shows queued toasts one after another, cutting the shown one short', () => {
     vi.useFakeTimers();
     try {
-      render(<Toaster />);
+      renderToaster();
       act(() => {
         toast('First');
         toast('First'); // repeated: shown once
@@ -208,7 +243,7 @@ describe('IconButton', () => {
 
 describe('Toast lines', () => {
   it("shows the server's words under a translated sentence as a quieter second line (30.16)", async () => {
-    render(<Toaster />);
+    renderToaster();
     act(() => {
       toast('To koliduje z czymś, co już istnieje.\nan account named Travel already exists', { kind: 'error' });
     });
@@ -222,7 +257,7 @@ describe('Toast actions', () => {
   it('runs an action and closes the toast', async () => {
     const undo = vi.fn();
     const user = userEvent.setup();
-    render(<Toaster />);
+    renderToaster();
     act(() => {
       toast('Imported 12 transactions', { actions: [{ label: 'Undo', run: undo }] });
     });
@@ -233,5 +268,126 @@ describe('Toast actions', () => {
     await waitFor(() => {
       expect(useToasts.getState().queue).toHaveLength(0);
     });
+  });
+});
+
+describe('Toast details (30.20)', () => {
+  const conflict = () =>
+    new ApiError({
+      type: '/problems/conflict',
+      title: 'Conflict',
+      status: 409,
+      code: 'conflict',
+      detail: 'an account named Travel already exists',
+      instance: '/api/v1/accounts',
+      requestId: 'req-123',
+    });
+
+  it('has no (i) while Show error details is off, nor for a sentence of the app itself', async () => {
+    renderToaster(false);
+    act(() => {
+      errorToast(conflict());
+    });
+    expect((await screen.findByRole('alert')).textContent).toContain('an account named Travel already exists');
+    expect(screen.queryByRole('button', { name: 'Error details' })).toBeNull();
+    expect(useToasts.getState().queue[0]?.details?.requestId).toBe('req-123');
+  });
+
+  it("shows the error's code, status, request id, time and the server's words, and copies them", async () => {
+    const user = userEvent.setup(); // with a clipboard of its own
+    renderToaster(true);
+    act(() => {
+      errorToast('just words');
+    });
+    // a sentence of the app's own: nothing more to tell
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Error details' })).toBeNull();
+    act(() => {
+      useToasts.setState({ queue: [] });
+      errorToast(conflict());
+    });
+    const info = await screen.findByRole('button', { name: 'Error details' });
+    expect(screen.getByRole('alert').className).toContain('det');
+    await user.click(info);
+    const bubble = await screen.findByRole('dialog', { name: 'Error details' });
+    const text = bubble.textContent;
+    for (const part of ['conflict', '409', 'req-123', '/api/v1/accounts', 'an account named Travel already exists'])
+      expect(text).toContain(part);
+    expect(text).toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/);
+    expect(await within(bubble).findByText(/Copied/)).toBeTruthy();
+    const copied = await navigator.clipboard.readText();
+    expect(copied).toContain('Request id: req-123');
+    expect(copied).toContain('Code: conflict');
+  });
+
+  it('holds while the pointer is on it, and goes a moment after it leaves', () => {
+    vi.useFakeTimers();
+    try {
+      renderToaster(true);
+      act(() => {
+        errorToast(conflict());
+      });
+      act(() => {
+        vi.advanceTimersByTime(10);
+      });
+      const alert = screen.getByRole('alert');
+      fireEvent.pointerEnter(alert);
+      // far past an error's five seconds
+      act(() => {
+        vi.advanceTimersByTime(20_000);
+      });
+      expect(screen.getByRole('alert').className).toContain('on');
+      fireEvent.pointerLeave(alert);
+      act(() => {
+        vi.advanceTimersByTime(1400);
+      });
+      expect(screen.getByRole('alert').className).toContain('on');
+      act(() => {
+        vi.advanceTimersByTime(200 + 180);
+      });
+      expect(useToasts.getState().queue).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("doesn't hold the next toast when one leaves with its details open", async () => {
+    const user = userEvent.setup();
+    renderToaster(true);
+    act(() => {
+      errorToast(conflict());
+    });
+    await user.click(await screen.findByRole('button', { name: 'Error details' }));
+    expect(await screen.findByRole('dialog', { name: 'Error details' })).toBeTruthy();
+    // gone with its details open (an action of its own, the queue emptied)
+    act(() => {
+      useToasts.getState().shift();
+    });
+    await user.unhover(screen.getByRole('status'));
+    act(() => {
+      toast('Next', { ms: 50 });
+    });
+    await waitFor(() => {
+      expect(useToasts.getState().queue).toHaveLength(0);
+    });
+  });
+
+  it('says it could not copy on a page without a clipboard (plain http) instead of failing', async () => {
+    const user = userEvent.setup();
+    renderToaster(true);
+    // user-event's own clipboard is installed by setup(); a page that is not secure has none
+    const had = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    try {
+      act(() => {
+        errorToast(conflict());
+      });
+      await user.click(await screen.findByRole('button', { name: 'Error details' }));
+      const bubble = await screen.findByRole('dialog', { name: 'Error details' });
+      expect(await within(bubble).findByText("Couldn't copy: select the text instead")).toBeTruthy();
+      expect(bubble.textContent).toContain('req-123');
+    } finally {
+      if (had) Object.defineProperty(navigator, 'clipboard', had);
+    }
   });
 });

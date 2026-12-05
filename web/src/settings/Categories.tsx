@@ -28,7 +28,7 @@ import { T } from '../i18n/T';
 import { Button } from '../ui/Button';
 import { TextInput, Select } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 type Dialog = { kind: 'rename' | 'merge' | 'archive'; cat: CategoryStat } | { kind: 'delete'; cat: Removed } | null;
 
@@ -47,7 +47,7 @@ export function CategoriesSettings() {
         toast(t('Category “{name}” created', { name: n }));
       },
       onError: (e) => {
-        toast(errorMessage(e), { kind: 'error' });
+        errorToast(e);
       },
     });
   };
@@ -189,7 +189,7 @@ function RenameDialog({ cat, onClose }: { cat: CategoryStat; onClose: () => void
                 onClose();
               },
               onError: (err) => {
-                toast(errorMessage(err), { kind: 'error' });
+                errorToast(err);
               },
             },
           );
@@ -274,7 +274,7 @@ function MergeDialog({ cat, others, onClose }: { cat: CategoryStat; others: Cate
                     onClose();
                   },
                   onError: (err) => {
-                    toast(errorMessage(err), { kind: 'error' });
+                    errorToast(err);
                   },
                 },
               );
@@ -362,7 +362,7 @@ function Merged({ onDelete }: { onDelete: (cat: Removed) => void }) {
                     toast(t('Category “{name}” is back', { name: c.name }));
                   },
                   onError: (err) => {
-                    toast(errorMessage(err), { kind: 'error' });
+                    errorToast(err);
                   },
                 });
               }}
@@ -419,7 +419,7 @@ function Archived({ onDelete }: { onDelete: (cat: Removed) => void }) {
                     toast(t('Category “{name}” is back', { name: c.name }));
                   },
                   onError: (err) => {
-                    toast(errorMessage(err), { kind: 'error' });
+                    errorToast(err);
                   },
                 });
               }}
@@ -469,7 +469,7 @@ function ArchiveDialog({ cat, onClose }: { cat: CategoryStat; onClose: () => voi
                   onClose();
                 },
                 onError: (err) => {
-                  toast(errorMessage(err), { kind: 'error' });
+                  errorToast(err);
                 },
               });
             }}
@@ -514,7 +514,7 @@ function DeleteDialog({ cat, onClose }: { cat: Removed; onClose: () => void }) {
                   onClose();
                 },
                 onError: (err) => {
-                  toast(errorMessage(err), { kind: 'error' });
+                  errorToast(err);
                 },
               });
             }}

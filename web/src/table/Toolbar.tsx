@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { exportCsv } from '../api/hooks/transactions';
 import { t, tm, tn } from '../i18n/core';
-import { errorMessage } from '../lib/errors';
+
 import { convertExport, EXPORT_FORMATS, type ExportFormat } from '../lib/exportFormats';
 import { fmtInt } from '../lib/format';
 import { useViews, viewOf, type ViewState } from '../stores/viewStore';
@@ -14,7 +14,7 @@ import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { Menu, MenuItem } from '../ui/Menu';
 import { usePopover } from '../ui/Popover';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 import { chipsOf, cleared, withoutChip } from './chips';
 import { columnById, type ColumnDef, type ColumnId } from './columns';
 import { ColumnsMenu } from './ColumnsMenu';
@@ -81,7 +81,7 @@ export function Toolbar({ viewId, title, icon, q, total, periodLabel, columns, v
         }),
       );
     } catch (e) {
-      toast(errorMessage(e), { kind: 'error' });
+      errorToast(e);
     } finally {
       setExporting(false);
     }

@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => ({
   build: { sourcemap: 'hidden' },
   test: {
     environment: 'jsdom',
-    setupFiles: ['src/test/setup.ts'],
+    setupFiles: ['src/test/setup-request.ts', 'src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'sim/**/*.test.{ts,tsx}'],
     css: false,
     // above Testing Library's five-second waits (src/test/setup.ts), so the wait reports, not the test

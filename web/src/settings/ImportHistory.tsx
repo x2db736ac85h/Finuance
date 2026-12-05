@@ -9,14 +9,14 @@ import { importFileUrl, useDeleteImport, type ImportSummary } from '../api/hooks
 import { msg, t, tm, tn, type Msg } from '../i18n/core';
 import { T } from '../i18n/T';
 import { fmtDateTime } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
+
 import { fmtInt } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { Menu, MenuItem } from '../ui/Menu';
 import { Modal } from '../ui/Modal';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 /** An import's state as its badge says it; a committed import has none. */
 const STATUS: Record<ImportSummary['status'], Msg | null> = {
@@ -165,7 +165,7 @@ function DeleteImport({ imp, onClose }: { imp: ImportSummary | null; onClose: ()
                   onClose();
                 },
                 onError: (e) => {
-                  toast(errorMessage(e), { kind: 'error' });
+                  errorToast(e);
                 },
               });
             }}

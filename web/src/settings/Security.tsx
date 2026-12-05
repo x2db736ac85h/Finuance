@@ -17,7 +17,7 @@ import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 import { QrCode } from './QrCode';
 
 /** The secret in groups of four, as authenticator apps show it. */
@@ -86,7 +86,7 @@ export function SecuritySettings() {
   const [mode, setMode] = useState<'none' | 'codes' | 'off'>('none');
   const [password, setPassword] = useState('');
   const fail = (e: unknown) => {
-    toast(errorMessage(e), { kind: 'error' });
+    errorToast(e);
   };
   const reset = () => {
     setCode('');

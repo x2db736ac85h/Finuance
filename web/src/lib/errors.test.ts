@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { ApiError, type Problem } from '../api/client';
 import { setCatalog } from '../i18n/core';
-import { errorMessage } from './errors';
+import { detailsText, errorDetails, errorMessage } from './errors';
 
 const problem = (p: Partial<Problem>): Problem => ({
   type: '/problems/internal',
@@ -130,5 +130,41 @@ describe('errorMessage in a translated interface (task 30.16)', () => {
     expect(errorMessage(busy)).toBe(
       'Another change to this account is still running, such as an import. Try again in a moment.\nanother change is running',
     );
+  });
+});
+
+describe('errorDetails (30.20)', () => {
+  it("gives an answer's code, status, request id, time, path and the server's words", () => {
+    const e = new ApiError({
+      type: '/problems/stale_version',
+      title: 'Stale version',
+      status: 409,
+      code: 'stale_version',
+      detail: 'the preferences changed in another window',
+      instance: '/api/v1/preferences',
+      requestId: 'abc123',
+    });
+    const d = errorDetails(e);
+    expect(d).toEqual({
+      code: 'stale_version',
+      status: 409,
+      requestId: 'abc123',
+      detail: 'the preferences changed in another window',
+      where: '/api/v1/preferences',
+      at: e.at,
+    });
+    expect(detailsText(d ?? { at: e.at }).split('\n')).toEqual([
+      'Code: stale_version',
+      'Status: 409',
+      'Request id: abc123',
+      `Time: ${e.at.toISOString()}`,
+      'Where: /api/v1/preferences',
+      'Detail: the preferences changed in another window',
+    ]);
+  });
+
+  it("gives a request that got no answer the browser's words, and a sentence of the app's own nothing", () => {
+    expect(errorDetails(new TypeError('Failed to fetch'))?.detail).toBe('TypeError: Failed to fetch');
+    expect(errorDetails('Choose a file first.')).toBeNull();
   });
 });

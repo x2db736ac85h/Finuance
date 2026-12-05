@@ -6,11 +6,11 @@
 import { useChatAIChanges, useApplyProposal, useRevertAIChange, type Proposal } from '../api/hooks/assistant';
 import { t, tn } from '../i18n/core';
 import { fmtDay } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
+
 import { fmtMoney } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
-import { aiToast as toast } from '../ui/toastStore';
+import { aiToast as toast, errorToast } from '../ui/toastStore';
 import { useChat } from './chatStore';
 import { useApplyMode, waitsBecause } from './mode';
 
@@ -250,7 +250,7 @@ export function ProposalCard({ proposal: p, chatId, onShow }: Props) {
           toast(appliedText(p, n));
         },
         onError: (e) => {
-          toast(errorMessage(e), { kind: 'error' });
+          errorToast(e, undefined, { icon: 'ai' });
         },
       },
     );
@@ -262,7 +262,7 @@ export function ProposalCard({ proposal: p, chatId, onShow }: Props) {
         toast(r.rows > 0 ? tn(r.rows, 'Undone for {n} transaction', 'Undone for {n} transactions') : t('Undone'));
       },
       onError: (e) => {
-        toast(errorMessage(e), { kind: 'error' });
+        errorToast(e, undefined, { icon: 'ai' });
       },
     });
   };

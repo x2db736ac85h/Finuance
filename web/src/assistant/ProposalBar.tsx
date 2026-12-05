@@ -9,7 +9,7 @@ import { t, tn } from '../i18n/core';
 import { errorMessage } from '../lib/errors';
 import { fmtInt } from '../lib/format';
 import { Button } from '../ui/Button';
-import { aiToast as toast } from '../ui/toastStore';
+import { aiToast as toast, errorToast } from '../ui/toastStore';
 import { useChat } from './chatStore';
 
 export function ProposalBar({ proposals, chatId }: { proposals: readonly Proposal[]; chatId: string | null }) {
@@ -36,13 +36,14 @@ export function ProposalBar({ proposals, chatId }: { proposals: readonly Proposa
         done++;
       } catch (e) {
         // the rest wait: what failed may be what they build on
-        toast(
+        errorToast(
+          e,
           t('Applied {done} of {total}; then: {error}', {
             done: fmtInt(done),
             total: fmtInt(waiting.length),
             error: errorMessage(e),
           }),
-          { kind: 'error' },
+          { icon: 'ai' },
         );
         return;
       }
@@ -66,7 +67,7 @@ export function ProposalBar({ proposals, chatId }: { proposals: readonly Proposa
         toast(said);
       },
       onError: (e) => {
-        toast(errorMessage(e), { kind: 'error' });
+        errorToast(e, undefined, { icon: 'ai' });
       },
     });
   };

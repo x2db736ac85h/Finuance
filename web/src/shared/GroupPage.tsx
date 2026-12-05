@@ -38,7 +38,7 @@ import { TextInput } from '../ui/inputs';
 import { Menu, MenuItem } from '../ui/Menu';
 import { Modal } from '../ui/Modal';
 import { usePopover } from '../ui/Popover';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 import { CategoriesCard, DailyCard, LargestCard, PaidShareCard, PayeesCard, SummaryCard } from './cards';
 import { GroupSettingsDialog, SettleDialog } from './dialogs';
 import { ExpenseDialog } from './ExpenseDialog';
@@ -46,7 +46,7 @@ import { KIND_LABEL } from './text';
 import { sharedPath } from '../lib/paths';
 
 const fail = (e: unknown) => {
-  toast(errorMessage(e), { kind: 'error' });
+  errorToast(e);
 };
 
 export function GroupPage({ id }: { id: string }) {

@@ -26,7 +26,7 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 /** A kind of change by itself, for a change recorded before summaries were: "Category change". */
 const KIND: Record<string, Msg> = {
@@ -118,7 +118,7 @@ function Block({ block }: { block: AIChangeBlock }) {
         toast(undoneSaid(r.undone, r.left), long(r.left));
       },
       onError: (e) => {
-        toast(errorMessage(e), { kind: 'error' });
+        errorToast(e);
       },
     });
   };
@@ -133,7 +133,7 @@ function Block({ block }: { block: AIChangeBlock }) {
         );
       },
       onError: (e) => {
-        toast(errorMessage(e), { kind: 'error' });
+        errorToast(e);
       },
     });
   };
@@ -291,7 +291,7 @@ function MassUndo({ onClose }: { onClose: () => void }) {
                   onClose();
                 },
                 onError: (e) => {
-                  toast(errorMessage(e), { kind: 'error' });
+                  errorToast(e);
                 },
               });
             }}

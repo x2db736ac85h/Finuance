@@ -6,7 +6,7 @@ import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 /** How many browsers the list shows at first, and how many "Show more" adds (Phase 28). */
 export const SESSIONS_STEP = 5;
@@ -68,7 +68,7 @@ export function SessionsSettings() {
                       toast(t('Signed out {browser}', { browser: browserName(s.userAgent) }));
                     },
                     onError: (e) => {
-                      toast(errorMessage(e), { kind: 'error' });
+                      errorToast(e);
                     },
                   });
                 }}
@@ -128,7 +128,7 @@ function SignOutOthers({ count, onClose }: { count: number; onClose: () => void 
                   onClose();
                 },
                 onError: (e) => {
-                  toast(errorMessage(e), { kind: 'error' });
+                  errorToast(e);
                 },
               });
             }}

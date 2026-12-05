@@ -26,7 +26,7 @@ import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { Checkbox, Select, TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 type Filter = { column: Schemas['FilterColumn']; cond: string; excluded: string[] };
 
@@ -146,7 +146,7 @@ export function RuleEditor({ title, initial, rule, onClose, onSaved }: Props) {
         onClose();
       },
       onError: (e: unknown) => {
-        toast(errorMessage(e), { kind: 'error' });
+        errorToast(e);
       },
     };
     if (rule) update.mutate({ id: rule.id, ...body }, done);

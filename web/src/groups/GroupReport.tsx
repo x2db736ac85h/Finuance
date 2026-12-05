@@ -19,7 +19,7 @@ import { fmtCompact, fmtInt, fmtShare } from '../lib/format';
 import { saveBlob } from '../table/Toolbar';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 import { useTip } from '../ui/Tooltip';
 import { groupColor } from './colors';
 
@@ -291,7 +291,7 @@ export function GroupReportWindow({ group, onClose, onShow }: Props) {
       saveBlob(blob, filename);
       toast(tn(g.count, 'Exported {n} row', 'Exported {n} rows'));
     } catch (e) {
-      toast(errorMessage(e), { kind: 'error' });
+      errorToast(e);
     } finally {
       setExporting(false);
     }

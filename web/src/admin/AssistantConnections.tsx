@@ -33,7 +33,7 @@ import { Button } from '../ui/Button';
 import { Switch } from '../ui/Controls';
 import { Select, TextInput, type Option } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 import { ModelPicker } from './ModelPicker';
 import {
@@ -53,7 +53,7 @@ import {
 } from './providers';
 
 const fail = (e: unknown) => {
-  toast(errorMessage(e), { kind: 'error' });
+  errorToast(e);
 };
 
 /** Examples in the form's fields: an address, names and an id, the same in every language. */

@@ -12,7 +12,7 @@ import { useMe, useMeta } from '../api/hooks/me';
 import { ShareDialog } from '../shared/dialogs';
 import { t, tn, tx } from '../i18n/core';
 import { T } from '../i18n/T';
-import { errorMessage } from '../lib/errors';
+
 import { fmtInt, fmtMoney } from '../lib/format';
 import { without } from '../lib/objects';
 import { useViews, viewOf } from '../stores/viewStore';
@@ -21,7 +21,7 @@ import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { Modal } from '../ui/Modal';
 import { Popover } from '../ui/Popover';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 import { groupColor } from './colors';
 import { activeGroup, renameGroupFilters, toggleGroupFilter } from './filters';
 import { GroupForm } from './GroupForm';
@@ -255,7 +255,7 @@ function DeleteGroup({ group, onClose }: { group: Group | null; onClose: () => v
                   onClose();
                 },
                 onError: (e) => {
-                  toast(errorMessage(e), { kind: 'error' });
+                  errorToast(e);
                 },
               });
             }}

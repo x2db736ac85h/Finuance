@@ -20,7 +20,7 @@ import { t, tn, tx } from '../i18n/core';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { fmtInt } from '../lib/format';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 export type QueueStatus = 'waiting' | 'uploading' | 'preview' | 'committing' | 'done' | 'skipped' | 'failed';
 export type QueueItem = { key: number; name: string; status: QueueStatus; importId?: string };
@@ -149,7 +149,7 @@ async function uploadOne(d: QueueDeps, item: QueueItem): Promise<void> {
       await reportDuplicate(d, file.name, existing);
     } else {
       setStatus(is, 'failed');
-      toast(t('{file}: {message}', { file: file.name, message: errorMessage(e) }), { kind: 'error' });
+      errorToast(e, t('{file}: {message}', { file: file.name, message: errorMessage(e) }));
     }
     return;
   }
@@ -279,7 +279,7 @@ async function undo(d: QueueDeps, id: string, name: string): Promise<void> {
     d.refresh();
     toast(t('Removed the import of {file}', { file: name }));
   } catch (e) {
-    toast(errorMessage(e), { kind: 'error' });
+    errorToast(e);
   }
 }
 

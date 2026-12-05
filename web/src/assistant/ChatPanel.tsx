@@ -36,7 +36,7 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { Modal } from '../ui/Modal';
-import { aiToast as toast } from '../ui/toastStore';
+import { aiToast as toast, errorToast } from '../ui/toastStore';
 import { questionIndex, questionNumber, useChat, type AiTurn } from './chatStore';
 import { ChatSettings, pick, readsPhotos } from './ChatSettings';
 import { useLayers } from '../ui/layers';
@@ -316,7 +316,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
         markApplied(p.key);
         toast(t('Applied automatically: {change}', { change: proposalTitle(p) }));
       } catch (e) {
-        toast(t('Not applied automatically: {error}', { error: errorMessage(e) }), { kind: 'error' });
+        errorToast(e, t('Not applied automatically: {error}', { error: errorMessage(e) }), { icon: 'ai' });
       }
     }
   };
