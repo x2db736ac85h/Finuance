@@ -16,6 +16,7 @@ import {
 import { money } from '../charts/lib/money';
 import { todayISO } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
+import { msg, t, tm, type Msg } from '../i18n/core';
 import { moneyInputText, parseMoneyInput } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Checkbox, Select, TextInput } from '../ui/inputs';
@@ -25,10 +26,10 @@ import { exactLeft, previewShares, toApiSplit, type SplitMode, type SplitState }
 
 type Props = { detail: SharedGroupDetail; expense?: SharedExpense; onClose: () => void };
 
-const MODES: { value: SplitMode; label: string }[] = [
-  { value: 'equal', label: 'Equally' },
-  { value: 'shares', label: 'By shares' },
-  { value: 'exact', label: 'Exact amounts' },
+const MODES: { value: SplitMode; label: Msg }[] = [
+  { value: 'equal', label: msg('Equally') },
+  { value: 'shares', label: msg('By shares') },
+  { value: 'exact', label: msg('Exact amounts') },
 ];
 
 function initialSplit(active: SharedMember[], e: SharedExpense | undefined): SplitState {
@@ -64,22 +65,23 @@ export function ExpenseDialog({ detail, expense, onClose }: Props) {
 
   const minor = parseMoneyInput(amount, cur);
   const preview = minor ? previewShares(split, minor, order) : null;
-  const name = (id: string) => detail.members.find((m) => m.id === id)?.displayName ?? 'Former member';
+  const name = (id: string) => detail.members.find((m) => m.id === id)?.displayName ?? t('Former member');
+  const example = moneyInputText(2450, cur);
 
   const submit = () => {
     if (!minor) {
-      setError('Type the amount, like 24,50.');
+      setError(t('Type the amount, like {example}.', { example }));
       return;
     }
     if (!copy && !/^\d{4}-\d{2}-\d{2}$/.test(bookedOn)) {
-      setError('Pick a date.');
+      setError(t('Pick a date.'));
       return;
     }
     if (!preview) {
       setError(
         split.mode === 'exact'
-          ? `The amounts must add up to ${money(minor, cur)}.`
-          : 'Tick at least one member to share it with.',
+          ? t('The amounts must add up to {amount}.', { amount: money(minor, cur) })
+          : t('Tick at least one member to share it with.'),
       );
       return;
     }
@@ -94,7 +96,8 @@ export function ExpenseDialog({ detail, expense, onClose }: Props) {
     };
     const opts = {
       onSuccess: () => {
-        toast(expense ? 'Saved' : `Added ${payee.trim() || 'the expense'}`);
+        const what = payee.trim();
+        toast(expense ? t('Saved') : what ? t('Added {payee}', { payee: what }) : t('Added the expense'));
         onClose();
       },
       onError: (e: unknown) => {
@@ -115,14 +118,14 @@ export function ExpenseDialog({ detail, expense, onClose }: Props) {
     <Modal
       open
       onClose={onClose}
-      title={expense ? 'Change the expense' : 'Add an expense'}
+      title={expense ? t('Change the expense') : t('Add an expense')}
       sub={detail.group.name}
       size="sm"
       actions={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button variant="primary" disabled={pending} onClick={submit}>
-            {expense ? 'Save' : 'Add'}
+            {expense ? t('Save') : t('Add')}
           </Button>
         </>
       }
@@ -136,19 +139,20 @@ export function ExpenseDialog({ detail, expense, onClose }: Props) {
       >
         {copy && (
           <p className="hint">
-            This is one of your transactions: its date, amount, payee, category and note follow it. Here you change only
-            how it is split.
+            {t(
+              'This is one of your transactions: its date, amount, payee, category and note follow it. Here you change only how it is split.',
+            )}
           </p>
         )}
         <div className="form-row">
           {field(
-            `Amount (${cur})`,
+            t('Amount ({currency})', { currency: cur }),
             <TextInput
               mono
               inputMode="decimal"
               autoFocus={!copy}
               disabled={copy}
-              placeholder="24,50"
+              placeholder={example}
               value={amount}
               onChange={(e) => {
                 setAmount(e.target.value);
@@ -156,7 +160,7 @@ export function ExpenseDialog({ detail, expense, onClose }: Props) {
             />,
           )}
           {field(
-            'Date',
+            t('Date'),
             <TextInput
               type="date"
               disabled={copy}
@@ -168,11 +172,11 @@ export function ExpenseDialog({ detail, expense, onClose }: Props) {
           )}
         </div>
         {field(
-          'What for',
+          t('What for'),
           <TextInput
             maxLength={200}
             disabled={copy}
-            placeholder="Dinner, tickets, fuel…"
+            placeholder={t('Dinner, tickets, fuel…')}
             value={payee}
             onChange={(e) => {
               setPayee(e.target.value);
@@ -181,7 +185,7 @@ export function ExpenseDialog({ detail, expense, onClose }: Props) {
         )}
         <div className="form-row">
           {field(
-            'Category',
+            t('Category'),
             <TextInput
               maxLength={80}
               disabled={copy}
@@ -192,17 +196,20 @@ export function ExpenseDialog({ detail, expense, onClose }: Props) {
             />,
           )}
           {field(
-            'Paid by',
+            t('Paid by'),
             <Select
               value={paidBy}
               disabled={copy}
-              options={active.map((m) => ({ value: m.id, label: m.isMe ? `${m.displayName} (you)` : m.displayName }))}
+              options={active.map((m) => ({
+                value: m.id,
+                label: m.isMe ? t('{name} (you)', { name: m.displayName }) : m.displayName,
+              }))}
               onChange={setPaidBy}
             />,
           )}
         </div>
         {field(
-          'Note',
+          t('Note'),
           <TextInput
             maxLength={2000}
             disabled={copy}
@@ -256,8 +263,8 @@ export function SplitEditor({ split, onChange, members, amount, currency, previe
   );
   return (
     <fieldset className="split-ed">
-      <legend>Split</legend>
-      <div className="cash-kind" role="radiogroup" aria-label="How to split">
+      <legend>{t('Split')}</legend>
+      <div className="cash-kind" role="radiogroup" aria-label={t('How to split')}>
         {MODES.map((m) => (
           <label key={m.value} className={split.mode === m.value ? 'on' : undefined}>
             <input
@@ -268,14 +275,14 @@ export function SplitEditor({ split, onChange, members, amount, currency, previe
                 onChange({ ...split, mode: m.value });
               }}
             />
-            {m.label}
+            {tm(m.label)}
           </label>
         ))}
       </div>
       <ul className="split-rows">
         {members.map((m) => {
           const on = split.members.includes(m.id);
-          const label = m.isMe ? `${m.displayName} (you)` : m.displayName;
+          const label = m.isMe ? t('{name} (you)', { name: m.displayName }) : m.displayName;
           return (
             <li key={m.id}>
               {split.mode === 'exact' ? (
@@ -284,7 +291,7 @@ export function SplitEditor({ split, onChange, members, amount, currency, previe
                   <TextInput
                     mono
                     inputMode="decimal"
-                    aria-label={`${m.displayName}'s amount`}
+                    aria-label={t("{name}'s amount", { name: m.displayName })}
                     value={typed[m.id] ?? ''}
                     onChange={(e) => {
                       const text = e.target.value;
@@ -312,7 +319,7 @@ export function SplitEditor({ split, onChange, members, amount, currency, previe
                       type="number"
                       min={1}
                       max={1000}
-                      aria-label={`${m.displayName}'s shares`}
+                      aria-label={t("{name}'s shares", { name: m.displayName })}
                       value={String(split.weights[m.id] ?? 1)}
                       onChange={(e) => {
                         onChange({ ...split, weights: { ...split.weights, [m.id]: Number(e.target.value) || 1 } });
@@ -329,10 +336,10 @@ export function SplitEditor({ split, onChange, members, amount, currency, previe
       {split.mode === 'exact' && amount !== 0 && (
         <p className={left === 0 ? 'hint' : 'set-err'}>
           {left === 0
-            ? 'Adds up.'
+            ? t('Adds up.')
             : left > 0
-              ? `${money(left, currency)} left to assign`
-              : `${money(-left, currency)} too much`}
+              ? t('{amount} left to assign', { amount: money(left, currency) })
+              : t('{amount} too much', { amount: money(-left, currency) })}
         </p>
       )}
     </fieldset>

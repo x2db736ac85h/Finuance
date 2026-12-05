@@ -51,6 +51,9 @@ const TRANSLATED = [
   'src/assistant/**/*.tsx',
   'src/assistant/**/*.ts',
   'src/api/hooks/assistant.ts',
+  // (i) shared groups and friends (its .ts files hold the hints' sentences)
+  'src/shared/**/*.tsx',
+  'src/shared/**/*.ts',
 ];
 
 export default defineConfig(
