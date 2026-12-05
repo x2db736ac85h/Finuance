@@ -65,7 +65,7 @@ function MonthHit({
         [INCOME, moneyIn(), money(m.incomeMinor, cur)],
         [EXPENSE, moneyOut(), money(-m.expenseMinor, cur)],
         ['', t('Net'), money(m.incomeMinor - m.expenseMinor, cur)],
-        ['', t('Operations'), String(m.count)],
+        ['', t('Transactions'), String(m.count)],
       ]}
       hint={on ? t('Click to show all time') : t('Click to focus this month')}
     />,
@@ -166,7 +166,7 @@ export function cashflowParts(d: InsightCashflow, env: ChartEnv): ChartParts {
     sub: tn(months.length, '{n} month', '{n} months'),
     legend,
     table: {
-      cols: [t('Month'), moneyIn(), moneyOut(), t('Net'), t('Operations')],
+      cols: [t('Month'), moneyIn(), moneyOut(), t('Net'), t('Transactions')],
       num: [false, true, true, true, true],
       rows: [...months]
         .reverse()

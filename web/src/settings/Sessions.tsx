@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useRevokeOtherSessions, useRevokeSession, useSessions, type Session } from '../api/hooks/sessions';
-import { t, tn } from '../i18n/core';
+import { t, tn, tx } from '../i18n/core';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
@@ -73,7 +73,7 @@ export function SessionsSettings() {
                   });
                 }}
               >
-                {t('Sign out')}
+                {tx('a button: sign that browser out', 'Sign out')}
               </Button>
             )}
           </li>

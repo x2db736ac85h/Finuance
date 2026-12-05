@@ -8,7 +8,7 @@ import { useOverview, type Overview, type OverviewData } from '../api/hooks/over
 import { slotColor } from '../charts/lib/colors';
 import { money } from '../charts/lib/money';
 import { Empty, partsOf, type ChartEnv, type ChartParts } from '../charts/types';
-import { msg, t, tm, tx } from '../i18n/core';
+import { msg, t, tx } from '../i18n/core';
 import { contextOf, type ViewQuery } from '../table/context';
 import { useViews, viewOf } from '../stores/viewStore';
 
@@ -55,13 +55,13 @@ export function colorsOf(d: OverviewData): (name: string) => string {
 }
 
 /**
- * The legacy name of spending without a category: the server's name for it (the key of its colour
- * and its filter), shown in the language of the interface by categoryName().
+ * The server's name of spending without a category (the key of its colour and its filter): data,
+ * written as the server writes it, and shown in the language of the interface by categoryName().
  */
-export const UNCATEGORIZED = msg('(uncategorized)');
+export const UNCATEGORIZED = '(uncategorized)';
 
 /** A category's name as the cards show it: the server's name of uncategorised spending translated. */
-export const categoryName = (name: string) => (name === UNCATEGORIZED ? tm(UNCATEGORIZED) : name);
+export const categoryName = (name: string) => (name === UNCATEGORIZED ? t('(uncategorised)') : name);
 
 /** The filter condition for a category name: `=` alone matches the uncategorised rows (11.4). */
 export const categoryCond = (name: string) => (name === UNCATEGORIZED ? '=' : `=${name}`);

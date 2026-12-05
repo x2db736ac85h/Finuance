@@ -24,6 +24,12 @@ How the language files work (`locales/<code>.json`, the keys are those of `messa
 - **Data stays as it is:** the product's name (Finuance), currency codes, the filter language's
   operators (`=`, `!`, `<`, `>`) and the names of fields a person types in a filter, model and
   provider names (Claude, Gemini, Ollama), file names and addresses.
+- **Write without gender:** the app doesn't know a person's gender, and Polish and Ukrainian past
+  tenses show it. Use an impersonal past ("Utworzono…", "Пароль змінено"), the present in
+  notifications ("{name} dodaje wydatek"), and neutral forms for who owes whom (below).
+- **A count filled into a sentence** (`{count}`, `{list}`) arrives as a whole phrase in the
+  nominative ("5 transactions"). Where a language needs another case there, say so in the pull
+  request: the English is then split into a count sentence of its own (as the rule hint was).
 - **Punctuation of the language:** quotation marks „…” (Polish), „…“ (German), « … » (French, with
   no-break spaces), «…» (Ukrainian); French puts a no-break space before `:`, `;`, `!` and `?`.
   Numbers, dates and amounts are written by the app, never by the text.
@@ -115,7 +121,10 @@ Shared groups and friends
 | expense | wydatek | Ausgabe | dépense | витрата | One cost paid for the group |
 | split | podział | Aufteilung | répartition | розподіл | How an expense is divided |
 | settle up | rozlicz | ausgleichen | régler | розрахуватися | Pay what one owes |
-| owes / gets back | jest winien / dostaje zwrot | schuldet / bekommt zurück | doit / récupère | винен / отримує назад | |
+| owes / gets back | ma do oddania / ma do odzyskania | schuldet / bekommt zurück | doit / récupère | має віддати / отримує назад | Neutral forms: the person's gender is unknown |
+| settled | wszystko rozliczone | ausgeglichen | quitte | без боргів | |
+| Settle up | Rozlicz | Ausgleichen | Régler | Розрахуватися | The button |
+| Shared | Wspólne | Gemeinsam | Partage | Спільні | The page of shared groups and friends |
 | member | członek | Mitglied | membre | учасник | |
 | owner | właściciel | Eigentümer | propriétaire | власник | |
 | invitation | zaproszenie | Einladung | invitation | запрошення | |
@@ -129,6 +138,9 @@ The assistant
 | proposal | propozycja | Vorschlag | proposition | пропозиція | A change the assistant suggests and the person applies |
 | lookup | wyszukanie | Abfrage | recherche | запит | What the assistant read to answer |
 | digest | podsumowanie | Zusammenfassung | synthèse | зведення | The assistant's regular summary |
+| Summary | Zestawienie | Kennzahlen | Résumé | Підсумок | The chart; never the digest's word |
+| prompt gallery | Galeria pytań | Vorlagen für Fragen | Galerie de suggestions | Приклади питань | |
+| token | token | Token | token | токен | A model's unit of text; an access token is the word below |
 | memory | pamięć | Gedächtnis | mémoire | пам'ять | What the assistant keeps about the person |
 | thinking | rozumowanie | Nachdenken | réflexion | міркування | |
 | question / answer | pytanie / odpowiedź | Frage / Antwort | question / réponse | питання / відповідь | |
@@ -151,3 +163,11 @@ Settings and security
 | one-time code | kod jednorazowy | Einmalcode | code à usage unique | одноразовий код | |
 | recovery code | kod odzyskiwania | Wiederherstellungscode | code de récupération | код відновлення | |
 | beta | beta | Beta | bêta | бета | |
+| Users | Użytkownicy | Benutzer | Utilisateurs | Користувачі | A section of Administration |
+| Usage | Użycie | Nutzung | Utilisation | Використання | A section of Administration |
+| Developer | Dla programistów | Entwickler | Développeur | Для розробників | A section of Administration |
+| colour theme | motyw kolorów | Farbdesign | thème de couleur | колірна тема | |
+| merge / unmerge | scal / rozdziel | zusammenführen / trennen | fusionner / défusionner | об'єднати / роз'єднати | Duplicates; "Défaire" stays Undo |
+| unarchive | przywróć | wiederherstellen | désarchiver | розархівувати | |
+| reprocess | przetwórz ponownie | neu verarbeiten | retraiter | обробити знову | An import, with today's rules |
+| default | domyślne | Standard | par défaut | типово | Ukrainian: never "типовий" for typical (звичайний) |

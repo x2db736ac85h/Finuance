@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { useChangePassword, useMe, useMeta, useUpdateMe } from '../api/hooks/me';
 import { pictureUrl, useDeletePicture, usePictures, useSetPicture } from '../api/hooks/pictures';
 import { MIN_PASSWORD } from '../auth/Signup';
-import { t } from '../i18n/core';
+import { t, tx } from '../i18n/core';
 import { squareAvatar } from '../lib/avatar';
 import { errorMessage } from '../lib/errors';
 import { Avatar } from '../ui/Avatar';
@@ -147,7 +147,7 @@ function NameForm() {
           <TextInput value={me.data?.email ?? ''} readOnly disabled />
         </label>
         <label className="st-col">
-          {t('Name')}
+          {tx("a person's name", 'Name')}
           <TextInput
             value={name}
             maxLength={80}

@@ -37,13 +37,15 @@ export function RuleSuggestionCard() {
         <div className="rule-hint" role="region" aria-label={t('Rule suggestion')}>
           <Icon name="sliders" />
           <span>
+            {/* the count is a sentence of its own, so a language puts "transactions" in its case */}
+            {tn(
+              s.manualCount,
+              'You put {n} transaction in a category by hand:',
+              'You put {n} transactions in a category by hand:',
+            )}{' '}
             <T
-              text="You put {count} of <b>{payee}</b> in <b>{category}</b> by hand."
-              params={{
-                count: tn(s.manualCount, '{n} transaction', '{n} transactions'),
-                payee: s.payeeGroup,
-                category: s.category.name,
-              }}
+              text="<b>{payee}</b> → <b>{category}</b>."
+              params={{ payee: s.payeeGroup, category: s.category.name }}
               b={<b />}
             />{' '}
             {tn(

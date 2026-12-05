@@ -34,7 +34,7 @@ import { toast } from '../ui/toastStore';
 function status(u: AdminUser): string {
   if (u.disabled) return t('disabled');
   if (u.mustChangePassword) return t('one-time password');
-  return u.secondFactor ? t('active · two-step') : t('active');
+  return u.secondFactor ? t('active · two-step') : tx('an account that can sign in', 'active');
 }
 
 /** "Accounts" in the sense of the people's own accounts, to sign in with (not their bank accounts). */
@@ -323,7 +323,7 @@ function CreateUser({
           }}
         >
           <label className="st-col">
-            {t('E-mail')}
+            {t('Email')}
             <TextInput
               type="email"
               value={email}
@@ -527,7 +527,7 @@ function UserDetail({ id, onClose }: { id: string; onClose: () => void }) {
           )}
         </p>
         <TextInput
-          aria-label={t('E-mail address to confirm')}
+          aria-label={t('Email address to confirm')}
           value={confirm}
           onChange={(e) => {
             setConfirm(e.target.value);

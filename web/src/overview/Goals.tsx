@@ -35,7 +35,11 @@ export const GOAL_STATE: Record<State, [icon: string, label: Msg, color: string]
 
 /** A goal's status as the card and its table say it: its progress while active. */
 const statusOf = (g: Goal) =>
-  g.status === 'active' ? tm(GOAL_STATE[g.progress.state][1]) : g.status === 'done' ? t('Closed') : t('Archived');
+  g.status === 'active'
+    ? tm(GOAL_STATE[g.progress.state][1])
+    : g.status === 'done'
+      ? t('Closed')
+      : tx('a goal put away', 'Archived');
 
 const pct = (v: number) => `${Math.max(0, Math.min(100, v * 100)).toFixed(1)}%`;
 const ratio = (a = 0, b = 0) => (b > 0 ? a / b : 0);
@@ -74,7 +78,7 @@ function GoalRow({ g, onEdit }: { g: Goal; onEdit: () => void }) {
     <div className={g.status === 'active' ? 'gr' : 'gr closed'}>
       <span className="gn">
         {g.ai && (
-          <span className="tag ai" title={t('Set by the assistant (Settings → Activity lists it, with Revert)')}>
+          <span className="tag ai" title={t('Set by the assistant (Settings → Activity lists it, with Undo)')}>
             ✦
           </span>
         )}{' '}
@@ -422,7 +426,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
                 options={[
                   { value: 'active', label: t('Active') },
                   { value: 'done', label: t('Closed') },
-                  { value: 'archived', label: t('Archived') },
+                  { value: 'archived', label: tx('a goal put away', 'Archived') },
                 ]}
                 onChange={setStatus}
               />,

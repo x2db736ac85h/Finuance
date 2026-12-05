@@ -286,7 +286,7 @@ describe('Users in the long language', () => {
     await user.click(await screen.findByRole('button', { name: /Créáté áccóúnt/ }));
     const dialog = await screen.findByRole('dialog', { name: /Créáté áccóúnt/ });
     expect(plain(dialog, DATA)).toEqual([]);
-    await user.type(within(dialog).getByLabelText(/É-máíl/), 'new@example.com');
+    await user.type(within(dialog).getByLabelText(/Émáíl/), 'new@example.com');
     await user.type(within(dialog).getByLabelText(/Pásswórd/), 'short');
     await user.click(within(dialog).getByRole('button', { name: /Créáté áccóúnt/ }));
     expect(within(dialog).getByRole('alert').textContent).toMatch(/Usé á pásswórd/);

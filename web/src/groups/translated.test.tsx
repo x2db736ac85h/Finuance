@@ -451,7 +451,7 @@ describe('the groups in the long language', () => {
     expect(win.querySelector('.gbudget')).toBeTruthy();
     await within(win).findByText(/ánd \d+ móré páyéés/);
     const legend = [...win.querySelectorAll('.lg .nm')].map((n) => n.textContent);
-    expect(legend).toContainEqual(expect.stringMatching(/úncátégórízéd/));
+    expect(legend).toContainEqual(expect.stringMatching(/úncátégóríséd/));
     expect(legend).toContainEqual(expect.stringMatching(/Óthér \(\d\)/));
     within(win).getByText(/nó páyéé/);
     expect(untranslated(win, data)).toEqual([]);

@@ -96,7 +96,7 @@ test('a transfer between two accounts is badged, hidden on request, left out of 
   await expect(shown(page)).toHaveText('3 of 3 rows');
   await expect(page.locator('tr[data-i] .tag.xfer')).toHaveCount(2);
   // the summary card counts only the purchase
-  await expect(page.getByRole('region', { name: 'Summary' }).getByText('1 operation')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Summary' }).getByText('1 transaction', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Columns' }).click();
   await page.getByRole('checkbox', { name: 'Show transfers between my accounts' }).uncheck();
@@ -135,7 +135,7 @@ test('three manual categorisations suggest a rule; creating it categorises the w
 
   await page.goto('/transactions/all');
   const card = page.getByRole('region', { name: 'Rule suggestion' });
-  await expect(card).toContainText('You put 3 transactions of OPERATOR INTERNETU in Internet by hand.');
+  await expect(card).toContainText('You put 3 transactions in a category by hand: OPERATOR INTERNETU → Internet.');
   await card.getByRole('button', { name: 'Create rule…' }).click();
   const dlg = page.getByRole('dialog', { name: 'New rule' });
   await expect(dlg.getByText('Matches 14 transactions')).toBeVisible();

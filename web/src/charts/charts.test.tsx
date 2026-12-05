@@ -84,7 +84,7 @@ describe('summary', () => {
     ]);
     expect([...el.querySelectorAll('.kpi .d')].map((x) => x.textContent)).toEqual([
       '▼ 17% vs previous',
-      '50 operations',
+      '50 transactions',
       'saved 42% of income',
       'over 28 days',
       'WSPÓLNOTA MIESZKANIOWA · 02.02.2025',
@@ -96,7 +96,7 @@ describe('summary', () => {
       ['Net', money(401038)],
       ['Avg / day', money(19892)],
       ['Days', '28'],
-      ['Operations', '50'],
+      ['Transactions', '50'],
       ['Largest expense', money(-285000)],
     ]);
     // the largest expense locates its row in the list
@@ -365,6 +365,6 @@ describe('daily heatmap', () => {
     expect(e.actions.setPeriod).toHaveBeenCalledWith('custom', { from: '2025-02-10', to: '2025-02-10' });
     expect(dailyParts(d, env({ cfg: { ...DEFAULT_CFG, heatRange: 3 } })).sub).toBe('5 weeks · last 3 mo');
     expect(dailyParts(d, env({ cfg: { ...DEFAULT_CFG, heatRange: 'all' } })).sub).toBe('5 weeks · all data');
-    expect(draw(dailyParts({ currency: 'PLN', days: [] }, e)).textContent).toBe('No dated operations');
+    expect(draw(dailyParts({ currency: 'PLN', days: [] }, e)).textContent).toBe('No dated transactions');
   });
 });

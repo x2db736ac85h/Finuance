@@ -18,7 +18,7 @@ function Bar({ p, max, cur, on, env }: { p: Payee; max: number; cur: string; on:
       title={p.payee}
       rows={[
         [PRIMARY, t('Spent'), money(p.spentMinor, cur)],
-        ['', t('Operations'), String(p.count)],
+        ['', t('Transactions'), String(p.count)],
         ['', t('Average'), money(divRound(p.spentMinor, p.count), cur)],
       ]}
       hint={t('Click to filter the list')}
@@ -66,7 +66,7 @@ export function payeesParts(d: InsightPayees, env: ChartEnv): ChartParts {
         ? t('top {shown} of {total} · all time', counts)
         : t('top {shown} of {total}', counts),
     table: {
-      cols: [t('Payee'), t('Spent'), t('Operations'), t('Average')],
+      cols: [t('Payee'), t('Spent'), t('Transactions'), t('Average')],
       num: [false, true, true, true],
       rows: list.map((p) => [
         p.payee,

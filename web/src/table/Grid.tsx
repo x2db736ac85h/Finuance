@@ -307,7 +307,7 @@ function cell(
     return (
       <>
         {ai && (
-          <span className="tag ai" title={t('Changed by the assistant (Settings → Activity lists it, with Revert)')}>
+          <span className="tag ai" title={t('Changed by the assistant (Settings → Activity lists it, with Undo)')}>
             ✦
           </span>
         )}

@@ -457,12 +457,12 @@ describe('the table', () => {
     renderApp('/transactions/all');
     let card = await screen.findByRole('region', { name: 'Rule suggestion' });
     expect(card.textContent).toBe(
-      'You put 3 transactions of ZURAWIK in Zakupy by hand. A rule can do it for all 9 transactions and future imports.Create rule…',
+      'You put 3 transactions in a category by hand: ZURAWIK → Zakupy. A rule can do it for all 9 transactions and future imports.Create rule…',
     );
     await user.click(within(card).getByRole('button', { name: 'Dismiss this suggestion' }));
     expect(useUi.getState().ruleHints).toEqual([`${C2}:ZURAWIK`]);
     card = await screen.findByRole('region', { name: 'Rule suggestion' });
-    expect(card.textContent).toContain('KAWIARNIA ZIARNO in Kawa');
+    expect(card.textContent).toContain('KAWIARNIA ZIARNO → Kawa');
 
     await user.click(within(card).getByRole('button', { name: 'Create rule…' }));
     const dlg = await screen.findByRole('dialog', { name: 'New rule' });

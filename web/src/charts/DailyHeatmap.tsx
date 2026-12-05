@@ -56,7 +56,7 @@ function Cell(props: {
       title={fmtDayLong(d)}
       rows={[
         ['', t('Spent'), money(v, cur)],
-        ['', t('Operations'), String(n)],
+        ['', t('Transactions'), String(n)],
       ]}
       hint={t('Click to show this day')}
     />,
@@ -160,7 +160,7 @@ export function dailyParts(d: InsightDaily, env: ChartEnv): ChartParts {
       error: false,
       sub: '',
       legend,
-      body: <Empty>{t('No dated operations')}</Empty>,
+      body: <Empty>{t('No dated transactions')}</Empty>,
       table: null,
     };
   const { weeks } = heatLayout(from, to, env.w, env.h, env.big);
@@ -173,7 +173,7 @@ export function dailyParts(d: InsightDaily, env: ChartEnv): ChartParts {
     sub: range ? `${span} · ${range}` : span,
     legend,
     table: {
-      cols: [t('Day'), t('Spent'), t('Operations')],
+      cols: [t('Day'), t('Spent'), t('Transactions')],
       num: [false, true, true],
       rows: [...d.days].reverse().map((x) => [fmtDayLong(x.date), money(x.spentMinor, d.currency), String(x.count)]),
     },
