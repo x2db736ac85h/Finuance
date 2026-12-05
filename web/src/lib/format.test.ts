@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import { fmtDay } from './dates';
+import { setLocale } from '../i18n/locale';
 import { CURRENCIES } from '../test/currencies';
 import { inLongLanguage } from '../test/untranslated';
 import {
   currencyExponent,
   fmtBytes,
+  fmtCompact,
+  fmtInt,
   fmtMoney,
-  fmtSize,
+  fmtPct,
+  fmtOneDecimal,
+  fmtShare,
   knownCurrencies,
   minorToDecimal,
   parseMoneyInput,
@@ -60,12 +65,60 @@ describe('money', () => {
   });
 });
 
-describe('fmtDay / fmtSize', () => {
+describe('fmtDay', () => {
   it('formats', () => {
     expect(fmtDay('2025-03-07')).toBe('07.03.2025');
     expect(fmtDay(undefined)).toBe('');
-    expect(fmtSize(512)).toBe('512 B');
-    expect(fmtSize(2048)).toBe('2.0 KB');
+  });
+});
+
+describe('a chosen number pattern', () => {
+  // the setup puts the formats back to "Automatic" after each test; the language is put back here
+  const inLanguage = (language: string, run: () => void) => {
+    setLocale({ language });
+    try {
+      run();
+    } finally {
+      setLocale({ language: 'en' });
+    }
+  };
+  const thousands = (n: number) => ({ amountMinor: n * 100, currency: 'EUR' });
+
+  it('sets the two marks, and the language writes the rest', () => {
+    setLocale({ numbers: 'space-comma' });
+    inLanguage('fr', () => {
+      // French puts a space before the percent sign and says thousands "k" (which space is the
+      // browser's locale data: it is not pinned here)
+      expect(fmtShare(0.4412, 1)).toMatch(/^44,1\s%$/);
+      expect(fmtPct(1.12)).toMatch(/^112\s%$/);
+      expect(fmtCompact(thousands(12345))).toMatch(/^12,3\sk$/);
+    });
+    inLanguage('pl', () => {
+      expect(fmtCompact(thousands(12345))).toMatch(/^12,3\stys\.$/);
+      // Polish leaves four digits ungrouped, the pattern's example doesn't
+      expect(fmtInt(1234)).toBe('1\u00a0234');
+      expect(fmtShare(0.4412, 1)).toBe('44,1%');
+    });
+    inLanguage('uk', () => {
+      expect(fmtCompact(thousands(12345))).toMatch(/^12,3\sтис\.$/);
+    });
+    setLocale({ numbers: 'point-comma' });
+    inLanguage('de', () => {
+      expect(fmtShare(0.4412, 1)).toMatch(/^44,1\s%$/);
+      expect(fmtInt(1234567)).toBe('1.234.567');
+      expect(fmtOneDecimal(2.5)).toBe('2,5');
+    });
+  });
+
+  it('leaves English as it was', () => {
+    setLocale({ numbers: 'comma-point' });
+    expect(fmtShare(0.4412, 1)).toBe('44.1%');
+    expect(fmtShare(0.5)).toBe('50%');
+    expect(fmtPct(1.12)).toBe('112%');
+    expect(fmtOneDecimal(2.5)).toBe('2.5');
+    expect(fmtOneDecimal(3)).toBe('3.0');
+    expect(fmtCompact(thousands(12345))).toBe('12.3K');
+    expect(fmtInt(1234)).toBe('1,234');
   });
 });
 
@@ -79,6 +132,8 @@ describe('fmtBytes', () => {
     const english = await inLongLanguage();
     try {
       expect(fmtBytes(512)).toMatch(/^\[512 bytés/);
+      // the units' symbols are texts too: French writes Kio, Ukrainian КіБ
+      expect(fmtBytes(2048)).toMatch(/^2 \[KíB/);
     } finally {
       await english();
     }

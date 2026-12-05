@@ -23,7 +23,7 @@ import {
 import { t, tn, tx } from '../i18n/core';
 import { fmtDay } from '../lib/dates';
 import { english, errorMessage } from '../lib/errors';
-import { fmtSize } from '../lib/format';
+import { fmtBytes } from '../lib/format';
 import { TableView } from '../shell/Views';
 import { Button } from '../ui/Button';
 import { Checkbox } from '../ui/inputs';
@@ -139,7 +139,7 @@ export function ImportWindow({ id }: { id: string }) {
   const sub = (
     <>
       {detail.data?.filename}
-      {detail.data && ` · ${fmtSize(detail.data.sizeBytes)}`}
+      {detail.data && ` · ${fmtBytes(detail.data.sizeBytes)}`}
       {step && ` · ${step}`}
     </>
   );
