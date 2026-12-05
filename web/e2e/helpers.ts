@@ -30,6 +30,12 @@ export async function signUpViaApi(request: APIRequestContext): Promise<string> 
   return email;
 }
 
+/** Signs in through the API on a context's `request` (its pages are signed in afterwards), as signUpViaApi. */
+export async function signInViaApi(request: APIRequestContext, email: string, password: string): Promise<void> {
+  const r = await request.post('/api/v1/auth/login', { headers: API_HEADERS, data: { email, password } });
+  expect(r.ok()).toBe(true);
+}
+
 /** A fixture path, relative to web/ (where Playwright runs). */
 export const fixture = (rel: string) => `../testdata/fixtures/${rel}`;
 

@@ -126,14 +126,14 @@ describe('fmtBytes', () => {
   it('counts bytes in the language in force, larger sizes in binary units', async () => {
     expect(fmtBytes(1)).toBe('1 byte');
     expect(fmtBytes(512)).toBe('512 bytes');
-    expect(fmtBytes(2048)).toBe('2 KiB');
-    expect(fmtBytes(20 * 1024 * 1024)).toBe('20 MiB');
-    expect(fmtBytes(3 * 1024 ** 4)).toBe('3 TiB');
+    expect(fmtBytes(2048)).toBe('2\u00a0KiB');
+    expect(fmtBytes(20 * 1024 * 1024)).toBe('20\u00a0MiB');
+    expect(fmtBytes(3 * 1024 ** 4)).toBe('3\u00a0TiB');
     const english = await inLongLanguage();
     try {
       expect(fmtBytes(512)).toMatch(/^\[512 bytés/);
       // the units' symbols are texts too: French writes Kio, Ukrainian КіБ
-      expect(fmtBytes(2048)).toMatch(/^2 \[KíB/);
+      expect(fmtBytes(2048)).toMatch(/^2\u00a0\[KíB/);
     } finally {
       await english();
     }

@@ -508,6 +508,8 @@ describe('overview page', () => {
     db.investments = { ...db.investments, version: 3, swrBp: 350 };
     renderApp('/overview/all');
     await screen.findByText('Projected spend · PLN');
+    // the card's text can be longer than the card (a longer language), so it is a region the keyboard reaches
+    expect(within(card('FI/RE number')).getByRole('region', { name: 'FI/RE number, details' }).tabIndex).toBe(0);
     await userEvent.click(within(card('FI/RE number')).getByTitle(/Open larger/));
     const dialog = await screen.findByRole('dialog');
     const swr = await within(dialog).findByRole('textbox', { name: 'Safe withdrawal rate %' });

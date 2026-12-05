@@ -15,10 +15,28 @@ import { msg, t, tm } from '../i18n/core';
 export type NavItem = { to: string; icon: IconName; label: string };
 
 /**
- * The longest section name of Settings and Administration (28.37): both side lists are as wide as
- * this name needs in the font in use, so they have one width wherever they are drawn.
+ * Every name the side lists of Settings and Administration show (28.37, 30.18): both lists are as
+ * wide as the longest of them needs in the language and the font in use, so they have one width
+ * wherever they are drawn, and a language whose longest name is another one is measured right.
+ * SectionNav.test.ts keeps it in step with both pages' sections.
  */
-export const NAV_WIDEST = msg('Defaults and features');
+export const NAV_NAMES = [
+  msg('General'),
+  msg('Profile'),
+  msg('Security'),
+  msg('Activity'),
+  msg('Categories'),
+  msg('Rules'),
+  msg('Data'),
+  msg('Administration'),
+  msg('Users'),
+  msg('Defaults and features'),
+  msg('Colour themes'),
+  msg('Assistant'),
+  msg('Usage'),
+  msg('Developer'),
+  msg('Settings'),
+];
 
 /** Below this width (in rem) of the page's own area the list folds by itself. */
 export const NAV_NARROW_REM = 46;
@@ -65,10 +83,14 @@ export function SectionNav({ label, items }: { label: string; items: readonly Na
         />
         <span className="nav-t">{label}</span>
       </div>
-      {/* sets the list's width: an item with the longest name, never seen or read out */}
+      {/* sets the list's width: an item with every name in one cell, never seen or read out */}
       <span className="mi nav-sizer" aria-hidden="true">
         <Icon name="cog" />
-        <span className="nav-l">{tm(NAV_WIDEST)}</span>
+        <span className="nav-l">
+          {NAV_NAMES.map((name) => (
+            <span key={name}>{tm(name)}</span>
+          ))}
+        </span>
       </span>
       {items.map((i) => (
         <NavLink
