@@ -442,3 +442,30 @@ func TestStatusRefreshIsLimited(t *testing.T) {
 		t.Error("a refresh a minute later did not ask the server")
 	}
 }
+
+// A provider's own words (an address, a project, part of a key) are an administrator's to see
+// under Administration → Assistant (AI-4): a question that can't start because the model server
+// refuses gets the fixed sentence, administrators' questions too.
+func TestAssistantProviderWordsHTTP(t *testing.T) {
+	const words = "Invalid API key sk-test-secret for project internal-lab"
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error":{"message":"` + words + `"}}`))
+	}))
+	defer down.Close()
+	e := newTestEnv(t, func(c *config.Config) {
+		c.AIConnections = []config.AIConnection{aiConn(t, "keyed", down, nil)}
+	}, false)
+	boss, _ := e.adminBrowser(t, strings.Replace(testEmail(t), "@", "-boss@", 1))
+	alex := signedIn(t, e, testEmail(t))
+	for _, who := range []*browser{alex, boss} {
+		chat := who.do("POST", "/assistant/chats", nil)
+		expect(t, chat, 201, "")
+		r := who.do("POST", "/assistant/chats/"+chat.body["id"].(string)+"/messages", map[string]any{"text": "hi"})
+		expect(t, r, 503, "assistant_unavailable")
+		if strings.Contains(r.raw, "sk-test") || strings.Contains(r.raw, "internal-lab") ||
+			!strings.Contains(r.raw, "refused the connection's key") {
+			t.Errorf("the answer: %s", r.raw)
+		}
+	}
+}
