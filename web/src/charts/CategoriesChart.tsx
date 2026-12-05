@@ -15,7 +15,7 @@ import { useTip } from '../ui/Tooltip';
 import { Empty, partsOf, type ChartDef, type ChartEnv, type ChartParts } from './types';
 
 /** The legacy label of uncategorised spending: shown with tm(), the entry's name in every chart. */
-export const UNCATEGORIZED = msg('(uncategorized)');
+export const UNCATEGORIZED = msg('(uncategorised)');
 
 type Entry = { name: string; v: number; share: number; color: string; cond: string | null; other?: boolean };
 

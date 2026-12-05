@@ -40,7 +40,7 @@ export function summaryParts(s: InsightSummary, env: Pick<ChartEnv, 'actions' | 
         [t('Net'), money(net, cur)],
         [t('Avg / day'), money(s.avgPerDayMinor, cur)],
         [t('Days'), String(s.days)],
-        [t('Operations'), String(s.count)],
+        [t('Transactions'), String(s.count)],
         [t('Largest expense'), big ? money(big.amountMinor, cur) : '–'],
       ],
     },
@@ -74,7 +74,7 @@ export function summaryParts(s: InsightSummary, env: Pick<ChartEnv, 'actions' | 
           <span className="n" title={money(s.incomeMinor, cur)}>
             {plain(s.incomeMinor, cur)}
           </span>
-          <span className="d">{tn(s.count, '{n} operation', '{n} operations')}</span>
+          <span className="d">{tn(s.count, '{n} transaction', '{n} transactions')}</span>
         </div>
         <div className="kpi">
           <span className="l">

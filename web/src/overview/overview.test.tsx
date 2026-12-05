@@ -435,7 +435,7 @@ describe('overview page', () => {
     await waitFor(() => {
       expect(db.budgetPuts.at(-1)).toEqual({ categoryId: 'c2', amountMinor: null, currency: 'PLN' });
     });
-    expect(screen.queryByRole('textbox', { name: 'Budget for (uncategorized)' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Budget for (uncategorised)' })).toBeNull();
     // the card refreshes after a change
     expect(db.overviewRequests.length).toBeGreaterThan(1);
   });
@@ -632,7 +632,7 @@ describe('overview cards (fixed data)', () => {
     expect(p.table?.rows).toEqual([
       ['Mieszkanie', '2,850.00 PLN', '2,850.00 PLN', '0.00 PLN', 'On track'],
       ['Transport', '429.00 PLN', '500.00 PLN', '71.00 PLN', 'Ahead of pace'],
-      ['(uncategorized)', '90.00 PLN', '40.00 PLN', '-50.00 PLN', 'Over budget'],
+      ['(uncategorised)', '90.00 PLN', '40.00 PLN', '-50.00 PLN', 'Over budget'],
     ]);
     const { container } = render(<QueryClientProvider client={new QueryClient()}>{p.body}</QueryClientProvider>);
     const rows = [...container.querySelectorAll('.br')].map((r) => r.querySelector('.bst')?.textContent);
@@ -718,7 +718,7 @@ describe('overview cards (fixed data)', () => {
     expect(R.map((n) => [n.k, n.v, n.filter ?? false])).toEqual([
       ['Mieszkanie', 285000, true],
       ['Transport', 42900, true],
-      ['(uncategorized)', 9000, true],
+      ['(uncategorised)', 9000, true], // shown in the interface's spelling; its filter keeps the server's name
       ['Saved', 932300 - 515182, false],
     ]);
     expect(T).toBe(932300);

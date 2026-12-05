@@ -64,7 +64,7 @@ test('an administrator runs the instance; a new user follows it', async ({ page,
   // a new account with a one-time password, limited to one account
   await page.getByRole('button', { name: 'Create account' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('E-mail').fill(userEmail);
+  await dialog.getByLabel('Email', { exact: true }).fill(userEmail);
   await dialog.getByRole('button', { name: 'Create account' }).click();
   const oneTime = (await dialog.locator('code').textContent()) ?? '';
   expect(oneTime).toMatch(/^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/);

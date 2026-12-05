@@ -86,20 +86,23 @@ const MODES = [
   { value: 'tools', label: msg('Tools'), title: msg('The model calls the lookups itself') },
   { value: 'plan', label: msg('Plan'), title: msg('Plan & answer: works with any model') },
 ] as const;
-const THINK_LABEL: Record<Thinking, Msg> = {
-  off: msg('Off'),
-  auto: msg('Default'),
-  low: msg('Low'),
-  medium: msg('Med'),
-  high: msg('High'),
-};
-const THINK_TITLE: Record<Thinking, Msg> = {
-  off: msg('Off: the fastest answers'),
-  auto: msg("The model's own default"),
-  low: msg('Low'),
-  medium: msg('Medium'),
-  high: msg('High: slowest, best on hard questions'),
-};
+/** A thinking level's short label; "Off" and the others in the sense the administration's page gives them. */
+const thinkLabel = (level: Thinking): string =>
+  ({
+    off: tx('how hard the model thinks', 'Off'),
+    auto: t('Default'),
+    low: tx('how hard the model thinks', 'Low'),
+    medium: tx('how hard the model thinks, shortened for room', 'Med'),
+    high: tx('how hard the model thinks', 'High'),
+  })[level];
+const thinkTitle = (level: Thinking): string =>
+  ({
+    off: t('Off: the fastest answers'),
+    auto: t("The model's own default"),
+    low: tx('how hard the model thinks', 'Low'),
+    medium: tx('how hard the model thinks', 'Medium'),
+    high: t('High: slowest, best on hard questions'),
+  })[level];
 const SCOPES = [
   { value: 'all', label: msg('All data'), title: msg('Everything you imported') },
   {
@@ -278,7 +281,7 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
         refresh.mutate();
       }}
     >
-      {tx('a button that checks the connection', 'Test')}
+      {tx('a button: try the connection now', 'Test')}
     </Button>
   );
   const kept = settings.data
@@ -391,8 +394,8 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
           value={ai.thinking}
           options={THINKING.map((level) => ({
             value: level,
-            label: tm(THINK_LABEL[level]),
-            title: tm(THINK_TITLE[level]),
+            label: thinkLabel(level),
+            title: thinkTitle(level),
           }))}
           disabled={thinkingLocked}
           onChange={(thinking) => {

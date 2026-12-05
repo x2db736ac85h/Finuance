@@ -33,7 +33,7 @@ export function Opening({ viewId, minor, cur }: { viewId: string; minor: number;
     );
   const text = inputText(minor, cur);
   return (
-    <label className="ob" title={t('Balance before the first imported operation')}>
+    <label className="ob" title={t('Balance before the first imported transaction')}>
       {t('Opening')}{' '}
       <input
         key={text}

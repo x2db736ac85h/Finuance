@@ -412,7 +412,7 @@ export function AssistantChanges() {
               void navigate(txPath());
             }}
           >
-            {t('Show AI in Transactions')}
+            {t('Show them in the table')}
           </Button>
           <Button
             size="sm"

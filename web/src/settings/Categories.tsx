@@ -23,7 +23,7 @@ import {
 } from '../api/hooks/rules';
 import { fmtDateTime } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
-import { t, tn } from '../i18n/core';
+import { t, tn, tx } from '../i18n/core';
 import { T } from '../i18n/T';
 import { Button } from '../ui/Button';
 import { TextInput, Select } from '../ui/inputs';
@@ -393,7 +393,7 @@ function Archived({ onDelete }: { onDelete: (cat: Removed) => void }) {
   if (list.isSuccess && !cats.length) return null;
   return (
     <div className="set-card">
-      <div className="lbl">{t('Archived')}</div>
+      <div className="lbl">{tx('the heading of the archived categories', 'Archived')}</div>
       <p className="hint">
         {t(
           'An archived category behaves as if it were removed: nothing uses it and no list offers it. Unarchiving gives it back to the transactions that are still uncategorised; ones you categorised differently since stay as they are.',

@@ -215,7 +215,7 @@ describe('administration', () => {
     expect(screen.getByText(/2 people · 1 administrator ·/)).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
     const dialog = await screen.findByRole('dialog');
-    await userEvent.type(within(dialog).getByLabelText('E-mail'), 'new@example.com');
+    await userEvent.type(within(dialog).getByLabelText('Email'), 'new@example.com');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create account' }));
     expect(await within(dialog).findByText('abcd-efgh-jkmn-pqrs')).toBeTruthy();
     expect(created).toEqual({ email: 'new@example.com', displayName: '', admin: false });
@@ -302,7 +302,7 @@ describe('administration', () => {
     const dialog = await screen.findByRole('dialog');
     const confirm = within(dialog).getByRole('button', { name: 'Delete account' });
     expect(confirm.hasAttribute('disabled')).toBe(true);
-    await userEvent.type(within(dialog).getByLabelText('E-mail address to confirm'), 'SAM@example.com');
+    await userEvent.type(within(dialog).getByLabelText('Email address to confirm'), 'SAM@example.com');
     await userEvent.click(confirm);
     await waitFor(() => {
       expect(deleted).toBe('SAM@example.com');

@@ -36,7 +36,7 @@ function metricsOf(): Metric[] {
     // the people's accounts on the instance, not their bank accounts
     {
       key: 'accounts',
-      label: tx('the accounts people sign in with', 'Accounts'),
+      label: tx("the people's accounts, to sign in with", 'Accounts'),
       pick: (d) => d.accounts,
       fmt: fmtInt,
     },

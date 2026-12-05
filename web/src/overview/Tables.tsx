@@ -103,7 +103,7 @@ export function recurringParts(d: OverviewData, cur: string): ChartParts {
         fmtDayMedium(r.last),
         r.active ? fmtDayMedium(r.next) : '–',
         negMoney(r.yearlyMinor, cur),
-        r.active ? t('active') : t('stopped?'),
+        r.active ? tx('a recurring payment that still comes', 'active') : t('stopped?'),
       ]),
     },
     body: (

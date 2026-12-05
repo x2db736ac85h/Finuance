@@ -6,7 +6,7 @@ import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { AuthCard } from './AuthCard';
-import { t } from '../i18n/core';
+import { t, tx } from '../i18n/core';
 import { T } from '../i18n/T';
 
 /** The server's minimum (PLAN §6.1); checked here too so the message comes before the request. */
@@ -77,7 +77,7 @@ export function Signup() {
       <TextInput
         name="displayName"
         placeholder={t('Name (optional)')}
-        aria-label={t('Name')}
+        aria-label={tx("a person's name", 'Name')}
         autoComplete="name"
         value={displayName}
         onChange={(e) => {

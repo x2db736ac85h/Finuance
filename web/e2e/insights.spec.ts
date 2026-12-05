@@ -28,7 +28,7 @@ test('the cards show the legacy numbers for the demo year', async ({ page }) => 
   await expect(sum.locator('.kpi .n').first()).toHaveText('97,014.46');
   await expect(sum.locator('.kpi .d')).toHaveText([
     'all time',
-    '917 operations',
+    '917 transactions',
     'saved 31% of income',
     'over 442 days',
     'WSPÓLNOTA MIESZKANIOWA · 02.03.2025',

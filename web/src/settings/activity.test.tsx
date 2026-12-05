@@ -120,7 +120,7 @@ describe('activity', () => {
       expect(db.aiChanges[4]?.revertedAt).toBeUndefined();
     });
 
-    await user.click(screen.getByRole('button', { name: 'Show AI in Transactions' }));
+    await user.click(screen.getByRole('button', { name: 'Show them in the table' }));
     expect(router.state.location.pathname).toBe('/transactions/all');
     expect(viewOf(useViews.getState().views, 'all').aiOnly).toBe(true);
     expect(await screen.findByRole('button', { name: 'Remove ✦ AI assisted' })).toBeTruthy();
