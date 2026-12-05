@@ -29,7 +29,7 @@ import { Switch } from '../ui/Controls';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { Pager } from '../ui/Pager';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 function status(u: AdminUser): string {
   if (u.disabled) return t('disabled');
@@ -464,7 +464,7 @@ function UserDetail({ id, onClose }: { id: string; onClose: () => void }) {
     );
   const text = limits ?? limitText(u.limits);
   const fail = (e: unknown) => {
-    toast(errorMessage(e), { kind: 'error' });
+    errorToast(e);
   };
   const roleChanged = () =>
     u.isAdmin

@@ -11,7 +11,7 @@ import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { Modal } from '../ui/Modal';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 import { draftOf, emptyDraft, matchOf, RuleEditor, ruleSummary } from './RuleEditor';
 
 type Editing = { rule?: Rule } | null;
@@ -28,7 +28,7 @@ export function RulesSettings() {
   const setOrder = (ids: string[]) => {
     reorder.mutate(ids, {
       onError: (e) => {
-        toast(errorMessage(e), { kind: 'error' });
+        errorToast(e);
       },
     });
   };
@@ -50,7 +50,7 @@ export function RulesSettings() {
       },
       {
         onError: (e) => {
-          toast(errorMessage(e), { kind: 'error' });
+          errorToast(e);
         },
       },
     );
@@ -69,7 +69,7 @@ export function RulesSettings() {
                   toast(t('Applying rules…'));
                 },
                 onError: (e) => {
-                  toast(errorMessage(e), { kind: 'error' });
+                  errorToast(e);
                 },
               });
             }}
@@ -222,7 +222,7 @@ function DeleteRule({ rule, onClose }: { rule: Rule; onClose: () => void }) {
                   onClose();
                 },
                 onError: (e) => {
-                  toast(errorMessage(e), { kind: 'error' });
+                  errorToast(e);
                 },
               });
             }}

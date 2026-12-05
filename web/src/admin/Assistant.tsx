@@ -28,7 +28,7 @@ import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { Segmented, Switch } from '../ui/Controls';
 import { Select, TextInput } from '../ui/inputs';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 const MAX_INSTRUCTIONS = 2000;
 
@@ -148,7 +148,7 @@ function ModelChoiceForm({ doc }: { doc: InstanceSettings }) {
                   toast(choice === 'admin' ? t('Saved: you pick the model') : t('Saved: each person picks the model'));
                 },
                 (e: unknown) => {
-                  toast(errorMessage(e), { kind: 'error' });
+                  errorToast(e);
                 },
               );
           }}
@@ -219,7 +219,7 @@ function CloudNoteForm({ doc }: { doc: InstanceSettings }) {
                 toast(t('Saved the note'));
               },
               (e: unknown) => {
-                toast(errorMessage(e), { kind: 'error' });
+                errorToast(e);
               },
             );
           }}
@@ -265,7 +265,7 @@ function InstructionsForm({ doc }: { doc: InstanceSettings }) {
                 toast(t('Saved the instructions'));
               },
               (e: unknown) => {
-                toast(errorMessage(e), { kind: 'error' });
+                errorToast(e);
               },
             );
           }}
@@ -329,7 +329,7 @@ function Library({ editing, onEdit }: { editing: string | null; onEdit: (id: str
                 );
               },
               onError: (e) => {
-                toast(errorMessage(e), { kind: 'error' });
+                errorToast(e);
               },
             });
           }}
@@ -377,7 +377,7 @@ function ArticleForm({ article, onDone }: { article: AdviceArticle | undefined; 
   const [preview, setPreview] = useState(false);
   const busy = create.isPending || update.isPending || del.isPending;
   const fail = (e: unknown) => {
-    toast(errorMessage(e), { kind: 'error' });
+    errorToast(e);
   };
   const save = () => {
     const body: AdviceInput = {

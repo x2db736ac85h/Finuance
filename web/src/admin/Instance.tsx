@@ -17,7 +17,7 @@ import { Button } from '../ui/Button';
 import { Segmented, Switch } from '../ui/Controls';
 import { Select, TextInput, type Option } from '../ui/inputs';
 import { SearchSelect } from '../ui/SearchSelect';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 import { LimitFields, limitShown, parseLimits } from './Users';
 
 /** The chart cards' names, as the charts call them (shown with tm()). */
@@ -126,7 +126,7 @@ function SettingsForm({ doc }: { doc: Doc }) {
           toast(t('Saved the instance settings'));
         },
         (e: unknown) => {
-          toast(errorMessage(e), { kind: 'error' });
+          errorToast(e);
         },
       );
   };
@@ -286,6 +286,17 @@ function SettingsForm({ doc }: { doc: Doc }) {
             ? t('Everyone can create themes in Settings → General; each sees only their own.')
             : t('Only administrators create themes, and approve them for everyone.')}
         </p>
+        {/* 30.20: off unless switched on (the maintainer's choice of 2026-12-05) */}
+        <Switch
+          label={t('Show error details')}
+          hint={t(
+            'Every error message gets an (i) with its code, request id and time, which people can copy and pass on to you.',
+          )}
+          checked={f.errorDetails === true}
+          onChange={(on) => {
+            setF(on ? { ...f, errorDetails: true } : without(f, 'errorDetails'));
+          }}
+        />
       </div>
       <div className="set-card">
         <div className="lbl">{t('Signing in')}</div>

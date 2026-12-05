@@ -7,11 +7,11 @@ import { useNavigate } from 'react-router';
 
 import { useLoadDemo } from '../api/hooks/accounts';
 import { msg, t, tm, tn, tx } from '../i18n/core';
-import { errorMessage } from '../lib/errors';
+
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { modKey } from '../ui/Kbd';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 import { useCashDialogs } from '../cash/store';
 import { openFilePicker } from './files';
 import { txPath } from '../lib/paths';
@@ -33,7 +33,7 @@ export function EmptyState() {
         void navigate(txPath(d.accountId));
       },
       onError: (e) => {
-        toast(errorMessage(e), { kind: 'error' });
+        errorToast(e);
       },
     });
   };

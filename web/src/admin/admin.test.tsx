@@ -490,6 +490,10 @@ describe('administration', () => {
     );
     await userEvent.click(within(themes).getByRole('button', { name: 'Allow to create/edit themes' }));
     expect(screen.getByText(/each sees only their own/)).toBeTruthy();
+    // error details: off unless switched on (30.20)
+    const details = screen.getByRole('switch', { name: /Show error details/ });
+    expect(details.getAttribute('aria-checked')).toBe('false');
+    await userEvent.click(details);
     await userEvent.type(screen.getAllByLabelText(/Accounts/)[0] ?? document.body, '3');
     await userEvent.type(screen.getByLabelText(/Assistant tokens/), '50000');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -497,7 +501,7 @@ describe('administration', () => {
       expect(put).toEqual({
         version: 3,
         defaults: { cards: ['sum', 'cat', 'flow', 'pace', 'payee'] },
-        features: { overview: false, assistantDigests: false, personalThemes: true },
+        features: { overview: false, assistantDigests: false, personalThemes: true, errorDetails: true },
         limits: { maxAccounts: 3, assistantTokensPerDay: 50000 },
         security: { adminsNeedSecondFactor: false },
         links: {},
@@ -1311,6 +1315,7 @@ describe('one-time passwords and switched-off features', () => {
       friends: true,
       sharedGroups: true,
       personalThemes: false,
+      errorDetails: false,
     };
     const { router } = renderApp('/overview/all');
     await waitFor(() => {

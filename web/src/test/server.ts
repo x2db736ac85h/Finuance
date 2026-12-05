@@ -99,6 +99,7 @@ export const freshDb = (): Db => ({
     friends: true,
     sharedGroups: true,
     personalThemes: false,
+    errorDetails: false,
   },
   friends: [],
   notifications: [],

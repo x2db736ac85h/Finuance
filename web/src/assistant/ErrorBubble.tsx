@@ -3,77 +3,49 @@
 // with the whole message, which can be selected and copied; it is at most the panel's size and
 // scrolls. Looks like the accounts menu on the logo.
 
-import { useEffect, useRef, useState } from 'react';
-
 import { t } from '../i18n/core';
+import { copyText } from '../lib/clipboard';
+import { useBubble } from '../ui/bubble';
 import { Button } from '../ui/Button';
 import { Popover } from '../ui/Popover';
 import { toast } from '../ui/toastStore';
 
-const OPEN_MS = 220;
-const CLOSE_MS = 320;
-
 export function ErrorBubble({ title, text }: { title: string; text: string }) {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const open = anchor !== null;
-  const stay = () => {
-    window.clearTimeout(timer.current);
-  };
-  const later = (ms: number, show: boolean) => {
-    stay();
-    timer.current = window.setTimeout(() => {
-      setAnchor(show ? button.current : null);
-    }, ms);
-  };
-  useEffect(() => stay, []);
+  const b = useBubble();
   // as wide as the assistant's panel at most (the Popover keeps it inside the window too)
   const panel = typeof document === 'undefined' ? null : document.getElementById('chat');
   const width = Math.max(260, (panel?.clientWidth ?? 380) - 16);
   return (
     <>
       <Button
-        ref={button}
         size="sm"
         variant="danger"
         icon="x"
         aria-haspopup="dialog"
-        aria-expanded={open}
+        aria-expanded={b.open}
         onClick={(e) => {
-          stay();
-          setAnchor(open ? null : e.currentTarget);
+          if (b.open) b.close();
+          else b.show(e.currentTarget);
         }}
-        onPointerEnter={(e) => {
-          if (e.pointerType === 'mouse' && !open) later(OPEN_MS, true);
-        }}
-        onPointerLeave={(e) => {
-          if (e.pointerType === 'mouse') later(CLOSE_MS, false);
-        }}
+        {...b.trigger}
       >
         {t('Error')}
       </Button>
       <Popover
-        open={open}
-        anchor={anchor}
-        onClose={() => {
-          stay();
-          setAnchor(null);
-        }}
+        open={b.open}
+        anchor={b.anchor}
+        onClose={b.close}
         label={title}
         width={width}
         className="bubble err-bubble"
-        onPointerEnter={stay}
-        onPointerLeave={(e) => {
-          if (e.pointerType === 'mouse') later(CLOSE_MS, false);
-        }}
+        {...b.bubble}
       >
         <div className="pop-h">
           <b>{title}</b>
           <Button
             size="sm"
             onClick={() => {
-              void navigator.clipboard.writeText(text).then(
+              void copyText(text).then(
                 () => {
                   toast(t('Copied the error'));
                 },

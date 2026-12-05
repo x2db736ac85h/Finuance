@@ -11,14 +11,14 @@ import { useBulkClassify, type BulkAction } from '../api/hooks/rules';
 import { useCategories } from '../api/hooks/transactions';
 import { t, tn, tx } from '../i18n/core';
 import { Counted } from '../i18n/T';
-import { errorMessage } from '../lib/errors';
+
 import { fmtMoney } from '../lib/format';
 import { selectedIn, useSelection } from '../stores/selectionStore';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { Menu, MenuItem } from '../ui/Menu';
 import { usePopover } from '../ui/Popover';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 import { GroupDots } from './GroupDots';
 import { GroupForm } from './GroupForm';
 
@@ -67,7 +67,7 @@ export function QuickBar({ viewId }: Props) {
           );
         },
         onError: (e) => {
-          toast(errorMessage(e), { kind: 'error' });
+          errorToast(e);
         },
       },
     );
@@ -86,7 +86,7 @@ export function QuickBar({ viewId }: Props) {
           toast(done(r.updated));
         },
         onError: (e) => {
-          toast(errorMessage(e), { kind: 'error' });
+          errorToast(e);
         },
       },
     );

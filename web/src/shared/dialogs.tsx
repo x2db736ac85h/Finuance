@@ -23,7 +23,7 @@ import { moneyInputText, parseMoneyInput } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Checkbox, Select, TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 import { KIND_LABEL } from './text';
 import { sharedPath } from '../lib/paths';
 import { ColorSwatches } from '../groups/ColorSwatches';
@@ -203,7 +203,7 @@ export function ShareDialog({ from, onClose }: ShareProps) {
         await invite.mutateAsync({ id: g.id, friendId });
         invited++;
       } catch (e) {
-        toast(errorMessage(e), { kind: 'error' });
+        errorToast(e);
       }
     }
     toast(

@@ -10,8 +10,7 @@ import {
   type Proposal,
 } from '../api/hooks/assistant';
 import { t, tn } from '../i18n/core';
-import { errorMessage } from '../lib/errors';
-import { toast } from '../ui/toastStore';
+import { errorToast } from '../ui/toastStore';
 
 export type ApplyMode = 'auto' | 'manual';
 
@@ -71,7 +70,7 @@ export function useApplyMode(enabled: boolean): {
       {
         // no toast when it worked (28.30): the mode line under the question field is the answer
         onError: (e) => {
-          toast(errorMessage(e), { kind: 'error' });
+          errorToast(e);
         },
       },
     );

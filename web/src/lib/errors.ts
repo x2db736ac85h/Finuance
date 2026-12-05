@@ -1,5 +1,5 @@
 import { ApiError, type Problem } from '../api/client';
-import { msg, t, tm, tn, type Msg } from '../i18n/core';
+import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { locale } from '../i18n/locale';
 import { fmtBytes, fmtInt } from './format';
 
@@ -132,4 +132,54 @@ export function errorMessage(e: unknown): string {
     return message;
   }
   return t("Can't reach the Finuance server. Check your connection and try again.");
+}
+
+/** What the (i) of an error shows and copies (30.20): what a person can pass on to an administrator. */
+export type ErrorDetails = {
+  code?: string;
+  status?: number;
+  /** What an administrator looks up in the logs and traces. */
+  requestId?: string;
+  /** The server's own words (English), or what the browser said about a request that failed. */
+  detail?: string;
+  /** The request's path. */
+  where?: string;
+  at: Date;
+};
+
+/** An error's details, or null for a sentence of the app's own (there is nothing more to say). */
+export function errorDetails(e: unknown): ErrorDetails | null {
+  if (e instanceof ApiError) {
+    const p = e.problem;
+    return {
+      code: p.code,
+      status: p.status,
+      ...(p.requestId ? { requestId: p.requestId } : {}),
+      ...(p.detail ? { detail: p.detail } : {}),
+      ...(p.instance ? { where: p.instance } : {}),
+      at: e.at,
+    };
+  }
+  // a request that never got an answer: the browser's words (offline, a refused connection)
+  if (e instanceof Error) return { detail: `${e.name}: ${e.message}`, at: new Date() };
+  return null;
+}
+
+/** The details as lines of text, for copying: the values as they are, so they can be searched for. */
+export function detailsText(d: ErrorDetails): string {
+  return detailRows(d)
+    .map(([label, value]) => `${label}: ${value}`)
+    .join('\n');
+}
+
+/** The details' rows, each a label and its value (the time in UTC, as the server's logs have it). */
+export function detailRows(d: ErrorDetails): [label: string, value: string][] {
+  const rows: [string, string][] = [];
+  if (d.code) rows.push([tx('of an error', 'Code'), d.code]);
+  if (d.status) rows.push([tx('of an error: its HTTP status', 'Status'), String(d.status)]);
+  if (d.requestId) rows.push([tx('of an error', 'Request id'), d.requestId]);
+  rows.push([tx('of an error: when it happened', 'Time'), d.at.toISOString()]);
+  if (d.where) rows.push([tx('of an error: the request path', 'Where'), d.where]);
+  if (d.detail) rows.push([tx("of an error: the server's own words", 'Detail'), d.detail]);
+  return rows;
 }

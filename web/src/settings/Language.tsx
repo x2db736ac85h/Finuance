@@ -14,11 +14,11 @@ import { LANGUAGES, type Language } from '../i18n/languages';
 import { DATE_STYLES, NUMBER_STYLES, type DateStyle, type NumberStyle } from '../i18n/locale';
 import { refocusAfterRedraw } from '../i18n/react';
 import { currencyLabel, currencyOptions, mainCurrencyOf } from '../lib/currencies';
-import { errorMessage } from '../lib/errors';
+
 import { useUi } from '../stores/uiStore';
 import { Select, type Option } from '../ui/inputs';
 import { SearchSelect, type SearchOption } from '../ui/SearchSelect';
-import { toast } from '../ui/toastStore';
+import { errorToast } from '../ui/toastStore';
 
 /** "Polski · Polish", or "English" alone where both names are the same. */
 export function languageLabel(l: Language): string {
@@ -119,7 +119,7 @@ export function LanguageSettings() {
               { language },
               {
                 onError: (e) => {
-                  toast(errorMessage(e), { kind: 'error' });
+                  errorToast(e);
                 },
               },
             );
@@ -146,7 +146,7 @@ export function LanguageSettings() {
                   void qc.invalidateQueries({ queryKey: keys.groups });
                 },
                 onError: (e) => {
-                  toast(errorMessage(e), { kind: 'error' });
+                  errorToast(e);
                 },
               },
             );

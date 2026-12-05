@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useMainCurrency } from '../api/hooks/currency';
 import { useCreateGroup, useGroups, useUpdateGroup, type Group } from '../api/hooks/groups';
 import { t } from '../i18n/core';
-import { errorMessage } from '../lib/errors';
+
 import { parseMoneyInput } from '../lib/format';
 import { inputText } from '../overview/Budgets';
 import { norm } from '../lib/text';
@@ -15,7 +15,7 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { TextInput } from '../ui/inputs';
 import { Popover } from '../ui/Popover';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 import { nextColor } from './colors';
 import { ColorSwatches } from './ColorSwatches';
 import { renameGroupFilters } from './filters';
@@ -74,7 +74,7 @@ export function GroupForm({ anchor, group, onClose, onDone }: Props) {
       onDone?.(g);
     };
     const fail = (e: unknown) => {
-      toast(errorMessage(e), { kind: 'error' });
+      errorToast(e);
     };
     if (group) update.mutate({ id: group.id, name: clean, color, ...budgetMinor }, { onSuccess: done, onError: fail });
     else create.mutate({ name: clean, color, ...budgetMinor }, { onSuccess: done, onError: fail });

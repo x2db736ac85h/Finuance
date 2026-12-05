@@ -21,7 +21,7 @@ import { Button } from '../ui/Button';
 import { Switch } from '../ui/Controls';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
-import { toast } from '../ui/toastStore';
+import { errorToast, toast } from '../ui/toastStore';
 
 /** About how many tokens a text is: four characters each, as a rule of thumb for European languages. */
 export const approxTokens = (text: string): number => Math.ceil(text.length / 4);
@@ -33,7 +33,7 @@ const aboutTokens = (text: string) => {
 };
 
 const failed = (e: unknown) => {
-  toast(errorMessage(e), { kind: 'error' });
+  errorToast(e);
 };
 
 /** When a file goes with a question, in words. */

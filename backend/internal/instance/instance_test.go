@@ -222,6 +222,23 @@ func TestParseSettings(t *testing.T) {
 	if AllOn.PersonalThemes {
 		t.Error("a fresh instance lets people make themes")
 	}
+	// error details (30.20): off unless an administrator sets them on, like personal themes
+	for doc, want := range map[string]bool{
+		`{"features":{}}`:                     false,
+		`{"features":{"errorDetails":false}}`: false,
+		`{"features":{"errorDetails":true}}`:  true,
+	} {
+		s, err := ParseSettings([]byte(doc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := s.Features.Effective().ErrorDetails; got != want {
+			t.Errorf("%s: error details %v, want %v", doc, got, want)
+		}
+	}
+	if AllOn.ErrorDetails {
+		t.Error("a fresh instance shows error details")
+	}
 	_, err = ParseSettings([]byte(`{"defaults":{"themeId":"Bad Id","theme":"sepia","ui":"2","cards":["sum","sum"]},"limits":{"maxGroups":0}}`))
 	var ve *platform.ValidationError
 	if !errors.As(err, &ve) || len(ve.Fields) != 5 {
