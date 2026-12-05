@@ -17,7 +17,6 @@ import {
 } from '../api/hooks/shared';
 import { money } from '../charts/lib/money';
 import { todayISO } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { t, tm, tn, tx } from '../i18n/core';
 import { moneyInputText, parseMoneyInput } from '../lib/format';
 import { Button } from '../ui/Button';
@@ -27,6 +26,8 @@ import { errorToast, toast } from '../ui/toastStore';
 import { KIND_LABEL } from './text';
 import { sharedPath } from '../lib/paths';
 import { ColorSwatches } from '../groups/ColorSwatches';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState } from '../ui/ErrorText';
 
 /** The kinds as options, in the language in force when drawn. */
 const kinds = () => (Object.keys(KIND_LABEL) as SharedKind[]).map((k) => ({ value: k, label: tm(KIND_LABEL[k]) }));
@@ -44,7 +45,7 @@ export function SettleDialog({ detail, onClose }: SettleProps) {
   const [amount, setAmount] = useState(mine ? moneyInputText(mine.amountMinor, cur) : '');
   const [settledOn, setSettledOn] = useState(todayISO());
   const [note, setNote] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   const settle = useSettle();
   const options = people.map((m) => ({
     value: m.id,
@@ -75,7 +76,7 @@ export function SettleDialog({ detail, onClose }: SettleProps) {
           onClose();
         },
         onError: (e) => {
-          setError(errorMessage(e));
+          setError(e);
         },
       },
     );
@@ -151,6 +152,7 @@ export function SettleDialog({ detail, onClose }: SettleProps) {
         {error && (
           <p className="set-err" role="alert">
             {error}
+            <ErrorInfo details={errorInfo} />
           </p>
         )}
       </form>
@@ -173,7 +175,7 @@ export function ShareDialog({ from, onClose }: ShareProps) {
   const [name, setName] = useState(from?.name ?? '');
   const [kind, setKind] = useState<SharedKind>('trip');
   const [picked, setPicked] = useState<string[]>([]);
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   const pending = create.isPending || invite.isPending;
   const submit = () => {
     if (!name.trim()) {
@@ -191,7 +193,7 @@ export function ShareDialog({ from, onClose }: ShareProps) {
           void inviteAll(g);
         },
         onError: (e) => {
-          setError(errorMessage(e));
+          setError(e);
         },
       },
     );
@@ -285,6 +287,7 @@ export function ShareDialog({ from, onClose }: ShareProps) {
         {error && (
           <p className="set-err" role="alert">
             {error}
+            <ErrorInfo details={errorInfo} />
           </p>
         )}
       </form>
@@ -301,7 +304,7 @@ export function GroupSettingsDialog({ group, onClose }: { group: SharedGroup; on
   const [startsOn, setStartsOn] = useState(group.startsOn ?? '');
   const [endsOn, setEndsOn] = useState(group.endsOn ?? '');
   const [budget, setBudget] = useState(group.budgetMinor ? moneyInputText(group.budgetMinor, group.currency) : '');
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   const submit = () => {
     const b = budget.trim() ? parseMoneyInput(budget, group.currency) : null;
     if (budget.trim() && (!b || b <= 0)) {
@@ -327,7 +330,7 @@ export function GroupSettingsDialog({ group, onClose }: { group: SharedGroup; on
           onClose();
         },
         onError: (e) => {
-          setError(errorMessage(e));
+          setError(e);
         },
       },
     );
@@ -412,6 +415,7 @@ export function GroupSettingsDialog({ group, onClose }: { group: SharedGroup; on
         {error && (
           <p className="set-err" role="alert">
             {error}
+            <ErrorInfo details={errorInfo} />
           </p>
         )}
       </form>

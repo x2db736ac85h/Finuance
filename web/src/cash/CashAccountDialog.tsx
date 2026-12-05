@@ -8,7 +8,6 @@ import { useCreateCashAccount } from '../api/hooks/accounts';
 import { useMainCurrency } from '../api/hooks/currency';
 import { t, tx } from '../i18n/core';
 import { currencyOptions } from '../lib/currencies';
-import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
@@ -16,6 +15,8 @@ import { SearchSelect } from '../ui/SearchSelect';
 import { toast } from '../ui/toastStore';
 import { useCashDialogs } from './store';
 import { txPath } from '../lib/paths';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState } from '../ui/ErrorText';
 
 export function CashAccountDialog() {
   const open = useCashDialogs((s) => s.newAccount);
@@ -31,7 +32,7 @@ function Form({ onClose }: { onClose: () => void }) {
   const main = useMainCurrency();
   const [chosen, setChosen] = useState<string | null>(null);
   const currency = chosen ?? main;
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   const create = useCreateCashAccount();
   const navigate = useNavigate();
   const submit = () => {
@@ -45,7 +46,7 @@ function Form({ onClose }: { onClose: () => void }) {
           void navigate(txPath(a.id));
         },
         onError: (e) => {
-          setError(errorMessage(e));
+          setError(e);
         },
       },
     );
@@ -101,6 +102,7 @@ function Form({ onClose }: { onClose: () => void }) {
         </div>
         <p className="set-err" role="alert">
           {error}
+          <ErrorInfo details={errorInfo} />
         </p>
       </form>
     </Modal>

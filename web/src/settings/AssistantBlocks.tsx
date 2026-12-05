@@ -17,12 +17,12 @@ import {
 } from '../api/hooks/assistant';
 import { useChat } from '../assistant/chatStore';
 import { fmtDateTime } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { txPath } from '../lib/paths';
 import { useUi } from '../stores/uiStore';
 import { useViews } from '../stores/viewStore';
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { Icon } from '../ui/Icon';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
@@ -332,15 +332,17 @@ function MassUndo({ onClose }: { onClose: () => void }) {
           </label>
         </div>
         <p role="status">
-          {all.isError
-            ? errorMessage(all.error)
-            : all.isLoading
-              ? t('Reading the changes…')
-              : inRange.length
-                ? chosenSaid(chosen.length, inRange.length, !!period)
-                : period
-                  ? t('Nothing to undo in this period.')
-                  : t('Nothing to undo.')}
+          {all.isError ? (
+            <ErrorText as="span" className="" error={all.error} />
+          ) : all.isLoading ? (
+            t('Reading the changes…')
+          ) : inRange.length ? (
+            chosenSaid(chosen.length, inRange.length, !!period)
+          ) : period ? (
+            t('Nothing to undo in this period.')
+          ) : (
+            t('Nothing to undo.')
+          )}
         </p>
         {inRange.length > 0 && (
           <>
@@ -430,7 +432,7 @@ export function AssistantChanges() {
           "What the assistant's proposals changed, one block for each question, the newest first. Undo puts back what was there, as long as nothing was changed since; Reapply puts an undone change back the same way. A block stays when its chat is gone.",
         )}
       </p>
-      {q.isError && <p className="set-err">{errorMessage(q.error)}</p>}
+      {q.isError && <ErrorText error={q.error} />}
       <ul className="ai-blocks" aria-label={t('Assistant changes')}>
         {blocks.map((b) => (
           <Block key={`${b.chatId}:${String(b.messageId ?? '')}`} block={b} />

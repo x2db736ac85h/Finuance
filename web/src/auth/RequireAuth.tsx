@@ -8,13 +8,13 @@ import { ApiError } from '../api/client';
 import { useMe, useMeta, type User } from '../api/hooks/me';
 import { usePrefs } from '../api/hooks/prefs';
 import { useInterfaceLanguage } from '../i18n/useInterfaceLanguage';
-import { errorMessage } from '../lib/errors';
 import { startPrefsSync, usePrefsReady } from '../stores/persist';
 import { useAppearance } from '../shell/effects';
 import { Button } from '../ui/Button';
 import { toast } from '../ui/toastStore';
 import { ChoosePassword } from './ChoosePassword';
 import { t } from '../i18n/core';
+import { ErrorText } from '../ui/ErrorText';
 
 export function RequireAuth({ children }: { children: (user: User) => ReactNode }) {
   const me = useMe();
@@ -65,7 +65,7 @@ function BootError({ error }: { error: Error }) {
     <main className="auth">
       <div className="dz lockcard" role="alert">
         <h2>{t("Finuance couldn't start")}</h2>
-        <p>{errorMessage(error)}</p>
+        <ErrorText className="" error={error} />
         <Button
           variant="primary"
           onClick={() => {

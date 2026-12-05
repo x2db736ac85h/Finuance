@@ -9,12 +9,12 @@ import { usePutInstanceSettings, useInstanceSettings, type InstanceSettings as D
 import { useMeta } from '../api/hooks/me';
 import { msg, t, tm, type Msg } from '../i18n/core';
 import { currencyLabel, currencyOptions } from '../lib/currencies';
-import { errorMessage } from '../lib/errors';
 import { languageName, languageOptions } from '../settings/Language';
 import { CARD_KEYS } from '../stores/prefs';
 import { BUILTIN_THEMES } from '../styles/themes';
 import { Button } from '../ui/Button';
 import { Segmented, Switch } from '../ui/Controls';
+import { ErrorText } from '../ui/ErrorText';
 import { Select, TextInput, type Option } from '../ui/inputs';
 import { SearchSelect } from '../ui/SearchSelect';
 import { errorToast, toast } from '../ui/toastStore';
@@ -54,7 +54,7 @@ function without<T extends object, K extends keyof T>(obj: T, key: K): Omit<T, K
 export function InstanceSettings() {
   const settings = useInstanceSettings();
   if (!settings.data)
-    return <div className="set-card">{settings.isError ? errorMessage(settings.error) : t('Loading…')}</div>;
+    return <div className="set-card">{settings.isError ? <ErrorText error={settings.error} /> : t('Loading…')}</div>;
   return <SettingsForm key={settings.data.version} doc={settings.data} />;
 }
 

@@ -4,14 +4,27 @@
 // scrolls. Looks like the accounts menu on the logo.
 
 import { t } from '../i18n/core';
+import { Fragment } from 'react';
+
 import { copyText } from '../lib/clipboard';
+import { detailRows, detailsText, type ErrorDetails } from '../lib/errors';
 import { useBubble } from '../ui/bubble';
 import { Button } from '../ui/Button';
+import { useErrorDetailsOn } from '../ui/ErrorInfo';
 import { Popover } from '../ui/Popover';
 import { toast } from '../ui/toastStore';
 
-export function ErrorBubble({ title, text }: { title: string; text: string }) {
+type Props = {
+  title: string;
+  text: string;
+  /** A request's details (30.20): shown and copied under the text while Show error details is on. */
+  details?: ErrorDetails | null;
+};
+
+export function ErrorBubble({ title, text, details }: Props) {
   const b = useBubble();
+  const rows = useErrorDetailsOn() && details ? detailRows(details) : [];
+  const copied = rows.length && details ? `${text}\n\n${detailsText(details)}` : text;
   // as wide as the assistant's panel at most (the Popover keeps it inside the window too)
   const panel = typeof document === 'undefined' ? null : document.getElementById('chat');
   const width = Math.max(260, (panel?.clientWidth ?? 380) - 16);
@@ -45,7 +58,7 @@ export function ErrorBubble({ title, text }: { title: string; text: string }) {
           <Button
             size="sm"
             onClick={() => {
-              void copyText(text).then(
+              void copyText(copied).then(
                 () => {
                   toast(t('Copied the error'));
                 },
@@ -61,6 +74,16 @@ export function ErrorBubble({ title, text }: { title: string; text: string }) {
         <pre className="err-text" tabIndex={0}>
           {text}
         </pre>
+        {rows.length > 0 && (
+          <dl className="err-dl">
+            {rows.map(([label, value]) => (
+              <Fragment key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        )}
       </Popover>
     </>
   );

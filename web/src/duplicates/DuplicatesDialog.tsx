@@ -17,7 +17,6 @@ import {
 import { t, tm, tn, tx } from '../i18n/core';
 import { T } from '../i18n/T';
 import { fmtDay } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { fmtInt, fmtMoney } from '../lib/format';
 import { columnById } from '../table/columns';
 import { Button } from '../ui/Button';
@@ -25,6 +24,7 @@ import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { errorToast } from '../ui/toastStore';
 import { useDupDialog } from './store';
+import { ErrorText } from '../ui/ErrorText';
 
 type Field = DuplicateGroup['differingFields'][number];
 
@@ -109,7 +109,7 @@ function Body({ accountIds }: { accountIds: string[] | undefined }) {
       </div>
       <div className="dup-b" aria-busy={list.isFetching}>
         {list.isError ? (
-          <div className="viz-empty">{errorMessage(list.error)}</div>
+          <ErrorText as="div" className="viz-empty" error={list.error} />
         ) : list.data && !groups.length ? (
           <div className="viz-empty">
             {q ? t('No duplicates match the filter.') : t('No duplicates — nothing was skipped.')}

@@ -64,9 +64,12 @@ and `/meta`); nothing is removed.
   (Administration → Defaults and features → Links; `links.translate` in the instance settings, and
   `translateUrl` in `/meta`).
 - **Show error details** (Administration → Defaults and features; off unless an administrator
-  switches it on): an error message at the bottom of the window gets an (i) with the error's code,
-  status, request id, time and the server's own words. Resting the pointer on it shows them and a
-  click copies them, to pass on to the administrator, who finds the request in the log by its id.
+  switches it on): an error message, at the bottom of the window or inside one, gets an (i) with
+  the error's code, status, request id, time and the server's own words. Resting the pointer on it
+  shows them and a click copies them, to pass on to the administrator, who finds the request in the
+  log by its id. When a question to the assistant fails, an administrator's (i) also says what the
+  model server said, at that moment only: it is never stored or logged, and nobody else sees it
+  (`providerMessage` in the problem and in the stream's error event).
 - **A message with buttons stays while you use it:** an Undo, or an error's (i), no longer leaves
   while the pointer or the keyboard's focus is on it or its details are open; it goes a moment after.
 - **Date format and number format** in Settings → General, chosen from examples (`31.12.2026`,

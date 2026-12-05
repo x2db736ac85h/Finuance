@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { useRevokeOtherSessions, useRevokeSession, useSessions, type Session } from '../api/hooks/sessions';
 import { t, tn, tx } from '../i18n/core';
 import { fmtDateTime } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { Modal } from '../ui/Modal';
 import { errorToast, toast } from '../ui/toastStore';
 
@@ -38,7 +38,7 @@ export function SessionsSettings() {
       <p className="hint">
         {t('Sign out a browser you no longer use. Its next request goes back to the sign-in page.')}
       </p>
-      {sessions.isError && <p className="set-err">{errorMessage(sessions.error)}</p>}
+      {sessions.isError && <ErrorText error={sessions.error} />}
       <ul className="set-list">
         {all.slice(0, shown).map((s) => (
           <li key={s.id}>

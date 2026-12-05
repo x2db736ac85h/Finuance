@@ -22,10 +22,10 @@ import {
   type CategoryStat,
 } from '../api/hooks/rules';
 import { fmtDateTime } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { t, tn, tx } from '../i18n/core';
 import { T } from '../i18n/T';
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { TextInput, Select } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { errorToast, toast } from '../ui/toastStore';
@@ -83,7 +83,7 @@ export function CategoriesSettings() {
             'Bank categories become categories when you import. Renaming, merging and archiving also apply to future imports of the same bank category.',
           )}
         </p>
-        {stats.isError && <p className="set-err">{errorMessage(stats.error)}</p>}
+        {stats.isError && <ErrorText error={stats.error} />}
         {stats.isSuccess && !cats.length && <p className="hint">{t('No categories yet.')}</p>}
         <ul className="set-list" aria-label={t('Categories')}>
           {cats.map((c) => (
@@ -340,7 +340,7 @@ function Merged({ onDelete }: { onDelete: (cat: Removed) => void }) {
           'A merged category behaves as if it were removed. Unmerging brings it back with what was its own and still belongs to the category it went into; what you changed since stays as it is. A merge made before version 0.9 can’t be taken back.',
         )}
       </p>
-      {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
+      {list.isError && <ErrorText error={list.error} />}
       <ul className="set-list" aria-label={t('Merged categories')}>
         {cats.map((c) => (
           <li key={c.id}>
@@ -399,7 +399,7 @@ function Archived({ onDelete }: { onDelete: (cat: Removed) => void }) {
           'An archived category behaves as if it were removed: nothing uses it and no list offers it. Unarchiving gives it back to the transactions that are still uncategorised; ones you categorised differently since stay as they are.',
         )}
       </p>
-      {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
+      {list.isError && <ErrorText error={list.error} />}
       <ul className="set-list" aria-label={t('Archived categories')}>
         {cats.map((c) => (
           <li key={c.id}>

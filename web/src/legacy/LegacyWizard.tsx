@@ -8,7 +8,6 @@ import { useAssistantSettings } from '../api/hooks/assistant';
 import { useLegacyImport, useStartLegacyImport, type LegacyImport } from '../api/hooks/legacy';
 import { fmtInt, fmtMoney } from '../lib/format';
 import { fmtSize, plural } from './english';
-import { errorMessage } from '../lib/errors';
 import { fmtDay } from '../lib/dates';
 import { parsePrefs } from '../stores/prefs';
 import { useUi } from '../stores/uiStore';
@@ -30,6 +29,8 @@ import {
   type Target,
 } from './backup';
 import { LegacyReportView } from './LegacyReport';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { ErrorText, useErrorState } from '../ui/ErrorText';
 
 /** The wizard's starting plan: the account of each file and the names of the new accounts. */
 export type Plan = { names: string[]; picks: Record<string, string> }; // pick: "new:<i>" | "id:<uuid>" | "skip"
@@ -230,7 +231,7 @@ function Review({
   const [openingPick, setOpeningPick] = useState<string | null>(null);
   const [chats, setChats] = useState(true);
   const [prefs, setPrefs] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   const sum = summary(opened);
 
   if (!plan && accounts.data) setPlan(defaultPlan(opened, infos, accounts.data));
@@ -266,7 +267,7 @@ function Review({
         onStarted(r.id);
       },
       onError: (e) => {
-        setError(errorMessage(e));
+        setError(e);
       },
     });
   };
@@ -362,6 +363,7 @@ function Review({
       <div className="set-actions">
         <span className="set-err" role="alert">
           {error}
+          <ErrorInfo details={errorInfo} />
         </span>
         <Button onClick={onCancel}>Cancel</Button>
         <Button variant="primary" disabled={used.length === 0 || !namesOk || start.isPending} onClick={submit}>
@@ -391,9 +393,7 @@ export function Running({
   if (error) {
     return (
       <>
-        <p className="set-err" role="alert">
-          {errorMessage(error)}
-        </p>
+        <ErrorText role="alert" error={error} />
         <div className="set-actions">
           <Button onClick={onClose}>Close</Button>
         </div>

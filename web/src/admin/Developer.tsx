@@ -9,8 +9,8 @@ import { useDeveloperInfo, type DeveloperInfo } from '../api/hooks/admin';
 import { t, tx } from '../i18n/core';
 import { T } from '../i18n/T';
 import { fmtDateTime } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { Icon } from '../ui/Icon';
 import { toast } from '../ui/toastStore';
 
@@ -22,7 +22,7 @@ const GO = 'Go';
 export function DeveloperAdmin() {
   const dev = useDeveloperInfo();
   const d = dev.data;
-  if (!d) return <div className="set-card">{dev.isError ? errorMessage(dev.error) : t('Loading…')}</div>;
+  if (!d) return <div className="set-card">{dev.isError ? <ErrorText error={dev.error} /> : t('Loading…')}</div>;
   const b = d.build;
   const built = Number.isNaN(Date.parse(b.date)) ? b.date : fmtDateTime(b.date);
   const behind = b.schemaVersion < b.expectedSchemaVersion;

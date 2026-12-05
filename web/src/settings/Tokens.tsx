@@ -8,9 +8,9 @@ import { useAccessTokens, useCreateAccessToken, useRevokeAccessToken, type Acces
 import { t, tn } from '../i18n/core';
 import { T } from '../i18n/T';
 import { fmtDateTime } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { Segmented, StepSlider, type Step } from '../ui/Controls';
+import { ErrorText } from '../ui/ErrorText';
 import { TextInput } from '../ui/inputs';
 import { errorToast, toast } from '../ui/toastStore';
 
@@ -133,7 +133,7 @@ export function TokensSettings() {
       </form>
       <div className="set-card">
         <div className="lbl">{t('Your tokens')}</div>
-        {tokens.isError && <p className="set-err">{errorMessage(tokens.error)}</p>}
+        {tokens.isError && <ErrorText error={tokens.error} />}
         {tokens.data?.length === 0 && <p className="hint">{t('None yet.')}</p>}
         <ul className="set-list">
           {tokens.data?.map((token) => (

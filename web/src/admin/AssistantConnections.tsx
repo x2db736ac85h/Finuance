@@ -31,6 +31,7 @@ import { errorMessage } from '../lib/errors';
 import { fmtBytes, fmtInt } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Switch } from '../ui/Controls';
+import { ErrorText } from '../ui/ErrorText';
 import { Select, TextInput, type Option } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { errorToast, toast } from '../ui/toastStore';
@@ -88,7 +89,7 @@ export function Connections() {
           "The model servers people pick from. The configuration file's are shown here but changed only in the file. Local servers must be on a private address; a cloud service needs each person's agreement before it gets data.",
         )}
       </p>
-      {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
+      {list.isError && <ErrorText error={list.error} />}
       <ul className="set-list" aria-label={t('Connections')}>
         {list.data?.map((c) => (
           <li
@@ -313,7 +314,12 @@ function ConnectionControls({ connection, onDone }: { connection: AdminConnectio
         {server.isLoading || test.isPending ? (
           <span className="hint">{t('Checking…')}</span>
         ) : server.isError ? (
-          <span className="conn-bad">{t("Couldn't check: {error}", { error: errorMessage(server.error) })}</span>
+          <ErrorText
+            as="span"
+            className="conn-bad"
+            error={server.error}
+            text={t("Couldn't check: {error}", { error: errorMessage(server.error) })}
+          />
         ) : line ? (
           <span className={line.ok ? 'conn-ok' : 'conn-bad'}>
             {line.ok ? '✓ ' : '✕ '}
@@ -1081,7 +1087,7 @@ export function Tuning() {
           "Defaults for one model when a question doesn't set them, the context size to plan with, and a short note added after the instructions. No model is trained: these are settings.",
         )}
       </p>
-      {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
+      {list.isError && <ErrorText error={list.error} />}
       <ul className="set-list">
         {list.data?.map((tuning) => (
           <li key={`${tuning.connection}/${tuning.model}`}>

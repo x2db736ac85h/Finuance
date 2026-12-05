@@ -5,7 +5,7 @@ import { create } from 'zustand';
 
 import { ApiError } from '../api/client';
 import { t } from '../i18n/core';
-import { errorMessage } from '../lib/errors';
+import { errorDetails, errorMessage, type ErrorDetails } from '../lib/errors';
 import {
   createChat,
   fetchChat,
@@ -19,7 +19,8 @@ import {
   type Step,
 } from '../api/hooks/assistant';
 
-export type TurnError = { code: string; message: string };
+/** A failed answer: its code and sentence, and for its (i) the details of a live failure (30.20). */
+export type TurnError = { code: string; message: string; details?: ErrorDetails };
 
 /** Where a turn's lookups ran: every account, or one table view ("Show in table" goes there). */
 export type TurnScope = { view: boolean; viewId: string };
@@ -147,7 +148,20 @@ export function applyEvent(t: AiTurn, e: RunEvent): AiTurn {
     case 'done':
       return { ...t, meta: e.meta, pending: false };
     case 'error':
-      return { ...t, error: { code: e.code, message: e.message }, pending: false };
+      return {
+        ...t,
+        error: {
+          code: e.code,
+          message: e.message,
+          details: {
+            code: e.code,
+            ...(e.requestId ? { requestId: e.requestId } : {}),
+            ...(e.providerMessage ? { provider: e.providerMessage } : {}),
+            at: new Date(),
+          },
+        },
+        pending: false,
+      };
   }
 }
 
@@ -231,9 +245,11 @@ export const useChat = create<ChatStore>()((set, get) => ({
       let error: TurnError | undefined;
       if (err instanceof ApiError) {
         // a limit gets the sentence that says which limit it is and where it is changed (Phase 28)
+        const details = errorDetails(err);
         error = {
           code: err.code,
           message: err.problem.limit ? errorMessage(err) : (err.problem.detail ?? err.problem.title),
+          ...(details ? { details } : {}),
         };
         if (err.code === 'consent_required') hooks.onConsent?.();
       } else if (!aborted) {

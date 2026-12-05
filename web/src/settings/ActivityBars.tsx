@@ -15,11 +15,11 @@ import {
   type ActivitySpan,
 } from '../api/hooks/activity';
 import { fmtDateTime, fmtDay } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { msg, t, tm, tn, type Msg } from '../i18n/core';
 import { fmtInt } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Segmented } from '../ui/Controls';
+import { ErrorText } from '../ui/ErrorText';
 import { hideTip, showTip } from '../ui/Tooltip';
 
 /** A kind of event as a heading: what happened, without one event's details. */
@@ -205,7 +205,7 @@ export function EventList({ describe, only }: { describe: (e: ActivityEvent) => 
   const events = q.data?.pages.flatMap((p) => p.events) ?? [];
   return (
     <>
-      {q.isError && <p className="set-err">{errorMessage(q.error)}</p>}
+      {q.isError && <ErrorText error={q.error} />}
       {q.isSuccess && events.length === 0 && <p className="hint">{t('Nothing recorded yet.')}</p>}
       <ul className="set-list" aria-label={t('Activity')}>
         {events.map((e) => (
@@ -256,7 +256,7 @@ export function ActivityBars({ describe }: { describe: (e: ActivityEvent) => str
           'Sign-ins, exports, deletions and other important changes, each kind once with the days it happened on, kept for one year. A dot is a day: point at it to see when, from where and with what; click it for that day’s events. A failed sign-in you don’t recognise is a reason to change your password.',
         )}
       </p>
-      {q.isError && <p className="set-err">{errorMessage(q.error)}</p>}
+      {q.isError && <ErrorText error={q.error} />}
       {q.isSuccess && kinds.length === 0 && (
         <p className="hint">{tn(span, 'Nothing recorded in this {n} day.', 'Nothing recorded in these {n} days.')}</p>
       )}

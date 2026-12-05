@@ -21,15 +21,17 @@ import { MIN_PASSWORD } from '../auth/Signup';
 import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { fmtDateTime } from '../lib/dates';
 import { useMeta } from '../api/hooks/me';
-import { errorMessage } from '../lib/errors';
 import { fmtBytes, fmtInt } from '../lib/format';
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { Icon } from '../ui/Icon';
 import { Switch } from '../ui/Controls';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { Pager } from '../ui/Pager';
 import { errorToast, toast } from '../ui/toastStore';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState } from '../ui/ErrorText';
 
 function status(u: AdminUser): string {
   if (u.disabled) return t('disabled');
@@ -115,7 +117,7 @@ export function UsersAdmin() {
             {t('Create account')}
           </Button>
         </div>
-        {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
+        {list.isError && <ErrorText error={list.error} />}
         <div className="adm-scroll">
           <table className="adm-table" aria-busy={list.isFetching}>
             <thead>
@@ -248,7 +250,7 @@ function CreateUser({
   const [oneTime, setOneTime] = useState('');
   // the account just made: its dialog opens when this one closes, never over the one-time password
   const [created, setCreated] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   const close = () => {
     setEmail('');
     setName('');
@@ -286,7 +288,7 @@ function CreateUser({
           }
         },
         onError: (e) => {
-          setError(errorMessage(e));
+          setError(e);
         },
       },
     );
@@ -356,6 +358,7 @@ function CreateUser({
           <Switch label={t('Administrator')} checked={admin} onChange={setAdmin} />
           <p className="set-err" role="alert">
             {error}
+            <ErrorInfo details={errorInfo} />
           </p>
         </form>
       )}
@@ -459,7 +462,7 @@ function UserDetail({ id, onClose }: { id: string; onClose: () => void }) {
   if (!u)
     return (
       <Modal open onClose={onClose} title={tx("the person's own account, to sign in with", 'Account')} size="md">
-        <div className="adm-form">{user.isError ? errorMessage(user.error) : t('Loading…')}</div>
+        <div className="adm-form">{user.isError ? <ErrorText error={user.error} /> : t('Loading…')}</div>
       </Modal>
     );
   const text = limits ?? limitText(u.limits);

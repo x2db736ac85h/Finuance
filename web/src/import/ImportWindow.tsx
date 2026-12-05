@@ -8,7 +8,7 @@
 
 import { ApiError } from '../api/client';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import { invalidateData } from '../api/hooks/accounts';
@@ -22,10 +22,12 @@ import {
 } from '../api/hooks/imports';
 import { t, tn, tx } from '../i18n/core';
 import { fmtDay } from '../lib/dates';
-import { english, errorMessage } from '../lib/errors';
+import { english } from '../lib/errors';
 import { fmtBytes } from '../lib/format';
 import { TableView } from '../shell/Views';
 import { Button } from '../ui/Button';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState, ErrorText } from '../ui/ErrorText';
 import { Checkbox } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
@@ -60,14 +62,17 @@ export function ImportWindow({ id }: { id: string }) {
   const step = useImportQueue((s) => stepOf(s.items, id));
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState<Busy>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  // '' while nothing failed; an error keeps its details for the (i) (30.20)
+  const [failure, setFailure, failureInfo] = useErrorState();
   const [mapOpen, setMapOpen] = useState(false);
 
   const p = state.preview;
   const eff = effective(state);
   const status = detail.data?.status;
   const live = mode === 'preview';
-  const failed = status === 'failed' || failure !== null;
+  const failed = status === 'failed' || failure !== '';
+  // the commit's refusal, made once per problem so its (i) keeps one time
+  const refused = useMemo(() => (state.problem ? new ApiError(state.problem) : null), [state.problem]);
 
   const leave = (accountId?: string) => {
     void navigate(txPath(accountId ?? 'all'));
@@ -89,7 +94,7 @@ export function ImportWindow({ id }: { id: string }) {
 
   const commit = async () => {
     if (!editor) return;
-    setFailure(null);
+    setFailure('');
     setBusy('committing');
     try {
       await editor.flush();
@@ -100,20 +105,20 @@ export function ImportWindow({ id }: { id: string }) {
       await commitImport(id, remember);
       finish(await waitForCommit({ getImport }, id), 'Imported');
     } catch (e) {
-      setFailure(errorMessage(e));
+      setFailure(e);
       setBusy(null);
     }
   };
 
   const reprocess = async () => {
     if (!eff) return;
-    setFailure(null);
+    setFailure('');
     setBusy('reprocessing');
     try {
       await reprocessImport(id, { mapping: eff.mapping, options: eff.options });
       finish(await waitForCommit({ getImport }, id), 'Reprocessed');
     } catch (e) {
-      setFailure(errorMessage(e));
+      setFailure(e);
       setBusy(null);
     }
   };
@@ -148,7 +153,7 @@ export function ImportWindow({ id }: { id: string }) {
     <Modal open onClose={() => void cancel()} title={title} sub={sub} dismissOnBackdrop={false}>
       {detail.isError && (
         <div className="imp-b">
-          <div className="conn-err">{errorMessage(detail.error)}</div>
+          <ErrorText as="div" className="conn-err" error={detail.error} />
         </div>
       )}
       {p && eff ? (
@@ -165,21 +170,28 @@ export function ImportWindow({ id }: { id: string }) {
           <div className="imp-b">
             {failed && (
               <div className="conn-err" role="alert">
-                {failure ?? detail.data?.error ?? t('The import failed.')}{' '}
+                {failure || (detail.data?.error ?? t('The import failed.'))}
+                <ErrorInfo details={failureInfo} />{' '}
                 <Button size="sm" onClick={() => void commit()} disabled={busy !== null || status === 'committed'}>
                   {t('Try again')}
                 </Button>
               </div>
             )}
-            {state.problem && (
-              <div className="conn-err" role="alert">
-                {/* every field's message in English; in another language the code's sentence (30.16) */}
-                {english()
-                  ? state.problem.errors?.length
-                    ? state.problem.errors.map((e) => e.message).join(' · ')
-                    : (state.problem.detail ?? state.problem.title)
-                  : errorMessage(new ApiError(state.problem))}
-              </div>
+            {refused && (
+              <ErrorText
+                as="div"
+                className="conn-err"
+                role="alert"
+                error={refused}
+                // every field's message in English; in another language the code's sentence (30.16)
+                text={
+                  english()
+                    ? refused.problem.errors?.length
+                      ? refused.problem.errors.map((e) => e.message).join(' · ')
+                      : (refused.problem.detail ?? refused.problem.title)
+                    : undefined
+                }
+              />
             )}
             {p.warnings.map((w) => {
               const [said, ...more] = warningText(w, p).split('\n');

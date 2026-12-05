@@ -141,7 +141,15 @@ export type RunEvent =
   | { type: 'step'; step: Step & { index: number } }
   | { type: 'mode'; mode: 'plan'; reason: string }
   | { type: 'done'; messageSeq: number; meta: Meta }
-  | { type: 'error'; code: string; message: string };
+  | {
+      type: 'error';
+      code: string;
+      message: string;
+      /** The model server's own words, for an administrator with Show error details on (30.20). */
+      providerMessage?: string;
+      /** The stream's request id (its X-Request-ID), for the error's (i). */
+      requestId?: string;
+    };
 
 const str = (v: unknown, def: string) => (typeof v === 'string' ? v : def);
 
@@ -164,7 +172,12 @@ function parse(event: string, raw: string): RunEvent | null {
     case 'done':
       return { type: 'done', messageSeq: Number(o['messageSeq'] ?? 0), meta: o['meta'] as Meta };
     case 'error':
-      return { type: 'error', code: str(o['code'], 'internal'), message: str(o['message'], '') };
+      return {
+        type: 'error',
+        code: str(o['code'], 'internal'),
+        message: str(o['message'], ''),
+        ...(typeof o['providerMessage'] === 'string' ? { providerMessage: o['providerMessage'] } : {}),
+      };
   }
   return null;
 }
@@ -191,8 +204,11 @@ export async function sendMessage(
     },
   );
   if (!res.ok || !res.body) throw new ApiError(await toProblem(res));
+  // what an administrator looks the run up by, for a failed answer's (i) (30.20)
+  const requestId = res.headers.get('X-Request-ID');
   await readEvents(res.body, (e) => {
     const ev = parse(e.event, e.data);
+    if (ev?.type === 'error' && requestId) ev.requestId = requestId;
     if (ev) onEvent(ev);
   });
 }

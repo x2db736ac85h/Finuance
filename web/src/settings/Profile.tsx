@@ -5,12 +5,13 @@ import { pictureUrl, useDeletePicture, usePictures, useSetPicture } from '../api
 import { MIN_PASSWORD } from '../auth/Signup';
 import { t, tx } from '../i18n/core';
 import { squareAvatar } from '../lib/avatar';
-import { errorMessage } from '../lib/errors';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { toast } from '../ui/toastStore';
 import { MemoryCard } from './Memory';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState } from '../ui/ErrorText';
 
 export function ProfileSettings() {
   const assistantOn = useMeta().data?.features.assistant !== false;
@@ -34,7 +35,7 @@ function PictureForm() {
   const set = useSetPicture();
   const remove = useDeletePicture();
   const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   const id = me.data?.id ?? '';
   const version = list.data?.get(id);
   const name = me.data?.displayName || me.data?.email || '';
@@ -53,7 +54,7 @@ function PictureForm() {
       await set.mutateAsync(jpeg);
       toast(t('Saved your picture'));
     } catch (e) {
-      setError(errorMessage(e));
+      setError(e);
     }
   };
   return (
@@ -81,7 +82,7 @@ function PictureForm() {
                     toast(t('Removed your picture'));
                   },
                   onError: (e) => {
-                    setError(errorMessage(e));
+                    setError(e);
                   },
                 });
               }}
@@ -108,6 +109,7 @@ function PictureForm() {
       {error && (
         <p className="set-err" role="alert">
           {error}
+          <ErrorInfo details={errorInfo} />
         </p>
       )}
     </div>
@@ -118,7 +120,7 @@ function NameForm() {
   const me = useMe();
   const update = useUpdateMe();
   const [name, setName] = useState(me.data?.displayName ?? '');
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   const unchanged = name.trim() === (me.data?.displayName ?? '');
   return (
     <form
@@ -133,7 +135,7 @@ function NameForm() {
               toast(t('Saved your name'));
             },
             onError: (err) => {
-              setError(errorMessage(err));
+              setError(err);
             },
           },
         );
@@ -164,6 +166,7 @@ function NameForm() {
       </div>
       <span className="set-err" role="alert">
         {error}
+        <ErrorInfo details={errorInfo} />
       </span>
     </form>
   );
@@ -174,7 +177,7 @@ function PasswordForm() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeat, setRepeat] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   const submit = () => {
     if (next.length < MIN_PASSWORD) {
       setError(t('Use a new password of at least {min} characters.', { min: MIN_PASSWORD }));
@@ -195,7 +198,7 @@ function PasswordForm() {
           toast(t('Changed your password. Your other sessions are signed out.'));
         },
         onError: (err) => {
-          setError(errorMessage(err));
+          setError(err);
         },
       },
     );
@@ -252,6 +255,7 @@ function PasswordForm() {
       </div>
       <span className="set-err" role="alert">
         {error}
+        <ErrorInfo details={errorInfo} />
       </span>
       <p className="hint">{t('Changing the password signs out every other browser and device.')}</p>
     </form>
