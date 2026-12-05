@@ -251,6 +251,36 @@ func TestDefaultLanguage(t *testing.T) {
 	}
 }
 
+// TestTranslateLink: "Help translate" leads to the project's guide unless an administrator set
+// another address or hid it (30.19); only an http or https address may be set, because everyone
+// gets it as a link.
+func TestTranslateLink(t *testing.T) {
+	for doc, want := range map[string]string{
+		`{}`:                         ProjectTranslateGuide,
+		`{"links":{}}`:               ProjectTranslateGuide,
+		`{"links":{"translate":""}}`: "",
+		`{"links":{"translate":"https://wiki.example.com/translate"}}`:                    "https://wiki.example.com/translate",
+		`{"links":{"translate":"http://intranet.example.test:8080/i18n?team=web#start"}}`: "http://intranet.example.test:8080/i18n?team=web#start",
+	} {
+		s, err := ParseSettings([]byte(doc))
+		if err != nil {
+			t.Fatalf("%s: %v", doc, err)
+		}
+		if got := s.TranslateURL(); got != want {
+			t.Errorf("%s: %q, want %q", doc, got, want)
+		}
+	}
+	for _, bad := range []string{"javascript:alert(1)", "data:text/html,hi", "//example.com/x", "example.com/translate",
+		"ftp://example.com/x", "https://", "https://user:pass@example.com/", "https://example.com/a b",
+		"https://example.com/\nx", "https://example.com/" + strings.Repeat("a", MaxLink)} {
+		s := Settings{Links: &Links{Translate: &bad}}
+		var ve *platform.ValidationError
+		if err := s.Validate(); !errors.As(err, &ve) || len(ve.Fields) != 1 {
+			t.Errorf("%q accepted: %v", bad, err)
+		}
+	}
+}
+
 func TestModelChoice(t *testing.T) {
 	var none *Assistant
 	if none.PeopleChoose() || none.Connection() != "" {

@@ -15,7 +15,7 @@ import { CARD_KEYS } from '../stores/prefs';
 import { BUILTIN_THEMES } from '../styles/themes';
 import { Button } from '../ui/Button';
 import { Segmented, Switch } from '../ui/Controls';
-import { Select, type Option } from '../ui/inputs';
+import { Select, TextInput, type Option } from '../ui/inputs';
 import { SearchSelect } from '../ui/SearchSelect';
 import { toast } from '../ui/toastStore';
 import { LimitFields, limitShown, parseLimits } from './Users';
@@ -73,6 +73,10 @@ function SettingsForm({ doc }: { doc: Doc }) {
   const cards = d.cards ?? [...CARD_KEYS];
   const languageId = useId();
   const currencyId = useId();
+  const translateId = useId();
+  // "Help translate" (30.19): the project's guide unless set; an empty field hides the link
+  const guide = doc.projectLinks?.translate ?? '';
+  const [translate, setTranslate] = useState(doc.links?.translate ?? guide);
   // no default currency means the euro: the list's first line, and not listed twice
   const currencies = currencyOptions({ value: '', label: currencyLabel('EUR'), words: 'default' }).filter(
     (o) => o.value !== 'EUR',
@@ -94,6 +98,18 @@ function SettingsForm({ doc }: { doc: Doc }) {
       toast(parsed, { kind: 'error' });
       return;
     }
+    const link = translate.trim();
+    if (link && !/^https?:\/\/[^\s/]+\S*$/i.test(link)) {
+      toast(
+        t(
+          'Enter an address that starts with https:// for “Help translate”, or leave the field empty to hide the link.',
+        ),
+        {
+          kind: 'error',
+        },
+      );
+      return;
+    }
     // mutateAsync: the saved version remounts this form, and mutate()'s callbacks would be dropped
     void put
       .mutateAsync({
@@ -102,6 +118,8 @@ function SettingsForm({ doc }: { doc: Doc }) {
         features: f,
         limits: parsed,
         security: { adminsNeedSecondFactor },
+        // the project's guide is stored as no address, so a later change of the guide reaches this instance
+        links: link === guide ? {} : { translate: link },
       })
       .then(
         () => {
@@ -193,6 +211,38 @@ function SettingsForm({ doc }: { doc: Doc }) {
               }}
             />
           ))}
+        </div>
+      </div>
+      <div className="set-card">
+        <div className="lbl">{t('Links')}</div>
+        <div className="st-col">
+          <label htmlFor={translateId}>{t('Help translate')}</label>
+          <div className="set-fields">
+            <TextInput
+              id={translateId}
+              type="url"
+              value={translate}
+              maxLength={300}
+              placeholder={t('No link')}
+              onChange={(e) => {
+                setTranslate(e.target.value);
+              }}
+            />
+            {translate.trim() !== guide && guide && (
+              <Button
+                onClick={() => {
+                  setTranslate(guide);
+                }}
+              >
+                {t("Use the project's guide")}
+              </Button>
+            )}
+          </div>
+          <span className="hint">
+            {t(
+              'Where “Help translate” in the language settings leads: the project’s guide for translators, or your own page. Empty hides the link.',
+            )}
+          </span>
         </div>
       </div>
       <div className="set-card">

@@ -5,10 +5,11 @@
 // reads the source instead of anyone keeping a list by hand.
 //
 //   node scripts/i18n.mjs            rewrite src/i18n/messages.json (the English texts, in the shape
-//                                    of a language file: copy it to start a language)
-//   node scripts/i18n.mjs --check    fail when messages.json is out of date, or a language file
-//                                    names a text that is gone, changes a value's name or a tag, or
-//                                    lacks a plural form; print each language's coverage
+//                                    of a language file: copy it to start a language) and the
+//                                    coverage table in docs/translating.md
+//   node scripts/i18n.mjs --check    fail when messages.json or the coverage table is out of date, or
+//                                    a language file names a text that is gone, changes a value's
+//                                    name or a tag, or lacks a plural form; print each language's coverage
 //   node scripts/i18n.mjs --self-test
 //
 // `make check` runs --self-test and --check.
@@ -23,6 +24,9 @@ const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(WEB, 'src');
 const MESSAGES = join(SRC, 'i18n', 'messages.json');
 const LOCALES = join(SRC, 'i18n', 'locales');
+const TRANSLATING = join(WEB, '..', 'docs', 'translating.md');
+const TABLE_START = '<!-- coverage: written by web/scripts/i18n.mjs, do not edit -->';
+const TABLE_END = '<!-- end of coverage -->';
 
 /** @typedef {string | Record<string, string>} Entry  a text, or a count's forms by plural category */
 /** @typedef {Record<string, Entry>} Catalog */
@@ -224,26 +228,53 @@ function languageFiles() {
   }
 }
 
-function main() {
-  const { catalog, problems } = collectAll();
-  if (!process.argv.includes('--check')) {
-    for (const p of problems) console.error(p);
-    if (problems.length) process.exit(1);
-    writeFileSync(MESSAGES, text(catalog));
-    console.log(`i18n: ${String(Object.keys(catalog).length)} texts in src/i18n/messages.json`);
-    return;
-  }
-  let current = '';
-  try {
-    current = readFileSync(MESSAGES, 'utf8');
-  } catch {
-    // reported below as out of date
-  }
-  if (current !== text(catalog))
-    problems.push('src/i18n/messages.json is out of date: run `node scripts/i18n.mjs` in web/ and commit it');
-  const total = Object.keys(catalog).length;
+/** @typedef {{ language: string, translated: number }} Coverage */
+
+/** A share in whole percent, rounded down: a language one text short is not "100%". */
+const percent = (/** @type {number} */ part, /** @type {number} */ total) =>
+  total ? Math.floor((part / total) * 100) : 100;
+
+/**
+ * The coverage table of docs/translating.md: one row per language file, English first.
+ * @param {Coverage[]} rows
+ * @param {number} total
+ */
+export function coverageTable(rows, total) {
+  const names = new Intl.DisplayNames(['en'], { type: 'language' });
+  const line = (/** @type {string} */ name, /** @type {string} */ code, /** @type {number} */ n) =>
+    `| ${name} | \`${code}\` | ${String(n)} of ${String(total)} | ${String(percent(n, total))}% |`;
+  return [
+    '| Language | Code | Texts translated | Coverage |',
+    '|---|---|---|---|',
+    line('English (the source)', 'en', total),
+    ...[...rows]
+      .sort((a, b) => (a.language < b.language ? -1 : 1))
+      .map((r) => line(names.of(r.language) ?? r.language, r.language, r.translated)),
+  ].join('\n');
+}
+
+/**
+ * The document with its coverage table replaced, or null when it has no place for one.
+ * @param {string} doc
+ * @param {string} table
+ */
+export function withTable(doc, table) {
+  const start = doc.indexOf(TABLE_START);
+  const end = doc.indexOf(TABLE_END);
+  if (start < 0 || end < start) return null;
+  return `${doc.slice(0, start + TABLE_START.length)}\n${table}\n${doc.slice(end)}`;
+}
+
+/**
+ * Each language file's coverage and its problems.
+ * @param {Catalog} catalog
+ * @returns {{ rows: Coverage[], problems: string[] }}
+ */
+function languages(catalog) {
+  /** @type {Coverage[]} */
+  const rows = [];
   /** @type {string[]} */
-  const coverage = [];
+  const problems = [];
   for (const name of languageFiles()) {
     const language = name.replace(/\.json$/, '');
     /** @type {Catalog} */
@@ -256,11 +287,49 @@ function main() {
     }
     const result = compare(language, catalog, file);
     problems.push(...result.problems);
-    const share = total ? Math.round((result.translated / total) * 100) : 100;
-    coverage.push(`${language} ${String(result.translated)}/${String(total)} (${String(share)}%)`);
+    rows.push({ language, translated: result.translated });
   }
+  return { rows, problems };
+}
+
+/** @param {string} path */
+function readOrEmpty(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return ''; // reported by the caller
+  }
+}
+
+function main() {
+  const { catalog, problems } = collectAll();
+  const total = Object.keys(catalog).length;
+  if (!process.argv.includes('--check')) {
+    for (const p of problems) console.error(p);
+    if (problems.length) process.exit(1);
+    writeFileSync(MESSAGES, text(catalog));
+    console.log(`i18n: ${String(total)} texts in src/i18n/messages.json`);
+    const doc = withTable(readOrEmpty(TRANSLATING), coverageTable(languages(catalog).rows, total));
+    if (doc === null) console.error('i18n: docs/translating.md has no coverage table to rewrite');
+    else writeFileSync(TRANSLATING, doc);
+    return;
+  }
+  if (readOrEmpty(MESSAGES) !== text(catalog))
+    problems.push('src/i18n/messages.json is out of date: run `node scripts/i18n.mjs` in web/ and commit it');
+  const found = languages(catalog);
+  problems.push(...found.problems);
+  const doc = readOrEmpty(TRANSLATING);
+  const table = withTable(doc, coverageTable(found.rows, total));
+  if (table === null) problems.push('docs/translating.md has no coverage table (its two markers)');
+  else if (table !== doc)
+    problems.push(
+      "docs/translating.md's coverage table is out of date: run `node scripts/i18n.mjs` in web/ and commit it",
+    );
   for (const p of problems) console.error(p);
   if (problems.length) process.exit(1);
+  const coverage = found.rows.map(
+    (r) => `${r.language} ${String(r.translated)}/${String(total)} (${String(percent(r.translated, total))}%)`,
+  );
   console.log(`check-i18n: ok, ${String(total)} texts${coverage.length ? `; ${coverage.join(', ')}` : ''}`);
 }
 
@@ -322,6 +391,31 @@ function selfTest() {
   });
   same(wrong.problems.length, 6, 'a gone text, a wrong shape, a lost value, two missing forms, a form too many');
   same(compare('pl', english, { '{n} row': 'wiersze' }).problems.length, 1, 'a count given one text');
+
+  same(
+    coverageTable(
+      [
+        { language: 'uk', translated: 9 },
+        { language: 'de', translated: 10 },
+      ],
+      10,
+    ).split('\n'),
+    [
+      '| Language | Code | Texts translated | Coverage |',
+      '|---|---|---|---|',
+      '| English (the source) | `en` | 10 of 10 | 100% |',
+      '| German | `de` | 10 of 10 | 100% |',
+      '| Ukrainian | `uk` | 9 of 10 | 90% |',
+    ],
+    'the coverage table, English first, then by code',
+  );
+  same(percent(2443, 2444), 99, 'a language one text short is not 100%');
+  same(
+    withTable(`Intro\n${TABLE_START}\nold\n${TABLE_END}\nAfter`, 'new'),
+    `Intro\n${TABLE_START}\nnew\n${TABLE_END}\nAfter`,
+    'the table is replaced between its markers and nothing else changes',
+  );
+  same(withTable('No markers here', 'new'), null, 'a document without the markers');
   console.log('i18n self-test: ok');
 }
 

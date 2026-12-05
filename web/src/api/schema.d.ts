@@ -2935,6 +2935,11 @@ export interface components {
         Meta: {
             features: components["schemas"]["Features"];
             /**
+             * @description Where "Help translate" in the language settings leads (30.19): the project's guide for translators unless an
+             *     administrator set another address (`links.translate` of the instance settings); empty when they hid the link.
+             */
+            translateUrl: string;
+            /**
              * @description The currencies this server knows, by code (ADR 0054). An account takes one of them; a client formats and reads
              *     amounts by `exponent` and does not use a table of its own.
              */
@@ -5495,8 +5500,19 @@ export interface components {
             serverLimits?: components["schemas"]["ServerLimits"];
             assistant?: components["schemas"]["InstanceAssistant"];
             security?: components["schemas"]["InstanceSecurity"];
+            links?: components["schemas"]["InstanceLinks"];
+            projectLinks?: components["schemas"]["ProjectLinks"];
             /** Format: date-time */
             updatedAt?: string;
+        };
+        /** @description Addresses the interface links to that an administrator may change (30.19). Left out of a saved document, the stored ones stay. */
+        InstanceLinks: {
+            /** @description Where "Help translate" in the language settings leads: an http or https address. Missing means the project's guide (`projectLinks.translate`); empty hides the link. */
+            translate?: string;
+        };
+        /** @description The project's own addresses, for the page to say what a missing link means (in answers only; ignored when sent). */
+        ProjectLinks: {
+            translate: string;
         };
         /** @description The server's own values, from its environment, for an administrator to see beside the limits (in answers only; ignored when sent). The upload size and the assistant's questions an hour are ceilings: a higher limit is cut back to them. The assistant's tokens a day are the default that applies while neither the instance nor the account has a number; an administrator's number wins. */
         ServerLimits: {

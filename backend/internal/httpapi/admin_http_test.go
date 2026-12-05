@@ -11,6 +11,7 @@ import (
 
 	"github.com/x2db736ac85h/finuance/backend/internal/auth"
 	"github.com/x2db736ac85h/finuance/backend/internal/config"
+	"github.com/x2db736ac85h/finuance/backend/internal/instance"
 	"github.com/x2db736ac85h/finuance/backend/internal/ledger"
 	tu "github.com/x2db736ac85h/finuance/backend/testutil"
 )
@@ -253,6 +254,32 @@ func TestInstanceSettingsHTTP(t *testing.T) {
 	doc["version"] = r.body["version"]
 	if got := e.browser().do("GET", "/meta", nil).body["defaults"].(map[string]any)["currency"]; got != "USD" {
 		t.Errorf("meta says currency = %v", got)
+	}
+	// "Help translate" (30.19): the project's guide until an administrator sets another address or
+	// hides it; a document saved without links keeps them, and the answer names the project's own
+	if got := e.browser().do("GET", "/meta", nil).body["translateUrl"]; got != instance.ProjectTranslateGuide {
+		t.Errorf("meta says translateUrl = %v", got)
+	}
+	if got := boss.do("GET", "/admin/settings", nil).body["projectLinks"].(map[string]any)["translate"]; got != instance.ProjectTranslateGuide {
+		t.Errorf("the settings name the project's guide as %v", got)
+	}
+	doc["links"] = map[string]any{"translate": "javascript:alert(1)"}
+	expect(t, boss.do("PUT", "/admin/settings", doc), 422, "validation_failed")
+	for _, link := range []string{"https://wiki.example.com/translate", ""} {
+		doc["links"] = map[string]any{"translate": link}
+		r = boss.do("PUT", "/admin/settings", doc)
+		expect(t, r, 200, "")
+		doc["version"] = r.body["version"]
+		if got := e.browser().do("GET", "/meta", nil).body["translateUrl"]; got != link {
+			t.Errorf("meta says translateUrl = %v, want %q", got, link)
+		}
+	}
+	delete(doc, "links")
+	r = boss.do("PUT", "/admin/settings", doc)
+	expect(t, r, 200, "")
+	doc["version"] = r.body["version"]
+	if got := e.browser().do("GET", "/meta", nil).body["translateUrl"]; got != "" {
+		t.Errorf("a document saved without links lost them: translateUrl = %v", got)
 	}
 	// people may make their own themes once an administrator says so (28.33)
 	doc["defaults"] = map[string]any{"themeId": "grove"}

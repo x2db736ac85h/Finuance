@@ -56,6 +56,11 @@ and `/meta`); nothing is removed.
   Sweden, Poland, Turkey and Switzerland), each in its country's language, encoding and layout, and
   each imports without a setting changed. The start screen offers three of them to download, and the
   Codespaces greeting points to them. The import also recognises Japanese column names.
+- **Help translate.** Settings → General → Language links to `docs/translating.md`, the guide for
+  correcting a translation or adding a language, with a coverage table of every language that
+  `make check` keeps current. An administrator can point the link to a page of their own or hide it
+  (Administration → Defaults and features → Links; `links.translate` in the instance settings, and
+  `translateUrl` in `/meta`).
 - **Date format and number format** in Settings → General, chosen from examples (`31.12.2026`,
   `31/12/2026`, `12/31/2026`, `2026-12-31`; `1 234,56`, `1,234.56`, `1.234,56`). The number pattern
   sets the marks of every number, percentages and the shared groups' ratios included; the language

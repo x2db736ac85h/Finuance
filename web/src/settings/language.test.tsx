@@ -102,6 +102,23 @@ describe('Settings → General → Language and formats', () => {
     expect(locale().language).toBe('en');
   });
 
+  it('links to the guide for translators, wherever the administrator points it, and not when they hid it', async () => {
+    const { unmount } = renderApp('/settings/general');
+    const link = await screen.findByRole('link', { name: 'Help translate' });
+    expect(link.getAttribute('href')).toBe('https://example.com/translating.md');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toContain('noopener');
+    unmount();
+    // a stored address that isn't a web page is never a link (the server refuses one anyway)
+    for (const hidden of ['', 'javascript:alert(1)']) {
+      db.translateUrl = hidden;
+      const again = renderApp('/settings/general');
+      expect(await screen.findByText('Language and formats')).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Help translate' })).toBeNull();
+      again.unmount();
+    }
+  });
+
   it('writes dates and numbers in the chosen patterns and saves them with the preferences', async () => {
     const user = userEvent.setup();
     renderApp('/settings/general');

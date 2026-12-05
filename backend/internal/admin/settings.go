@@ -109,6 +109,9 @@ func (s *Service) PutSettings(ctx context.Context, actor uuid.UUID, raw json.Raw
 		if set.Security == nil { // the same for the sign-in rules
 			set.Security = cur.Security
 		}
+		if set.Links == nil { // and for the links
+			set.Links = cur.Links
+		}
 		// Only an administrator who uses two-step sign-in can require it of administrators: nobody
 		// switches it on and finds every administrator, themselves included, locked out (ADR 0040).
 		if set.AdminsNeedSecondFactor() && !cur.AdminsNeedSecondFactor() {
@@ -151,6 +154,8 @@ type Public struct {
 	Features instance.EffectiveFeatures
 	Defaults instance.Defaults
 	Themes   []Theme
+	// TranslateURL is where "Help translate" leads; "" when an administrator hid the link.
+	TranslateURL string
 }
 
 // Public returns the instance's public settings. A default theme that was retired is dropped.
@@ -162,5 +167,6 @@ func (s *Service) Public(ctx context.Context) (Public, error) {
 	offered := func(id string) bool {
 		return slices.Contains(instance.BuiltinThemes, id) || slices.ContainsFunc(themes, func(t Theme) bool { return t.Slug == id })
 	}
-	return Public{Features: set.Features.Effective(), Defaults: set.Defaults.WithTheme(offered), Themes: themes}, nil
+	return Public{Features: set.Features.Effective(), Defaults: set.Defaults.WithTheme(offered), Themes: themes,
+		TranslateURL: set.TranslateURL()}, nil
 }

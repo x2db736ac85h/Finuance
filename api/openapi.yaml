@@ -4192,10 +4192,15 @@ components:
     Meta:
       type: object
       additionalProperties: false
-      required: [version, signupEnabled, demoMode, assistantEnabled, confirmPassword, simulation, features, defaults, themes, currencies]
+      required: [version, signupEnabled, demoMode, assistantEnabled, confirmPassword, simulation, features, defaults, themes, currencies, translateUrl]
       properties:
         features:
           $ref: "#/components/schemas/Features"
+        translateUrl:
+          type: string
+          description: |
+            Where "Help translate" in the language settings leads (30.19): the project's guide for translators unless an
+            administrator set another address (`links.translate` of the instance settings); empty when they hid the link.
         currencies:
           type: array
           description: |
@@ -8804,9 +8809,34 @@ components:
           $ref: "#/components/schemas/InstanceAssistant"
         security:
           $ref: "#/components/schemas/InstanceSecurity"
+        links:
+          $ref: "#/components/schemas/InstanceLinks"
+        projectLinks:
+          $ref: "#/components/schemas/ProjectLinks"
         updatedAt:
           type: string
           format: date-time
+    InstanceLinks:
+      type: object
+      additionalProperties: false
+      description: >
+        Addresses the interface links to that an administrator may change (30.19). Left out of a saved
+        document, the stored ones stay.
+      properties:
+        translate:
+          type: string
+          maxLength: 300
+          description: >
+            Where "Help translate" in the language settings leads: an http or https address. Missing
+            means the project's guide (`projectLinks.translate`); empty hides the link.
+    ProjectLinks:
+      type: object
+      additionalProperties: false
+      description: The project's own addresses, for the page to say what a missing link means (in answers only; ignored when sent).
+      required: [translate]
+      properties:
+        translate:
+          type: string
     ServerLimits:
       type: object
       additionalProperties: false

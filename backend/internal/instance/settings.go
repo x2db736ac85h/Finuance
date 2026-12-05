@@ -7,6 +7,7 @@ package instance
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -25,6 +26,40 @@ type Settings struct {
 	Assistant *Assistant `json:"assistant,omitempty"`
 	// Security is nil in a document saved without it (the stored one stays).
 	Security *Security `json:"security,omitempty"`
+	// Links is nil in a document saved without it (the stored one stays).
+	Links *Links `json:"links,omitempty"`
+}
+
+// ProjectTranslateGuide is the project's guide for translators: where "Help translate" in the
+// language settings leads unless an administrator says otherwise (30.19).
+const ProjectTranslateGuide = "https://github.com/x2db736ac85h/Finuance/blob/main/docs/translating.md"
+
+// MaxLink is the longest address an administrator may set for a link.
+const MaxLink = 300
+
+// Links are the addresses the interface links to that an administrator may change.
+type Links struct {
+	// Translate is where "Help translate" leads: missing (nil) means the project's guide, "" hides
+	// the link (a pointer, so that the two differ in the stored document).
+	Translate *string `json:"translate,omitempty"`
+}
+
+// TranslateURL is where "Help translate" leads; "" when an administrator hid the link.
+func (s Settings) TranslateURL() string {
+	if s.Links == nil || s.Links.Translate == nil {
+		return ProjectTranslateGuide
+	}
+	return *s.Links.Translate
+}
+
+// validLink reports whether a link an administrator set may be shown to everyone: an http or https
+// address with a host, nothing a browser would run or that leaves the page some other way.
+func validLink(s string) bool {
+	if len(s) > MaxLink || strings.ContainsFunc(s, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
+		return false
+	}
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && u.User == nil
 }
 
 // Security holds the instance's sign-in rules.
@@ -193,6 +228,9 @@ func (s Settings) Validate() error {
 		}
 	}
 	s.Limits.validate("limits", ve)
+	if s.Links != nil && s.Links.Translate != nil && *s.Links.Translate != "" && !validLink(*s.Links.Translate) {
+		ve.Add("links.translate", fmt.Sprintf("must be an http or https address of at most %d characters, or empty to hide the link", MaxLink))
+	}
 	if a := s.Assistant; a != nil {
 		if utf8.RuneCountInString(a.Instructions) > MaxInstructions || strings.ContainsRune(a.Instructions, 0) {
 			ve.Add("assistant.instructions", fmt.Sprintf("must be at most %d characters", MaxInstructions))
