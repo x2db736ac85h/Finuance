@@ -4,7 +4,7 @@
 import type { LegacyImport } from '../api/hooks/legacy';
 import { fmtDateTime } from '../lib/dates';
 import { fmtInt, fmtMoney } from '../lib/format';
-import { plural } from './plural';
+import { plural } from './english';
 
 type Match = { matched: number; unmatched: number; examples: { what: string; key: string; reason: string }[] };
 
