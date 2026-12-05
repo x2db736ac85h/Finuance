@@ -7,8 +7,8 @@ import { useApplyRules, useDeleteRule, useReorderRules, useRules, useUpdateRule,
 import { t } from '../i18n/core';
 import { T } from '../i18n/T';
 import { moved } from '../insights/ChartsMenu';
-import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { IconButton } from '../ui/IconButton';
 import { Modal } from '../ui/Modal';
 import { errorToast, toast } from '../ui/toastStore';
@@ -92,7 +92,7 @@ export function RulesSettings() {
             b={<b />}
           />
         </p>
-        {rules.isError && <p className="set-err">{errorMessage(rules.error)}</p>}
+        {rules.isError && <ErrorText error={rules.error} />}
         {rules.isSuccess && !list.length && <p className="hint">{t('No rules yet.')}</p>}
         <ul className="set-list rules-list" aria-label={t('Rules')}>
           {list.map((r, j) => (

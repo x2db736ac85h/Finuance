@@ -27,12 +27,12 @@ import { money } from '../charts/lib/money';
 import { BudgetBar } from '../groups/GroupReport';
 import { groupColor } from '../groups/colors';
 import { fmtDay } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { T } from '../i18n/T';
 import { t, tm, tn, tx } from '../i18n/core';
 import { saveBlob } from '../table/Toolbar';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { Icon } from '../ui/Icon';
 import { TextInput } from '../ui/inputs';
 import { Menu, MenuItem } from '../ui/Menu';
@@ -57,7 +57,7 @@ export function GroupPage({ id }: { id: string }) {
   if (q.isError) {
     return (
       <div className="sh-page">
-        <p className="set-err">{errorMessage(q.error)}</p>
+        <ErrorText error={q.error} />
       </div>
     );
   }

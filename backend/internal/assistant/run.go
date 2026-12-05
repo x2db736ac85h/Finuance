@@ -80,6 +80,10 @@ type Request struct {
 	TokensPerDay int64
 	// Digest marks a background digest (counted as one in the usage).
 	Digest bool
+	// ProviderWords: the asker may see the model server's own words when the run fails (an
+	// administrator while Show error details is on; 30.20, AI-4). They go on the live error event
+	// only.
+	ProviderWords bool
 	// ReplaceFrom asks again from the chat's n-th question (0 = the first): that question, its
 	// answer and everything after leave the chat before this one is stored (Phase 27: a failed
 	// question run again, or a question edited). nil = add to the end.
@@ -120,6 +124,10 @@ type DoneEvent struct {
 type ErrorEvent struct {
 	TurnError
 	MessageSeq int `json:"messageSeq,omitempty"`
+	// ProviderMessage is the model server's own words (30.20, AI-4): on this live event only, never
+	// in the stored chat or a log, and only when the run's Request.ProviderWords says the asker may
+	// see them.
+	ProviderMessage string `json:"providerMessage,omitempty"`
 }
 
 // RunnerConfig wires a Runner.
@@ -658,7 +666,12 @@ func (run *Run) fail(ctx context.Context, emit func(Event), span trace.Span, cod
 	if serr != nil {
 		seq = 0
 	}
-	emit(Event{"error", ErrorEvent{TurnError: te, MessageSeq: seq}})
+	ev := ErrorEvent{TurnError: te, MessageSeq: seq}
+	var le *llm.Error
+	if run.req.ProviderWords && errors.As(err, &le) {
+		ev.ProviderMessage = le.Message
+	}
+	emit(Event{"error", ev})
 	span.SetStatus(codes.Error, code)
 	if code == "internal" {
 		observability.LoggerOr(ctx, run.r.cfg.Logger).ErrorContext(ctx, "assistant run failed", "error", err)

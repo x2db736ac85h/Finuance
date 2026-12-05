@@ -18,7 +18,7 @@ import { useMe, useMeta } from '../api/hooks/me';
 import type { Schemas } from '../api/client';
 import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { T } from '../i18n/T';
-import { errorMessage } from '../lib/errors';
+import { errorDetails, errorMessage } from '../lib/errors';
 import { browserTimeZone, fmtDateTime } from '../lib/dates';
 import { fmtInt } from '../lib/format';
 import { aiToast as toast, errorToast } from '../ui/toastStore';
@@ -358,7 +358,11 @@ export function ChatSettings({ status, onCloud, onDone }: Props) {
               refresh.isPending ? (
                 <span className="hint">{t('Checking…')}</span>
               ) : refresh.isError ? (
-                <ErrorBubble title={t("Couldn't check")} text={errorMessage(refresh.error)} />
+                <ErrorBubble
+                  title={t("Couldn't check")}
+                  text={errorMessage(refresh.error)}
+                  details={errorDetails(refresh.error)}
+                />
               ) : conn && line ? (
                 line.ok ? (
                   <span className="conn-ok" title={line.text}>

@@ -3246,9 +3246,14 @@ type AssistantErrorKind string
 
 // AssistantErrorEvent defines model for AssistantErrorEvent.
 type AssistantErrorEvent struct {
-	Code       string `json:"code"`
+	Code string `json:"code"`
+
+	// Message The fixed sentence for the code; it is what the chat stores.
 	Message    string `json:"message"`
 	MessageSeq *int   `json:"messageSeq,omitempty"`
+
+	// ProviderMessage What the model server said, in its own words: on this live event only, never in the stored chat or a log, and only to an administrator who may use Administration while Show error details is on (task 30.20, finding AI-4).
+	ProviderMessage *string `json:"providerMessage,omitempty"`
 }
 
 // AssistantMemory The two switches of the assistant's memory. While `enabled`, the person's memory files that fit a question go into its system prompt (`/assistant/memories`; until 0.9 this held one note as `text`). With `auto` a line the assistant proposes to remember is added without a click. Left out of a PUT, the stored switches stay.
@@ -3850,9 +3855,12 @@ type DuplicateFileProblem struct {
 	ExistingImportId openapi_types.UUID `json:"existingImportId"`
 
 	// Instance Request path.
-	Instance  *string       `json:"instance,omitempty"`
-	Limit     *ProblemLimit `json:"limit,omitempty"`
-	RequestId *string       `json:"requestId,omitempty"`
+	Instance *string       `json:"instance,omitempty"`
+	Limit    *ProblemLimit `json:"limit,omitempty"`
+
+	// ProviderMessage What the model server said when a question could not start (`assistant_unavailable`), in its own words. Only to an administrator who may use Administration, and only while Show error details is on (`features.errorDetails`; task 30.20, finding AI-4): the words can name an address, a project or part of a key. Never stored or logged.
+	ProviderMessage *string `json:"providerMessage,omitempty"`
+	RequestId       *string `json:"requestId,omitempty"`
 
 	// Status Example: 422
 	Status int `json:"status"`
@@ -5122,9 +5130,12 @@ type Problem struct {
 	Errors   *[]FieldError      `json:"errors,omitempty"`
 
 	// Instance Request path.
-	Instance  *string       `json:"instance,omitempty"`
-	Limit     *ProblemLimit `json:"limit,omitempty"`
-	RequestId *string       `json:"requestId,omitempty"`
+	Instance *string       `json:"instance,omitempty"`
+	Limit    *ProblemLimit `json:"limit,omitempty"`
+
+	// ProviderMessage What the model server said when a question could not start (`assistant_unavailable`), in its own words. Only to an administrator who may use Administration, and only while Show error details is on (`features.errorDetails`; task 30.20, finding AI-4): the words can name an address, a project or part of a key. Never stored or logged.
+	ProviderMessage *string `json:"providerMessage,omitempty"`
+	RequestId       *string `json:"requestId,omitempty"`
 
 	// Status Example: 422
 	Status int `json:"status"`
@@ -5657,9 +5668,12 @@ type StaleInvestmentsProblem struct {
 	Errors   *[]FieldError      `json:"errors,omitempty"`
 
 	// Instance Request path.
-	Instance  *string       `json:"instance,omitempty"`
-	Limit     *ProblemLimit `json:"limit,omitempty"`
-	RequestId *string       `json:"requestId,omitempty"`
+	Instance *string       `json:"instance,omitempty"`
+	Limit    *ProblemLimit `json:"limit,omitempty"`
+
+	// ProviderMessage What the model server said when a question could not start (`assistant_unavailable`), in its own words. Only to an administrator who may use Administration, and only while Show error details is on (`features.errorDetails`; task 30.20, finding AI-4): the words can name an address, a project or part of a key. Never stored or logged.
+	ProviderMessage *string `json:"providerMessage,omitempty"`
+	RequestId       *string `json:"requestId,omitempty"`
 
 	// Status Example: 422
 	Status int `json:"status"`
@@ -5685,9 +5699,12 @@ type StalePreferencesProblem struct {
 	Errors   *[]FieldError      `json:"errors,omitempty"`
 
 	// Instance Request path.
-	Instance  *string       `json:"instance,omitempty"`
-	Limit     *ProblemLimit `json:"limit,omitempty"`
-	RequestId *string       `json:"requestId,omitempty"`
+	Instance *string       `json:"instance,omitempty"`
+	Limit    *ProblemLimit `json:"limit,omitempty"`
+
+	// ProviderMessage What the model server said when a question could not start (`assistant_unavailable`), in its own words. Only to an administrator who may use Administration, and only while Show error details is on (`features.errorDetails`; task 30.20, finding AI-4): the words can name an address, a project or part of a key. Never stored or logged.
+	ProviderMessage *string `json:"providerMessage,omitempty"`
+	RequestId       *string `json:"requestId,omitempty"`
 
 	// Status Example: 422
 	Status int `json:"status"`

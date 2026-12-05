@@ -1,11 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ApiError, type Schemas } from '../api/client';
-import { keys } from '../api/keys';
+import { ApiError } from '../api/client';
+import { withMeta } from '../test/meta';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { useLayers } from './layers';
@@ -160,37 +159,8 @@ describe('Modal', () => {
   });
 });
 
-/** The Toaster as the app has it: under a query client whose /meta says whether error details show. */
-function renderToaster(errorDetails = false) {
-  const qc = new QueryClient();
-  const meta: Schemas['Meta'] = {
-    version: 'test',
-    signupEnabled: false,
-    confirmPassword: false,
-    demoMode: false,
-    simulation: false,
-    assistantEnabled: false,
-    features: {
-      overview: true,
-      assistant: true,
-      assistantDigests: true,
-      friends: true,
-      sharedGroups: true,
-      personalThemes: false,
-      errorDetails,
-    },
-    defaults: {},
-    currencies: [],
-    themes: [],
-    translateUrl: '',
-  };
-  qc.setQueryData(keys.meta, meta);
-  return render(
-    <QueryClientProvider client={qc}>
-      <Toaster />
-    </QueryClientProvider>,
-  );
-}
+/** The Toaster as the app has it: with /meta saying whether error details show. */
+const renderToaster = (errorDetails = false) => withMeta(<Toaster />, { errorDetails });
 
 describe('Toast', () => {
   it('shows queued toasts one after another, cutting the shown one short', () => {

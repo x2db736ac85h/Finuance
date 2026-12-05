@@ -22,6 +22,15 @@ const ERROR_TOAST = [
     selector: "CallExpression[callee.name=/^(toast|aiToast)$/] CallExpression[callee.name='errorMessage']",
     message: "An error's toast is errorToast(e) or errorToast(e, sentence), which keeps the error for its (i).",
   },
+  // …and an error drawn in place keeps it too: <ErrorText error={e} />, or useErrorState() in a form
+  ...['', 'ConditionalExpression > ', 'LogicalExpression > '].map((via) => ({
+    selector: `:matches(JSXElement, JSXFragment) > JSXExpressionContainer > ${via}CallExpression[callee.name='errorMessage']`,
+    message: 'An error drawn in place is <ErrorText error={e} />, which keeps the error for its (i).',
+  })),
+  {
+    selector: "CallExpression[callee.name=/^set[A-Z]/] > CallExpression[callee.name='errorMessage']",
+    message: "A form's error is useErrorState()'s setError(e), which keeps the error for its (i).",
+  },
 ];
 
 /**

@@ -402,6 +402,16 @@ finuance admin llm-probe -connection=lmstudio -model=qwen3-8b -out=probe/
 
 It lists each connection's chat models with their detected capabilities. Then it sends a fixed set of requests with made-up data: plain text, a tool call with all tools, the answer after a tool result, plan mode, and high thinking when the model has a control. For each one it prints what was understood. With `-out`, every request body and raw response is written to a file, ready to become a recorded stream in `backend/internal/llm/testdata`. Headers, and so API keys, are never written.
 
+### What the model server said when a question fails
+
+A failed question shows everyone the same fixed sentence ("The model server refused the
+connection's key", "The model server reported an error."). The model server's own words can name an
+address, a project or part of a key, so the chat never shows them, stores them or logs them
+(finding AI-4). With **Show error details** on (Administration → Defaults and features), the
+failed answer has an (i) with its code, request id and time, and for an administrator who may use
+Administration also *Model server said* and the server's words, at the moment it fails; a reloaded
+chat has the sentence alone. `llm-probe` above prints the same words for a plain request.
+
 ## Measuring quality: `make eval-assistant`
 
 `make eval-assistant CONNECTION=… MODEL=… [THINK=…]` runs the 82 golden questions in `evals/assistant/` against a real model and rebuilds `docs/evals.md`. See `evals/assistant/README.md`.

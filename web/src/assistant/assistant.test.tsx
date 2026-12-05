@@ -799,6 +799,69 @@ describe('ChatPanel', () => {
     expect(alert.textContent).toContain('Choose Plan mode in the assistant settings.');
   });
 
+  it("gives a failed answer an (i) with the stream's request id and, when sent, the model server's words (30.20)", async () => {
+    db.features = { ...db.features, errorDetails: true };
+    st.answer = () =>
+      new HttpResponse(
+        sse([
+          [
+            'error',
+            {
+              code: 'upstream',
+              message: 'The model server reported an error.',
+              providerMessage: 'overloaded at lab-west-9',
+            },
+          ],
+        ]),
+        { headers: { 'Content-Type': 'text/event-stream', 'X-Request-ID': 'run-42' } },
+      );
+    renderApp('/transactions/all');
+    const p = await panel();
+    fireEvent.click(await within(p).findByText('What were my 5 biggest expenses this year?'));
+    const alert = await within(p).findByRole('alert');
+    expect(alert.textContent).toContain('The model server reported an error.');
+    // the words are in the (i) only, not in the sentence
+    expect(alert.textContent).not.toContain('lab-west-9');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Error details' }));
+    const bubble = await screen.findByRole('dialog', { name: 'Error details' });
+    expect(bubble.textContent).toContain('run-42');
+    expect(bubble.textContent).toContain('Model server said');
+    expect(bubble.textContent).toContain('overloaded at lab-west-9');
+  });
+
+  it('has no (i) on a failed answer while Show error details is off', async () => {
+    st.answer = streamed([['error', { code: 'upstream', message: 'The model server reported an error.' }]]);
+    renderApp('/transactions/all');
+    const p = await panel();
+    fireEvent.click(await within(p).findByText('What were my 5 biggest expenses this year?'));
+    const alert = await within(p).findByRole('alert');
+    expect(alert.textContent).toContain('The model server reported an error.');
+    expect(within(alert).queryByRole('button', { name: 'Error details' })).toBeNull();
+  });
+
+  it("gives a question refused before it starts the (i) of its problem, with the model server's words (30.20)", async () => {
+    db.features = { ...db.features, errorDetails: true };
+    st.answer = () =>
+      problem(
+        503,
+        'assistant_unavailable',
+        "the assistant is unavailable: The model server refused the connection's key.",
+        {
+          providerMessage: 'Invalid API key for project lab',
+          requestId: 'req-7',
+        },
+      );
+    renderApp('/transactions/all');
+    const p = await panel();
+    fireEvent.click(await within(p).findByText('What were my 5 biggest expenses this year?'));
+    const alert = await within(p).findByRole('alert');
+    expect(alert.textContent).not.toContain('Invalid API key');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Error details' }));
+    const bubble = await screen.findByRole('dialog', { name: 'Error details' });
+    for (const part of ['assistant_unavailable', '503', 'req-7', 'Invalid API key for project lab'])
+      expect(bubble.textContent).toContain(part);
+  });
+
   it('says which daily token limit refused a question and where it is changed (Phase 28)', async () => {
     // the person's own limit, not the connection's budget: the server's detail alone
     // ("limit assistantTokensPerDay (200000) reached") didn't tell the two apart
@@ -1618,10 +1681,20 @@ describe('chat state', () => {
     expect(t).toMatchObject({ content: '', reasoning: '', steps: [] });
     t = applyEvent(t, { type: 'done', messageSeq: 3, meta });
     expect(t.pending).toBe(false);
-    expect(applyEvent(turn, { type: 'error', code: 'timeout', message: 'slow' }).error).toEqual({
-      code: 'timeout',
-      message: 'slow',
-    });
+    // a live error keeps its details for the (i) (30.20): the code, the stream's request id, the
+    // model server's words when the server sent them (an administrator's), and the moment
+    const failed = applyEvent(turn, { type: 'error', code: 'timeout', message: 'slow' }).error;
+    expect(failed).toMatchObject({ code: 'timeout', message: 'slow', details: { code: 'timeout' } });
+    expect(failed?.details?.at).toBeInstanceOf(Date);
+    expect(failed?.details).not.toHaveProperty('provider');
+    const said = applyEvent(turn, {
+      type: 'error',
+      code: 'upstream',
+      message: 'The model server reported an error.',
+      requestId: 'req-9',
+      providerMessage: 'upstream overloaded',
+    }).error?.details;
+    expect(said).toMatchObject({ code: 'upstream', requestId: 'req-9', provider: 'upstream overloaded' });
   });
 
   it('migrates the legacy thinking checkbox', () => {

@@ -13,13 +13,14 @@ import { money, whole } from '../charts/lib/money';
 import { Empty, partsOf, type ChartDef, type ChartParts } from '../charts/types';
 import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { fmtDayMedium, todayISO } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { moneyInputText, parseMoneyInput } from '../lib/format';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { Select, TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState } from '../ui/ErrorText';
 
 type State = Goal['progress']['state'];
 
@@ -200,7 +201,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
   const [startsOn, setStartsOn] = useState(todayISO());
   const [deadline, setDeadline] = useState(goal?.deadline ?? '');
   const [status, setStatus] = useState<Goal['status']>(goal?.status ?? 'active');
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   const pending = create.isPending || update.isPending || remove.isPending;
 
   const submit = () => {
@@ -227,7 +228,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
         ? { targetMinor: targetMinor ?? 0, baselineMonths: 3, ...(accountId ? { accountId } : {}) }
         : { categoryId, reducePct: pctN, baselineMonths: Number(baseline) };
     const fail = (e: unknown) => {
-      setError(errorMessage(e));
+      setError(e);
     };
     if (!goal) {
       create.mutate(
@@ -279,7 +280,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
                     onClose();
                   },
                   onError: (e) => {
-                    setError(errorMessage(e));
+                    setError(e);
                   },
                 });
               }}
@@ -434,6 +435,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
         </div>
         <p className="set-err" role="alert">
           {error}
+          <ErrorInfo details={errorInfo} />
         </p>
       </form>
     </Modal>

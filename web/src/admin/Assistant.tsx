@@ -24,9 +24,9 @@ import { t, tn, tx } from '../i18n/core';
 import { Connections, Tuning } from './AssistantConnections';
 import { fmtDateTime } from '../lib/dates';
 import { PRODUCT } from '../lib/product';
-import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { Segmented, Switch } from '../ui/Controls';
+import { ErrorText } from '../ui/ErrorText';
 import { Select, TextInput } from '../ui/inputs';
 import { errorToast, toast } from '../ui/toastStore';
 
@@ -49,7 +49,7 @@ export function AssistantAdmin() {
 function ModelChoice() {
   const settings = useInstanceSettings();
   if (!settings.data)
-    return <div className="set-card">{settings.isError ? errorMessage(settings.error) : t('Loading…')}</div>;
+    return <div className="set-card">{settings.isError ? <ErrorText error={settings.error} /> : t('Loading…')}</div>;
   return <ModelChoiceForm key={settings.data.version} doc={settings.data} />;
 }
 
@@ -171,7 +171,7 @@ function withoutLock(a: InstanceSettings['assistant']): NonNullable<InstanceSett
 function Instructions() {
   const settings = useInstanceSettings();
   if (!settings.data)
-    return <div className="set-card">{settings.isError ? errorMessage(settings.error) : t('Loading…')}</div>;
+    return <div className="set-card">{settings.isError ? <ErrorText error={settings.error} /> : t('Loading…')}</div>;
   return (
     <>
       <InstructionsForm key={settings.data.version} doc={settings.data} />
@@ -288,7 +288,7 @@ function Library({ editing, onEdit }: { editing: string | null; onEdit: (id: str
           'Short articles the assistant searches for general money questions and names in its answer. Only published ones are found. They are general information, not financial advice; the starter articles say so at the end.',
         )}
       </p>
-      {list.isError && <p className="set-err">{errorMessage(list.error)}</p>}
+      {list.isError && <ErrorText error={list.error} />}
       {list.data?.length === 0 && <p className="hint">{t('No articles yet.')}</p>}
       <ul className="set-list">
         {list.data?.map((a) => (
@@ -354,7 +354,7 @@ const EMPTY: AdviceInput = { slug: '', language: 'en', title: '', body: '', tags
 function ArticleEditor({ id, onDone }: { id: string | null; onDone: (id: string | null) => void }) {
   const article = useAdviceArticle(id);
   if (id && !article.data)
-    return <div className="set-card">{article.isError ? errorMessage(article.error) : t('Loading…')}</div>;
+    return <div className="set-card">{article.isError ? <ErrorText error={article.error} /> : t('Loading…')}</div>;
   return <ArticleForm article={article.data} onDone={onDone} />;
 }
 

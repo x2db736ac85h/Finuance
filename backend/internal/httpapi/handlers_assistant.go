@@ -595,7 +595,7 @@ func (a *api) SendAssistantMessage(ctx context.Context, req gen.SendAssistantMes
 	}
 	b := req.Body
 	r := assistant.Request{ChatID: req.Id, Text: b.Text, TimeZone: deref(b.TimeZone), AttachmentIDs: deref(b.AttachmentIds),
-		TokensPerDay: a.effectiveLimits(ctx, identity(ctx).User).AssistantTokensPerDay}
+		TokensPerDay: a.effectiveLimits(ctx, identity(ctx).User).AssistantTokensPerDay, ProviderWords: a.seesProviderWords(ctx)}
 	if b.ReplaceFrom != nil {
 		n := int(*b.ReplaceFrom)
 		r.ReplaceFrom = &n
@@ -631,7 +631,11 @@ func (a *api) SendAssistantMessage(ctx context.Context, req gen.SendAssistantMes
 		// of a key, and are an administrator's to see under Administration → Assistant (AI-4)
 		var le *llm.Error
 		if errors.As(err, &le) {
-			return nil, fmt.Errorf("%w: %s", assistant.ErrUnavailable, le.Public())
+			err := fmt.Errorf("%w: %s", assistant.ErrUnavailable, le.Public())
+			if r.ProviderWords {
+				return nil, &providerSaidError{err: err, said: le.Message}
+			}
+			return nil, err
 		}
 		if errors.Is(err, assistant.ErrUnknownConnection) || errors.Is(err, assistant.ErrUnknownModel) {
 			ve := &platform.ValidationError{}
@@ -642,6 +646,27 @@ func (a *api) SendAssistantMessage(ctx context.Context, req gen.SendAssistantMes
 	}
 	return sseResponse{ctx: ctx, run: run}, nil
 }
+
+// seesProviderWords: the asker may see a model server's own words when a question fails (30.20,
+// AI-4): an administrator who may use Administration, where the connection's errors show anyway,
+// and only while Show error details is on. Unreadable settings count as off.
+func (a *api) seesProviderWords(ctx context.Context) bool {
+	u := identity(ctx).User
+	if !u.IsAdmin || a.admin == nil || !a.features(ctx).ErrorDetails {
+		return false
+	}
+	return u.SecondFactor || !a.adminsNeedSecondFactor(ctx)
+}
+
+// providerSaidError carries a model server's own words to the problem's providerMessage. Its
+// Error() is the wrapped error's alone, so the words reach neither the detail nor a log line.
+type providerSaidError struct {
+	err  error
+	said string
+}
+
+func (e *providerSaidError) Error() string { return e.err.Error() }
+func (e *providerSaidError) Unwrap() error { return e.err }
 
 // sseResponse streams a prepared run (text/event-stream, one event per line pair).
 type sseResponse struct {

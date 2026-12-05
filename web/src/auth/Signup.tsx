@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { useMeta, useSignup } from '../api/hooks/me';
-import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { AuthCard } from './AuthCard';
 import { t, tx } from '../i18n/core';
 import { T } from '../i18n/T';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState } from '../ui/ErrorText';
 
 /** The server's minimum (PLAN §6.1); checked here too so the message comes before the request. */
 export const MIN_PASSWORD = 12;
@@ -19,7 +20,7 @@ export function Signup() {
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
 
   if (meta.data && !meta.data.signupEnabled) {
     return (
@@ -50,7 +51,7 @@ export function Signup() {
       {
         onSuccess: () => void navigate('/', { replace: true }),
         onError: (e) => {
-          setError(errorMessage(e));
+          setError(e);
         },
       },
     );
@@ -100,6 +101,7 @@ export function Signup() {
       </Button>
       <div className="lock-err" role="alert">
         {error}
+        <ErrorInfo details={errorInfo} />
       </div>
       <p className="auth-alt">
         <T text="Already have an account? <a>Sign in</a>" a={<Link to="/login" />} />

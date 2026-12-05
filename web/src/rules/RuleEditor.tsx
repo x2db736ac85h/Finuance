@@ -18,11 +18,11 @@ import {
 import { t, tm, tn, tx } from '../i18n/core';
 import { useDebounced } from '../lib/useDebounced';
 import { fmtDay } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { fmtMoney } from '../lib/format';
 import { Bold } from '../overview/data';
 import { COLUMNS } from '../table/columns';
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { IconButton } from '../ui/IconButton';
 import { Checkbox, Select, TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
@@ -264,7 +264,7 @@ export function RuleEditor({ title, initial, rule, onClose, onSaved }: Props) {
           aria-live="polite"
         >
           {!hasMatch && <p className="hint">{t('Add a search or a condition to see what the rule matches.')}</p>}
-          {hasMatch && preview.isError && <p className="set-err">{errorMessage(preview.error)}</p>}
+          {hasMatch && preview.isError && <ErrorText error={preview.error} />}
           {hasMatch && p && (
             <>
               <p>

@@ -11,10 +11,10 @@ import { useSharedGroups, useTimeline, type TimelineGroup } from '../api/hooks/s
 import { money } from '../charts/lib/money';
 import { groupColor } from '../groups/colors';
 import { fmtDay } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { fmtInt, fmtShare } from '../lib/format';
 import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { Icon } from '../ui/Icon';
 import type { IconName } from '../ui/icons';
 import { useScrollToHash } from '../lib/useScrollToHash';
@@ -117,7 +117,7 @@ function Timeline({ friends }: { friends: boolean }) {
           </span>
         </div>
       </header>
-      {tl.isError && <p className="set-err">{errorMessage(tl.error)}</p>}
+      {tl.isError && <ErrorText error={tl.error} />}
       {friends && <FriendsPanel />}
       {invites.length > 0 && (
         <section className="sh-invite" aria-label={t('Invitations')}>

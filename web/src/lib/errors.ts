@@ -144,6 +144,11 @@ export type ErrorDetails = {
   detail?: string;
   /** The request's path. */
   where?: string;
+  /**
+   * What a model server said when a question failed, in its own words: only an administrator gets
+   * it, while Show error details is on (AI-4), and only live, never from a stored chat.
+   */
+  provider?: string;
   at: Date;
 };
 
@@ -157,6 +162,7 @@ export function errorDetails(e: unknown): ErrorDetails | null {
       ...(p.requestId ? { requestId: p.requestId } : {}),
       ...(p.detail ? { detail: p.detail } : {}),
       ...(p.instance ? { where: p.instance } : {}),
+      ...(p.providerMessage ? { provider: p.providerMessage } : {}),
       at: e.at,
     };
   }
@@ -181,5 +187,6 @@ export function detailRows(d: ErrorDetails): [label: string, value: string][] {
   rows.push([tx('of an error: when it happened', 'Time'), d.at.toISOString()]);
   if (d.where) rows.push([tx('of an error: the request path', 'Where'), d.where]);
   if (d.detail) rows.push([tx("of an error: the server's own words", 'Detail'), d.detail]);
+  if (d.provider) rows.push([tx("of an error: the model server's own words", 'Model server said'), d.provider]);
   return rows;
 }
