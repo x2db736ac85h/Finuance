@@ -104,7 +104,7 @@ Batch D, the interface's text and the languages (`v0.10.0-rc.2`)
 - [x] `v0.10.0-rc.2` (the maintainer's OK of 2026-12-05): the changelog's sentence for it (pull request 223), the tag at `c66d306`, both digests' provenance checked from outside; on the homelab since 13:39 UTC (pull request 225): migration 00045 applied, `0.10.0-rc.2` running, no error line, no alert besides `Watchdog`. It does not have the AI-4 fix of pull request 224, which comes with the next release.
 
 Batch E, Google (needs the maintainer's account)
-- [ ] 30.20 "Show error details" and the (i) button: (a) the switch (off for everyone until an administrator sets it, the maintainer's choice) and the (i) on every error toast, with `errorToast` and a lint rule against an error toast that drops its error (pull request NNN); (b) errors inside windows and a model server's words for administrators.
+- [ ] 30.20 "Show error details" and the (i) button: (a) the switch (off for everyone until an administrator sets it, the maintainer's choice) and the (i) on every error toast, with `errorToast` and a lint rule against an error toast that drops its error (pull request 226); (b) errors inside windows and a model server's words for administrators.
 - [ ] 30.21 Google AI Studio's Gemini with a key.
 - [ ] 30.22 Vertex AI's first real run and its evals.
 - [ ] 30.23 What Cloud Run needs from the app (`$PORT`, the first administrator from the environment, migrations at start).
@@ -213,7 +213,7 @@ Still ideas
 
 Older entries are in [the archive](archive/PROGRESS-phases-21-29.md).
 
-- 2026-12-05 (evening) — `v0.10.0-rc.2` on the homelab (225, the maintainer's OK), checked read-only. 30.20 (a) built: pull request NNN. The maintainer chose the switch off for everyone until an administrator sets it. On the way: moving `errorMessage` into the toast store made the API client load before the test setup replaced the global `Request`, so two upload tests failed (openapi-fetch keeps the `Request` it found when the client is made); the replacement now runs in a setup file of its own, first. Found by the new tests: a toast that left with its (i) focused held the next one (focus now belongs to its toast), and on a page without a clipboard the copy threw (the other copy buttons are in the follow-ups). Next: 30.20 (b).
+- 2026-12-05 (evening) — `v0.10.0-rc.2` on the homelab (225, the maintainer's OK), checked read-only. 30.20 (a) built: pull request 226. The maintainer chose the switch off for everyone until an administrator sets it. On the way: moving `errorMessage` into the toast store made the API client load before the test setup replaced the global `Request`, so two upload tests failed (openapi-fetch keeps the `Request` it found when the client is made); the replacement now runs in a setup file of its own, first. Found by the new tests: a toast that left with its (i) focused held the next one (focus now belongs to its toast), and on a page without a clipboard the copy threw (the other copy buttons are in the follow-ups). Next: 30.20 (b).
 
 - 2026-12-05 (later) — `v0.10.0-rc.2` tagged after the changelog (223), the maintainer approved the release. While starting 30.20 I found a path the AI-4 fix of `v0.5.0` missed: a question that can't start answered with the model server's own words (an address, a project, part of a key) to whoever asked; fixed as its own pull request (224), with a test that fails without it. Next: the homelab on rc.2, then 30.20.
 
