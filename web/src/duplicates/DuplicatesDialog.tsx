@@ -14,10 +14,12 @@ import {
   type DuplicateFields,
   type DuplicateGroup,
 } from '../api/hooks/duplicates';
+import { t, tm, tn, tx } from '../i18n/core';
+import { T } from '../i18n/T';
 import { fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
-import { fmtInt, fmtMoney, plural } from '../lib/format';
-import { columnById, type ColumnId } from '../table/columns';
+import { fmtInt, fmtMoney } from '../lib/format';
+import { columnById } from '../table/columns';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
@@ -51,8 +53,8 @@ export function DuplicatesDialog() {
     <Modal
       open={target !== null}
       onClose={close}
-      title="Duplicates"
-      sub={target && `${plural(target.skipped, 'row')} skipped`}
+      title={t('Duplicates')}
+      sub={target && tn(target.skipped, '{n} row skipped', '{n} rows skipped')}
     >
       {target && <Body accountIds={target.accountIds} />}
     </Modal>
@@ -64,17 +66,17 @@ export function DuplicatesDialog() {
 function Filter({ onQuery }: { onQuery: (q: string) => void }) {
   const [text, setText] = useState('');
   useEffect(() => {
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       onQuery(text.trim());
     }, 200);
     return () => {
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [text, onQuery]);
   return (
     <TextInput
-      aria-label="Filter duplicates"
-      placeholder="Filter by payee, title, amount…"
+      aria-label={t('Filter duplicates')}
+      placeholder={t('Filter by payee, title, amount…')}
       autoComplete="off"
       spellCheck={false}
       value={text}
@@ -98,9 +100,10 @@ function Body({ accountIds }: { accountIds: string[] | undefined }) {
     <>
       <div className="dup-top">
         <div className="hint">
-          When exports of an account overlap, a transaction appears in several imports. Your data keeps it once — the
-          version marked ✓. Choose <b>Use this version</b> to show another import's copy, or <b>Keep both</b> if they
-          are really different transactions. Differences are highlighted. Duplicates are found per account.
+          <T
+            text="When exports of an account overlap, a transaction appears in several imports. Your data keeps it once — the version marked ✓. Choose <b>Use this version</b> to show another import's copy, or <b>Keep both</b> if they are really different transactions. Differences are highlighted. Duplicates are found per account."
+            b={<b />}
+          />
         </div>
         <Filter onQuery={setQ} />
       </div>
@@ -109,7 +112,7 @@ function Body({ accountIds }: { accountIds: string[] | undefined }) {
           <div className="viz-empty">{errorMessage(list.error)}</div>
         ) : list.data && !groups.length ? (
           <div className="viz-empty">
-            {q ? 'No duplicates match the filter.' : 'No duplicates — nothing was skipped.'}
+            {q ? t('No duplicates match the filter.') : t('No duplicates — nothing was skipped.')}
           </div>
         ) : (
           groups.map((g) => (
@@ -124,7 +127,10 @@ function Body({ accountIds }: { accountIds: string[] | undefined }) {
                 void list.fetchNextPage();
               }}
             >
-              Show {fmtInt(Math.min(60, total - groups.length))} more of {fmtInt(total - groups.length)}
+              {t('Show {count} more of {rest}', {
+                count: fmtInt(Math.min(60, total - groups.length)),
+                rest: fmtInt(total - groups.length),
+              })}
             </Button>
           </div>
         )}
@@ -150,7 +156,11 @@ const Group = memo(function Group({ g, account }: { g: DuplicateGroup; account: 
   };
 
   return (
-    <section className={both ? 'dg both' : 'dg'} aria-label={`${fmtDay(g.keyFields.bookedOn)} ${g.keyFields.payee}`}>
+    // a group is named by its own data: the day and the payee
+    <section
+      className={both ? 'dg both' : 'dg'}
+      aria-label={[fmtDay(g.keyFields.bookedOn), g.keyFields.payee].join(' ')}
+    >
       <div className="dg-h">
         <b>{fmtDay(g.keyFields.bookedOn)}</b>
         <span className="dg-p">{g.keyFields.payee || g.keyFields.description}</span>
@@ -158,14 +168,12 @@ const Group = memo(function Group({ g, account }: { g: DuplicateGroup; account: 
         {account && <span className="tag">{account}</span>}
         <span className="dg-s">
           {busy
-            ? 'Updating…'
+            ? t('Updating…')
             : both
-              ? 'Kept as separate transactions'
-              : nd === 1
-                ? '1 field differs'
-                : nd
-                  ? `${fmtInt(nd)} fields differ`
-                  : 'Identical'}
+              ? t('Kept as separate transactions')
+              : nd
+                ? tn(nd, '{n} field differs', '{n} fields differ')
+                : t('Identical')}
         </span>
         <span className="spacer" />
         {g.override?.mode === 'prefer' && (
@@ -173,36 +181,39 @@ const Group = memo(function Group({ g, account }: { g: DuplicateGroup; account: 
             size="sm"
             variant="ghost"
             disabled={busy}
-            title="Show the earliest import's version again"
+            title={t("Show the earliest import's version again")}
             onClick={() => {
               reset.mutate(target, { onError: fail });
             }}
           >
-            Reset choice
+            {t('Reset choice')}
           </Button>
         )}
         <Button
           size="sm"
           {...(both ? {} : { variant: 'ghost' as const })}
           disabled={busy}
-          title={both ? 'Treat them as one transaction again' : 'These are different transactions — keep every copy'}
+          title={
+            both ? t('Treat them as one transaction again') : t('These are different transactions — keep every copy')
+          }
           onClick={() => {
             if (both) reset.mutate(target, { onError: fail });
             else decide.mutate({ ...target, mode: 'keep_both' }, { onError: fail });
           }}
         >
-          {both ? 'Merge again' : 'Keep both'}
+          {both ? t('Merge again') : t('Keep both')}
         </Button>
       </div>
       <div className="dg-tw">
         <table className="dg-t">
           <thead>
             <tr>
-              <th aria-label="In your data" />
-              <th>Import</th>
-              {cols.map((c) => (
-                <th key={c}>{columnById(c as ColumnId)?.label ?? c}</th>
-              ))}
+              <th aria-label={t('In your data')} />
+              <th>{tx('a column: the import a version of the transaction came from', 'Import')}</th>
+              {cols.map((c) => {
+                const label = columnById(c)?.label;
+                return <th key={c}>{label ? tm(label) : c}</th>;
+              })}
               <th />
             </tr>
           </thead>
@@ -226,7 +237,7 @@ const Group = memo(function Group({ g, account }: { g: DuplicateGroup; account: 
                 })}
                 <td className="act">
                   {both ? null : r.inData ? (
-                    <span className="muted">in your data</span>
+                    <span className="muted">{t('in your data')}</span>
                   ) : (
                     <button
                       type="button"
@@ -236,7 +247,7 @@ const Group = memo(function Group({ g, account }: { g: DuplicateGroup; account: 
                         decide.mutate({ ...target, mode: 'prefer', importId: v.importId }, { onError: fail });
                       }}
                     >
-                      Use this version
+                      {t('Use this version')}
                     </button>
                   )}
                 </td>

@@ -184,7 +184,7 @@ describe('multi-selection and the quick bar', () => {
         name: 'Ungroup',
       }),
     );
-    expect(await screen.findByText('1 transaction removed from their group', {}, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByText('1 transaction removed from its group', {}, { timeout: 3000 })).toBeTruthy();
     expect(db.bulks.at(-1)?.set?.groupId).toBeNull();
   });
 

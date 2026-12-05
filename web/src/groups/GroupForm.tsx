@@ -53,17 +53,17 @@ export function GroupForm({ anchor, group, onClose, onDone }: Props) {
   const submit = () => {
     const clean = name.trim().replace(/\s+/g, ' ');
     if (!clean) {
-      toast('Enter a group name');
+      toast(t('Enter a group name'));
       return;
     }
     if (groups.some((g) => g.id !== group?.id && norm(g.name) === norm(clean))) {
-      toast('A group with this name already exists');
+      toast(t('A group with this name already exists'));
       return;
     }
     // empty: no budget (removes one the group had); otherwise a positive amount
     const parsed = budget.trim() ? parseMoneyInput(budget, cur) : 0;
     if (parsed === null || parsed < 0) {
-      toast('Enter the budget as an amount, e.g. 2500, or leave it empty');
+      toast(t('Enter the budget as an amount, e.g. 2500, or leave it empty'));
       return;
     }
     const budgetMinor =
@@ -85,7 +85,7 @@ export function GroupForm({ anchor, group, onClose, onDone }: Props) {
       open
       anchor={anchor}
       onClose={onClose}
-      label={group ? 'Edit group' : 'New group'}
+      label={group ? t('Edit group') : t('New group')}
       width={270}
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
@@ -96,12 +96,12 @@ export function GroupForm({ anchor, group, onClose, onDone }: Props) {
     >
       <div className="pop-h">
         <Icon name="tag" />
-        <b>{group ? 'Edit group' : 'New group'}</b>
+        <b>{group ? t('Edit group') : t('New group')}</b>
       </div>
       <div className="pop-s">
         <TextInput
-          aria-label="Group name"
-          placeholder="Name, e.g. Italy trip 2025"
+          aria-label={t('Group name')}
+          placeholder={t('Name, e.g. Italy trip 2025')}
           value={name}
           maxLength={40}
           autoComplete="off"
@@ -116,12 +116,12 @@ export function GroupForm({ anchor, group, onClose, onDone }: Props) {
         />
         <ColorSwatches value={color} onChange={setColor} />
         <div className="gbud">
-          <label htmlFor="group-budget">Budget ({cur})</label>
+          <label htmlFor="group-budget">{t('Budget ({currency})', { currency: cur })}</label>
           <span className="gbud-row">
             <TextInput
               id="group-budget"
-              aria-label="Group budget"
-              placeholder="optional, e.g. 2500"
+              aria-label={t('Group budget')}
+              placeholder={t('optional, e.g. 2500')}
               inputMode="decimal"
               value={budget}
               onChange={(e) => {
@@ -149,9 +149,11 @@ export function GroupForm({ anchor, group, onClose, onDone }: Props) {
         </div>
       </div>
       <div className="pop-f">
-        <span className="hint">{group ? 'Renaming keeps all its transactions.' : 'Pick a name and a colour.'}</span>
+        <span className="hint">
+          {group ? t('Renaming keeps all its transactions.') : t('Pick a name and a colour.')}
+        </span>
         <Button size="sm" variant="primary" disabled={busy} onClick={submit}>
-          {group ? 'Save' : 'Create'}
+          {group ? t('Save') : t('Create')}
         </Button>
       </div>
     </Popover>

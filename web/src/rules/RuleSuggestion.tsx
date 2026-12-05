@@ -5,7 +5,8 @@
 import { useState } from 'react';
 
 import { hintKey, useRuleSuggestions, type RuleSuggestion } from '../api/hooks/rules';
-import { plural } from '../lib/format';
+import { t, tn } from '../i18n/core';
+import { T } from '../i18n/T';
 import { useUi } from '../stores/uiStore';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
@@ -33,11 +34,23 @@ export function RuleSuggestionCard() {
   return (
     <>
       {s && !editing && (
-        <div className="rule-hint" role="region" aria-label="Rule suggestion">
+        <div className="rule-hint" role="region" aria-label={t('Rule suggestion')}>
           <Icon name="sliders" />
           <span>
-            You put {plural(s.manualCount, 'transaction')} of <b>{s.payeeGroup}</b> in <b>{s.category.name}</b> by hand.
-            A rule can do it for all {plural(s.txCount, 'transaction')} and future imports.
+            <T
+              text="You put {count} of <b>{payee}</b> in <b>{category}</b> by hand."
+              params={{
+                count: tn(s.manualCount, '{n} transaction', '{n} transactions'),
+                payee: s.payeeGroup,
+                category: s.category.name,
+              }}
+              b={<b />}
+            />{' '}
+            {tn(
+              s.txCount,
+              'A rule can do it for {n} transaction and future imports.',
+              'A rule can do it for all {n} transactions and future imports.',
+            )}
           </span>
           <Button
             size="sm"
@@ -46,12 +59,12 @@ export function RuleSuggestionCard() {
               setEditing(s);
             }}
           >
-            Create rule…
+            {t('Create rule…')}
           </Button>
           <IconButton
             icon="x"
             size="sm"
-            title="Dismiss this suggestion"
+            title={t('Dismiss this suggestion')}
             onClick={() => {
               dismiss(hintKey(s));
             }}
@@ -60,7 +73,7 @@ export function RuleSuggestionCard() {
       )}
       {editing && (
         <RuleEditor
-          title="New rule"
+          title={t('New rule')}
           initial={suggestionDraft(editing)}
           onSaved={() => {
             dismiss(hintKey(editing));

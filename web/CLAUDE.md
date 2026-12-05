@@ -12,7 +12,8 @@
 - Sentence-case copy; actions keep the same verb through the flow; errors explain how to fix.
 - **Text a person reads goes through `src/i18n`** (ADR 0053): `t('Save')`, `tn(n, '{n} row', '{n} rows')`, `<T>` for a
   sentence with a link inside, `msg()`/`tm()` for a label defined outside a component. The English text is the key and
-  is always written out in place, never passed in a variable. Areas not moved yet (task 30.15) still hold plain text.
+  is always written out in place, never passed in a variable. Every area is moved (task 30.15) except the old backup
+  wizard (`src/legacy/`), which stays English until it goes in Phase 31.
   A moved area has a test that draws its screens in the long language and expects `untranslated()` (`src/test/untranslated.ts`)
   to find nothing; product and key names, the test's data and what `Intl` writes are passed as data. A count in bold is
   `<Counted n={n} text={tn(…)} />`; the product's name is `PRODUCT`.

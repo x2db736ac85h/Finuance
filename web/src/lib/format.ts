@@ -1,6 +1,9 @@
 // Number formatting (web/CLAUDE.md: format money and dates only here and in dates.ts). Numbers are
 // written as the browser does unless the person chose a pattern (i18n/locale.ts, ADR 0053).
 
+// core imports fmtInt from here: the two only call each other's functions when a text is made,
+// never while a module loads, so the cycle is harmless.
+import { tn } from '../i18n/core';
 import { locale, localeVersion } from '../i18n/locale';
 
 /** Group and decimal marks of the fixed patterns; 'auto' leaves both to the browser. */
@@ -54,11 +57,6 @@ export function fmtList(items: readonly string[]): string {
 /** A count with the locale's grouping (legacy intf). */
 export function fmtInt(n: number): string {
   return intf()(n);
-}
-
-/** "1 transaction" / "312 transactions". */
-export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${fmtInt(n)} ${n === 1 ? one : many}`;
 }
 
 /** A scale factor as a whole percentage: 1.12 → "112%". */
@@ -187,14 +185,18 @@ export function moneyInputText(minor: number, currency: string): string {
 
 const oneDecimal = perLocale(() => numberFormat({ maximumFractionDigits: 1 }));
 
-/** A size in binary units: 2048 → "2 KiB", 20971520 → "20 MiB". */
+/**
+ * A size in binary units: 512 → "512 bytes", 2048 → "2 KiB", 20971520 → "20 MiB". The word for
+ * bytes is the language's; the unit symbols are the same in every language.
+ */
 export function fmtBytes(n: number): string {
-  const units = ['bytes', 'KiB', 'MiB', 'GiB', 'TiB'];
-  let v = n;
+  if (n < 1024) return tn(n, '{n} byte', '{n} bytes');
+  const units = ['KiB', 'MiB', 'GiB', 'TiB'];
+  let v = n / 1024;
   let i = 0;
   while (v >= 1024 && i < units.length - 1) {
     v /= 1024;
     i++;
   }
-  return `${i === 0 ? fmtInt(v) : oneDecimal()(v)} ${units[i] ?? ''}`;
+  return `${oneDecimal()(v)} ${units[i] ?? ''}`;
 }

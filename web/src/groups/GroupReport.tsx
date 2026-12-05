@@ -12,10 +12,10 @@ import { money, whole } from '../charts/lib/money';
 import { Svg } from '../charts/lib/Svg';
 import { TipContent } from '../charts/lib/Tip';
 import { UNCATEGORIZED } from '../charts/CategoriesChart';
-import { t, tn } from '../i18n/core';
+import { t, tm, tn, tx } from '../i18n/core';
 import { fmtDay, fmtDayMedium } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
-import { fmtCompact, fmtInt, fmtShare, plural } from '../lib/format';
+import { fmtCompact, fmtInt, fmtShare } from '../lib/format';
 import { saveBlob } from '../table/Toolbar';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -41,12 +41,21 @@ export function BudgetBar({ spent, budget, cur }: { spent: number; budget: numbe
   const share = budget ? spent / budget : 1;
   const color = over ? 'var(--st-crit)' : share > 0.85 ? 'var(--st-warn)' : 'var(--st-good)';
   return (
-    <span className="gbudget" title={`${whole(spent, cur)} of ${whole(budget, cur)} (${fmtShare(share)})`}>
+    <span
+      className="gbudget"
+      title={t('{spent} of {budget} ({share})', {
+        spent: whole(spent, cur),
+        budget: whole(budget, cur),
+        share: fmtShare(share),
+      })}
+    >
       <span className="bbar">
         <span className="bfill" style={{ width: `${(Math.min(1, share) * 100).toFixed(1)}%`, background: color }} />
       </span>
       <span className="gbv" style={over ? { color } : undefined}>
-        {over ? `over ${whole(spent - budget, cur)}` : `${whole(budget - spent, cur)} left`}
+        {over
+          ? t('over {amount}', { amount: whole(spent - budget, cur) })
+          : t('{amount} left', { amount: whole(budget - spent, cur) })}
       </span>
     </span>
   );
@@ -88,21 +97,21 @@ function DayBar({
   v: number;
   cur: string;
 }) {
-  const tip = useTip(<TipContent title={fmtDayMedium(date)} rows={[['var(--exp)', 'Spent', money(v, cur)]]} />);
+  const tip = useTip(<TipContent title={fmtDayMedium(date)} rows={[['var(--exp)', t('Spent'), money(v, cur)]]} />);
   return <rect x={x} y={y} width={w} height={h} rx={1.5} style={{ fill: 'var(--exp)' }} data-date={date} {...tip} />;
 }
 
 /** Money out on every day from the first to the last transaction (days without any stay empty). */
 function Daily({ r }: { r: GroupReport }) {
   const first = r.group.firstOn;
-  if (!first || !r.daily.length) return <p className="hint">No money out in this group.</p>;
+  if (!first || !r.daily.length) return <p className="hint">{t('No money out in this group.')}</p>;
   const start = Date.parse(`${first}T00:00:00Z`);
   const max = Math.max(...r.daily.map((d) => d.spentMinor));
   const step = DAY_W / r.days;
   const w = Math.max(1, Math.min(18, step - (step > 4 ? 2 : 0)));
   const chartH = DAY_H - 16;
   return (
-    <Svg w={DAY_W} h={DAY_H} label="Money out per day">
+    <Svg w={DAY_W} h={DAY_H} label={t('Money out per day')}>
       {r.daily.map((d) => {
         const i = Math.round((Date.parse(`${d.date}T00:00:00Z`) - start) / 86_400_000);
         const h = Math.max(1, (d.spentMinor / max) * (chartH - 4));
@@ -147,8 +156,8 @@ function SlicePath({ s, d, cur }: { s: Slice; d: string; cur: string }) {
     <TipContent
       title={s.name}
       rows={[
-        [s.color, 'Spent', money(s.v, cur)],
-        ['', 'Share', fmtShare(s.share, 1)],
+        [s.color, t('Spent'), money(s.v, cur)],
+        ['', t('Share'), fmtShare(s.share, 1)],
       ]}
     />,
   );
@@ -158,14 +167,14 @@ function SlicePath({ s, d, cur }: { s: Slice; d: string; cur: string }) {
 /** Money out per category: the categories with a colour slot, the rest as "Other". */
 function Categories({ r }: { r: GroupReport }) {
   const total = r.categories.reduce((a, c) => a + c.spentMinor, 0);
-  if (!total) return <p className="hint">No money out in this group.</p>;
+  if (!total) return <p className="hint">{t('No money out in this group.')}</p>;
   const slices: Slice[] = [];
   let other = 0;
   let otherN = 0;
   for (const c of r.categories) {
     if (c.colorSlot) {
       slices.push({
-        name: c.category?.name ?? UNCATEGORIZED,
+        name: c.category?.name ?? tm(UNCATEGORIZED),
         v: c.spentMinor,
         share: c.spentMinor / total,
         color: slotColor(c.colorSlot),
@@ -175,13 +184,19 @@ function Categories({ r }: { r: GroupReport }) {
       otherN++;
     }
   }
-  if (other) slices.push({ name: `Other (${String(otherN)})`, v: other, share: other / total, color: slotColor(null) });
+  if (other)
+    slices.push({
+      name: t('Other ({count})', { count: otherN }),
+      v: other,
+      share: other / total,
+      color: slotColor(null),
+    });
   const R = 60;
   const rr = R * 0.64;
   let a0 = -Math.PI / 2;
   return (
     <div className="donut">
-      <Svg w={2 * R + 2} h={2 * R + 2} label="Money out by category">
+      <Svg w={2 * R + 2} h={2 * R + 2} label={t('Money out by category')}>
         {slices.length === 1 ? (
           <circle
             cx={R + 1}
@@ -201,7 +216,7 @@ function Categories({ r }: { r: GroupReport }) {
           {fmtCompact({ amountMinor: total, currency: r.currency })}
         </text>
         <text x={R + 1} y={R + 14} textAnchor="middle" className="ax">
-          spent
+          {tx('under a total in the middle of a donut: the money spent', 'spent')}
         </text>
       </Svg>
       <div className="leg">
@@ -214,14 +229,14 @@ function Categories({ r }: { r: GroupReport }) {
 }
 
 function Payees({ r }: { r: GroupReport }) {
-  if (!r.payees.length) return <p className="hint">No payees with money out.</p>;
+  if (!r.payees.length) return <p className="hint">{t('No payees with money out.')}</p>;
   const max = r.payees[0]?.spentMinor ?? 1;
   return (
-    <div className="gpayees" role="list" aria-label="Top payees">
+    <div className="gpayees" role="list" aria-label={t('Top payees')}>
       {r.payees.map((p) => (
         <div key={p.payee} className="hb" role="listitem">
           <span className="hb-l">
-            <span>{p.payee || '(no payee)'}</span>
+            <span>{p.payee || t('(no payee)')}</span>
           </span>
           <span className="hb-t">
             <span
@@ -229,14 +244,14 @@ function Payees({ r }: { r: GroupReport }) {
               style={{ width: `${((p.spentMinor / max) * 100).toFixed(2)}%`, background: 'var(--exp)' }}
             />
           </span>
-          <span className="hb-n" title={plural(p.count, 'payment')}>
+          <span className="hb-n" title={tn(p.count, '{n} payment', '{n} payments')}>
             {fmtInt(p.count)}×
           </span>
           <span className="hb-v">{whole(p.spentMinor, r.currency)}</span>
         </div>
       ))}
       {r.payeeCount > r.payees.length && (
-        <p className="hint">and {plural(r.payeeCount - r.payees.length, 'more payee')}</p>
+        <p className="hint">{tn(r.payeeCount - r.payees.length, 'and {n} more payee', 'and {n} more payees')}</p>
       )}
     </div>
   );
@@ -274,7 +289,7 @@ export function GroupReportWindow({ group, onClose, onShow }: Props) {
             .slice(0, 60) || 'group',
       });
       saveBlob(blob, filename);
-      toast(`Exported ${plural(g.count, 'row')}`);
+      toast(tn(g.count, 'Exported {n} row', 'Exported {n} rows'));
     } catch (e) {
       toast(errorMessage(e), { kind: 'error' });
     } finally {
@@ -285,8 +300,8 @@ export function GroupReportWindow({ group, onClose, onShow }: Props) {
     g.firstOn && g.lastOn
       ? g.firstOn === g.lastOn
         ? fmtDay(g.firstOn)
-        : `${fmtDay(g.firstOn)} – ${fmtDay(g.lastOn)}`
-      : 'no transactions';
+        : t('{from} – {to}', { from: fmtDay(g.firstOn), to: fmtDay(g.lastOn) })
+      : t('no transactions');
   return (
     <Modal
       open
@@ -294,7 +309,8 @@ export function GroupReportWindow({ group, onClose, onShow }: Props) {
       title={g.name}
       sub={
         <>
-          <i className="gdot-i" style={{ background: groupColor(g.color) }} /> {plural(g.count, 'transaction')}
+          <i className="gdot-i" style={{ background: groupColor(g.color) }} />{' '}
+          {tn(g.count, '{n} transaction', '{n} transactions')}
         </>
       }
       size="md"
@@ -329,42 +345,42 @@ export function GroupReportWindow({ group, onClose, onShow }: Props) {
           </div>
         )}
         <div className="kpis">
-          <Kpi label="Spent" value={money(total.spent.amountMinor, cur)} />
-          <Kpi label="Income" value={money(total.income.amountMinor, cur)} />
-          <Kpi label="Span" value={shown ? plural(shown.days, 'day') : '…'} sub={span} />
-          <Kpi label="Per day" value={shown ? money(shown.avgPerDayMinor, cur) : '…'} sub="money out" />
+          <Kpi label={t('Spent')} value={money(total.spent.amountMinor, cur)} />
+          <Kpi label={t('Income')} value={money(total.income.amountMinor, cur)} />
+          <Kpi label={t('Span')} value={shown ? tn(shown.days, '{n} day', '{n} days') : '…'} sub={span} />
+          <Kpi label={t('Per day')} value={shown ? money(shown.avgPerDayMinor, cur) : '…'} sub={t('money out')} />
         </div>
         {budget && (
-          <section className="gsec" aria-label="Budget">
+          <section className="gsec" aria-label={t('Budget')}>
             <h3>
-              Budget <span className="muted">{whole(budget.budget, budget.currency)}</span>
+              {t('Budget')} <span className="muted">{whole(budget.budget, budget.currency)}</span>
             </h3>
             <BudgetBar spent={budget.spent} budget={budget.budget} cur={budget.currency} />
           </section>
         )}
         {shown && (
           <>
-            <section className="gsec" aria-label="Money out per day">
-              <h3>Money out per day</h3>
+            <section className="gsec" aria-label={t('Money out per day')}>
+              <h3>{t('Money out per day')}</h3>
               <Daily r={shown} />
             </section>
             <div className="gcols">
-              <section className="gsec" aria-label="Categories">
-                <h3>Categories</h3>
+              <section className="gsec" aria-label={t('Categories')}>
+                <h3>{t('Categories')}</h3>
                 <Categories r={shown} />
               </section>
-              <section className="gsec" aria-label="Top payees">
-                <h3>Top payees</h3>
+              <section className="gsec" aria-label={t('Top payees')}>
+                <h3>{t('Top payees')}</h3>
                 <Payees r={shown} />
               </section>
             </div>
           </>
         )}
-        <p className="hint">All accounts, transfers included.</p>
+        <p className="hint">{t('All accounts, transfers included.')}</p>
         <div className="set-actions">
-          <Button onClick={onShow}>Show in table</Button>
+          <Button onClick={onShow}>{t('Show in table')}</Button>
           <Button icon="download" disabled={exporting || !g.count} onClick={() => void doExport()}>
-            Export CSV
+            {t('Export CSV')}
           </Button>
         </div>
       </div>

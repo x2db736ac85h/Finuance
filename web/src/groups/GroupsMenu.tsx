@@ -10,8 +10,10 @@ import { useNavigate } from 'react-router';
 import { useDeleteGroup, useGroups, type Group } from '../api/hooks/groups';
 import { useMe, useMeta } from '../api/hooks/me';
 import { ShareDialog } from '../shared/dialogs';
+import { t, tn, tx } from '../i18n/core';
+import { T } from '../i18n/T';
 import { errorMessage } from '../lib/errors';
-import { fmtInt, fmtMoney, plural } from '../lib/format';
+import { fmtInt, fmtMoney } from '../lib/format';
 import { without } from '../lib/objects';
 import { useViews, viewOf } from '../stores/viewStore';
 import { Button } from '../ui/Button';
@@ -49,7 +51,7 @@ export function GroupsButton({ viewId }: { viewId: string }) {
         ref={setBtn}
         type="button"
         className={open ? 'btn on' : 'btn'}
-        title="Transaction groups (e.g. a trip)"
+        title={t('Transaction groups (e.g. a trip)')}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
@@ -57,7 +59,7 @@ export function GroupsButton({ viewId }: { viewId: string }) {
         }}
       >
         <Icon name="tag" />
-        <span className="bl">Groups</span>
+        <span className="bl">{t('Groups')}</span>
         {groups.length > 0 && <span className="cnt">{groups.length}</span>}
       </button>
       {open && !form && (
@@ -67,12 +69,12 @@ export function GroupsButton({ viewId }: { viewId: string }) {
           onClose={() => {
             setOpen(false);
           }}
-          label="Groups"
+          label={t('Groups')}
           width={320}
         >
           <div className="pop-h">
             <Icon name="tag" />
-            <b>Groups</b>
+            <b>{t('Groups')}</b>
             <span className="muted">{groups.length}</span>
           </div>
           <div className="pop-s">
@@ -86,7 +88,7 @@ export function GroupsButton({ viewId }: { viewId: string }) {
                     type="button"
                     className="gr-main"
                     aria-pressed={active === g.name}
-                    title={active === g.name ? 'Show all transactions' : 'Show only this group'}
+                    title={active === g.name ? t('Show all transactions') : t('Show only this group')}
                     onClick={() => {
                       toggleGroupFilter(viewId, g.name);
                       setOpen(false);
@@ -94,7 +96,9 @@ export function GroupsButton({ viewId }: { viewId: string }) {
                   >
                     <i className="gdot-i" style={{ background: groupColor(g.color) }} />
                     <span className="gn">{g.name}</span>
-                    {g.sharedGroupId && <span className="sh-badge">shared</span>}
+                    {g.sharedGroupId && (
+                      <span className="sh-badge">{tx('a badge: this group is shared with friends', 'shared')}</span>
+                    )}
                     <span className="gc">
                       {/* one sum per currency, each with its code once there are several (ADR 0054) */}
                       {fmtInt(g.count)}
@@ -104,7 +108,7 @@ export function GroupsButton({ viewId }: { viewId: string }) {
                   <IconButton
                     icon="chart"
                     size="sm"
-                    title={`Report for ${g.name}`}
+                    title={t('Report for {name}', { name: g.name })}
                     onClick={(e) => {
                       e.stopPropagation();
                       setOpen(false);
@@ -115,7 +119,11 @@ export function GroupsButton({ viewId }: { viewId: string }) {
                     <IconButton
                       icon="swap"
                       size="sm"
-                      title={g.sharedGroupId ? `Open the shared group ${g.name}` : `Share ${g.name}…`}
+                      title={
+                        g.sharedGroupId
+                          ? t('Open the shared group {name}', { name: g.name })
+                          : t('Share {name}…', { name: g.name })
+                      }
                       onClick={(e) => {
                         e.stopPropagation();
                         setOpen(false);
@@ -127,7 +135,7 @@ export function GroupsButton({ viewId }: { viewId: string }) {
                   <IconButton
                     icon="pen"
                     size="sm"
-                    title={`Edit ${g.name}`}
+                    title={t('Edit {name}', { name: g.name })}
                     onClick={(e) => {
                       e.stopPropagation();
                       setForm({ group: g });
@@ -136,7 +144,7 @@ export function GroupsButton({ viewId }: { viewId: string }) {
                   <IconButton
                     icon="x"
                     size="sm"
-                    title={`Delete ${g.name}`}
+                    title={t('Delete {name}', { name: g.name })}
                     onClick={(e) => {
                       e.stopPropagation();
                       setOpen(false);
@@ -148,8 +156,9 @@ export function GroupsButton({ viewId }: { viewId: string }) {
               ))
             ) : (
               <div className="hint gr-empty">
-                No groups yet. Create one, then add transactions: open a transaction and pick its colour dot, or drag
-                across rows (or ⌘/Ctrl-click, Shift-click) and use the quick bar.
+                {t(
+                  'No groups yet. Create one, then add transactions: open a transaction and pick its colour dot, or drag across rows (or ⌘/Ctrl-click, Shift-click) and use the quick bar.',
+                )}
               </div>
             )}
           </div>
@@ -163,10 +172,10 @@ export function GroupsButton({ viewId }: { viewId: string }) {
                   setOpen(false);
                 }}
               >
-                Show all
+                {t('Show all')}
               </Button>
             ) : (
-              <span className="hint">Click a group to show only its transactions</span>
+              <span className="hint">{t('Click a group to show only its transactions')}</span>
             )}
             <Button
               size="sm"
@@ -175,7 +184,7 @@ export function GroupsButton({ viewId }: { viewId: string }) {
                 setForm({});
               }}
             >
-              New group
+              {t('New group')}
             </Button>
           </div>
         </Popover>
@@ -222,14 +231,18 @@ export function GroupsButton({ viewId }: { viewId: string }) {
 function DeleteGroup({ group, onClose }: { group: Group | null; onClose: () => void }) {
   const del = useDeleteGroup();
   return (
-    <Modal open={group !== null} onClose={onClose} title="Delete group" size="sm">
+    <Modal open={group !== null} onClose={onClose} title={t('Delete group')} size="sm">
       <div className="modal-form">
         <p>
-          Delete the group <b>{group?.name}</b>? No transactions are deleted —{' '}
-          {plural(group?.count ?? 0, 'transaction')} only lose this group label.
+          <T text="Delete the group <b>{name}</b>?" params={{ name: group?.name ?? '' }} b={<b />} />{' '}
+          {tn(
+            group?.count ?? 0,
+            'No transactions are deleted — {n} transaction only loses this group label.',
+            'No transactions are deleted — {n} transactions only lose this group label.',
+          )}
         </p>
         <div className="set-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button
             variant="danger"
             disabled={del.isPending}
@@ -238,7 +251,7 @@ function DeleteGroup({ group, onClose }: { group: Group | null; onClose: () => v
               del.mutate(group.id, {
                 onSuccess: () => {
                   renameGroupFilters(group.name, null);
-                  toast(`Group “${group.name}” deleted — transactions kept`);
+                  toast(t('Group “{name}” deleted — transactions kept', { name: group.name }));
                   onClose();
                 },
                 onError: (e) => {
@@ -247,7 +260,7 @@ function DeleteGroup({ group, onClose }: { group: Group | null; onClose: () => v
               });
             }}
           >
-            Delete group
+            {t('Delete group')}
           </Button>
         </div>
       </div>

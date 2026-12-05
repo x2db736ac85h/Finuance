@@ -15,10 +15,12 @@ import {
   type Rule,
   type RuleMatch,
 } from '../api/hooks/rules';
+import { t, tm, tn, tx } from '../i18n/core';
 import { useDebounced } from '../lib/useDebounced';
 import { fmtDay } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
-import { fmtInt, fmtMoney, plural } from '../lib/format';
+import { fmtMoney } from '../lib/format';
+import { Bold } from '../overview/data';
 import { COLUMNS } from '../table/columns';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
@@ -68,18 +70,36 @@ export function matchOf(d: Pick<RuleDraft, 'search' | 'filters'>): RuleMatch {
   return { ...(d.search.trim() ? { search: d.search.trim() } : {}), ...(filters.length ? { filters } : {}) };
 }
 
-const labelOf = (id: string) => COLUMNS.find((c) => c.id === id)?.label ?? id;
+/** A column's name in the language in force (the registry keeps it English, ADR 0053). */
+function labelOf(id: string): string {
+  const label = COLUMNS.find((c) => c.id === id)?.label;
+  return label ? tm(label) : id;
+}
 
-/** One line for a rule's match and actions: "Payee coffee · search “card” → Coffee, transfer". */
+/**
+ * An example of conditions as a person types them in the table's filter language: data, written
+ * the same in every language of the interface.
+ */
+const CONDITION_EXAMPLE = 'coffee, =CORNER MARKET, <-100, 2025-03 …';
+
+/**
+ * One line for a rule's match and actions: "Payee coffee · search “card” → Coffee, transfer". A
+ * column's name is followed by its condition as it was typed (the filter language is data).
+ */
 export function ruleSummary(r: Pick<Rule, 'match' | 'setCategory' | 'markTransfer'>): string {
   const parts: string[] = [];
-  if (r.match.search) parts.push(`search “${r.match.search}”`);
+  if (r.match.search) parts.push(t('search “{text}”', { text: r.match.search }));
   for (const f of r.match.filters ?? []) {
     if (f.cond) parts.push(`${labelOf(f.column)} ${f.cond}`);
-    if (f.excluded?.length) parts.push(`${labelOf(f.column)} −${plural(f.excluded.length, 'value')}`);
+    if (f.excluded?.length)
+      parts.push(tn(f.excluded.length, '{column} −{n} value', '{column} −{n} values', { column: labelOf(f.column) }));
   }
-  const acts = [r.setCategory ? r.setCategory.name : null, r.markTransfer ? 'transfer' : null].filter(Boolean);
-  return `${parts.join(' · ') || 'nothing'} → ${acts.join(', ') || 'no action'}`;
+  const acts = [
+    r.setCategory ? r.setCategory.name : null,
+    r.markTransfer ? tx('what a rule does: mark the rows as transfers', 'transfer') : null,
+  ].filter(Boolean);
+  const matched = parts.join(' · ') || tx('what a rule without a condition matches', 'nothing');
+  return `${matched} → ${acts.join(', ') || t('no action')}`;
 }
 
 type Props = {
@@ -117,7 +137,11 @@ export function RuleEditor({ title, initial, rule, onClose, onSaved }: Props) {
     };
     const done = {
       onSuccess: (r: Rule) => {
-        toast(rule ? `Rule “${body.name}” saved · applying…` : `Rule “${body.name}” created · applying…`);
+        toast(
+          rule
+            ? t('Rule “{name}” saved · applying…', { name: body.name })
+            : t('Rule “{name}” created · applying…', { name: body.name }),
+        );
         onSaved?.(r);
         onClose();
       },
@@ -139,22 +163,22 @@ export function RuleEditor({ title, initial, rule, onClose, onSaved }: Props) {
         }}
       >
         <label className="rule-fld">
-          <span>Name</span>
+          <span>{t('Name')}</span>
           <TextInput
-            aria-label="Rule name"
+            aria-label={t('Rule name')}
             maxLength={80}
             value={d.name}
-            placeholder="e.g. Coffee shops"
+            placeholder={t('e.g. Coffee shops')}
             onChange={(e) => {
               set({ name: e.target.value });
             }}
           />
         </label>
         <fieldset className="rule-fld">
-          <legend>Matches transactions where</legend>
+          <legend>{t('Matches transactions where')}</legend>
           <TextInput
-            aria-label="Search all columns"
-            placeholder="all of these words appear anywhere (optional)"
+            aria-label={t('Search all columns')}
+            placeholder={t('all of these words appear anywhere (optional)')}
             value={d.search}
             onChange={(e) => {
               set({ search: e.target.value });
@@ -163,27 +187,29 @@ export function RuleEditor({ title, initial, rule, onClose, onSaved }: Props) {
           {d.filters.map((f, i) => (
             <div className="rule-filter" key={i}>
               <Select
-                aria-label={`Column of condition ${String(i + 1)}`}
+                aria-label={t('Column of condition {number}', { number: i + 1 })}
                 value={f.column}
-                options={COLUMNS.map((c) => ({ value: c.id, label: c.label }))}
+                options={COLUMNS.map((c) => ({ value: c.id, label: tm(c.label) }))}
                 onChange={(column) => {
                   setFilter(i, { column });
                 }}
               />
               <TextInput
                 mono
-                aria-label={`Condition ${String(i + 1)}`}
-                placeholder="coffee, =CORNER MARKET, <-100, 2025-03 …"
+                aria-label={t('Condition {number}', { number: i + 1 })}
+                placeholder={CONDITION_EXAMPLE}
                 value={f.cond}
                 onChange={(e) => {
                   setFilter(i, { cond: e.target.value });
                 }}
               />
-              {f.excluded.length > 0 && <span className="hint">−{plural(f.excluded.length, 'value')}</span>}
+              {f.excluded.length > 0 && (
+                <span className="hint">{tn(f.excluded.length, '−{n} value', '−{n} values')}</span>
+              )}
               <IconButton
                 icon="x"
                 size="sm"
-                title={`Remove condition ${String(i + 1)}`}
+                title={t('Remove condition {number}', { number: i + 1 })}
                 onClick={() => {
                   set({ filters: d.filters.filter((_, j) => j !== i) });
                 }}
@@ -198,18 +224,18 @@ export function RuleEditor({ title, initial, rule, onClose, onSaved }: Props) {
               set({ filters: [...d.filters, { column: 'payee', cond: '', excluded: [] }] });
             }}
           >
-            Add condition
+            {t('Add condition')}
           </Button>
         </fieldset>
         <fieldset className="rule-fld">
-          <legend>Then</legend>
+          <legend>{tx('heads what a rule does, after what it matches', 'Then')}</legend>
           <label className="rule-act">
-            <span>Set category</span>
+            <span>{t('Set category')}</span>
             <Select
-              aria-label="Category to set"
+              aria-label={t('Category to set')}
               value={d.setCategoryId}
               options={[
-                { value: '', label: '— keep the category —' },
+                { value: '', label: t('— keep the category —') },
                 ...(cats.data ?? []).map((c) => ({ value: c.id, label: c.name })),
               ]}
               onChange={(setCategoryId) => {
@@ -218,30 +244,41 @@ export function RuleEditor({ title, initial, rule, onClose, onSaved }: Props) {
             />
           </label>
           <Checkbox
-            label="Mark as transfer (left out of charts and the overview)"
+            label={t('Mark as transfer (left out of charts and the overview)')}
             checked={d.markTransfer}
             onChange={(markTransfer) => {
               set({ markTransfer });
             }}
           />
           <Checkbox
-            label="Enabled"
+            label={t('Enabled')}
             checked={d.enabled}
             onChange={(enabled) => {
               set({ enabled });
             }}
           />
         </fieldset>
-        <section className="rule-preview" aria-label="Preview" aria-live="polite">
-          {!hasMatch && <p className="hint">Add a search or a condition to see what the rule matches.</p>}
+        <section
+          className="rule-preview"
+          aria-label={tx('a noun: the transactions a rule matches now', 'Preview')}
+          aria-live="polite"
+        >
+          {!hasMatch && <p className="hint">{t('Add a search or a condition to see what the rule matches.')}</p>}
           {hasMatch && preview.isError && <p className="set-err">{errorMessage(preview.error)}</p>}
           {hasMatch && p && (
             <>
               <p>
-                Matches <b>{plural(p.matched, 'transaction')}</b>
-                {p.manual > 0 &&
-                  d.setCategoryId &&
-                  ` · ${fmtInt(p.manual)} with a category set by hand stay as they are`}
+                <Bold text={tn(p.matched, 'Matches <b>{n} transaction</b>', 'Matches <b>{n} transactions</b>')} />
+                {p.manual > 0 && d.setCategoryId && (
+                  <>
+                    {' · '}
+                    {tn(
+                      p.manual,
+                      '{n} with a category set by hand stays as it is',
+                      '{n} with a category set by hand stay as they are',
+                    )}
+                  </>
+                )}
               </p>
               {p.sample.length > 0 && (
                 <table className="rule-sample">
@@ -261,12 +298,14 @@ export function RuleEditor({ title, initial, rule, onClose, onSaved }: Props) {
           )}
         </section>
         <p className="hint">
-          Rules apply in order to every account, all time; a later rule wins. Manual categories are never changed.
+          {t(
+            'Rules apply in order to every account, all time; a later rule wins. Manual categories are never changed.',
+          )}
         </p>
         <div className="set-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button type="submit" variant="primary" disabled={!d.name.trim() || !hasMatch || !hasAction || busy}>
-            {rule ? 'Save rule' : 'Create rule'}
+            {rule ? t('Save rule') : t('Create rule')}
           </Button>
         </div>
       </form>

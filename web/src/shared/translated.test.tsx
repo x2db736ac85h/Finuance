@@ -345,13 +345,6 @@ afterAll(() => {
   server.close();
 });
 
-/** A copy of the element without the parts that belong to other areas. */
-function without(el: Element, ...others: string[]): Element {
-  const copy = el.cloneNode(true) as Element;
-  for (const other of others) for (const x of copy.querySelectorAll(other)) x.remove();
-  return copy;
-}
-
 const page = () => {
   const el = document.querySelector('.sh-page');
   if (!el) throw new Error('no Shared page');
@@ -473,7 +466,7 @@ describe("a shared group's page in the long language", () => {
     await groupPage();
     const words = [...DATA, ...report.daily.map((d) => fmtDayMedium(d.date))];
     expect(screen.getByRole('list', { name: /Mémbérs/ })).toBeTruthy();
-    expect(untranslated(without(page(), '.gbudget'), words)).toEqual([]);
+    expect(untranslated(page(), words)).toEqual([]);
 
     const cards = [...document.querySelectorAll('.sh-card')];
     expect(cards).toHaveLength(6);
@@ -515,7 +508,7 @@ describe("a shared group's page in the long language", () => {
     await user.type(within(settings).getByLabelText(/Búdgét/), 'lots');
     await user.click(within(settings).getByRole('button', { name: /Sávé/ }));
     await within(settings).findByRole('alert');
-    expect(untranslated(without(settings, '.gpal'), DATA)).toEqual([]);
+    expect(untranslated(settings, DATA)).toEqual([]);
     await user.click(within(settings).getByRole('button', { name: /Cáncél/ }));
 
     await user.click(screen.getByRole('button', { name: /Gróúp ménú/ }));
@@ -574,7 +567,7 @@ describe("a shared group's page in the long language", () => {
       transfers: [{ from: BO, to: ME, amountMinor: 1500 }],
     };
     await groupPage();
-    expect(untranslated(without(page(), '.gbudget'), DATA)).toEqual([]);
+    expect(untranslated(page(), DATA)).toEqual([]);
     await user.click(screen.getByRole('button', { name: /Gróúp ménú/ }));
     const menu = await screen.findByRole('menu', { name: /Gróúp/ });
     expect(untranslated(menu, DATA)).toEqual([]);
@@ -641,14 +634,14 @@ describe("a shared group's page in the long language", () => {
     const { unmount } = renderApp(`/shared/${GID}`);
     const inv = await screen.findByRole('region', { name: /Invítátíón/ });
     expect(inv.textContent).toMatch(/Bo/);
-    expect(untranslated(without(page(), '.gbudget'), DATA)).toEqual([]);
+    expect(untranslated(page(), DATA)).toEqual([]);
     unmount();
 
     detail = { ...detail, members: [invited] };
     renderApp(`/shared/${GID}`);
     const anon = await screen.findByRole('region', { name: /Invítátíón/ });
     expect(anon.textContent).toMatch(/Á fríénd/);
-    expect(untranslated(without(page(), '.gbudget'), DATA)).toEqual([]);
+    expect(untranslated(page(), DATA)).toEqual([]);
   });
 });
 

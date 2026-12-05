@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { fmtDay } from './dates';
 import { CURRENCIES } from '../test/currencies';
+import { inLongLanguage } from '../test/untranslated';
 import {
   currencyExponent,
+  fmtBytes,
   fmtMoney,
   fmtSize,
   knownCurrencies,
@@ -64,6 +66,22 @@ describe('fmtDay / fmtSize', () => {
     expect(fmtDay(undefined)).toBe('');
     expect(fmtSize(512)).toBe('512 B');
     expect(fmtSize(2048)).toBe('2.0 KB');
+  });
+});
+
+describe('fmtBytes', () => {
+  it('counts bytes in the language in force, larger sizes in binary units', async () => {
+    expect(fmtBytes(1)).toBe('1 byte');
+    expect(fmtBytes(512)).toBe('512 bytes');
+    expect(fmtBytes(2048)).toBe('2 KiB');
+    expect(fmtBytes(20 * 1024 * 1024)).toBe('20 MiB');
+    expect(fmtBytes(3 * 1024 ** 4)).toBe('3 TiB');
+    const english = await inLongLanguage();
+    try {
+      expect(fmtBytes(512)).toMatch(/^\[512 bytés/);
+    } finally {
+      await english();
+    }
   });
 });
 

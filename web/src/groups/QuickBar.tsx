@@ -9,8 +9,10 @@ import { useEffect, useState } from 'react';
 import { useAssignGroup, useGroups, type Group } from '../api/hooks/groups';
 import { useBulkClassify, type BulkAction } from '../api/hooks/rules';
 import { useCategories } from '../api/hooks/transactions';
+import { t, tn, tx } from '../i18n/core';
+import { Counted } from '../i18n/T';
 import { errorMessage } from '../lib/errors';
-import { fmtInt, fmtMoney, plural } from '../lib/format';
+import { fmtMoney } from '../lib/format';
 import { selectedIn, useSelection } from '../stores/selectionStore';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
@@ -58,8 +60,10 @@ export function QuickBar({ viewId }: Props) {
           useSelection.getState().clear(viewId);
           toast(
             g
-              ? `${plural(ids.length, 'transaction')} added to “${g.name}”`
-              : `${plural(ids.length, 'transaction')} removed from their group`,
+              ? tn(ids.length, '{n} transaction added to “{group}”', '{n} transactions added to “{group}”', {
+                  group: g.name,
+                })
+              : tn(ids.length, '{n} transaction removed from its group', '{n} transactions removed from their group'),
           );
         },
         onError: (e) => {
@@ -69,7 +73,8 @@ export function QuickBar({ viewId }: Props) {
     );
   };
 
-  const run = (action: BulkAction, done: string) => {
+  /** Applies `action` to the selection; `done` says what happened to how many rows. */
+  const run = (action: BulkAction, done: (n: number) => string) => {
     catMenu.close();
     xferMenu.close();
     const ids = [...rows.keys()];
@@ -78,7 +83,7 @@ export function QuickBar({ viewId }: Props) {
       {
         onSuccess: (r) => {
           useSelection.getState().clear(viewId);
-          toast(`${plural(r.updated, 'transaction')} ${done}`);
+          toast(done(r.updated));
         },
         onError: (e) => {
           toast(errorMessage(e), { kind: 'error' });
@@ -89,9 +94,9 @@ export function QuickBar({ viewId }: Props) {
   const busy = loading || assign.isPending || classify.isPending;
 
   return (
-    <div className="qbar" role="toolbar" aria-label="Selected transactions">
+    <div className="qbar" role="toolbar" aria-label={t('Selected transactions')}>
       <span className="qn" aria-live="polite">
-        <b>{fmtInt(rows.size)}</b> selected
+        <Counted n={rows.size} text={tn(rows.size, '{n} selected', '{n} selected')} />
         {[...sums].map(([currency, sum]) => (
           <span key={currency}>
             {' · '}
@@ -102,7 +107,7 @@ export function QuickBar({ viewId }: Props) {
         ))}
       </span>
       <span className="qsep" />
-      <span className="ql">Add to group</span>
+      <span className="ql">{t('Add to group')}</span>
       <GroupDots
         groups={groups}
         small
@@ -118,13 +123,13 @@ export function QuickBar({ viewId }: Props) {
           <Button
             size="sm"
             variant="ghost"
-            title="Remove the selected transactions from their group"
+            title={t('Remove the selected transactions from their group')}
             disabled={loading || assign.isPending}
             onClick={() => {
               apply(null);
             }}
           >
-            Ungroup
+            {t('Ungroup')}
           </Button>
         </>
       )}
@@ -137,7 +142,7 @@ export function QuickBar({ viewId }: Props) {
         onClick={catMenu.toggle}
         aria-expanded={catMenu.open}
       >
-        Category…
+        {t('Category…')}
       </Button>
       <Button
         size="sm"
@@ -147,14 +152,18 @@ export function QuickBar({ viewId }: Props) {
         onClick={xferMenu.toggle}
         aria-expanded={xferMenu.open}
       >
-        Transfer…
+        {t('Transfer…')}
       </Button>
-      <Menu open={catMenu.open} anchor={catMenu.anchor} onClose={catMenu.close} label="Set category" width={240}>
+      <Menu open={catMenu.open} anchor={catMenu.anchor} onClose={catMenu.close} label={t('Set category')} width={240}>
         {cats.map((c) => (
           <MenuItem
             key={c.id}
             onSelect={() => {
-              run({ category: { id: c.id } }, `set to “${c.name}”`);
+              run({ category: { id: c.id } }, (n) =>
+                tn(n, '{n} transaction set to “{category}”', '{n} transactions set to “{category}”', {
+                  category: c.name,
+                }),
+              );
             }}
           >
             {c.name}
@@ -163,40 +172,48 @@ export function QuickBar({ viewId }: Props) {
         <MenuItem
           icon="left"
           onSelect={() => {
-            run({ category: { reset: true } }, "back to the bank's category");
+            run({ category: { reset: true } }, (n) =>
+              tn(n, "{n} transaction back to the bank's category", "{n} transactions back to the bank's category"),
+            );
           }}
         >
-          Use the bank&apos;s category
+          {t("Use the bank's category")}
         </MenuItem>
       </Menu>
-      <Menu open={xferMenu.open} anchor={xferMenu.anchor} onClose={xferMenu.close} label="Transfer" width={240}>
+      <Menu open={xferMenu.open} anchor={xferMenu.anchor} onClose={xferMenu.close} label={t('Transfer')} width={240}>
         <MenuItem
           onSelect={() => {
-            run({ transfer: 'yes' }, 'marked as transfers');
+            run({ transfer: 'yes' }, (n) =>
+              tn(n, '{n} transaction marked as a transfer', '{n} transactions marked as transfers'),
+            );
           }}
         >
-          Mark as transfer
+          {t('Mark as transfer')}
         </MenuItem>
         <MenuItem
           onSelect={() => {
-            run({ transfer: 'no' }, 'marked as not transfers');
+            run({ transfer: 'no' }, (n) =>
+              tn(n, '{n} transaction marked as not a transfer', '{n} transactions marked as not transfers'),
+            );
           }}
         >
-          Not a transfer
+          {t('Not a transfer')}
         </MenuItem>
         <MenuItem
           onSelect={() => {
-            run({ transfer: 'auto' }, 'back to automatic');
+            run({ transfer: 'auto' }, (n) =>
+              tn(n, '{n} transaction back to automatic', '{n} transactions back to automatic'),
+            );
           }}
         >
-          Automatic
+          {tx('hands the transfer decision back to the rules and the detection', 'Automatic')}
         </MenuItem>
       </Menu>
       <span className="qsep" />
       <IconButton
         icon="x"
         size="sm"
-        title="Clear selection (Esc)"
+        title={t('Clear selection (Esc)')}
         onClick={() => {
           useSelection.getState().clear(viewId);
         }}

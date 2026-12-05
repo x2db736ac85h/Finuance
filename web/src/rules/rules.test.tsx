@@ -410,7 +410,7 @@ describe('Settings → Rules', () => {
     expect(create.disabled).toBe(true); // no action yet
 
     await user.selectOptions(within(dlg).getByRole('combobox', { name: 'Category to set' }), C1);
-    expect(within(dlg).getByText(/1 with a category set by hand stay as they are/)).toBeTruthy();
+    expect(within(dlg).getByText(/1 with a category set by hand stays as it is/)).toBeTruthy();
     await user.click(create);
     await waitFor(() => {
       expect(lastCall('POST', '/rules')?.body).toEqual({
