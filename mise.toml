@@ -7,4 +7,4 @@
 #   browsers with Node 22 for now: `mise exec node@22 -- npx playwright install chromium`.
 [tools]
 go = "1.27.4"
-node = "26"
+node = "v26.14.0"
