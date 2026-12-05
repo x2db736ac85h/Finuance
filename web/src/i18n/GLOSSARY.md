@@ -10,6 +10,24 @@ Ukrainian second person singular, French *vous* as the exception, because *tu* r
 French software). Sentence case, as in English. No full stop after a label or a button. Keep
 `{values}` and `<tags>` exactly as they are; they may move inside the sentence.
 
+How the language files work (`locales/<code>.json`, the keys are those of `messages.json`):
+- **A key with `||`** is a word with more than one sense: the part after `||` says which one
+  (`Account||the person's own account, to sign in with`). Translate the sense, never the note, and
+  keep the key whole.
+- **A count** has one entry per plural form of the language (Polish and Ukrainian `one`, `few`,
+  `many`, `other`; French `one`, `many`, `other`; German `one`, `other`). `make check-i18n` fails
+  when a form is missing. Every form keeps `{n}` unless the language drops the number for one.
+- **A menu path** inside a sentence (`Settings → Activity`, `Groups → New group`) uses the words the
+  menu itself shows, so translate the menu's own texts first and copy them.
+- **The assistant's prompts** keep their `[square brackets]`: what is inside is a sample the person
+  replaces, so translate it too (`[24.50]` becomes `[24,50]` where the comma is the decimal mark).
+- **Data stays as it is:** the product's name (Finuance), currency codes, the filter language's
+  operators (`=`, `!`, `<`, `>`) and the names of fields a person types in a filter, model and
+  provider names (Claude, Gemini, Ollama), file names and addresses.
+- **Punctuation of the language:** quotation marks „…” (Polish), „…“ (German), « … » (French, with
+  no-break spaces), «…» (Ukrainian); French puts a no-break space before `:`, `;`, `!` and `?`.
+  Numbers, dates and amounts are written by the app, never by the text.
+
 | English | Polski | Deutsch | Français | Українська | Note |
 |---|---|---|---|---|---|
 | account | konto | Konto | compte | рахунок | A bank account or a cash account, never the sign-in account |
@@ -44,3 +62,92 @@ French software). Sentence case, as in English. No full stop after a label or a 
 | save / cancel | zapisz / anuluj | speichern / abbrechen | enregistrer / annuler | зберегти / скасувати | |
 | delete / remove | usuń | löschen / entfernen | supprimer / retirer | видалити / прибрати | "Delete" destroys, "remove" takes out of a list |
 | automatic | automatycznie | automatisch | automatique | автоматично | |
+| sign-in account | konto | Benutzerkonto | compte | обліковий запис | `Account\|\|the person's own account, to sign in with`; Administration counts people, not accounts |
+| person, people | osoba, osoby | Person, Personen | personne, personnes | людина, люди | Someone with a sign-in account |
+| undo | cofnij | rückgängig machen | défaire | скасувати | "Cancel" closes a window; "undo" reverses a change already made |
+| apply | zastosuj | anwenden | appliquer | застосувати | |
+| archive | archiwizuj | archivieren | archiver | архівувати | |
+| export | eksport, eksportuj | Export, exportieren | export, exporter | експорт, експортувати | |
+
+The table and its views
+
+| English | Polski | Deutsch | Français | Українська | Note |
+|---|---|---|---|---|---|
+| view | widok | Ansicht | vue | подання | What the table shows: an account or "All accounts" |
+| All accounts | Wszystkie konta | Alle Konten | Tous les comptes | Усі рахунки | One per currency |
+| period | okres | Zeitraum | période | період | |
+| filter | filtr | Filter | filtre | фільтр | |
+| column | kolumna | Spalte | colonne | стовпець | |
+| row | wiersz | Zeile | ligne | рядок | A row of the table or of a file |
+| selection | zaznaczenie | Auswahl | sélection | виділення | |
+| uncategorised | bez kategorii | ohne Kategorie | sans catégorie | без категорії | |
+| money out / money in | wydatki / wpływy | Ausgaben / Eingänge | sorties / entrées | витрати / надходження | |
+| spent | wydano | ausgegeben | dépensé | витрачено | |
+| income | przychód | Einnahmen | revenus | дохід | |
+| balance | saldo | Saldo | solde | баланс | Of an account, and who owes what in a shared group |
+| payment | płatność | Zahlung | paiement | платіж | Money paid; "transaction" is any line |
+
+Import
+
+| English | Polski | Deutsch | Français | Українська | Note |
+|---|---|---|---|---|---|
+| preview | podgląd | Vorschau | aperçu | попередній перегляд | |
+| column mapping | przypisanie kolumn | Spaltenzuordnung | correspondance des colonnes | зіставлення стовпців | Which column holds the date, the amount… |
+| import profile | profil importu | Importprofil | profil d'import | профіль імпорту | Saved settings for one bank's files |
+| sample statement | przykładowy wyciąg | Beispiel-Kontoauszug | relevé d'exemple | зразок виписки | |
+| decimal mark | separator dziesiętny | Dezimaltrennzeichen | séparateur décimal | десятковий роздільник | |
+
+Overview, charts and groups
+
+| English | Polski | Deutsch | Français | Українська | Note |
+|---|---|---|---|---|---|
+| card | karta | Karte | carte | картка | A box on the overview or among the charts |
+| chart | wykres | Diagramm | graphique | діаграма | |
+| insights | analizy | Einblicke | analyses | аналітика | The pane of charts above the table |
+| highlights | wyróżnienia | Highlights | faits marquants | основне | |
+| colour | kolor | Farbe | couleur | колір | |
+| Groups → New group | Grupy → Nowa grupa | Gruppen → Neue Gruppe | Groupes → Nouveau groupe | Групи → Нова група | The menu's own words |
+
+Shared groups and friends
+
+| English | Polski | Deutsch | Français | Українська | Note |
+|---|---|---|---|---|---|
+| expense | wydatek | Ausgabe | dépense | витрата | One cost paid for the group |
+| split | podział | Aufteilung | répartition | розподіл | How an expense is divided |
+| settle up | rozlicz | ausgleichen | régler | розрахуватися | Pay what one owes |
+| owes / gets back | jest winien / dostaje zwrot | schuldet / bekommt zurück | doit / récupère | винен / отримує назад | |
+| member | członek | Mitglied | membre | учасник | |
+| owner | właściciel | Eigentümer | propriétaire | власник | |
+| invitation | zaproszenie | Einladung | invitation | запрошення | |
+| friend code | kod znajomego | Freundescode | code ami | код друга | |
+| trip, household, event | wyjazd, gospodarstwo domowe, wydarzenie | Reise, Haushalt, Veranstaltung | voyage, foyer, événement | поїздка, домогосподарство, подія | Kinds of shared group |
+
+The assistant
+
+| English | Polski | Deutsch | Français | Українська | Note |
+|---|---|---|---|---|---|
+| proposal | propozycja | Vorschlag | proposition | пропозиція | A change the assistant suggests and the person applies |
+| lookup | wyszukanie | Abfrage | recherche | запит | What the assistant read to answer |
+| digest | podsumowanie | Zusammenfassung | synthèse | зведення | The assistant's regular summary |
+| memory | pamięć | Gedächtnis | mémoire | пам'ять | What the assistant keeps about the person |
+| thinking | rozumowanie | Nachdenken | réflexion | міркування | |
+| question / answer | pytanie / odpowiedź | Frage / Antwort | question / réponse | питання / відповідь | |
+| chat | czat | Chat | discussion | чат | |
+| connection | połączenie | Verbindung | connexion | з'єднання | To a model server |
+| model | model | Modell | modèle | модель | |
+| provider | dostawca | Anbieter | fournisseur | постачальник | |
+| cloud service | usługa w chmurze | Cloud-Dienst | service cloud | хмарний сервіс | |
+
+Settings and security
+
+| English | Polski | Deutsch | Français | Українська | Note |
+|---|---|---|---|---|---|
+| General | Ogólne | Allgemein | Général | Загальні | A section of Settings |
+| Defaults and features | Ustawienia domyślne i funkcje | Standards und Funktionen | Valeurs par défaut et fonctionnalités | Типові значення та функції | A section of Administration |
+| profile | profil | Profil | profil | профіль | |
+| activity | aktywność | Aktivität | activité | активність | The log of changes |
+| session | sesja | Sitzung | session | сеанс | One signed-in browser |
+| access token | token dostępu | Zugriffstoken | jeton d'accès | токен доступу | |
+| one-time code | kod jednorazowy | Einmalcode | code à usage unique | одноразовий код | |
+| recovery code | kod odzyskiwania | Wiederherstellungscode | code de récupération | код відновлення | |
+| beta | beta | Beta | bêta | бета | |
