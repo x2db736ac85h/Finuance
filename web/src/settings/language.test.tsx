@@ -44,8 +44,8 @@ describe('Settings → General → Language and formats', () => {
     await waitFor(() => {
       expect(document.activeElement).toBe(again);
     });
-    // a text that has no Polish yet stays English
-    expect(screen.getByText('Appearance')).toBeTruthy();
+    // the rest of the page is Polish too (a text a language lacks stays English: src/i18n/i18n.test.tsx)
+    expect(screen.getByText('Wygląd')).toBeTruthy();
 
     // back to the instance's language
     await user.keyboard('auto{Enter}');
