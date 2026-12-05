@@ -1,18 +1,32 @@
 // Shared E2E steps.
 import { readFileSync } from 'node:fs';
 
-import { expect, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
+import { expect, type APIRequestContext, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
 
 export const PASSWORD = 'e2e password long enough';
 
+const newEmail = () => `e2e-${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}@example.test`;
+
 /** Signs up a fresh user and waits for the empty app. Returns the email. */
 export async function signUp(page: Page): Promise<string> {
-  const email = `e2e-${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}@example.test`;
+  const email = newEmail();
   await page.goto('/signup');
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Drop CSV files here' })).toBeVisible();
+  return email;
+}
+
+/**
+ * Signs up a fresh user through the API, for a spec whose pages are not in English (signUp finds
+ * the fields by their English names). Pass a context's `request`: it shares the context's cookies,
+ * so its pages are signed in afterwards. Returns the email.
+ */
+export async function signUpViaApi(request: APIRequestContext): Promise<string> {
+  const email = newEmail();
+  const r = await request.post('/api/v1/auth/signup', { headers: API_HEADERS, data: { email, password: PASSWORD } });
+  expect(r.status()).toBe(201);
   return email;
 }
 

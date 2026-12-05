@@ -5,7 +5,7 @@
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-import { API_HEADERS, signUp } from '../helpers';
+import { API_HEADERS, signUpViaApi } from '../helpers';
 
 const ADMIN_EMAIL = process.env['E2E_ADMIN_EMAIL'] ?? 'admin@example.test';
 const ADMIN_PASSWORD = process.env['E2E_ADMIN_PASSWORD'] ?? 'e2e admin password long enough';
@@ -49,15 +49,21 @@ test("the instance's language reaches the sign-in page and a person who has not 
   await page.keyboard.type('german');
   await page.getByRole('option', { name: /Deutsch · German/ }).click();
   await expect(language).toHaveValue('Deutsch · German');
+  const saved = page.waitForResponse((r) => r.url().endsWith('/admin/settings') && r.request().method() === 'PUT');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved the instance settings')).toBeVisible();
+  expect((await saved).ok()).toBe(true);
+  // the administrator has not chosen a language either: their page follows (its toast may come in
+  // either language, depending on whether German was loaded by then)
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
 
   // someone new: the sign-in page already, then their own settings
   const ctx = await browser.newContext();
   const user = await ctx.newPage();
   await user.goto('/login');
   await expect(user.locator('html')).toHaveAttribute('lang', 'de');
-  await signUp(user);
+  await expect(user.getByRole('button', { name: 'Anmelden', exact: true })).toBeVisible();
+  // through the API: the sign-up page is German now, and signUp() reads English labels
+  await signUpViaApi(ctx.request);
   await user.goto('/settings/general');
   await expect(user.getByText('Sprache und Formate')).toBeVisible();
   const own = user.getByRole('combobox', { name: 'Sprache' });
