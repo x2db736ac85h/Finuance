@@ -5,6 +5,8 @@
 
 import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 
+import { t } from '../i18n/core';
+
 /** The [blanks] of a prompt, as they are written in it. */
 export function blanksOf(text: string): string[] {
   return text.match(/\[[^\]\n]+\]/g) ?? [];
@@ -98,7 +100,7 @@ export function QuestionField({ value, blanks, placeholder, inputRef, onChange, 
         rows={1}
         value={value}
         placeholder={placeholder}
-        aria-label="Question"
+        aria-label={t('Question')}
         aria-describedby={marked ? 'q-blanks' : undefined}
         onChange={(e) => {
           onChange(e.target.value);
@@ -127,7 +129,7 @@ export function QuestionField({ value, blanks, placeholder, inputRef, onChange, 
       />
       {marked && (
         <span id="q-blanks" className="sr-only">
-          The words in brackets are for you to replace: click one, or delete into it, to type over it.
+          {t('The words in brackets are for you to replace: click one, or delete into it, to type over it.')}
         </span>
       )}
     </div>

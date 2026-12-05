@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { t } from '../i18n/core';
 import { Button } from '../ui/Button';
 import { Popover } from '../ui/Popover';
 import { toast } from '../ui/toastStore';
@@ -50,7 +51,7 @@ export function ErrorBubble({ title, text }: { title: string; text: string }) {
           if (e.pointerType === 'mouse') later(CLOSE_MS, false);
         }}
       >
-        Error
+        {t('Error')}
       </Button>
       <Popover
         open={open}
@@ -74,15 +75,15 @@ export function ErrorBubble({ title, text }: { title: string; text: string }) {
             onClick={() => {
               void navigator.clipboard.writeText(text).then(
                 () => {
-                  toast('Copied the error');
+                  toast(t('Copied the error'));
                 },
                 () => {
-                  toast("Couldn't copy: select the text instead", { kind: 'error' });
+                  toast(t("Couldn't copy: select the text instead"), { kind: 'error' });
                 },
               );
             }}
           >
-            Copy
+            {t('Copy')}
           </Button>
         </div>
         <pre className="err-text" tabIndex={0}>

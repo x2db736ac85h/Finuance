@@ -3,6 +3,8 @@
 // so the camera's EXIF data (location, device, time) never reaches the server. The server checks
 // and re-encodes it again.
 
+import { t } from '../i18n/core';
+
 /** The longest side a photo is sent with (receipts stay readable). */
 export const MAX_SIDE = 1600;
 const QUALITY = 0.85;
@@ -22,14 +24,14 @@ export async function reencodePhoto(file: Blob): Promise<Blob> {
   canvas.width = w;
   canvas.height = h;
   const g = canvas.getContext('2d');
-  if (!g) throw new Error('This browser cannot prepare photos.');
+  if (!g) throw new Error(t('This browser cannot prepare photos.'));
   g.drawImage(bmp, 0, 0, w, h);
   bmp.close();
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (b) => {
         if (b) resolve(b);
-        else reject(new Error('This browser cannot prepare photos.'));
+        else reject(new Error(t('This browser cannot prepare photos.')));
       },
       'image/jpeg',
       QUALITY,

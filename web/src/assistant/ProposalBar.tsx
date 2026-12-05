@@ -5,8 +5,9 @@
 import { useRef } from 'react';
 
 import { useApplyProposal, useChatAIChanges, useRevertAIChanges, type Proposal } from '../api/hooks/assistant';
+import { t, tn } from '../i18n/core';
 import { errorMessage } from '../lib/errors';
-import { plural } from '../lib/format';
+import { fmtInt } from '../lib/format';
 import { Button } from '../ui/Button';
 import { aiToast as toast } from '../ui/toastStore';
 import { useChat } from './chatStore';
@@ -35,20 +36,34 @@ export function ProposalBar({ proposals, chatId }: { proposals: readonly Proposa
         done++;
       } catch (e) {
         // the rest wait: what failed may be what they build on
-        toast(`Applied ${String(done)} of ${String(waiting.length)}; then: ${errorMessage(e)}`, { kind: 'error' });
+        toast(
+          t('Applied {done} of {total}; then: {error}', {
+            done: fmtInt(done),
+            total: fmtInt(waiting.length),
+            error: errorMessage(e),
+          }),
+          { kind: 'error' },
+        );
         return;
       }
     }
-    toast(`Applied ${plural(done, 'change')}`);
+    toast(tn(done, 'Applied {n} change', 'Applied {n} changes'));
   };
   const undoAll = () => {
     revert.mutate(open, {
       onSuccess: ({ undone, left }) => {
-        toast(
-          left
-            ? `Undone ${plural(undone, 'change')}. ${plural(left, 'change')} left: something ${left === 1 ? 'it' : 'they'} touched was changed since.`
-            : `Undone ${plural(undone, 'change')}`,
-        );
+        // two sentences when some were left: what was undone, and why the rest wasn't
+        const said = left
+          ? [
+              tn(undone, 'Undone {n} change.', 'Undone {n} changes.'),
+              tn(
+                left,
+                '{n} change left: something it touched was changed since.',
+                '{n} changes left: something they touched was changed since.',
+              ),
+            ].join(' ')
+          : tn(undone, 'Undone {n} change', 'Undone {n} changes');
+        toast(said);
       },
       onError: (e) => {
         toast(errorMessage(e), { kind: 'error' });
@@ -67,18 +82,23 @@ export function ProposalBar({ proposals, chatId }: { proposals: readonly Proposa
     }
   };
   return (
-    <div className="pr-bar" role="group" aria-label="All proposed changes" ref={bar}>
+    <div className="pr-bar" role="group" aria-label={t('All proposed changes')} ref={bar}>
       <span className="pr-bar-n">
-        {plural(proposals.length, 'proposed change')}: {waiting.length} waiting, {open.length} in effect
+        {tn(
+          proposals.length,
+          '{n} proposed change: {waiting} waiting, {open} in effect',
+          '{n} proposed changes: {waiting} waiting, {open} in effect',
+          { waiting: fmtInt(waiting.length), open: fmtInt(open.length) },
+        )}
       </span>
       <Button size="sm" variant="primary" disabled={busy || waiting.length === 0} onClick={() => void approveAll()}>
-        Approve all{waiting.length ? ` (${String(waiting.length)})` : ''}
+        {waiting.length ? t('Approve all ({n})', { n: fmtInt(waiting.length) }) : t('Approve all')}
       </Button>
       <Button size="sm" disabled={busy || open.length === 0} onClick={undoAll}>
-        Undo all{open.length ? ` (${String(open.length)})` : ''}
+        {open.length ? t('Undo all ({n})', { n: fmtInt(open.length) }) : t('Undo all')}
       </Button>
       <Button size="sm" variant="ghost" disabled={waiting.length === 0} onClick={review}>
-        Review one by one
+        {t('Review one by one')}
       </Button>
     </div>
   );

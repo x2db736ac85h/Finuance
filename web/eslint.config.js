@@ -47,6 +47,10 @@ const TRANSLATED = [
   // (g) administration (its .ts files hold the providers' words)
   'src/admin/**/*.tsx',
   'src/admin/**/*.ts',
+  // (h) the assistant: the panel, its settings and proposals, and the toasts of its .ts files
+  'src/assistant/**/*.tsx',
+  'src/assistant/**/*.ts',
+  'src/api/hooks/assistant.ts',
 ];
 
 export default defineConfig(
