@@ -4495,6 +4495,12 @@ type InstanceAssistant struct {
 // InstanceAssistantModelChoice Who picks the connection and model; absent = admin (the administrator's defaults).
 type InstanceAssistantModelChoice string
 
+// InstanceLinks Addresses the interface links to that an administrator may change (30.19). Left out of a saved document, the stored ones stay.
+type InstanceLinks struct {
+	// Translate Where "Help translate" in the language settings leads: an http or https address. Missing means the project's guide (`projectLinks.translate`); empty hides the link.
+	Translate *string `json:"translate,omitempty"`
+}
+
 // InstanceSecurity The instance's sign-in rules; left out of a PUT, the stored ones stay.
 type InstanceSecurity struct {
 	// AdminsNeedSecondFactor Administrators must use two-step sign-in: one who has not set it up can sign in and use
@@ -4525,6 +4531,12 @@ type InstanceSettingsDoc struct {
 
 	// Limits Limits; a missing value means the next level decides (user → instance → the server's bound or none).
 	Limits LimitOverrides `json:"limits"`
+
+	// Links Addresses the interface links to that an administrator may change (30.19). Left out of a saved document, the stored ones stay.
+	Links *InstanceLinks `json:"links,omitempty"`
+
+	// ProjectLinks The project's own addresses, for the page to say what a missing link means (in answers only; ignored when sent).
+	ProjectLinks *ProjectLinks `json:"projectLinks,omitempty"`
 
 	// Security The instance's sign-in rules; left out of a PUT, the stored ones stay.
 	Security *InstanceSecurity `json:"security,omitempty"`
@@ -4798,6 +4810,10 @@ type Meta struct {
 
 	// Themes Themes an administrator approved, offered next to the built-in ones.
 	Themes []PublicTheme `json:"themes"`
+
+	// TranslateUrl Where "Help translate" in the language settings leads (30.19): the project's guide for translators unless an
+	// administrator set another address (`links.translate` of the instance settings); empty when they hid the link.
+	TranslateUrl string `json:"translateUrl"`
 
 	// Version Build version of the server.
 	//
@@ -5124,6 +5140,11 @@ type ProblemLimit struct {
 	// Name The `EffectiveLimits` field that was reached.
 	Name  string `json:"name"`
 	Value int64  `json:"value"`
+}
+
+// ProjectLinks The project's own addresses, for the page to say what a missing link means (in answers only; ignored when sent).
+type ProjectLinks struct {
+	Translate string `json:"translate"`
 }
 
 // ProposalGoal create_goal: the new goal (POST /goals); update_goal: the goal after the change, sent as PATCH /goals/{id} with its version, and in goalBefore as it was when proposed.

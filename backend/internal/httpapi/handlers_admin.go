@@ -202,6 +202,7 @@ func (a *api) instanceSettingsDTO(s instance.Settings, version int32) (gen.Insta
 	// the server's own values, so the page can say what an empty field means (Phase 28)
 	out.ServerLimits = &gen.ServerLimits{MaxUploadBytes: a.cfg.MaxUploadBytes, AssistantPerHour: int64(a.cfg.AIRatePerHour),
 		AssistantTokensPerDay: a.cfg.AITokensPerDay}
+	out.ProjectLinks = &gen.ProjectLinks{Translate: instance.ProjectTranslateGuide}
 	return out, nil
 }
 
@@ -226,7 +227,8 @@ func (a *api) AdminPutSettings(ctx context.Context, req gen.AdminPutSettingsRequ
 		Limits    gen.LimitOverrides     `json:"limits"`
 		Assistant *gen.InstanceAssistant `json:"assistant,omitempty"` // left out: the stored one stays
 		Security  *gen.InstanceSecurity  `json:"security,omitempty"`  // the same
-	}{body.Defaults, body.Features, body.Limits, body.Assistant, body.Security})
+		Links     *gen.InstanceLinks     `json:"links,omitempty"`     // the same
+	}{body.Defaults, body.Features, body.Limits, body.Assistant, body.Security, body.Links})
 	s, v, err := a.admin.PutSettings(ctx, identity(ctx).User.ID, raw, version)
 	if err != nil {
 		return nil, err

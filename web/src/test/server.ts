@@ -19,6 +19,8 @@ export type Db = {
   /** GET /meta: switches, view defaults and approved themes (Phase 19). */
   features: Schemas['Features'];
   defaults: Schemas['ViewDefaults'];
+  /** GET /meta: where "Help translate" leads, '' when hidden (30.19). */
+  translateUrl: string;
   themes: Schemas['PublicTheme'][];
   user: Schemas['User'];
   prefs: Schemas['Preferences'];
@@ -104,6 +106,7 @@ export const freshDb = (): Db => ({
   aiChanges: [],
   aiChats: {},
   defaults: {},
+  translateUrl: 'https://example.com/translating.md',
   themes: [],
   user: {
     id: '00000000-0000-4000-8000-000000000001',
@@ -207,6 +210,7 @@ export const server = setupServer(
       assistantEnabled: false,
       features: db.features,
       defaults: db.defaults,
+      translateUrl: db.translateUrl,
       currencies: [...CURRENCIES],
       themes: db.themes,
     } satisfies Schemas['Meta']),

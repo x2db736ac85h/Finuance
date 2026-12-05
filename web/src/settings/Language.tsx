@@ -196,6 +196,14 @@ export function LanguageSettings() {
           )}
         </p>
       )}
+      {/* the project's guide, or the administrator's page (30.19); the server only stores http(s) */}
+      {meta?.translateUrl && /^https?:\/\//i.test(meta.translateUrl) && (
+        <p className="hint">
+          <a href={meta.translateUrl} target="_blank" rel="noreferrer noopener">
+            {t('Help translate')}
+          </a>
+        </p>
+      )}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/x2db736ac85h/finuance/backend/internal/auth"
 	mw "github.com/x2db736ac85h/finuance/backend/internal/httpapi/middleware"
 	"github.com/x2db736ac85h/finuance/backend/internal/insights"
+	"github.com/x2db736ac85h/finuance/backend/internal/instance"
 	"github.com/x2db736ac85h/finuance/backend/internal/ledger"
 	"github.com/x2db736ac85h/finuance/backend/internal/legacyimport"
 	"github.com/x2db736ac85h/finuance/backend/internal/money"
@@ -70,7 +71,8 @@ func (a *api) GetMeta(ctx context.Context, _ gen.GetMetaRequestObject) (gen.GetM
 		ConfirmPassword: a.cfg.ConfirmPassword, Simulation: a.cfg.Simulation,
 		AssistantEnabled: a.conns().Enabled() && f.Assistant, Themes: []gen.PublicTheme{},
 		Features: gen.Features{Overview: f.Overview, Assistant: f.Assistant, AssistantDigests: f.AssistantDigests && !a.cfg.DemoMode,
-			Friends: f.Friends, SharedGroups: f.SharedGroups, PersonalThemes: f.PersonalThemes && !a.cfg.DemoMode}}
+			Friends: f.Friends, SharedGroups: f.SharedGroups, PersonalThemes: f.PersonalThemes && !a.cfg.DemoMode},
+		TranslateUrl: instance.ProjectTranslateGuide}
 	for _, c := range money.Currencies() {
 		out.Currencies = append(out.Currencies, gen.Currency{Code: c.Code, Exponent: c.Exponent})
 	}
@@ -83,6 +85,7 @@ func (a *api) GetMeta(ctx context.Context, _ gen.GetMetaRequestObject) (gen.GetM
 		if err := json.Unmarshal(raw, &out.Defaults); err != nil {
 			return nil, err
 		}
+		out.TranslateUrl = pub.TranslateURL
 		for _, t := range pub.Themes {
 			out.Themes = append(out.Themes, gen.PublicTheme{Id: t.Slug, Name: t.Name, Tokens: themeTokensDTO(t.Tokens)})
 		}

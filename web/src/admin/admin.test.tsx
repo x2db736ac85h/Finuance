@@ -500,10 +500,69 @@ describe('administration', () => {
         features: { overview: false, assistantDigests: false, personalThemes: true },
         limits: { maxAccounts: 3, assistantTokensPerDay: 50000 },
         security: { adminsNeedSecondFactor: false },
+        links: {},
       });
     });
     // the saved version remounts the form; the confirmation still comes
     expect(await screen.findByText('Saved the instance settings')).toBeTruthy();
+  });
+
+  it('sets where "Help translate" leads: the project\'s guide, another address, or nowhere (30.19)', async () => {
+    const guide = 'https://example.com/docs/translating.md';
+    const puts: Schemas['InstanceSettingsDoc'][] = [];
+    let stored: Schemas['InstanceSettingsDoc'] = {
+      version: 3,
+      defaults: {},
+      features: {},
+      limits: {},
+      projectLinks: { translate: guide },
+    };
+    server.use(
+      http.get(`${API}/admin/settings`, () => HttpResponse.json(stored)),
+      http.put(`${API}/admin/settings`, async ({ request }) => {
+        const put = (await request.json()) as Schemas['InstanceSettingsDoc'];
+        puts.push(put);
+        stored = { ...put, version: put.version + 1, projectLinks: { translate: guide } };
+        return HttpResponse.json(stored);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/admin/instance');
+    const field = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Help translate' });
+    expect(field.value).toBe(guide);
+    expect(screen.queryByRole('button', { name: "Use the project's guide" })).toBeNull();
+    // the guide is stored as no address, so a later change of it reaches the instance
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(puts.at(-1)?.links).toEqual({});
+    });
+
+    // only an address a browser opens as a page
+    const again = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Help translate' });
+    await user.clear(again);
+    await user.type(again, 'javascript:alert(1)');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Enter an address that starts with https:\/\//)).toBeTruthy();
+    expect(puts).toHaveLength(1);
+
+    await user.clear(again);
+    await user.type(again, 'https://wiki.example.com/translate');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(puts.at(-1)?.links).toEqual({ translate: 'https://wiki.example.com/translate' });
+    });
+
+    // back to the guide in one click, then hidden
+    const third = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Help translate' });
+    expect(third.value).toBe('https://wiki.example.com/translate');
+    await user.click(screen.getByRole('button', { name: "Use the project's guide" }));
+    expect(third.value).toBe(guide);
+    await user.clear(third);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(puts.at(-1)?.links).toEqual({ translate: '' });
+    });
+    expect((await screen.findByRole<HTMLInputElement>('textbox', { name: 'Help translate' })).value).toBe('');
   });
 
   it('edits a theme: approval waits for every pair to pass', async () => {

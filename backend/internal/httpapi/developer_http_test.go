@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/config"
+	"github.com/x2db736ac85h/finuance/backend/internal/instance"
 	"github.com/x2db736ac85h/finuance/backend/internal/store"
 )
 
@@ -50,10 +51,16 @@ func TestDeveloperInfoHTTP(t *testing.T) {
 	// anyone else: the same 404 as for any route that doesn't exist for them, and nothing elsewhere
 	expect(t, alex.do("GET", "/admin/developer", nil), 404, "not_found")
 	expect(t, e.browser().do("GET", "/admin/developer", nil), 401, "unauthenticated")
+	// (the Developer section's own values: the project's public guide for translators, a GitHub address
+	// too, is in /meta for everyone by design; 30.19, the maintainer's choice of 2026-12-05)
 	for _, path := range []string{"/meta", "/me"} {
 		for _, who := range []*browser{alex, boss, e.browser()} {
-			raw := strings.ToLower(who.do("GET", path, nil).raw)
-			for _, w := range []string{`"developer`, "developermode", "localhost:3000", "github.com", "0123abcd", "kubectl"} {
+			r := who.do("GET", path, nil)
+			if path == "/meta" && r.body["translateUrl"] != instance.ProjectTranslateGuide {
+				t.Errorf("/meta translateUrl = %v", r.body["translateUrl"])
+			}
+			raw := strings.ToLower(r.raw)
+			for _, w := range []string{`"developer`, "developermode", "localhost:3000", "github.com/example", "0123abcd", "kubectl"} {
 				if strings.Contains(raw, w) {
 					t.Errorf("%s mentions %q: %s", path, w, raw)
 				}

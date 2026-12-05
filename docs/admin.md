@@ -93,6 +93,10 @@ reload (`409`).
   **Currency** (ADR 0054) is the currency of a new account of someone who has no account yet and
   chose no main currency; the euro when unset. People with accounts follow the currency most of their
   accounts use. An instance that relied on PLN as the silent default sets it here once.
+- **Links**: *Help translate* is where the link under Settings → General → Language leads: the
+  project's guide for translators ([translating.md](translating.md)) until you set your own page (an
+  `http` or `https` address), or nowhere when the field is empty. *Use the project's guide* puts the
+  guide back; it is stored as no address, so a later move of the guide still reaches the instance.
 - **Features**: switching Overview or the Assistant off hides it for everyone and its API answers
   `404`. Switching **Assistant digests** off (or the Assistant) stops every digest and hides the
   setting (ADR 0033). Switching **Friends** off hides Friends on the Shared page and its routes (ADR 0027); switching

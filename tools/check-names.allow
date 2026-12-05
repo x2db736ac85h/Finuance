@@ -6,6 +6,12 @@
 #
 # Paths match from a folder boundary, so testdata/ covers every folder named testdata.
 
+# Generated servers that embed their spec compressed and in base64, where chance letters read as a
+# name ("6pko+", after 30.19's change to the spec). Their source, api/openapi.yaml and
+# api/sim.openapi.yaml, is scanned; the rest of each file is generated from it.
+backend/internal/httpapi/gen/gen.go
+backend/internal/sim/control/gen/gen.go
+
 # The frozen test data and what made it: fixtures, the oracle and recordings (CLAUDE.md, ADR 0051)
 testdata/
 tools/fixtures/make-fixtures.mjs
