@@ -5248,8 +5248,11 @@ export interface components {
         };
         AssistantErrorEvent: {
             code: string;
+            /** @description The fixed sentence for the code; it is what the chat stores. */
             message: string;
             messageSeq?: number;
+            /** @description What the model server said, in its own words: on this live event only, never in the stored chat or a log, and only to an administrator who may use Administration while Show error details is on (task 30.20, finding AI-4). */
+            providerMessage?: string;
         };
         Investments: {
             /** Format: int32 */
@@ -5398,6 +5401,8 @@ export interface components {
             limit?: components["schemas"]["ProblemLimit"];
             /** @description The colour pairs below 4.5:1 (`contrast_failed`). */
             contrast?: components["schemas"]["ContrastFailure"][];
+            /** @description What the model server said when a question could not start (`assistant_unavailable`), in its own words. Only to an administrator who may use Administration, and only while Show error details is on (`features.errorDetails`; task 30.20, finding AI-4): the words can name an address, a project or part of a key. Never stored or logged. */
+            providerMessage?: string;
         };
         /** @description Parts of the app the instance offers (an administrator can switch them off). */
         Features: {

@@ -20,11 +20,13 @@ import { pictureUrl, usePictures } from '../api/hooks/pictures';
 import { T } from '../i18n/T';
 import { t } from '../i18n/core';
 import { fmtDateTime } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { errorToast, toast } from '../ui/toastStore';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState } from '../ui/ErrorText';
 
 /** The Shared page's Friends part (`/shared#friends`): the people shared groups can be shared with. */
 export function FriendsPanel() {
@@ -133,7 +135,7 @@ const SAMPLE_CODE = 'K7Q4-9MZD';
 function AddFriend() {
   const add = useAddFriend();
   const [code, setCode] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   return (
     <form
       className="fr-part"
@@ -146,7 +148,7 @@ function AddFriend() {
             toast(t('You and {name} are friends now', { name: f.displayName }));
           },
           onError: (err) => {
-            setError(errorMessage(err));
+            setError(err);
           },
         });
       }}
@@ -167,6 +169,7 @@ function AddFriend() {
       </label>
       <p className="set-err" role="alert">
         {error}
+        <ErrorInfo details={errorInfo} />
       </p>
       <div className="set-actions">
         <Button variant="primary" type="submit" disabled={!code.trim() || add.isPending}>
@@ -187,7 +190,7 @@ function FriendList() {
     <div className="set-card fr-list">
       <div className="lbl">{t('Friends')}</div>
       {friends.isError ? (
-        <p className="set-err">{errorMessage(friends.error)}</p>
+        <ErrorText error={friends.error} />
       ) : !list.length ? (
         <p className="hint">{friends.isLoading ? t('Loading…') : t('No friends yet.')}</p>
       ) : (

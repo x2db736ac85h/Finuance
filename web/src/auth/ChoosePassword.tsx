@@ -7,13 +7,14 @@ import { useState } from 'react';
 
 import { useChangePassword } from '../api/hooks/me';
 import { keys } from '../api/keys';
-import { errorMessage } from '../lib/errors';
 import { useSignOut } from '../shell/useSignOut';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { AuthCard } from './AuthCard';
 import { MIN_PASSWORD } from './Signup';
 import { t } from '../i18n/core';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState } from '../ui/ErrorText';
 
 export function ChoosePassword() {
   const qc = useQueryClient();
@@ -22,7 +23,7 @@ export function ChoosePassword() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeat, setRepeat] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
 
   const submit = () => {
     if (next.length < MIN_PASSWORD) {
@@ -43,7 +44,7 @@ export function ChoosePassword() {
       {
         onSuccess: () => void qc.invalidateQueries({ queryKey: keys.me }),
         onError: (e) => {
-          setError(errorMessage(e));
+          setError(e);
         },
       },
     );
@@ -91,6 +92,7 @@ export function ChoosePassword() {
       </Button>
       <div className="lock-err" role="alert">
         {error}
+        <ErrorInfo details={errorInfo} />
       </div>
       <Button
         variant="ghost"

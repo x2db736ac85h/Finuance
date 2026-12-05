@@ -15,7 +15,6 @@ import {
 } from '../api/hooks/shared';
 import { money } from '../charts/lib/money';
 import { todayISO } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { msg, t, tm, type Msg } from '../i18n/core';
 import { moneyInputText, parseMoneyInput } from '../lib/format';
 import { Button } from '../ui/Button';
@@ -23,6 +22,8 @@ import { Checkbox, Select, TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
 import { exactLeft, previewShares, toApiSplit, type SplitMode, type SplitState } from './split';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState } from '../ui/ErrorText';
 
 type Props = { detail: SharedGroupDetail; expense?: SharedExpense; onClose: () => void };
 
@@ -58,7 +59,7 @@ export function ExpenseDialog({ detail, expense, onClose }: Props) {
   const [note, setNote] = useState(expense?.note ?? '');
   const [paidBy, setPaidBy] = useState(expense?.paidBy ?? me?.id ?? '');
   const [split, setSplit] = useState<SplitState>(() => initialSplit(active, expense));
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   const add = useAddExpense();
   const update = useUpdateExpense();
   const pending = add.isPending || update.isPending;
@@ -101,7 +102,7 @@ export function ExpenseDialog({ detail, expense, onClose }: Props) {
         onClose();
       },
       onError: (e: unknown) => {
-        setError(errorMessage(e));
+        setError(e);
       },
     };
     if (expense) update.mutate({ id: detail.group.id, expenseId: expense.id, body }, opts);
@@ -230,6 +231,7 @@ export function ExpenseDialog({ detail, expense, onClose }: Props) {
         {error && (
           <p className="set-err" role="alert">
             {error}
+            <ErrorInfo details={errorInfo} />
           </p>
         )}
         {preview && (

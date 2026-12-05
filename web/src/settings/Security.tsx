@@ -14,8 +14,8 @@ import {
 import { t, tn, tx } from '../i18n/core';
 import { T } from '../i18n/T';
 import { fmtDateTime } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { TextInput } from '../ui/inputs';
 import { errorToast, toast } from '../ui/toastStore';
 import { QrCode } from './QrCode';
@@ -95,7 +95,7 @@ export function SecuritySettings() {
   };
 
   if (!factor.data)
-    return <div className="set-card">{factor.isError ? errorMessage(factor.error) : t('Loading…')}</div>;
+    return <div className="set-card">{factor.isError ? <ErrorText error={factor.error} /> : t('Loading…')}</div>;
   const f = factor.data;
 
   if (codes)

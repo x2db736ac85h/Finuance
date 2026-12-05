@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { useLogin, useLoginSecondStep, useMeta, useStartDemo } from '../api/hooks/me';
-import { errorMessage } from '../lib/errors';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { AuthCard } from './AuthCard';
@@ -10,6 +9,8 @@ import { safeNext } from './next';
 import { txPath } from '../lib/paths';
 import { t } from '../i18n/core';
 import { T } from '../i18n/T';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState } from '../ui/ErrorText';
 
 export function Login() {
   const [params] = useSearchParams();
@@ -19,7 +20,7 @@ export function Login() {
   const demo = useStartDemo();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   // two-step sign-in (ADR 0040): the password was right, and the server waits for a code
   const second = useLoginSecondStep();
   const [challenge, setChallenge] = useState('');
@@ -38,7 +39,7 @@ export function Login() {
         onSuccess: done,
         onError: (e) => {
           setCode('');
-          setError(errorMessage(e));
+          setError(e);
         },
       },
     );
@@ -62,7 +63,7 @@ export function Login() {
           done();
         },
         onError: (e) => {
-          setError(errorMessage(e));
+          setError(e);
         },
       },
     );
@@ -73,7 +74,7 @@ export function Login() {
     demo.mutate(undefined, {
       onSuccess: () => void navigate(txPath(), { replace: true }),
       onError: (e) => {
-        setError(errorMessage(e));
+        setError(e);
       },
     });
   };
@@ -103,6 +104,7 @@ export function Login() {
         </Button>
         <div className="lock-err" role="alert">
           {error}
+          <ErrorInfo details={errorInfo} />
         </div>
         <p className="auth-alt">
           <button
@@ -150,6 +152,7 @@ export function Login() {
       </Button>
       <div className="lock-err" role="alert">
         {error}
+        <ErrorInfo details={errorInfo} />
       </div>
       {meta.data?.demoMode && (
         <div className="auth-demo">

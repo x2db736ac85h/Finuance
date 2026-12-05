@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
 import { fmtOneDecimal } from '../lib/format';
+import { ErrorInfo } from '../ui/ErrorInfo';
 import { Icon } from '../ui/Icon';
 import { IconButton } from '../ui/IconButton';
 import { attachmentUrl, type Step } from '../api/hooks/assistant';
@@ -237,6 +238,7 @@ export function TurnView({
       {turn.error && (
         <div className="conn-err" role="alert">
           <span>{errorText(turn.error.message, turn.error.code)}</span>
+          {turn.error.details && <ErrorInfo details={turn.error.details} />}
           {onRetry && <IconButton icon="retry" title={t('Ask again')} onClick={onRetry} />}
         </div>
       )}

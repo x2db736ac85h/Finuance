@@ -96,5 +96,50 @@ test("with Show error details on, a person's error message has an (i) with its r
   await member.mouse.move(0, 0);
   await member.getByRole('textbox', { name: 'New category name' }).focus();
   await expect(member.getByRole('alert')).toHaveCount(0);
+
+  // an error drawn inside a form has one too (a friend code nobody made)
+  const named = await ctx.request.patch('/api/v1/me', { headers: API_HEADERS, data: { displayName: 'Alex' } });
+  expect(named.ok()).toBe(true);
+  await member.goto('/shared');
+  await member.getByLabel('Their code').fill('AAAA-AAAA');
+  await member.getByRole('button', { name: 'Add friend' }).click();
+  const inForm = member.locator('form.fr-part').getByRole('alert');
+  await expect(inForm).toContainText(/wrong or has expired/);
+  await expect(inForm.getByRole('button', { name: 'Error details' })).toBeVisible();
+
+  // a question the model server fails: the member's (i) has the request, never the server's words
+  const memberSaid = await failedAnswer(member);
+  expect(memberSaid).not.toContain('Model server said');
+  expect(memberSaid).not.toContain('mock failure');
   await ctx.close();
+
+  // the administrator's has them (finding AI-4: theirs to see, where the connection is set up)
+  const bossSaid = await failedAnswer(page);
+  expect(bossSaid).toContain('Model server said');
+  expect(bossSaid).toContain('mock failure');
 });
+
+/**
+ * Asks the mock model something it fails (a question with "fail" in it) and returns what the
+ * failed answer's (i) shows. Leaves the assistant's panel as it found it: the administrator specs
+ * share one person's saved panel state.
+ */
+async function failedAnswer(page: Page): Promise<string> {
+  await page.goto('/transactions/all');
+  const panel = page.getByRole('complementary', { name: 'Assistant' });
+  const wasOpen = await panel.isVisible();
+  if (!wasOpen) await page.keyboard.press('ControlOrMeta+j');
+  await expect(panel).toBeVisible();
+  const box = page.getByRole('textbox', { name: 'Question' });
+  await box.fill('please fail this question');
+  await box.press('Enter');
+  const alert = panel.locator('.conn-err[role="alert"]').last();
+  await expect(alert).toContainText('The model server reported an error.');
+  await alert.getByRole('button', { name: 'Error details' }).click();
+  const bubble = page.getByRole('dialog', { name: 'Error details' });
+  await expect(bubble).toContainText('Request id');
+  const said = (await bubble.textContent()) ?? '';
+  await page.keyboard.press('Escape');
+  if (!wasOpen) await page.keyboard.press('ControlOrMeta+j');
+  return said;
+}

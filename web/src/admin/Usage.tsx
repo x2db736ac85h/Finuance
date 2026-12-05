@@ -6,9 +6,9 @@ import { useState, type CSSProperties } from 'react';
 import { useInstanceUsage, useUsageHistory, type UsageHistoryDay } from '../api/hooks/admin';
 import { t, tn, tx } from '../i18n/core';
 import { fmtDay } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { fmtBytes, fmtInt } from '../lib/format';
 import { Segmented } from '../ui/Controls';
+import { ErrorText } from '../ui/ErrorText';
 import { type Option } from '../ui/inputs';
 import { UsageChart, type ChartDay } from './UsageChart';
 
@@ -95,7 +95,7 @@ export function UsageAdmin() {
   const [range, setRange] = useState('90');
   const history = useUsageHistory(Number(range));
   const u = usage.data;
-  if (!u) return <div className="set-card">{usage.isError ? errorMessage(usage.error) : t('Loading…')}</div>;
+  if (!u) return <div className="set-card">{usage.isError ? <ErrorText error={usage.error} /> : t('Loading…')}</div>;
   // each column against its own largest day, so the shades compare days, not columns
   const peakImports = Math.max(1, ...u.days.map((d) => d.imports));
   const peakQuestions = Math.max(1, ...u.days.map((d) => d.questions));
@@ -133,7 +133,7 @@ export function UsageAdmin() {
           <Segmented compact label={t('Period of the chart')} value={range} options={rangesOf()} onChange={setRange} />
         </div>
         {history.isError ? (
-          <p className="set-err">{errorMessage(history.error)}</p>
+          <ErrorText error={history.error} />
         ) : !history.data ? (
           <p className="hint">{t('Loading…')}</p>
         ) : (

@@ -16,7 +16,6 @@ import {
 } from '../api/hooks/transactions';
 import { t } from '../i18n/core';
 import { todayISO } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { moneyInputText, parseMoneyInput } from '../lib/format';
 import { useViews } from '../stores/viewStore';
 import { Button } from '../ui/Button';
@@ -24,6 +23,8 @@ import { Select, TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
 import { useCashDialogs, type TransactionDialog as Dialog } from './store';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState } from '../ui/ErrorText';
 
 export function TransactionDialog() {
   const d = useCashDialogs((s) => s.transaction);
@@ -54,7 +55,7 @@ function Form({
   const [category, setCategory] = useState(detail?.category?.name ?? '');
   const [groupId, setGroupId] = useState(detail?.group?.id ?? '');
   const [note, setNote] = useState(detail?.note ?? '');
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   // which account: the one in view, or a choice when all accounts were in view
   const accounts = (useAccounts().data ?? []).filter((a) => !a.archived);
   const [accountId, setAccountId] = useState(dialog.accountId);
@@ -73,7 +74,7 @@ function Form({
   const example = moneyInputText(2450, currency);
 
   const fail = (e: unknown) => {
-    setError(errorMessage(e));
+    setError(e);
   };
   const submit = () => {
     if (!valid) {
@@ -281,6 +282,7 @@ function Form({
         )}
         <p className="set-err" role="alert">
           {error}
+          <ErrorInfo details={errorInfo} />
         </p>
       </form>
     </Modal>

@@ -15,9 +15,9 @@ import {
 } from '../api/hooks/admin';
 import { ApiError } from '../api/client';
 import { msg, t, tm, tn, type Msg } from '../i18n/core';
-import { errorMessage } from '../lib/errors';
 import { BUILTIN_THEMES, completeTokens, contrastReport, type Mode, type ThemeTokens } from '../styles/themes';
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { Select, TextInput } from '../ui/inputs';
 import { ThemeColours } from '../ui/ThemeColours';
 import { errorToast, toast } from '../ui/toastStore';
@@ -48,7 +48,7 @@ export function ThemesAdmin() {
       <NewTheme onCreated={setEditing} />
       <div className="set-card">
         <div className="lbl">{t('Themes made here')}</div>
-        {themes.isError && <p className="set-err">{errorMessage(themes.error)}</p>}
+        {themes.isError && <ErrorText error={themes.error} />}
         {themes.data?.length === 0 && <p className="hint">{t('None yet. Start one from a built-in theme above.')}</p>}
         <ul className="set-list">
           {themes.data?.map((th) => (

@@ -15,13 +15,14 @@ import {
   type MemoryFile,
 } from '../api/hooks/assistant';
 import { t, tn, tx } from '../i18n/core';
-import { errorMessage } from '../lib/errors';
 import { fmtInt } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Switch } from '../ui/Controls';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { errorToast, toast } from '../ui/toastStore';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState } from '../ui/ErrorText';
 
 /** About how many tokens a text is: four characters each, as a rule of thumb for European languages. */
 export const approxTokens = (text: string): number => Math.ceil(text.length / 4);
@@ -192,7 +193,7 @@ function MemoryDialog({ file, onClose }: { file: MemoryFile | null; onClose: () 
   const [whenToUse, setWhenToUse] = useState(file?.whenToUse ?? '');
   const [body, setBody] = useState(file?.body ?? '');
   const [pinned, setPinned] = useState(file?.pinned ?? false);
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   const over = body.length > MEMORY_MAX_CHARS;
   const submit = () => {
     setError('');
@@ -204,7 +205,7 @@ function MemoryDialog({ file, onClose }: { file: MemoryFile | null; onClose: () 
           onClose();
         },
         onError: (e) => {
-          setError(errorMessage(e));
+          setError(e);
         },
       },
     );
@@ -284,6 +285,7 @@ function MemoryDialog({ file, onClose }: { file: MemoryFile | null; onClose: () 
         {error && (
           <p className="set-err" role="alert">
             {error}
+            <ErrorInfo details={errorInfo} />
           </p>
         )}
       </form>

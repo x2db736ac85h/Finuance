@@ -6,13 +6,14 @@ import { useDeleteMe } from '../api/hooks/me';
 import { t } from '../i18n/core';
 import { LegacyWizard, Running } from '../legacy/LegacyWizard';
 import { fmtDateTime } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { resetStores } from '../stores/persist';
 import { Button } from '../ui/Button';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
 import { ImportSettings } from './ImportData';
+import { ErrorInfo } from '../ui/ErrorInfo';
+import { useErrorState } from '../ui/ErrorText';
 
 /** GET /me/export is a plain download: same-origin cookie, no CSRF header needed for GET. */
 export const EXPORT_URL = '/api/v1/me/export';
@@ -152,7 +153,7 @@ function DeleteDialog({ open, onClose }: { open: boolean; onClose: () => void })
   const del = useDeleteMe();
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError, errorInfo] = useErrorState();
   const close = () => {
     setPassword('');
     setError('');
@@ -172,7 +173,7 @@ function DeleteDialog({ open, onClose }: { open: boolean; onClose: () => void })
               void navigate('/login', { replace: true });
             },
             onError: (err) => {
-              setError(errorMessage(err));
+              setError(err);
             },
           });
         }}
@@ -193,6 +194,7 @@ function DeleteDialog({ open, onClose }: { open: boolean; onClose: () => void })
         <div className="set-actions">
           <span className="set-err" role="alert">
             {error}
+            <ErrorInfo details={errorInfo} />
           </span>
           <Button onClick={close}>{t('Cancel')}</Button>
           <Button type="submit" variant="danger" disabled={!password || del.isPending}>

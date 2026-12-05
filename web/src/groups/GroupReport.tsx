@@ -14,10 +14,10 @@ import { TipContent } from '../charts/lib/Tip';
 import { UNCATEGORIZED } from '../charts/CategoriesChart';
 import { t, tm, tn, tx } from '../i18n/core';
 import { fmtDay, fmtDayMedium } from '../lib/dates';
-import { errorMessage } from '../lib/errors';
 import { fmtCompact, fmtInt, fmtShare } from '../lib/format';
 import { saveBlob } from '../table/Toolbar';
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { Modal } from '../ui/Modal';
 import { errorToast, toast } from '../ui/toastStore';
 import { useTip } from '../ui/Tooltip';
@@ -316,7 +316,7 @@ export function GroupReportWindow({ group, onClose, onShow }: Props) {
       size="md"
     >
       <div className="grep">
-        {q.isError && <p className="set-err">{errorMessage(q.error)}</p>}
+        {q.isError && <ErrorText error={q.error} />}
         {g.totals.length > 1 && (
           <div className="grep-cur">
             <span className="seg" role="group" aria-label={t('Currency')}>

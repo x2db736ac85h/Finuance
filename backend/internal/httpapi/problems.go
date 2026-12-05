@@ -122,6 +122,10 @@ func ProblemFor(err error, r *http.Request, prod bool) gen.Problem {
 		}
 		p.Contrast = &fails
 	}
+	var pse *providerSaidError
+	if errors.As(err, &pse) {
+		p.ProviderMessage = &pse.said
+	}
 	p.Type = "/problems/" + string(p.Code)
 	if p.Code != gen.Internal || !prod {
 		d := err.Error()

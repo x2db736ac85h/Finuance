@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/x2db736ac85h/finuance/backend/internal/config"
 	"github.com/x2db736ac85h/finuance/backend/internal/llm"
+	tu "github.com/x2db736ac85h/finuance/backend/testutil"
 	"github.com/x2db736ac85h/finuance/backend/testutil/llmmock"
 )
 
@@ -466,6 +468,134 @@ func TestAssistantProviderWordsHTTP(t *testing.T) {
 		if strings.Contains(r.raw, "sk-test") || strings.Contains(r.raw, "internal-lab") ||
 			!strings.Contains(r.raw, "refused the connection's key") {
 			t.Errorf("the answer: %s", r.raw)
+		}
+	}
+
+	// With Show error details on (30.20), the administrator gets the words in providerMessage,
+	// beside the same sentence; the member still doesn't.
+	showErrorDetails(t, boss)
+	for who, admin := range map[*browser]bool{alex: false, boss: true} {
+		chat := who.do("POST", "/assistant/chats", nil)
+		expect(t, chat, 201, "")
+		r := who.do("POST", "/assistant/chats/"+chat.body["id"].(string)+"/messages", map[string]any{"text": "hi"})
+		expect(t, r, 503, "assistant_unavailable")
+		said, _ := r.body["providerMessage"].(string)
+		detail, _ := r.body["detail"].(string)
+		switch {
+		case admin && said != words:
+			t.Errorf("the administrator's providerMessage = %q", said)
+		case !admin && strings.Contains(r.raw, "sk-test"):
+			t.Errorf("the member's answer: %s", r.raw)
+		case strings.Contains(detail, "sk-test") || !strings.Contains(detail, "refused the connection's key"):
+			t.Errorf("the detail: %q", detail)
+		}
+	}
+}
+
+// showErrorDetails switches Show error details on for the rest of the test, and the instance's
+// settings back to their defaults afterwards (they are shared by the package's tests).
+func showErrorDetails(t *testing.T, boss *browser) {
+	t.Helper()
+	t.Cleanup(func() {
+		if _, err := tu.Require(t, testDB).Owner.Exec(context.Background(), `UPDATE instance_settings SET doc = '{}'`); err != nil {
+			t.Error(err)
+		}
+	})
+	cur := boss.do("GET", "/admin/settings", nil)
+	expect(t, cur, 200, "")
+	expect(t, boss.do("PUT", "/admin/settings", map[string]any{"version": cur.body["version"], "defaults": cur.body["defaults"],
+		"features": map[string]any{"errorDetails": true}, "limits": cur.body["limits"]}), 200, "")
+}
+
+// TestAssistantRunProviderWordsHTTP: a question that starts and then fails (30.20, AI-4). Its live
+// error event carries what the model server said to an administrator while Show error details is
+// on, and to nobody else; the stored chat keeps only the fixed sentence, for everyone.
+func TestAssistantRunProviderWordsHTTP(t *testing.T) {
+	const words = "upstream overloaded at lab-west-9.internal"
+	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/models" {
+			_, _ = w.Write([]byte(`{"data":[{"id":"m1"}]}`))
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"error":{"message":"` + words + `"}}`))
+	}))
+	defer failing.Close()
+	e := newTestEnv(t, func(c *config.Config) {
+		c.AIConnections = []config.AIConnection{aiConn(t, "failing", failing, func(c *config.AIConnection) { c.DefaultModel = "m1" })}
+	}, false)
+	boss, _ := e.adminBrowser(t, strings.Replace(testEmail(t), "@", "-boss@", 1))
+	alex := signedIn(t, e, testEmail(t))
+
+	ask := func(who *browser) (sseEvent, string) {
+		t.Helper()
+		chat := who.do("POST", "/assistant/chats", nil)
+		expect(t, chat, 201, "")
+		id := chat.body["id"].(string)
+		r := who.do("POST", "/assistant/chats/"+id+"/messages", map[string]any{"text": "hi"})
+		expect(t, r, 200, "")
+		evs := parseSSE(t, r.raw)
+		if len(evs) == 0 || evs[len(evs)-1].name != "error" {
+			t.Fatalf("the stream: %s", r.raw)
+		}
+		stored := who.do("GET", "/assistant/chats/"+id, nil)
+		expect(t, stored, 200, "")
+		if strings.Contains(stored.raw, "lab-west-9") {
+			t.Errorf("the stored chat keeps the words: %s", stored.raw)
+		}
+		return evs[len(evs)-1], r.raw
+	}
+	// off: nobody
+	for _, who := range []*browser{alex, boss} {
+		if ev, raw := ask(who); ev.data["providerMessage"] != nil || strings.Contains(raw, "lab-west-9") {
+			t.Errorf("switched off, the stream: %s", raw)
+		}
+	}
+	// on: the administrator, live only
+	showErrorDetails(t, boss)
+	if ev, raw := ask(alex); ev.data["providerMessage"] != nil || strings.Contains(raw, "lab-west-9") {
+		t.Errorf("the member's stream: %s", raw)
+	}
+	ev, _ := ask(boss)
+	if ev.data["providerMessage"] != words || strings.Contains(ev.data["message"].(string), "lab-west-9") {
+		t.Errorf("the administrator's error event: %v", ev.data)
+	}
+}
+
+// TestAssistantProviderWordsNeedAdministration: where administrators must use two-step sign-in, one
+// who hasn't set it up has Administration closed, and the model server's words with it (30.20).
+func TestAssistantProviderWordsNeedAdministration(t *testing.T) {
+	const words = "Invalid API key sk-test-secret for project internal-lab"
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"error":{"message":"` + words + `"}}`))
+	}))
+	defer down.Close()
+	e := newTestEnv(t, func(c *config.Config) {
+		c.InstanceKey = bytes.Repeat([]byte{7}, 32)
+		c.AIConnections = []config.AIConnection{aiConn(t, "keyed", down, nil)}
+	}, false)
+	alice, _ := e.adminBrowser(t, "alice-"+testEmail(t))
+	bob, _ := e.adminBrowser(t, "bob-"+testEmail(t))
+	enrolHTTP(t, e, alice)
+	t.Cleanup(func() {
+		if _, err := tu.Require(t, testDB).Owner.Exec(context.Background(), `UPDATE instance_settings SET doc = '{}'`); err != nil {
+			t.Error(err)
+		}
+	})
+	cur := alice.do("GET", "/admin/settings", nil)
+	expect(t, cur, 200, "")
+	expect(t, alice.do("PUT", "/admin/settings", map[string]any{"version": cur.body["version"], "defaults": cur.body["defaults"],
+		"features": map[string]any{"errorDetails": true}, "limits": cur.body["limits"],
+		"security": map[string]any{"adminsNeedSecondFactor": true}}), 200, "")
+
+	for who, sees := range map[*browser]bool{alice: true, bob: false} {
+		chat := who.do("POST", "/assistant/chats", nil)
+		expect(t, chat, 201, "")
+		r := who.do("POST", "/assistant/chats/"+chat.body["id"].(string)+"/messages", map[string]any{"text": "hi"})
+		expect(t, r, 503, "assistant_unavailable")
+		if got := r.body["providerMessage"] == words; got != sees || (!sees && strings.Contains(r.raw, "sk-test")) {
+			t.Errorf("sees the words: %v, want %v (%s)", got, sees, r.raw)
 		}
 	}
 }
