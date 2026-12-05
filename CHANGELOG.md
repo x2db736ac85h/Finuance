@@ -180,6 +180,14 @@ and `/meta`); nothing is removed.
 - **Amounts in yen and won were stored a hundred times too large** when they came in a file with a
   currency column. The upgrade puts existing rows right.
 
+### Security
+
+- **A question that can't start no longer shows the model server's own words.** When the model
+  server refused a question before it began (a rejected key, a certificate, its own error), the
+  answer gave whoever asked the server's message, which can name its address, a project or part of a
+  key. It now says the same fixed sentence as the chat's other errors; the server's words stay in
+  Administration → Assistant (a path the fix of `v0.5.0` missed).
+
 ### Upgrade notes
 
 - **Totals change for anyone with accounts in more than one currency:** they no longer add

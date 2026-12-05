@@ -627,9 +627,11 @@ func (a *api) SendAssistantMessage(ctx context.Context, req gen.SendAssistantMes
 	}
 	run, err := a.ai.Runner.Prepare(ctx, u, r)
 	if err != nil {
+		// the fixed sentence, never the server's words: they can name an address, a project or part
+		// of a key, and are an administrator's to see under Administration → Assistant (AI-4)
 		var le *llm.Error
 		if errors.As(err, &le) {
-			return nil, fmt.Errorf("%w: %s", assistant.ErrUnavailable, le.Message)
+			return nil, fmt.Errorf("%w: %s", assistant.ErrUnavailable, le.Public())
 		}
 		if errors.Is(err, assistant.ErrUnknownConnection) || errors.Is(err, assistant.ErrUnknownModel) {
 			ve := &platform.ValidationError{}
