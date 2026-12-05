@@ -1,32 +1,53 @@
 // A control never leaves its card (Phase 28, 28.18; the maintainer, 2026-11-29): every Settings
 // page at three window widths, alone and with the assistant open at its widest (half the room),
-// which is where buttons and selects used to run out of their cards. The Administration pages are
-// in e2e/admin/fit.spec.ts. What is measured: e2e/fit.ts.
+// which is where buttons and selects used to run out of their cards. In English, in the test-only
+// long language and in German (30.18), each a test of its own. The Administration pages are in
+// e2e/admin/fit.spec.ts. What is measured: e2e/fit.ts.
 import { expect, test, type Page } from '@playwright/test';
 
 import { check } from './axe';
-import { fitProblems, widenAssistant } from './fit';
-import { importViaApi, signUp } from './helpers';
+import { closeAssistant, FIT_LANGUAGES, fitProblems, holdTestLanguage, widenAssistant } from './fit';
+import { importViaApi, signUpViaApi } from './helpers';
 
 const PAGES = ['general', 'profile', 'security', 'activity', 'categories', 'rules', 'data'];
 
-test('Settings: every control stays inside its card at any width, with the assistant open too', async ({ page }) => {
-  const width = await settingsPart(page);
-  // one width for both side lists (28.37): the longest name's room; admin/fit.spec.ts sees the same
-  expect(width).toBeGreaterThan(100);
-  await page.goto('/settings/general');
-  const nav = page.getByRole('navigation', { name: 'Settings' });
-  const sizer = await nav.locator('.nav-sizer').evaluate((s) => s.getBoundingClientRect().width);
-  const own = await nav.evaluate((n) => n.getBoundingClientRect().width);
-  expect(Math.abs(own - width), 'the list keeps its width').toBeLessThanOrEqual(1);
-  expect(sizer, 'the longest name sets the width').toBeGreaterThan(own - 20);
-});
+for (const language of FIT_LANGUAGES) {
+  test(`Settings in ${language.name}: every control stays inside its card at any width, with the assistant open too`, async ({
+    page,
+  }) => {
+    test.setTimeout(360_000);
+    await holdTestLanguage(page, language.code);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    // through the API: signUp() finds the page's fields by their English names
+    await signUpViaApi(page.request);
+    await importViaApi(page, 'Demo', 'demo/demo-legacy.csv');
+    await page.goto('/settings/general');
+    await expect(page.locator('html'), 'the language is held').toHaveAttribute('lang', language.code || 'en');
+    await everyPage(page);
+    // the folded list, found by the sections' English names
+    if (!language.code) await foldedList(page);
 
-async function settingsPart(page: Page): Promise<number> {
-  test.setTimeout(360_000);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await signUp(page);
-  await importViaApi(page, 'Demo', 'demo/demo-legacy.csv');
+    // open on a wide page, the assistant closed: every name fits, and the longest one sets the width
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/settings/security');
+    await closeAssistant(page);
+    const nav = page.locator('nav.set-nav');
+    if ((await nav.getAttribute('class'))?.includes('icons')) await nav.locator('.sec-h button').click();
+    await expect(nav).not.toHaveClass(/icons/);
+    for (const name of await nav.locator('a .nav-l').all())
+      expect(await name.evaluate((l) => l.scrollWidth <= l.clientWidth), await name.innerText()).toBe(true);
+    const width = (await nav.boundingBox())?.width ?? 0;
+    expect(width).toBeGreaterThan(100);
+    // one width for both side lists (28.37): admin/fit.spec.ts sees the same
+    await page.goto('/settings/general');
+    const sizer = await nav.locator('.nav-sizer').evaluate((s) => s.getBoundingClientRect().width);
+    const own = await nav.evaluate((n) => n.getBoundingClientRect().width);
+    expect(Math.abs(own - width), 'the list keeps its width').toBeLessThanOrEqual(1);
+    expect(sizer, 'the longest name sets the width').toBeGreaterThan(own - 20);
+  });
+}
+
+async function everyPage(page: Page): Promise<void> {
   for (const width of [1280, 1101, 720]) {
     for (const chat of [false, true]) {
       // under 1100 px the assistant lies over the page and takes no room from it
@@ -42,6 +63,10 @@ async function settingsPart(page: Page): Promise<number> {
       }
     }
   }
+}
+
+/** The list folded to icons and opened again (28.27, 28.35, 28.37); ends open, the assistant closed. */
+async function foldedList(page: Page): Promise<void> {
   // the list as icons, where it folds by itself: still usable, in both colour modes
   await page.setViewportSize({ width: 1101, height: 900 });
   await page.goto('/settings/profile');
@@ -90,9 +115,4 @@ async function settingsPart(page: Page): Promise<number> {
   await button.click(); // the choice is kept: leave it open for the specs after this one
   await expect(nav).not.toHaveClass(/icons/);
   expect((await lined()).x, 'open: the icons line up').toBeLessThanOrEqual(1);
-  // open, the list is as wide as Administration's, and every name fits it
-  const width = (await nav.boundingBox())?.width ?? 0;
-  for (const name of await nav.locator('.nav-l').all())
-    expect(await name.evaluate((l) => l.scrollWidth <= l.clientWidth), await name.innerText()).toBe(true);
-  return width;
 }

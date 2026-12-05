@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fmtDay, fmtMonthLong, fmtWeekday } from '../lib/dates';
 import { fmtInt, fmtMoney, moneyInputText } from '../lib/format';
 import { renderApp } from '../test/render';
-import { bootLocale, languageLocked } from './boot';
+import { bootLocale, holdLanguage, languageLocked } from './boot';
 import { LONG, msg, setCatalog, switchLanguage, t, tm, tn, tx, type Catalog } from './core';
 import { LANGUAGES } from './languages';
 import { locale, pinAutoDates, setLocale } from './locale';
@@ -286,5 +286,31 @@ describe('what the browser remembers', () => {
     await bootLocale();
     setLocale({ dates: 'ymd-dash' });
     expect(JSON.parse(localStorage.getItem('finuance.locale') ?? '{}')).toMatchObject({ dates: 'ymd-dash' });
+  });
+
+  it('holds the language a test stored, over what the browser remembers', async () => {
+    localStorage.setItem('finuance.locale', JSON.stringify({ language: 'pl', numbers: 'auto', dates: 'auto' }));
+    localStorage.setItem('finuance.test-language', 'de');
+    try {
+      await bootLocale();
+      expect(locale().language).toBe('de');
+      expect(t('Save')).toBe('Speichern');
+      expect(languageLocked()).toBe(true);
+    } finally {
+      await holdLanguage(null);
+    }
+    expect(languageLocked()).toBe(false);
+    expect(locale().language).toBe('en');
+  });
+
+  it('holds English for a stored test language that is not one', async () => {
+    localStorage.setItem('finuance.test-language', 'tlh');
+    try {
+      await bootLocale();
+      expect(locale().language).toBe('en');
+      expect(languageLocked()).toBe(true);
+    } finally {
+      await holdLanguage(null);
+    }
   });
 });

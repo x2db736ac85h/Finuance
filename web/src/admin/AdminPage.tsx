@@ -17,7 +17,7 @@ import { ThemesAdmin } from './Themes';
 import { UsageAdmin } from './Usage';
 import { UsersAdmin } from './Users';
 
-const SECTIONS = [
+export const SECTIONS = [
   { id: 'users', label: msg('Users'), icon: 'idcard', Body: UsersAdmin },
   { id: 'instance', label: msg('Defaults and features'), icon: 'toggles', Body: InstanceSettings },
   { id: 'themes', label: msg('Colour themes'), icon: 'palette', Body: ThemesAdmin },
