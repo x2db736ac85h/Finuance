@@ -174,6 +174,9 @@ and `/meta`); nothing is removed.
 
 ### Fixed
 
+- **An error in the database's log every midnight is gone:** River, the job queue, tried to rebuild
+  its table's indexes as the app's database role, which may not (SQLSTATE 42501), so it never rebuilt
+  anything. The rebuild is off now; the queue stays small, and nothing else River does changes.
 - **The overview of a past month said "this month"**: its highlights counted "no-spend days so far
   this month" and said "No income recorded this month.", and *Net saved*, an empty *Largest
   expenses* and an empty *Money flow* said the same. A month that is over now says "that month";
