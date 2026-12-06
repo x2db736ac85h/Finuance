@@ -65,6 +65,25 @@ func Open(ctx context.Context, dsn string, maxConns int32, tp trace.TracerProvid
 	return pool, nil
 }
 
+// OpenOwner opens the owner role's pool for migrations (FINUANCE_MIGRATE_DATABASE_URL) and waits
+// for the database like Open: the migration job, and an api migrating at start, often start a
+// moment before the database answers.
+func OpenOwner(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, fmt.Errorf("parse FINUANCE_MIGRATE_DATABASE_URL: %w", errRedacted(err))
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("create pool: %w", err)
+	}
+	if err := firstPing(ctx, pool.Ping, FirstConnectWait, time.Sleep); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("connect as owner: %w", err)
+	}
+	return pool, nil
+}
+
 // FirstConnectWait is how long a starting process keeps trying to reach the database before it
 // gives up (PLAN 27.10). A pod often starts a moment before the database's address answers or
 // before its network policy reaches it: the first connection was refused, the process exited and

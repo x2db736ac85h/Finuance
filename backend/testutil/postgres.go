@@ -10,9 +10,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
@@ -142,6 +144,86 @@ func (db *DB) Truncate(t *testing.T) {
 			t.Errorf("truncate: %v", err)
 		}
 	})
+}
+
+// Fresh creates a database of its own beside the test database, bootstrapped like a new install's
+// (the per-database part of deploy/db/bootstrap.sql, read from that file), and drops it after t.
+// Without migrate its schema is empty, as on a first start; with migrate it has every migration
+// and no rows. For tests about a first start: migrations at start, an instance with no
+// administrator yet.
+func (db *DB) Fresh(t *testing.T, migrate bool) *DB {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	root, err := repoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sql, err := os.ReadFile(filepath.Join(root, "deploy", "db", "bootstrap.sql")) //nolint:gosec // the repository's own file
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, perDB, ok := strings.Cut(string(sql), "\\connect finuance\n")
+	if !ok {
+		t.Fatal(`bootstrap.sql has no "\connect finuance" line any more: update testutil.Fresh`)
+	}
+	name := fmt.Sprintf("fresh_%d", time.Now().UnixNano())
+	with := func(dsn string) string {
+		u, _ := url.Parse(dsn)
+		u.Path = "/" + name
+		return u.String()
+	}
+	exec := func(dsn, sql string) {
+		t.Helper()
+		conn, err := pgx.Connect(ctx, dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close(ctx) }()
+		if _, err := conn.Exec(ctx, sql); err != nil {
+			t.Fatalf("fresh database: %v", err)
+		}
+	}
+	exec(db.SuperDSN, "CREATE DATABASE "+name+" OWNER finuance_owner")
+	exec(db.SuperDSN, "REVOKE ALL ON DATABASE "+name+" FROM PUBLIC; GRANT CONNECT ON DATABASE "+name+" TO finuance_owner, finuance_app")
+	out := &DB{AppDSN: with(db.AppDSN), OwnerDSN: with(db.OwnerDSN), SuperDSN: with(db.SuperDSN)}
+	t.Cleanup(func() {
+		if out.App != nil {
+			out.App.Close()
+		}
+		if out.Owner != nil {
+			out.Owner.Close()
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		conn, err := pgx.Connect(ctx, db.SuperDSN)
+		if err != nil {
+			t.Errorf("drop the fresh database: %v", err)
+			return
+		}
+		defer func() { _ = conn.Close(ctx) }()
+		if _, err := conn.Exec(ctx, "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
+			t.Errorf("drop the fresh database: %v", err)
+		}
+	})
+	exec(out.SuperDSN, perDB)
+	if out.Owner, err = pgxpool.New(ctx, out.OwnerDSN); err != nil {
+		t.Fatal(err)
+	}
+	if out.App, err = pgxpool.New(ctx, out.AppDSN); err != nil {
+		t.Fatal(err)
+	}
+	if migrate {
+		mig, err := store.NewMigrator(out.Owner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = mig.Close() }()
+		if _, err := mig.Up(ctx); err != nil {
+			t.Fatalf("migrate the fresh database: %v", err)
+		}
+	}
+	return out
 }
 
 func repoRoot() (string, error) {

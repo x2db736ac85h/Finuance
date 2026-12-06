@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -434,4 +437,119 @@ func TestSeedLoadTestUsers(t *testing.T) {
 	if err := SeedDemo(ctx, cfg, SeedInput{Email: "no-domain", Users: 1, Password: strings.NewReader("x\n")}, log); err == nil {
 		t.Error("an email without a domain was accepted")
 	}
+}
+
+// TestServeFirstStart: an install without a terminal or a migration step (a Cloud Run trial, task
+// 30.23) starts on an empty database with the platform's PORT, migrates it, and creates the first
+// administrator from the environment; a later start leaves the administrator as it is, even with
+// other values and the password file gone.
+func TestServeFirstStart(t *testing.T) {
+	fresh := testutil.Require(t, testDB).Fresh(t, false)
+	pwFile := filepath.Join(t.TempDir(), "admin-password")
+	if err := os.WriteFile(pwFile, []byte("first start password\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	start := func(vars map[string]string) (base string, stop func() error) {
+		t.Helper()
+		_, port, _ := net.SplitHostPort(freeAddr(t))
+		kv := map[string]string{
+			"FINUANCE_ENV": "test", "FINUANCE_PUBLIC_ORIGIN": "http://localhost:8000",
+			"FINUANCE_DATABASE_URL": fresh.AppDSN, "FINUANCE_MIGRATE_DATABASE_URL": fresh.OwnerDSN,
+			"FINUANCE_ADMIN_ADDR": freeAddr(t), "PORT": port, "FINUANCE_MIGRATE_ON_START": "true",
+		}
+		maps.Copy(kv, vars)
+		cfg, err := config.Load(func(k string) (string, bool) { v, ok := kv[k]; return v, ok }, config.ForServe)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.HTTPAddr != ":"+port {
+			t.Fatalf("listens on %q, want the platform's port %s", cfg.HTTPAddr, port)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+		go func() { done <- Serve(ctx, cfg, Build{Version: "v-test"}, slog.New(slog.DiscardHandler)) }()
+		return "http://127.0.0.1:" + port, func() error { cancel(); return <-done }
+	}
+	signIn := func(base, email, password string) int {
+		t.Helper()
+		body := fmt.Sprintf(`{"email":%q,"password":%q}`, email, password)
+		req, _ := http.NewRequest(http.MethodPost, base+"/api/v1/auth/login", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Finuance-Client", "web")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	base, stop := start(map[string]string{"FINUANCE_ADMIN_EMAIL": "first@example.test", "FINUANCE_ADMIN_PASSWORD_FILE": pwFile})
+	if code, body := get(t, base+"/readyz"); code != 200 || !strings.Contains(body, `"migrations":"ok"`) {
+		t.Errorf("readyz after migrating at start: %d %s", code, body)
+	}
+	if code := signIn(base, "first@example.test", "first start password"); code != 200 {
+		t.Errorf("the first administrator signs in: %d", code)
+	}
+	if err := stop(); err != nil {
+		t.Fatalf("Serve: %v", err)
+	}
+
+	// the next start: nothing to migrate, the administrator kept, other values ignored
+	if err := os.Remove(pwFile); err != nil {
+		t.Fatal(err)
+	}
+	base, stop = start(map[string]string{"FINUANCE_ADMIN_EMAIL": "first@example.test", "FINUANCE_ADMIN_PASSWORD_FILE": pwFile})
+	if code, _ := get(t, base+"/readyz"); code != 200 {
+		t.Errorf("readyz on the second start: %d", code)
+	}
+	if err := stop(); err != nil {
+		t.Fatalf("Serve with the password file gone: %v", err)
+	}
+	base, stop = start(map[string]string{"FINUANCE_ADMIN_EMAIL": "second@example.test", "FINUANCE_ADMIN_PASSWORD": "another long password"})
+	if code, _ := get(t, base+"/readyz"); code != 200 {
+		t.Errorf("readyz on the third start: %d", code)
+	}
+	if code := signIn(base, "second@example.test", "another long password"); code != 401 {
+		t.Errorf("a second address made an account: sign-in %d", code)
+	}
+	if code := signIn(base, "first@example.test", "first start password"); code != 200 {
+		t.Errorf("the first administrator's password after a start with other values: %d", code)
+	}
+	if err := stop(); err != nil {
+		t.Fatalf("Serve: %v", err)
+	}
+	var admins int
+	if err := fresh.Owner.QueryRow(context.Background(), "SELECT count(*) FROM users WHERE is_admin").Scan(&admins); err != nil || admins != 1 {
+		t.Errorf("%d administrators, %v; want 1", admins, err)
+	}
+}
+
+// TestServeRefusesToPromote: an address the first administrator's variables name, already held by
+// an account that is not an administrator, stops the start with a message saying so instead of
+// promoting whoever took it.
+func TestServeRefusesToPromote(t *testing.T) {
+	fresh := testutil.Require(t, testDB).Fresh(t, true)
+	svc := NewAuth(store.New(fresh.App), config.Config{Argon2MemoryKiB: 8 * 1024, Argon2Time: 1, Argon2Threads: 1})
+	if _, err := svc.CreateUser(context.Background(), auth.SignupInput{Email: "taken@example.test", Password: "someone's own password"}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := testConfig(t, fresh)
+	cfg.FirstAdmin = mustFirstAdmin(t, "taken@example.test", "an administrator's password")
+	err := Serve(context.Background(), cfg, Build{}, slog.New(slog.DiscardHandler))
+	if !errors.Is(err, auth.ErrNotAdministrator) || !strings.Contains(err.Error(), "FINUANCE_ADMIN_EMAIL") {
+		t.Fatalf("Serve: %v; want ErrNotAdministrator naming the variable", err)
+	}
+}
+
+func mustFirstAdmin(t *testing.T, email, password string) *config.FirstAdmin {
+	t.Helper()
+	cfg, err := config.Load(func(k string) (string, bool) {
+		v, ok := map[string]string{"FINUANCE_ADMIN_EMAIL": email, "FINUANCE_ADMIN_PASSWORD": password}[k]
+		return v, ok
+	}, config.ForHealthcheck)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg.FirstAdmin
 }

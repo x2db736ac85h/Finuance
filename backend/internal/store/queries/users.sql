@@ -6,6 +6,16 @@ INSERT INTO users (id, email, password_hash, display_name, is_demo)
 VALUES (@id, @email, @password_hash, @display_name, @is_demo)
 RETURNING *;
 
+-- name: AnyAdministrator :one
+-- Whether the instance has an administrator at all, disabled ones included (the first
+-- administrator from the environment, task 30.23).
+SELECT EXISTS (SELECT 1 FROM users WHERE is_admin);
+
+-- name: LockFirstAdministrator :exec
+-- One process at a time creates the first administrator: two replicas starting together would
+-- otherwise both find none.
+SELECT pg_advisory_xact_lock(hashtextextended('finuance first administrator', 0));
+
 -- name: GetUser :one
 SELECT * FROM users WHERE id = @id;
 

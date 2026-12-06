@@ -44,8 +44,28 @@ func NewMigrator(pool *pgxpool.Pool) (*Migrator, error) {
 // Close releases the database/sql wrapper (not the pool).
 func (m *Migrator) Close() error { return m.sqlDB.Close() }
 
-// Up applies every pending goose migration, then River's.
+// migrateLock is the session-level advisory lock `migrate up` holds: an api migrating at start
+// (FINUANCE_MIGRATE_ON_START, task 30.23) can run in several replicas at once, or beside the
+// migration job, and two of them applying the same DDL would make one fail half-way. Advisory
+// locks are per database, so tests on their own databases don't wait for each other.
+const migrateLock int64 = 0x66696e7561_6e6365 // "finuance"
+
+// Up applies every pending goose migration, then River's. It waits while another process does
+// the same, then finds nothing left to do.
 func (m *Migrator) Up(ctx context.Context) ([]*goose.MigrationResult, error) {
+	conn, err := m.pool.Acquire(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("migration lock: %w", err)
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrateLock); err != nil {
+		return nil, fmt.Errorf("migration lock: %w", err)
+	}
+	defer func() {
+		// a cancelled ctx must not keep the lock: it ends with the session otherwise, and a pooled
+		// connection's session doesn't end
+		_, _ = conn.Exec(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock($1)", migrateLock)
+	}()
 	res, err := m.goose.Up(ctx)
 	if err != nil {
 		return res, fmt.Errorf("goose up: %w", err)

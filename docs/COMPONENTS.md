@@ -66,7 +66,7 @@ flowchart TB
 | **web** | Serves the app with a strict CSP; proxies `/api/` under Compose | `deploy/docker/Dockerfile.web`, `nginx.conf` | Deployment ×2, unprivileged nginx | The api |
 | **api** | Every HTTP endpoint (136 paths, 182 operations), sessions, access tokens, two-step sign-in, CSRF, rate limits, the assistant's run loop with its memory files, profile pictures, the browser's error reports | `backend/cmd/finuance`, `internal/app`, `internal/httpapi` | Deployment ×2–4 (HPA), `finuance serve` | PostgreSQL, the model server, the OTLP endpoint |
 | **worker** | Background jobs: committing imports, reclassifying, legacy imports, digests, the instance's usage record, cleanups | `internal/jobs` | Deployment ×1, `finuance worker` | PostgreSQL, the model server |
-| **migrate** | Schema migrations (goose, 41 files) | `internal/store/migrations` | Job before each rollout, owner role | PostgreSQL |
+| **migrate** | Schema migrations (goose, 45 files), then River's | `internal/store/migrations` | Job before each rollout, owner role (or the api at start with `FINUANCE_MIGRATE_ON_START`; one at a time) | PostgreSQL |
 | **admin CLI** | `create-user`, `set-password`, `grant-admin`, `revoke-admin`, `remove-second-factor`, `llm-probe`, `synthetic-users` (a lab only, ADR 0043); `seed-demo` | `internal/app/admin.go` | Run by hand in a pod or locally | PostgreSQL |
 | **PostgreSQL** | All data and the job queue; forced row-level security; roles `finuance_owner` and `finuance_app` | `deploy/db/bootstrap.sql`, `deploy/k8s/db` | CloudNativePG cluster ×2, or one Compose container | The backup bucket |
 | **Model server** | Answers the assistant; optional | `internal/llm` (client side), `deploy/assistant/` | Outside the cluster (ADR 0020) | — |
