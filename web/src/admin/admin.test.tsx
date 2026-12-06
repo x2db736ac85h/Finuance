@@ -1115,7 +1115,14 @@ describe('administration', () => {
   });
 
   it('keeps the Gemini API apart from Vertex AI: its own card, its terms and a key (30.21)', async () => {
-    const ctl = { enabled: true, unloadAfterMinutes: null, defaultModel: '', photoModel: '', version: 0, tokensToday: 0 };
+    const ctl = {
+      enabled: true,
+      unloadAfterMinutes: null,
+      defaultModel: '',
+      photoModel: '',
+      version: 0,
+      tokensToday: 0,
+    };
     // one made before 30.21 through "Other": the list called it Google and Edit opened Vertex AI's form
     let conns: Schemas['AdminConnection'][] = [
       {
@@ -1138,7 +1145,12 @@ describe('administration', () => {
     const posted: Schemas['AdminConnectionInput'][] = [];
     server.use(
       http.get(`${API}/admin/settings`, () =>
-        HttpResponse.json({ version: 1, defaults: {}, features: {}, limits: {} } satisfies Schemas['InstanceSettingsDoc']),
+        HttpResponse.json({
+          version: 1,
+          defaults: {},
+          features: {},
+          limits: {},
+        } satisfies Schemas['InstanceSettingsDoc']),
       ),
       http.get(`${API}/admin/advice`, () => HttpResponse.json([])),
       http.get(`${API}/admin/assistant/tuning`, () => HttpResponse.json([])),
@@ -1179,7 +1191,9 @@ describe('administration', () => {
     // a new one from its own card: the address is known, the key is asked for, the terms are said
     await user.click(await screen.findByRole('button', { name: 'Add a connection' }));
     const dlg = await screen.findByRole('dialog', { name: 'Add a connection' });
-    await user.click(within(within(dlg).getByRole('radiogroup', { name: 'Provider' })).getByRole('radio', { name: /^Gemini API/ }));
+    await user.click(
+      within(within(dlg).getByRole('radiogroup', { name: 'Provider' })).getByRole('radio', { name: /^Gemini API/ }),
+    );
     const form = await within(dlg).findByRole('form', { name: 'Connection' });
     expect(form.textContent).toContain('Google may use what is sent to improve its products');
     expect(within(form).getByLabelText<HTMLInputElement>('Address').value).toBe(
