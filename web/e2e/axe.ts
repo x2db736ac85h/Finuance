@@ -4,7 +4,52 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
-export async function check(page: Page, name: string, within?: string) {
+type Results = Awaited<ReturnType<AxeBuilder['analyze']>>;
+
+// A toast holds still while axe measures. A toast leaves when its time is up (2.2 s for a plain
+// one) with a 0.18 s fade of its opacity, and when that fade fell inside an analysis axe measured
+// its text half faded (seen on 2026-12-04: #adadaf on #ffffff, 2.24:1). No wait before the
+// analysis can see a timer that has not fired yet, and waiting for every toast to go would take up
+// to 8 s a check and never check a toast at all. So for the length of a check a toast with
+// something in it is drawn as it is shown (full opacity, in place) and no toast fades: axe measures
+// what a person reads, or nothing once a toast has gone. Its timers still run. An empty toast keeps
+// its own opacity (0), so that it never covers the page under it.
+// A constructed style sheet, because the Content-Security-Policy refuses a <style> element.
+const HOLD_TOASTS = `
+.toast { transition: none !important; animation: none !important; }
+.toast:not(:empty) { opacity: 1 !important; transform: translate(-50%, 0) !important; }
+`;
+
+async function holdToasts(page: Page, hold: boolean): Promise<void> {
+  await page.evaluate(
+    ({ css, hold }) => {
+      const w = window as { axeHoldToasts?: CSSStyleSheet };
+      if (hold) {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(css);
+        w.axeHoldToasts = sheet;
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      } else {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== w.axeHoldToasts);
+        delete w.axeHoldToasts;
+      }
+    },
+    { css: HOLD_TOASTS, hold },
+  );
+}
+
+/** Checks the page (or `within`) in both colour modes; returns axe's results, dark first. */
+export async function check(page: Page, name: string, within?: string): Promise<Results[]> {
+  await holdToasts(page, true);
+  try {
+    return await analyze(page, name, within);
+  } finally {
+    await holdToasts(page, false);
+  }
+}
+
+async function analyze(page: Page, name: string, within?: string): Promise<Results[]> {
+  const results: Results[] = [];
   for (const scheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     // The theme switch fades colours, and a fade can start a frame or two after the switch (seen in
@@ -61,5 +106,7 @@ export async function check(page: Page, name: string, within?: string) {
       });
     }
     expect(bad, `${name} (${scheme})`).toEqual([]);
+    results.push(r);
   }
+  return results;
 }
