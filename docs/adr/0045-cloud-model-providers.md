@@ -101,3 +101,32 @@ here changes a default, and an instance without a cloud connection behaves exact
   tree for what one header does.
 - **The network policy as the only bound on where a token goes.** A CIDR can't follow a provider's
   addresses, and a policy says nothing about a wrong address in the configuration.
+
+## Addendum (Phase 30, 2026-12-06): the Gemini API as a provider of its own
+
+The Gemini API of Google AI Studio (`https://generativelanguage.googleapis.com/v1beta/openai`)
+stays out of "Google" for the reasons above, and becomes a card of its own in the provider list
+(task 30.21): a `key` connection with the address filled in, the key asked for, and one line on
+Google's terms under it. Before, it could only be made through "Other", and the panel then read its
+host as Vertex AI's: the list called it Google, and *Edit* opened the Vertex AI form, which has no key
+field. The panel now reads that host as the Gemini API. The server needed no change for this: it
+always treated the connection as a plain key connection, and a `google` connection stays Vertex AI
+only.
+
+Google's terms decide what the card says. As read on 2026-12-06 (the Gemini API Additional Terms of
+Service, effective 2026-03-23):
+
+- the API is "for developers building with Google AI models for professional or business purposes,
+  not for consumer use";
+- "You may use only Paid Services when making API Clients available to users in the European
+  Economic Area" (and Switzerland and the UK);
+- on the unpaid services Google may use what is sent to improve its products, people may read it,
+  and the terms ask for no personal information to be sent. In the EEA, Switzerland and the UK the
+  paid services' data terms apply to free use too; the page does not say that the request about
+  personal information stops applying there;
+- nobody chooses where the data is processed.
+
+So a key without billing is for trying the app as a developer with invented data, which is how this
+project uses a cloud model so far. Real statements, or an instance offered to other people in the
+EEA, need billing on the key's project, and Vertex AI stays the provider for them. The app cannot see
+whether a key's project has billing, so the card says it and nothing tries to enforce it.

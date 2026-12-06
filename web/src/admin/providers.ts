@@ -4,7 +4,7 @@
 
 import { msg, t, tx, type Msg } from '../i18n/core';
 
-export type ProviderId = 'anthropic' | 'openai' | 'google' | 'local' | 'other';
+export type ProviderId = 'anthropic' | 'openai' | 'google' | 'gemini' | 'local' | 'other';
 
 export type Provider = {
   id: ProviderId;
@@ -18,6 +18,8 @@ export type Provider = {
   fixedAddress: boolean;
   /** Not offered yet, with the reason. */
   later?: Msg;
+  /** What the provider's terms let it do with what is sent, said in the form before saving. */
+  terms?: Msg;
 };
 
 export const PROVIDERS: readonly Provider[] = [
@@ -43,6 +45,24 @@ export const PROVIDERS: readonly Provider[] = [
     fixedAddress: true,
   },
   {
+    // the Gemini API of Google AI Studio: a key instead of Google's credentials, other data terms
+    // and no say over where data is processed (ADR 0045's addendum), so not "Google" above
+    id: 'gemini',
+    label: 'Gemini API',
+    about: msg('Gemini models, with a key from Google AI Studio'),
+    preset: {
+      api: 'openai',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      cloud: true,
+      name: 'gemini',
+      label: 'Gemini',
+    },
+    fixedAddress: true,
+    terms: msg(
+      "Google's terms: the Gemini API is for developers, not for consumer use. A key without billing is not for personal information, and an app offered to people in the EEA, Switzerland or the UK needs billing. Elsewhere, without billing, Google may use what is sent to improve its products, and people may read it. Nobody chooses where it is processed. For real statements, prefer Google (Vertex AI).",
+    ),
+  },
+  {
     id: 'local',
     label: 'Local server',
     about: msg('Ollama, LM Studio or another server on your network'),
@@ -59,7 +79,7 @@ export const PROVIDERS: readonly Provider[] = [
 ];
 
 export const providerById = (id: ProviderId): Provider =>
-  PROVIDERS.find((p) => p.id === id) ?? (PROVIDERS[4] as Provider);
+  PROVIDERS.find((p) => p.id === id) ?? (PROVIDERS.find((p) => p.id === 'other') as Provider);
 
 /** What a provider is called on screen: its name, or in words for a local server and "other". */
 export function providerLabel(id: ProviderId): string {
@@ -69,12 +89,14 @@ export function providerLabel(id: ProviderId): string {
 }
 
 /**
- * Google's hosts for model APIs, whole names only: Vertex AI (`aiplatform.googleapis.com`, a
- * location in front as `europe-west4-aiplatform…`, or a multi-region `aiplatform.eu.rep…`) and the
- * Gemini API. A name that merely ends like one (`evil-aiplatform.googleapis.com.example`) is not.
+ * Vertex AI's hosts, whole names only: `aiplatform.googleapis.com`, a location in front as
+ * `europe-west4-aiplatform…`, or a multi-region `aiplatform.eu.rep…`. A name that merely ends like
+ * one (`evil-aiplatform.googleapis.com.example`) is not. The Gemini API's host is a provider of its
+ * own (`gemini`): a key, not Google's credentials.
  */
 const GOOGLE_HOST =
-  /^(?:(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?aiplatform\.googleapis\.com|aiplatform\.[a-z0-9-]+\.rep\.googleapis\.com|generativelanguage\.googleapis\.com)$/;
+  /^(?:(?:[a-z0-9]+(?:-[a-z0-9]+)*-)?aiplatform\.googleapis\.com|aiplatform\.[a-z0-9-]+\.rep\.googleapis\.com)$/;
+const GEMINI_API_HOST = 'generativelanguage.googleapis.com';
 
 function hostOf(url: string): string {
   try {
@@ -92,6 +114,7 @@ export function providerOf(c: { api: string; baseUrl: string; cloud: boolean; au
   if (host === 'api.anthropic.com') return 'anthropic';
   if (host === 'api.openai.com') return 'openai';
   if (GOOGLE_HOST.test(host)) return 'google';
+  if (host === GEMINI_API_HOST) return 'gemini';
   return c.cloud ? 'other' : 'local';
 }
 

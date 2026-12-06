@@ -985,7 +985,7 @@ describe('administration', () => {
       within(providers)
         .getAllByRole('radio')
         .map((b) => b.querySelector('b')?.textContent),
-    ).toEqual(['Anthropic', 'OpenAI', 'Google', 'Local server', 'Other']);
+    ).toEqual(['Anthropic', 'OpenAI', 'Google', 'Gemini API', 'Local server', 'Other']);
     // Google: a project, a chosen location and the models to offer; no key anywhere (26.2)
     await user.click(within(providers).getByRole('radio', { name: /^Google/ }));
     const g = await within(dlg).findByRole('form', { name: 'Connection' });
@@ -1112,6 +1112,97 @@ describe('administration', () => {
     const models = await screen.findByRole('form', { name: 'Models and use of Claude' });
     expect(within(models).getByRole('combobox', { name: 'Default model' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Add a connection' })).toBeNull();
+  });
+
+  it('keeps the Gemini API apart from Vertex AI: its own card, its terms and a key (30.21)', async () => {
+    const ctl = { enabled: true, unloadAfterMinutes: null, defaultModel: '', photoModel: '', version: 0, tokensToday: 0 };
+    // one made before 30.21 through "Other": the list called it Google and Edit opened Vertex AI's form
+    let conns: Schemas['AdminConnection'][] = [
+      {
+        name: 'aistudio',
+        label: 'AI Studio',
+        api: 'openai',
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+        cloud: true,
+        auth: 'key',
+        defaultModel: '',
+        models: [],
+        contextTokens: 0,
+        source: 'panel',
+        hasKey: true,
+        keyUnreadable: false,
+        version: 1,
+        controls: ctl,
+      },
+    ];
+    const posted: Schemas['AdminConnectionInput'][] = [];
+    server.use(
+      http.get(`${API}/admin/settings`, () =>
+        HttpResponse.json({ version: 1, defaults: {}, features: {}, limits: {} } satisfies Schemas['InstanceSettingsDoc']),
+      ),
+      http.get(`${API}/admin/advice`, () => HttpResponse.json([])),
+      http.get(`${API}/admin/assistant/tuning`, () => HttpResponse.json([])),
+      http.get(`${API}/admin/assistant/connections`, () => HttpResponse.json(conns)),
+      http.get(`${API}/admin/assistant/connections/:name/models`, () =>
+        HttpResponse.json({
+          server: 'other',
+          reachable: true,
+          canManage: false,
+          models: [],
+        } satisfies Schemas['AdminModelServer']),
+      ),
+      http.post(`${API}/admin/assistant/connections`, async ({ request }) => {
+        const body = (await request.json()) as Schemas['AdminConnectionInput'];
+        posted.push(body);
+        const { apiKey, ...rest } = body;
+        conns = [
+          ...conns,
+          { ...rest, auth: 'key', source: 'panel', hasKey: !!apiKey, keyUnreadable: false, version: 1, controls: ctl },
+        ];
+        return HttpResponse.json(conns.at(-1), { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/admin/assistant');
+    const list = await screen.findByRole('list', { name: 'Connections' });
+    expect(await within(list).findByText('Gemini API')).toBeTruthy();
+    expect(within(list).queryByText('Google')).toBeNull();
+
+    // Edit: the key connection's form, with its key kept; nothing of Vertex AI's
+    await user.click(within(list).getByRole('button', { name: 'Edit' }));
+    const edit = await screen.findByRole('form', { name: 'Connection' });
+    expect(within(edit).getByText('(API key stored)')).toBeTruthy();
+    expect(within(edit).queryByLabelText('Google Cloud project')).toBeNull();
+    expect(within(edit).queryByLabelText('Location')).toBeNull();
+    await user.click(within(edit).getByRole('button', { name: 'Cancel' }));
+
+    // a new one from its own card: the address is known, the key is asked for, the terms are said
+    await user.click(await screen.findByRole('button', { name: 'Add a connection' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Add a connection' });
+    await user.click(within(within(dlg).getByRole('radiogroup', { name: 'Provider' })).getByRole('radio', { name: /^Gemini API/ }));
+    const form = await within(dlg).findByRole('form', { name: 'Connection' });
+    expect(form.textContent).toContain('Google may use what is sent to improve its products');
+    expect(within(form).getByLabelText<HTMLInputElement>('Address').value).toBe(
+      'https://generativelanguage.googleapis.com/v1beta/openai',
+    );
+    const save = within(form).getByRole<HTMLButtonElement>('button', { name: 'Save' });
+    expect(save.disabled).toBe(true);
+    await user.type(within(form).getByLabelText(/^API key/), 'not-a-real-key');
+    expect(save.disabled).toBe(false);
+    await user.click(save);
+    await waitFor(() => {
+      expect(posted[0]).toMatchObject({
+        name: 'gemini',
+        label: 'Gemini',
+        api: 'openai',
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+        cloud: true,
+        apiKey: 'not-a-real-key',
+      });
+    });
+    // a key connection, not Google's credentials
+    expect(posted[0]?.auth).not.toBe('google');
+    expect(await within(list).findAllByText('Gemini API')).toHaveLength(2);
   });
 
   it('adds and changes connections with a key that never comes back, and tunes a model (ADR 0035)', async () => {

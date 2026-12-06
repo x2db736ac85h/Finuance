@@ -281,6 +281,30 @@ Vertex AI is a platform, not one model maker: Google runs Gemini, open models an
 under Google Cloud's terms, with a location you choose and no stored key. It has its own section
 with its own list: [What Google may keep](#what-google-may-keep-read-this-before-the-first-question).
 
+### Google AI Studio (the Gemini API, with a key)
+
+Not Vertex AI: the same Gemini models through Google's developer API, with a key made in Google AI
+Studio. Since 0.10 it has a card of its own in **Administration → Assistant → Add a connection**
+(*Gemini API*), which fills in the address (`https://generativelanguage.googleapis.com/v1beta/openai`)
+and asks for the key; a connection made through *Other* before then is recognised too.
+
+Google's [terms](https://aistudio.google.com/docs/terms), checked on 2026-12-06 (effective
+2026-03-23), are not the paid API terms of the providers above:
+
+- The API is for developers "for professional or business purposes, not for consumer use".
+- **Without billing on the key's project** (the free tier), Google may use what is sent to improve
+  its products and people may read it, and the terms ask you not to send personal information. In
+  the EEA, Switzerland and the UK the paid terms' data rules apply to free use too, but the page
+  doesn't say the request about personal information stops applying.
+- **An app offered to people in the EEA, Switzerland or the UK** may use only the paid services:
+  billing on the key's project.
+- **Where it is processed** is not something you choose; logs of a project with billing are kept up
+  to 55 days by default ([logs policy](https://aistudio.google.com/docs/logs-policy)).
+
+A free key is for trying the assistant with invented data, as a developer. For real statements, use
+Vertex AI below (a location you choose, no stored key) or a key whose project has billing, and say
+which in the paragraph people read before they agree.
+
 ## Using a cloud model (Google Cloud)
 
 Since 0.7 a connection can use the models on Google Cloud's Vertex AI (Gemini, and the open models

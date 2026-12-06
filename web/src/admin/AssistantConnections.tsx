@@ -267,7 +267,7 @@ function ConnectionControls({ connection, onDone }: { connection: AdminConnectio
   const service =
     provider === 'google'
       ? 'Vertex AI'
-      : provider === 'anthropic' || provider === 'openai'
+      : provider === 'anthropic' || provider === 'openai' || provider === 'gemini'
         ? providerLabel(provider)
         : undefined;
   const line = s ? serverLine(s, service) : undefined;
@@ -990,6 +990,7 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
               { provider: providerLabel(provider) },
             )}
           </p>
+          {prov.terms && <p className="hint">{tm(prov.terms)}</p>}
           <details className="conn-more">
             <summary>{t('More options')}</summary>
             {!connection && nameField}
