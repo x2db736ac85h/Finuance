@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import type { Schemas } from '../api/client';
 import { DEFAULT_CFG } from '../stores/prefs';
-import type { ChartEnv } from '../charts/types';
+import type { ChartEnv, ChartParts } from '../charts/types';
 import { useUi } from '../stores/uiStore';
 import { useViews, viewOf } from '../stores/viewStore';
 import { account, db, resetDb, server, txRow } from '../test/server';
@@ -13,11 +13,11 @@ import { renderApp, warmUpApp } from '../test/render';
 import { budgetsParts, inputText } from './Budgets';
 import { sentence } from './Highlights';
 import { monthsOf } from './OverviewPage';
-import { sides, topN } from './Sankey';
+import { sankeyParts, sides, topN } from './Sankey';
 import { savingsRates } from './Savings';
 import { weekdayAverages } from './Weekday';
 import { fireParts, yieldParts } from './Investments';
-import { recurringParts } from './Tables';
+import { largestParts, recurringParts } from './Tables';
 
 type Data = Schemas['OverviewData'];
 
@@ -224,6 +224,9 @@ const noSpendDays = (days: number): Schemas['Highlight'] => ({
   payee: '',
   sameDays: false,
 });
+
+/** The highlight of a month with spending and no income. */
+const noIncome: Schemas['Highlight'] = { ...noSpendDays(0), kind: 'noIncome', tone: 'warn' };
 
 function env(over: Partial<ChartEnv> = {}): ChartEnv {
   return {
@@ -528,17 +531,35 @@ describe('overview page', () => {
     expect(await screen.findByText(/changed in another window/)).toBeTruthy();
   });
 
-  it('the highlights of a month that is over count its no-spend days without "so far"', async () => {
+  it('a month that is over says "that month": its highlights and Net saved, never "so far" or "this month"', async () => {
     db.overview = {
       currency: 'PLN',
-      data: overviewData({ month: '2025-02', partial: false, highlights: [noSpendDays(5)] }),
+      data: overviewData({
+        month: '2025-02',
+        partial: false,
+        current: month('2025-02', 0, 515182),
+        highlights: [noIncome, noSpendDays(5)],
+      }),
     };
     renderApp('/overview/all');
     const highlights = await screen.findByRole('region', { name: 'Highlights' });
-    expect((await within(highlights).findByText(/that month/)).closest('li')?.textContent).toContain(
+    expect((await within(highlights).findByText(/no-spend/)).closest('li')?.textContent).toContain(
       '5 no-spend days that month.',
     );
-    expect(highlights.textContent).not.toContain('so far');
+    expect(within(highlights).getByText('No income recorded that month.')).toBeTruthy();
+    expect(highlights.textContent).not.toMatch(/so far|this month/);
+    expect(screen.getByRole('group', { name: 'Net saved · PLN' }).textContent).toContain('no income that month');
+  });
+
+  it('a month in progress without income says "this month" under Net saved', async () => {
+    db.overview = {
+      currency: 'PLN',
+      data: overviewData({ current: month('2025-03', 0, 515182), highlights: [noIncome] }),
+    };
+    renderApp('/overview/all');
+    const highlights = await screen.findByRole('region', { name: 'Highlights' });
+    expect(await within(highlights).findByText('No income recorded this month.')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Net saved · PLN' }).textContent).toContain('no income this month');
   });
 
   it('without dated rows: the filters message with Clear', async () => {
@@ -626,6 +647,24 @@ describe('overview cards (fixed data)', () => {
     const p = noSpend(12);
     expect(p.textContent).toBe('12 no-spend days so far this month.');
     expect(p.querySelector('b')?.textContent).toBe('12');
+  });
+
+  it('no income is "this month" only in a month in progress', () => {
+    const said = (month?: { partial: boolean }) =>
+      render(<p>{sentence(noIncome, 'PLN', month)}</p>).container.textContent;
+    expect(said({ partial: true })).toBe('No income recorded this month.');
+    expect(said({ partial: false })).toBe('No income recorded that month.');
+    expect(said()).toBe('No income recorded this month.');
+  });
+
+  it('an empty Largest expenses or Money flow card says "that month" once the month is over', () => {
+    const empty = { current: month('2025-03', 0, 0), largest: [] };
+    const over = { ...empty, month: '2025-02', partial: false };
+    const text = (p: ChartParts) => render(<>{p.body}</>).container.textContent;
+    expect(text(largestParts(overviewData(empty), 'PLN', env()))).toBe('No expenses this month');
+    expect(text(largestParts(overviewData(over), 'PLN', env()))).toBe('No expenses that month');
+    expect(text(sankeyParts(overviewData(empty), 'PLN', env()))).toBe('No money movement this month');
+    expect(text(sankeyParts(overviewData(over), 'PLN', env()))).toBe('No money movement that month');
   });
 
   it('budget twin, total row and statuses', () => {

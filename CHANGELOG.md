@@ -174,6 +174,10 @@ and `/meta`); nothing is removed.
 
 ### Fixed
 
+- **The overview of a past month said "this month"**: its highlights counted "no-spend days so far
+  this month" and said "No income recorded this month.", and *Net saved*, an empty *Largest
+  expenses* and an empty *Money flow* said the same. A month that is over now says "that month";
+  the month in progress keeps "this month".
 - **The overview and transfer detection were slow right after a large first import** on an
   instance with other people: until PostgreSQL refreshed its statistics (minutes on a small
   instance, much longer on a busy one), it planned for a person with one row, and the overview's

@@ -17,13 +17,14 @@ const ICON: Record<Highlight['tone'], string> = { up: '▲', down: '▼', info: 
 
 /**
  * A highlight as the legacy sentence, with its numbers in bold. `month` is the month it is about:
- * a month that is over says so (its no-spend days are not "so far"); without it, the month is in
- * progress.
+ * a month that is over says "that month" (its no-spend days are not "so far", its missing income is
+ * not "this month"); without it, the month is in progress.
  */
 export function sentence(h: Highlight, cur: string, month?: Pick<OverviewData, 'partial'>): ReactNode {
   const m = (x: number) => money(x, cur);
   const b = <b />;
   const pct = (x: number) => x.toFixed(0);
+  const over = month !== undefined && !month.partial;
   switch (h.kind) {
     case 'projection':
       return (
@@ -125,13 +126,13 @@ export function sentence(h: Highlight, cur: string, month?: Pick<OverviewData, '
     case 'overspend':
       return <T text="You spent <b>{amount}</b> more than you earned." params={{ amount: m(h.amountMinor) }} b={b} />;
     case 'noIncome':
-      return t('No income recorded this month.');
+      return over ? t('No income recorded that month.') : t('No income recorded this month.');
     case 'noSpendDays':
       return (
         <Counted
           n={h.days}
           text={
-            month && !month.partial
+            over
               ? tn(h.days, '{n} no-spend day that month.', '{n} no-spend days that month.')
               : tn(h.days, '{n} no-spend day so far this month.', '{n} no-spend days so far this month.')
           }

@@ -145,7 +145,13 @@ export const recurringChart: ChartDef = {
 export function largestParts(d: OverviewData, cur: string, env: ChartEnv): ChartParts {
   const list = d.largest.slice(0, env.big ? 40 : 12);
   if (!list.length)
-    return { loading: false, error: false, sub: '', body: <Empty>{t('No expenses this month')}</Empty>, table: null };
+    return {
+      loading: false,
+      error: false,
+      sub: '',
+      body: <Empty>{d.partial ? t('No expenses this month') : t('No expenses that month')}</Empty>,
+      table: null,
+    };
   const color = colorsOf(d);
   return {
     loading: false,
