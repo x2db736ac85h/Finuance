@@ -212,7 +212,7 @@ export function sankeyParts(d: OverviewData, cur: string, env: ChartEnv): ChartP
       loading: false,
       error: false,
       sub: '',
-      body: <Empty>{t('No money movement this month')}</Empty>,
+      body: <Empty>{d.partial ? t('No money movement this month') : t('No money movement that month')}</Empty>,
       table: null,
     };
   const { L, R, T } = sides(d, env.big);

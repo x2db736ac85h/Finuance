@@ -497,13 +497,31 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Install web dependencies and Chromium
+      - name: Install web dependencies
         working-directory: web
-        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+        run: npm ci --no-audit --no-fund
+      # Chromium's system packages come through apt from the runner's package mirror, which has hung
+      # (2026-12-04: until the job's 30 minutes were up). Over 365 installs in CI from 2026-12-03 to 06
+      # the step (with npm ci then) took 36 s at the median and under a minute 95 times in 100; on the
+      # night the mirror crawled, seven took 3 to 11 minutes and finished. Ten minutes let all but one
+      # of those through and end a hang 20 minutes sooner, naming the step.
+      - name: Install Chromium and its system packages
+        working-directory: web
+        timeout-minutes: 10
+        run: npx playwright install --with-deps chromium
       - name: Build, start compose.ci.yaml, run Playwright
+        id: playwright
         env:
           CI: "true"
         run: make test-e2e KEEP=1
+      # CI retries a failed test once (web/playwright.config.ts), so a test that fails and then passes
+      # leaves the job green. It is still a finding (CLAUDE.md): the job summary lists it with its first
+      # error, and never fails the job for it. Runs when Playwright passed (a missing report is then an
+      # error) or left a report; not when the stack failed before Playwright started.
+      - name: Flaky tests in the job summary
+        if: ${{ !cancelled() && (steps.playwright.outcome == 'success' || hashFiles('web/test-results/report.json') != '') }}
+        working-directory: web
+        run: node scripts/e2e-summary.mjs test-results/report.json >> "$GITHUB_STEP_SUMMARY"
       - name: Logs carry no user text; one request id over both hops (23.4)
         run: make check-access-log
       - name: Compose logs
@@ -539,15 +557,26 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Install web dependencies and Chromium
+      - name: Install web dependencies
         working-directory: web
-        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+        run: npm ci --no-audit --no-fund
+      # A limit of its own, as in the e2e job (the runner's package mirror has hung)
+      - name: Install Chromium and its system packages
+        working-directory: web
+        timeout-minutes: 10
+        run: npx playwright install --with-deps chromium
       - name: Start the lab (make sim-up)
         run: make sim-up
       - name: The tuning page against the lab (make test-e2e-sim)
+        id: playwright
         env:
           CI: "true"
         run: make test-e2e-sim
+      # Flaky tests listed, never failing the job, as in the e2e job
+      - name: Flaky tests in the job summary
+        if: ${{ !cancelled() && (steps.playwright.outcome == 'success' || hashFiles('web/test-results/report.json') != '') }}
+        working-directory: web
+        run: node scripts/e2e-summary.mjs test-results/report.json >> "$GITHUB_STEP_SUMMARY"
       - name: The animals act, labelled synthetic
         run: tools/check-lab.sh
       - name: Lab logs

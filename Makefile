@@ -163,7 +163,7 @@ typecheck: web/node_modules ## tsc --noEmit
 .PHONY: test
 test: web/node_modules ## Go unit tests (-short) + Vitest
 	cd backend && go vet ./... && go test -short ./...
-	cd web && npm run --silent test && node scripts/check-native.mjs --self-test && node scripts/check-native.mjs
+	cd web && npm run --silent test && node scripts/check-native.mjs --self-test && node scripts/check-native.mjs && node scripts/e2e-summary.mjs --self-test
 
 .PHONY: test-integration
 test-integration: ## All Go tests incl. testcontainers (Docker required)
