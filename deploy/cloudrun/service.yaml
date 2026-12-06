@@ -1,0 +1,169 @@
+# The Cloud Run trial (task 30.24, ADR 0056, docs/cloud-run.md): one service, four containers, the
+# released and signed images, the database in an instance's own ephemeral disk. Its data is lost
+# when the instance stops, at most about 15 minutes after the last request. A template:
+# tools/cloud-run-trial.sh fills in every placeholder and deploys it with `gcloud run services replace`;
+# `tools/cloud-run-trial.sh render` prints it filled.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ${SERVICE}
+  labels:
+    cloud.googleapis.com/location: ${REGION}
+  annotations:
+    # public without a Google sign-in: Finuance has its own (an organisation can forbid this,
+    # constraints/run.managed.requireInvokerIam)
+    run.googleapis.com/invoker-iam-disabled: 'true'
+    # one database: never a second instance (a deploy can overlap one briefly, ADR 0056)
+    run.googleapis.com/maxScale: '1'
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/execution-environment: gen2
+        # instance-based billing: the worker and the database run between requests too
+        run.googleapis.com/cpu-throttling: 'false'
+        autoscaling.knative.dev/minScale: '0'
+        autoscaling.knative.dev/maxScale: '1'
+        # each waits for the containers it names to pass their startup probes
+        run.googleapis.com/container-dependencies: '{"web":["api"],"api":["db"],"worker":["api"]}'
+    spec:
+      serviceAccountName: ${SERVICE_ACCOUNT}
+      timeoutSeconds: 300
+      containers:
+        # the ingress: nginx with the web app, the only container with a port
+        - name: web
+          image: ghcr.io/x2db736ac85h/finuance-web@${WEB_DIGEST}
+          ports:
+            - name: http1
+              containerPort: 8080
+          env:
+            - name: FINUANCE_API_UPSTREAM
+              value: 127.0.0.1:8081
+            # an address, not a name: nothing to look up (as the Helm chart sets it)
+            - name: FINUANCE_API_RESOLVE
+              value: ''
+          resources:
+            limits:
+              cpu: ${WEB_CPU}
+              memory: 256Mi
+        # the api: migrates the empty database at start and creates the first administrator
+        # (task 30.23), then serves on 8081 behind nginx
+        - name: api
+          image: ghcr.io/x2db736ac85h/finuance-api@${API_DIGEST}
+          args: [serve]
+          env:
+            - name: FINUANCE_HTTP_ADDR
+              value: ':8081'
+            - name: FINUANCE_ADMIN_ADDR
+              value: ':9090'
+            - name: FINUANCE_PUBLIC_ORIGIN
+              value: ${ORIGIN}
+            - name: FINUANCE_DATABASE_URL
+              value: postgres://finuance_app:${APP_PASSWORD}@127.0.0.1:5432/finuance?sslmode=disable
+            - name: FINUANCE_MIGRATE_ON_START
+              value: 'true'
+            - name: FINUANCE_MIGRATE_DATABASE_URL
+              value: postgres://finuance_owner:${OWNER_PASSWORD}@127.0.0.1:5432/finuance?sslmode=disable
+            - name: FINUANCE_ADMIN_EMAIL
+              value: ${ADMIN_EMAIL}
+            - name: FINUANCE_ADMIN_PASSWORD_FILE
+              value: /run/secrets/admin/password
+            - name: FINUANCE_INSTANCE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ${SERVICE}-instance-key
+                  key: '1'
+            # nginx in front, and Google's front end in front of nginx, which names the visitor
+            - name: FINUANCE_TRUSTED_PROXIES
+              value: ${TRUSTED_PROXIES}
+          volumeMounts:
+            - name: admin-password
+              mountPath: /run/secrets/admin
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            periodSeconds: 2
+            failureThreshold: 60
+          resources:
+            limits:
+              cpu: ${API_CPU}
+              memory: 640Mi
+        # the worker: commits imports, sends digests, cleans up
+        - name: worker
+          image: ghcr.io/x2db736ac85h/finuance-api@${API_DIGEST}
+          args: [worker]
+          env:
+            - name: FINUANCE_ADMIN_ADDR
+              value: ':9091'
+            - name: FINUANCE_DATABASE_URL
+              value: postgres://finuance_app:${APP_PASSWORD}@127.0.0.1:5432/finuance?sslmode=disable
+            - name: FINUANCE_INSTANCE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ${SERVICE}-instance-key
+                  key: '1'
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: 9091
+            periodSeconds: 2
+            failureThreshold: 60
+          resources:
+            limits:
+              cpu: ${WORKER_CPU}
+              memory: 384Mi
+        # PostgreSQL, bootstrapped like the Docker install (deploy/db/bootstrap.sql, filled in by the
+        # script) on its first start, which on Cloud Run is every new instance
+        - name: db
+          image: ${POSTGRES_IMAGE}
+          command: [bash, -c]
+          # the image runs /docker-entrypoint-initdb.d/*.sh once, on an empty data directory: the
+          # same wrapper as deploy/db/initdb/00-bootstrap.sh, the SQL kept outside that folder
+          args:
+            - |
+              printf '%s\n' "$FINUANCE_BOOTSTRAP_SQL" >/tmp/bootstrap.sql
+              printf '%s\n' '#!/usr/bin/env bash' 'set -euo pipefail' \
+                'psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres -v owner_password="$FINUANCE_OWNER_PASSWORD" -v app_password="$FINUANCE_APP_PASSWORD" -f /tmp/bootstrap.sql' \
+                >/docker-entrypoint-initdb.d/00-bootstrap.sh
+              # executable, so the entrypoint runs it rather than sourcing it into its own shell
+              chmod +x /docker-entrypoint-initdb.d/00-bootstrap.sh
+              # on every address of the instance, not only 127.0.0.1: the startup probe need not
+              # come through the loopback. Nothing outside reaches a port but the ingress's, and
+              # every role needs its password.
+              exec docker-entrypoint.sh postgres
+          env:
+            - name: PGDATA
+              value: /pg/data
+            - name: POSTGRES_PASSWORD
+              value: ${SUPER_PASSWORD}
+            - name: FINUANCE_OWNER_PASSWORD
+              value: ${OWNER_PASSWORD}
+            - name: FINUANCE_APP_PASSWORD
+              value: ${APP_PASSWORD}
+            - name: FINUANCE_BOOTSTRAP_SQL
+              value: ${BOOTSTRAP_SQL}
+          volumeMounts:
+            - name: pgdata
+              mountPath: /pg
+          startupProbe:
+            tcpSocket:
+              port: 5432
+            periodSeconds: 2
+            failureThreshold: 60
+          resources:
+            limits:
+              cpu: ${DB_CPU}
+              memory: 640Mi
+      volumes:
+        # the instance's own disk, gone when it stops (gen2); it doesn't take the containers' memory
+        - name: pgdata
+          emptyDir:
+            medium: Disk
+            sizeLimit: 2Gi
+        - name: admin-password
+          secret:
+            secretName: ${SERVICE}-admin-password
+            items:
+              - key: '1'
+                path: password

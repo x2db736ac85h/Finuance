@@ -59,3 +59,4 @@ One file per decision, numbered in the order they were taken. A record is not re
 | [0053](0053-interface-languages.md) | Interface languages: English text as the key, a helper of our own, one file per language | accepted | 2026-12-04 |
 | [0054](0054-currencies.md) | Currencies: one list with ISO 4217's decimals in the server, the account owns its currency, no total across currencies | accepted | 2026-12-04 |
 | [0055](0055-neutral-demo-data.md) | Demo data that belongs to no country: region packs, a main account and a travel card | accepted | 2026-12-04 |
+| [0056](0056-cloud-run-trial.md) | The Cloud Run trial: one service of four containers from the released images, opened from Cloud Shell | accepted | 2026-12-06 |

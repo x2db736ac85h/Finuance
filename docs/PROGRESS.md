@@ -108,7 +108,7 @@ Batch E, Google (needs the maintainer's account)
 - [ ] 30.21 Google AI Studio's Gemini with a key.
 - [ ] 30.22 Vertex AI's first real run and its evals.
 - [x] 30.23 What Cloud Run needs from the app (pull request 229, the maintainer's three choices): the api listens on `PORT` when `FINUANCE_HTTP_ADDR` is unset; `FINUANCE_MIGRATE_ON_START`; `FINUANCE_ADMIN_EMAIL` with `FINUANCE_ADMIN_PASSWORD_FILE` or `_PASSWORD` creates the first administrator only while there is none (never a promotion); `migrate up` takes turns between processes and waits for the database (the migration job's follow-up). Tests on fresh databases: both locks proven by removing them (two administrators; three of four migrations failing), the whole start twice on an empty database.
-- [ ] 30.24 The Cloud Run trial (options to the maintainer first; ADR 0056).
+- [ ] 30.24 The Cloud Run trial (the maintainer's choices: Cloud Shell and our script, 1 vCPU and 2 GiB): built in pull request 232, ADR 0056. `make check-cloud-run` refuses 9 wrong uses and reads the rendered service back against the ADR; the four containers ran together locally (database set up, 45 migrations, the administrator made, a sign-in through nginx). Open: the real run in a Google project, which needs `v0.10.0-rc.3` (30.23 came after rc.2).
 - [ ] 30.25 A lasting install on Cloud Run (only if 30.24 goes well).
 - [ ] 30.26 Close: every check, `v0.10.0`, the gate.
 
