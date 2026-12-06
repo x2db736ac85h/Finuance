@@ -11,7 +11,11 @@ notes of their version.
 Phase 30: languages, currencies, neutral sample data and Google Cloud. `v0.10.0-rc.1` holds the base
 for languages and the currencies; `v0.10.0-rc.2` adds the sample data that belongs to no country (the
 demo, the simulator, the sample statements in `samples/`) and the whole interface in Polish, German,
-French and Ukrainian, as beta, with the guide for translators. Four migrations (00042: `users.language`; 00043: one list of 22
+French and Ukrainian, as beta, with the guide for translators; `v0.10.0-rc.3` adds *Show error details*,
+installs without a terminal or a migration step (the platform's `PORT`, migrations at start, the
+first administrator from the environment), the migration job's wait for the database, copy buttons
+that say when they can't copy, and the model server's words kept from a question that can't start.
+Four migrations (00042: `users.language`; 00043: one list of 22
 currencies with their decimals, a check on the form of every currency column a person sets, amounts in
 yen and won brought to whole units, `users.main_currency`; 00044: a budget per category and currency,
 `groups.budget_currency`, and a reduce goal in its owner's main currency; 00045: the schema's
