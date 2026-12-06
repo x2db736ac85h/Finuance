@@ -186,4 +186,5 @@ shell for the admin CLI nor a job before the rollout. Three settings of the api 
   ([admin.md](admin.md#the-first-administrator)).
 
 The worker is still a process of its own (`finuance worker`): without it a committed import never
-finishes. A step-by-step guide for Cloud Run is still to come.
+finishes. On Cloud Run, the trial runs it as a second container of the same service:
+[Try Finuance on Google Cloud Run](cloud-run.md).

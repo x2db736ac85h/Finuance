@@ -80,6 +80,12 @@ and `/meta`); nothing is removed.
   nothing, so a later change to them adds nobody and resets no password, and an address already
   held by an account that is not an administrator stops the start instead of promoting it
   ([admin.md](docs/admin.md#the-first-administrator)).
+- **A trial on Google Cloud Run**, from the README's *Open in Cloud Shell*: in a Google Cloud
+  project of your own, `tools/cloud-run-trial.sh up` deploys the latest release's signed images
+  with PostgreSQL as one Cloud Run service, makes the administrator with a password shown once, and
+  `down` removes everything it made. Its data is lost about 15 minutes after the last visit; it
+  costs about $0.08 an hour while it runs; `--vertex` lets the assistant use Vertex AI without a key.
+  Not yet run against Google ([docs/cloud-run.md](docs/cloud-run.md), ADR 0056).
 - **Date format and number format** in Settings → General, chosen from examples (`31.12.2026`,
   `31/12/2026`, `12/31/2026`, `2026-12-31`; `1 234,56`, `1,234.56`, `1.234,56`). The number pattern
   sets the marks of every number, percentages and the shared groups' ratios included; the language

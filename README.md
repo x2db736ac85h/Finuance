@@ -75,6 +75,14 @@ A codespace of your own starts the latest release, and about two minutes later F
 
 ! Important ! - It runs on your account's Codespaces hours: stop or delete the codespace when you're done. More in [docs/deploying.md](docs/deploying.md#github-codespaces).
 
+### On Google Cloud Run, as a trial
+
+[![Open in Cloud Shell](https://gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/x2db736ac85h/Finuance&cloudshell_tutorial=docs/cloud-run-tutorial.md&show=terminal)
+
+In a Google Cloud project of yours, `tools/cloud-run-trial.sh up` deploys the latest release as one Cloud Run service with its database inside, and prints the address and the administrator's password; `tools/cloud-run-trial.sh down` removes it. Cloud Shell opens with a short tutorial beside the terminal.
+
+! Important ! - Its data is lost about 15 minutes after the last visit, and it costs about $0.08 an hour while it runs. Not yet run against Google. More in [docs/cloud-run.md](docs/cloud-run.md).
+
 ### Docker, on a home server or your own computer
 
 You need Docker with Compose 2.23.1 or newer, on 64-bit Linux or a Mac.

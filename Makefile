@@ -64,7 +64,7 @@ check-begin:
 	@: > "$(FINUANCE_CHECK_SKIPS)"
 
 .PHONY: check
-check: check-begin lint typecheck test gen-check fixtures-check check-i18n check-secrets check-private check-names check-env-details check-sealed check-toolchain check-no-float check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, interface texts, secrets, private-data, real-name, environment-details, sealed-secret, toolchain, float, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks; fails when a check could not run, unless ALLOW_SKIP=1
+check: check-begin lint typecheck test gen-check fixtures-check check-i18n check-secrets check-private check-names check-env-details check-sealed check-toolchain check-no-float check-compose-prod check-cloud-run check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, interface texts, secrets, private-data, real-name, environment-details, sealed-secret, toolchain, float, prod-Compose, Cloud Run trial, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks; fails when a check could not run, unless ALLOW_SKIP=1
 	@if [ -s "$(FINUANCE_CHECK_SKIPS)" ]; then \
 	  n=$$(grep -c . "$(FINUANCE_CHECK_SKIPS)"); echo; echo "check: $$n check(s) did not run:"; sed 's/^/  /' "$(FINUANCE_CHECK_SKIPS)"; \
 	  if [ -z "$(ALLOW_SKIP)" ]; then echo "check: FAILED because of them. Provide what is missing, or accept it for this run: ALLOW_SKIP=1 make check"; exit 1; fi; \
@@ -79,6 +79,10 @@ check-secrets: $(BIN)/gitleaks ## gitleaks over the history with .github/gitleak
 .PHONY: check-compose-prod
 check-compose-prod: ## compose.prod.yaml: its database bootstrap equals deploy/db/, it renders with Caddy and without, the guides carry the template's secrets line
 	@tools/check-compose-prod.sh
+
+.PHONY: check-cloud-run
+check-cloud-run: ## The Cloud Run trial without a Google account: tools/cloud-run-trial.sh's locks, and the service it renders from deploy/cloudrun/
+	@tools/cloud-run-trial-test.sh
 
 .PHONY: check-db-bootstrap
 check-db-bootstrap: ## The CloudNativePG bootstrap SQL (deploy/k8s/db) matches deploy/db/bootstrap.sql
