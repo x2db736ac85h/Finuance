@@ -466,9 +466,30 @@ func TestServeFirstStart(t *testing.T) {
 			t.Fatalf("listens on %q, want the platform's port %s", cfg.HTTPAddr, port)
 		}
 		ctx, cancel := context.WithCancel(context.Background())
+		t.Cleanup(cancel)
 		done := make(chan error, 1)
 		go func() { done <- Serve(ctx, cfg, Build{Version: "v-test"}, slog.New(slog.DiscardHandler)) }()
-		return "http://127.0.0.1:" + port, func() error { cancel(); return <-done }
+		base = "http://127.0.0.1:" + port
+		// A first start migrates before it listens: 45 migrations take seconds under -race (CI's
+		// first run gave up after get's 2.5 s). Wait for it, and stop at once if Serve ends instead.
+		for deadline := time.Now().Add(2 * time.Minute); ; {
+			select {
+			case err := <-done:
+				t.Fatalf("Serve ended before it was ready: %v", err)
+			default:
+			}
+			if resp, err := http.Get(base + "/readyz"); err == nil {
+				resp.Body.Close()
+				if resp.StatusCode == http.StatusOK {
+					break
+				}
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("not ready two minutes after the start")
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		return base, func() error { cancel(); return <-done }
 	}
 	signIn := func(base, email, password string) int {
 		t.Helper()
