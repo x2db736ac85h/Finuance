@@ -128,13 +128,24 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Install web dependencies and Chromium
+      - name: Install web dependencies
         working-directory: web
-        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+        run: npm ci --no-audit --no-fund
+      # A limit of its own, as in CI's e2e job (the runner's package mirror has hung)
+      - name: Install Chromium and its system packages
+        working-directory: web
+        timeout-minutes: 10
+        run: npx playwright install --with-deps chromium
       - name: Build, start compose.ci.yaml + compose.demo.yaml, run the demo specs
+        id: playwright
         env:
           CI: "true"
         run: make test-e2e-demo
+      # Flaky tests listed, never failing the job, as in CI's e2e job
+      - name: Flaky tests in the job summary
+        if: ${{ !cancelled() && (steps.playwright.outcome == 'success' || hashFiles('web/test-results/report.json') != '') }}
+        working-directory: web
+        run: node scripts/e2e-summary.mjs test-results/report.json >> "$GITHUB_STEP_SUMMARY"
 
   report:
     name: report (an issue when a scheduled run fails)

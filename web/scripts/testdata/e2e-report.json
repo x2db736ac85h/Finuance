@@ -1,0 +1,513 @@
+{
+  "config": {
+    "configFile": "/home/runner/work/Finuance/Finuance/web/playwright.config.ts",
+    "rootDir": "/home/runner/work/Finuance/Finuance/web/e2e",
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "reporter": [
+      [
+        "json",
+        {
+          "outputFile": "test-results/report.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "quiet": false,
+    "projects": [
+      {
+        "outputDir": "/home/runner/work/Finuance/Finuance/web/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/home/runner/work/Finuance/Finuance/web/e2e",
+        "testIgnore": ["admin/**"],
+        "testMatch": ["**/*.@(spec|test).?(c|m)[jt]s?(x)"],
+        "timeout": 2000
+      },
+      {
+        "outputDir": "/home/runner/work/Finuance/Finuance/web/test-results",
+        "repeatEach": 1,
+        "retries": 1,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "instance",
+        "name": "instance",
+        "testDir": "/home/runner/work/Finuance/Finuance/web/e2e",
+        "testIgnore": [],
+        "testMatch": ["admin/**/*.spec.ts"],
+        "timeout": 2000
+      }
+    ],
+    "shard": null,
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.56.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "import.spec.ts",
+      "file": "import.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "flaky: a timeout on the first try",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 2000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "timedOut",
+                  "duration": 2002,
+                  "error": {
+                    "message": "\u001b[31mTest timeout of 2000ms exceeded.\u001b[39m",
+                    "stack": "\u001b[31mTest timeout of 2000ms exceeded.\u001b[39m"
+                  },
+                  "errors": [
+                    {
+                      "message": "\u001b[31mTest timeout of 2000ms exceeded.\u001b[39m"
+                    }
+                  ],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-06T20:56:35.729Z",
+                  "annotations": [],
+                  "attachments": []
+                },
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 10,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 1,
+                  "startTime": "2026-12-06T20:56:38.551Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "flaky"
+            }
+          ],
+          "id": "776bafb40ff21b6b6a7d-fc937ba174439c012540",
+          "file": "import.spec.ts",
+          "line": 2,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "title": "table.spec.ts",
+      "file": "table.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "a plain pass",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 2000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 1,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-06T20:56:38.608Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "544711e0cdb2ec46ff99-f84c20b5dcfa380a9045",
+          "file": "table.spec.ts",
+          "line": 2,
+          "column": 1
+        },
+        {
+          "title": "skipped on purpose",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 2000,
+              "annotations": [
+                {
+                  "type": "skip",
+                  "location": {
+                    "file": "/home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts",
+                    "line": 18,
+                    "column": 6
+                  }
+                }
+              ],
+              "expectedStatus": "skipped",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": -1,
+                  "parallelIndex": -1,
+                  "status": "skipped",
+                  "duration": 0,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-06T20:56:40.422Z",
+                  "annotations": [],
+                  "attachments": []
+                }
+              ],
+              "status": "skipped"
+            }
+          ],
+          "id": "544711e0cdb2ec46ff99-972ff5dac626f63ca256",
+          "file": "table.spec.ts",
+          "line": 18,
+          "column": 6
+        }
+      ],
+      "suites": [
+        {
+          "title": "filters",
+          "file": "table.spec.ts",
+          "line": 5,
+          "column": 6,
+          "specs": [
+            {
+              "title": "always fails",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 2000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 6,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"Groceries\"\u001b[39m\nReceived: \u001b[31m\"Groceries\u001b[7m | Bakery\u001b[27m\"\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"Groceries\"\u001b[39m\nReceived: \u001b[31m\"Groceries\u001b[7m | Bakery\u001b[27m\"\u001b[39m\n    at /home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts:17:34",
+                        "location": {
+                          "file": "/home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts",
+                          "column": 34,
+                          "line": 17
+                        },
+                        "snippet": "  15 |   });\n  16 |   test('always fails', () => {\n> 17 |     expect('Groceries | Bakery').toBe('Groceries');\n     |                                  ^\n  18 |   });\n  19 | });\n  20 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts",
+                            "column": 34,
+                            "line": 17
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"Groceries\"\u001b[39m\nReceived: \u001b[31m\"Groceries\u001b[7m | Bakery\u001b[27m\"\u001b[39m\n\n  15 |   });\n  16 |   test('always fails', () => {\n> 17 |     expect('Groceries | Bakery').toBe('Groceries');\n     |                                  ^\n  18 |   });\n  19 | });\n  20 |\n    at /home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts:17:34"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-06T20:56:39.515Z",
+                      "annotations": [],
+                      "attachments": [],
+                      "errorLocation": {
+                        "file": "/home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts",
+                        "column": 34,
+                        "line": 17
+                      }
+                    },
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 25,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"Groceries\"\u001b[39m\nReceived: \u001b[31m\"Groceries\u001b[7m | Bakery\u001b[27m\"\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"Groceries\"\u001b[39m\nReceived: \u001b[31m\"Groceries\u001b[7m | Bakery\u001b[27m\"\u001b[39m\n    at /home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts:17:34",
+                        "location": {
+                          "file": "/home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts",
+                          "column": 34,
+                          "line": 17
+                        },
+                        "snippet": "  15 |   });\n  16 |   test('always fails', () => {\n> 17 |     expect('Groceries | Bakery').toBe('Groceries');\n     |                                  ^\n  18 |   });\n  19 | });\n  20 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts",
+                            "column": 34,
+                            "line": 17
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"Groceries\"\u001b[39m\nReceived: \u001b[31m\"Groceries\u001b[7m | Bakery\u001b[27m\"\u001b[39m\n\n  15 |   });\n  16 |   test('always fails', () => {\n> 17 |     expect('Groceries | Bakery').toBe('Groceries');\n     |                                  ^\n  18 |   });\n  19 | });\n  20 |\n    at /home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts:17:34"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 1,
+                      "startTime": "2026-12-06T20:56:40.327Z",
+                      "annotations": [],
+                      "attachments": [],
+                      "errorLocation": {
+                        "file": "/home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts",
+                        "column": 34,
+                        "line": 17
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "544711e0cdb2ec46ff99-87c57c67739c2954376d",
+              "file": "table.spec.ts",
+              "line": 14,
+              "column": 3
+            }
+          ],
+          "suites": [
+            {
+              "title": "by amount",
+              "file": "table.spec.ts",
+              "line": 6,
+              "column": 8,
+              "specs": [
+                {
+                  "title": "flaky: an assertion fails once",
+                  "ok": true,
+                  "tags": [],
+                  "tests": [
+                    {
+                      "timeout": 2000,
+                      "annotations": [],
+                      "expectedStatus": "passed",
+                      "projectId": "chromium",
+                      "projectName": "chromium",
+                      "results": [
+                        {
+                          "workerIndex": 1,
+                          "parallelIndex": 0,
+                          "status": "failed",
+                          "duration": 5,
+                          "error": {
+                            "message": "Error: the first try finds no <button> named \"Save | Close\"\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m",
+                            "stack": "Error: the first try finds no <button> named \"Save | Close\"\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n    at /home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts:10:82",
+                            "location": {
+                              "file": "/home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts",
+                              "column": 82,
+                              "line": 10
+                            },
+                            "snippet": "   8 |   test.describe('by amount', () => {\n   9 |     test('flaky: an assertion fails once', ({}, info) => {\n> 10 |       expect(info.retry, 'the first try finds no <button> named \"Save | Close\"').toBe(1);\n     |                                                                                  ^\n  11 |     });\n  12 |     test('passes inside two describe blocks', () => {\n  13 |       expect(true).toBe(true);"
+                          },
+                          "errors": [
+                            {
+                              "location": {
+                                "file": "/home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts",
+                                "column": 82,
+                                "line": 10
+                              },
+                              "message": "Error: the first try finds no <button> named \"Save | Close\"\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m1\u001b[39m\nReceived: \u001b[31m0\u001b[39m\n\n   8 |   test.describe('by amount', () => {\n   9 |     test('flaky: an assertion fails once', ({}, info) => {\n> 10 |       expect(info.retry, 'the first try finds no <button> named \"Save | Close\"').toBe(1);\n     |                                                                                  ^\n  11 |     });\n  12 |     test('passes inside two describe blocks', () => {\n  13 |       expect(true).toBe(true);\n    at /home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts:10:82"
+                            }
+                          ],
+                          "stdout": [],
+                          "stderr": [],
+                          "retry": 0,
+                          "startTime": "2026-12-06T20:56:38.638Z",
+                          "annotations": [],
+                          "attachments": [],
+                          "errorLocation": {
+                            "file": "/home/runner/work/Finuance/Finuance/web/e2e/table.spec.ts",
+                            "column": 82,
+                            "line": 10
+                          }
+                        },
+                        {
+                          "workerIndex": 2,
+                          "parallelIndex": 0,
+                          "status": "passed",
+                          "duration": 8,
+                          "errors": [],
+                          "stdout": [],
+                          "stderr": [],
+                          "retry": 1,
+                          "startTime": "2026-12-06T20:56:39.451Z",
+                          "annotations": [],
+                          "attachments": []
+                        }
+                      ],
+                      "status": "flaky"
+                    }
+                  ],
+                  "id": "544711e0cdb2ec46ff99-3f348cc59f98626ca889",
+                  "file": "table.spec.ts",
+                  "line": 7,
+                  "column": 5
+                },
+                {
+                  "title": "passes inside two describe blocks",
+                  "ok": true,
+                  "tags": [],
+                  "tests": [
+                    {
+                      "timeout": 2000,
+                      "annotations": [],
+                      "expectedStatus": "passed",
+                      "projectId": "chromium",
+                      "projectName": "chromium",
+                      "results": [
+                        {
+                          "workerIndex": 2,
+                          "parallelIndex": 0,
+                          "status": "passed",
+                          "duration": 5,
+                          "errors": [],
+                          "stdout": [],
+                          "stderr": [],
+                          "retry": 0,
+                          "startTime": "2026-12-06T20:56:39.488Z",
+                          "annotations": [],
+                          "attachments": []
+                        }
+                      ],
+                      "status": "expected"
+                    }
+                  ],
+                  "id": "544711e0cdb2ec46ff99-76c88d96cba5a021c938",
+                  "file": "table.spec.ts",
+                  "line": 10,
+                  "column": 5
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "admin/admin.spec.ts",
+      "file": "admin/admin.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "waits for every other spec",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 2000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "instance",
+              "projectName": "instance",
+              "results": [],
+              "status": "skipped"
+            }
+          ],
+          "id": "e49b56f230545f147950-842fbab893a49de1075a",
+          "file": "admin/admin.spec.ts",
+          "line": 2,
+          "column": 1
+        }
+      ],
+      "suites": [
+        {
+          "title": "settings",
+          "file": "admin/admin.spec.ts",
+          "line": 5,
+          "column": 6,
+          "specs": [
+            {
+              "title": "not written yet",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 2000,
+                  "annotations": [
+                    {
+                      "type": "fixme",
+                      "location": {
+                        "file": "/home/runner/work/Finuance/Finuance/web/e2e/admin/admin.spec.ts",
+                        "line": 6,
+                        "column": 8
+                      }
+                    }
+                  ],
+                  "expectedStatus": "skipped",
+                  "projectId": "instance",
+                  "projectName": "instance",
+                  "results": [],
+                  "status": "skipped"
+                }
+              ],
+              "id": "e49b56f230545f147950-748b03d05b25dc9f48bc",
+              "file": "admin/admin.spec.ts",
+              "line": 6,
+              "column": 8
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-06T20:56:34.679Z",
+    "duration": 5760.185,
+    "expected": 2,
+    "skipped": 3,
+    "unexpected": 1,
+    "flaky": 2
+  }
+}

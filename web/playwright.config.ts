@@ -26,7 +26,11 @@ export default defineConfig({
   // machine (the tests then fail at a sign-in answered with 429).
   workers: 2,
   // github: failures become annotations on the CI run (readable without the log)
-  reporter: process.env['CI'] ? [['html', { open: 'never' }], ['list'], ['github']] : 'list',
+  // json: scripts/e2e-summary.mjs writes the counts and every flaky test (failed, then passed on
+  // its retry) into the job's summary, where a green job's flaky test is seen
+  reporter: process.env['CI']
+    ? [['html', { open: 'never' }], ['list'], ['github'], ['json', { outputFile: 'test-results/report.json' }]]
+    : 'list',
   use: {
     baseURL: BASE_URL,
     storageState,
