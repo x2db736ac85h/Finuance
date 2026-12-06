@@ -12,7 +12,7 @@ import { fmtDateTime } from '../lib/dates';
 import { Button } from '../ui/Button';
 import { ErrorText } from '../ui/ErrorText';
 import { Icon } from '../ui/Icon';
-import { toast } from '../ui/toastStore';
+import { copyAndSay } from '../ui/copy';
 
 type Link = DeveloperInfo['links'][number];
 
@@ -179,9 +179,7 @@ function HowToGetIn({ link }: { link: Link }) {
                 icon="copy"
                 aria-label={t('Copy command {n} for {name}', { n: i + 1, name: link.name })}
                 onClick={() => {
-                  void navigator.clipboard.writeText(command).then(() => {
-                    toast(t('Copied the command'));
-                  });
+                  copyAndSay(command, t('Copied the command'));
                 }}
               >
                 {t('Copy')}

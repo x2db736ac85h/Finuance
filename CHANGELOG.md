@@ -176,6 +176,10 @@ and `/meta`); nothing is removed.
   recurring payments and the transfer detection after each import read every row once per row.
   With 5,000 rows the overview took 5 seconds and the detection 17; both now take tens of
   milliseconds either way.
+- **Copy buttons said nothing on a page that is not secure** (plain `http` at a network address,
+  where the browser has no clipboard): Copy beside a friend code, a new token, the recovery codes,
+  the key for an authenticator app, a one-time password or a developer command failed without a
+  word. It now says it couldn't copy and to select the text instead.
 - **The migration job failed its first attempt on a rollout** while the database's address did not
   answer yet, and Kubernetes started it again: `finuance migrate` now waits for the database for up
   to 30 seconds, as the api and the worker do. Two migrations started at once take turns instead of
