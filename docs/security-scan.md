@@ -170,8 +170,8 @@ every severity.
 | trufflehog (the whole history, once) | 0 verified, 0 unverified (2026-11-19) | – |
 | ZAP baseline | 0 WARN, 0 FAIL, 61 rules pass; the first Actions run added 90004 (fixed), 10106 and 10049 | 3 ignored with reasons |
 | ZAP API scan (active, signed in) | 0 WARN, 0 FAIL, 112 rules pass; ~100,000 requests, no 5xx | 2 INFO, 1 ignored |
-| OpenVAS (Greenbone CE, Full and fast) against the instance | 0 High, 0 Medium, 0 Low; 47 Log. From the Log entries: CBC-SHA suites under TLS 1.2 and TLS on port 80 (both fixed) | HSTS without `includeSubDomains`/`preload`, `Server: nginx`, Ollama on the tailnet (deliberate) |
-| Port scan from the LAN (all TCP ports) | 0 open | – |
+| OpenVAS (Greenbone CE, Full and fast) against the instance | 0 High, 0 Medium, 0 Low; 44 Log (2026-12-06; 47 on 2026-10-31). From October's Log entries: CBC-SHA suites under TLS 1.2 and TLS on port 80 (both fixed, still fixed in December) | HSTS without `includeSubDomains`/`preload`, `Server: nginx`, Ollama on the tailnet (deliberate) |
+| Port scan from the LAN (all TCP ports) | 0 open (2026-12-06, as on 2026-10-31) | – |
 
 ## Trivy: images
 
@@ -307,7 +307,25 @@ Informational alerts that ZAP never counts as warnings, for the record:
 
 ## OpenVAS (Phase 18.8)
 
-**2026-10-31**, on the reference machine: Greenbone Community Edition (gvmd 26.43, ospd-openvas
+**2026-12-06** (task 30.0b), on the reference machine running `v0.10.0-rc.2`: Greenbone Community
+Edition (gvmd 26.45.0, ospd-openvas 22.10.6, feed of 2026-12-05, 196,435 tests in "Full and
+fast"), the same override with the current digests (three of October's no longer resolved at
+Greenbone's registry) and openvasd moved to `127.0.0.1:3010`. Target and ports as in October (TCP
+80, 443 and 11434, unauthenticated); 42 minutes.
+
+**Result: 0 High, 0 Medium, 0 Low** (QoD ≥ 70); 44 Log entries, the same kinds as October's rescan.
+Two of them were October's findings, and both fixes hold:
+
+| Port | Entry | Decision |
+|---|---|---|
+| 443, 80 | *SSL/TLS: Report Medium Cipher Suites*: now only `ECDHE-ECDSA-AES128-GCM-SHA256` and `ECDHE-ECDSA-AES256-GCM-SHA384` (TLS 1.2) and `TLS_AES_128_GCM_SHA256` (TLS 1.3) | Accepted: October's CBC-SHA suites are gone; the feed of 2026-12 lists AES-GCM as "medium", and these are Mozilla's "intermediate" suites. TLS 1.3's `TLS_AES_128_GCM_SHA256` is mandatory and can't be turned off |
+| 80 | *SSL/TLS: Version Detection* on port 80 | As in October: Traefik completes the handshake and serves nothing. Checked again: over TLS on port 80 `/` and `/api/v1/meta` answer `404`; plain HTTP answers `301` to HTTPS |
+
+**Port scan from the LAN** (the same nmap 7.95, all 65,535 TCP ports from Docker's bridge network):
+**no open port** again, in 90 minutes (27 in October, with the scanner's own stack beside it this
+time). The scanner's stack and its volumes were removed afterwards (`down --volumes`).
+
+**2026-10-31** (the first run), on the reference machine: Greenbone Community Edition (gvmd 26.43, ospd-openvas
 22.10.6, feed of 2026-10-30, 191,292 tests in "Full and fast") from Greenbone's compose file plus
 [`tools/openvas/compose.override.yaml`](../tools/openvas/compose.override.yaml) (software images by
 digest, web UI on localhost only, the scanner on the host's network), run by
@@ -381,4 +399,4 @@ updates at once; `renovate-config-validator` checks the configuration in CI. A l
   (ADR 0039), and every scan above was repeated on the release candidate with `.trivyignore` empty.
 - When the nginx base ships the fixed zlib, musl and OpenSSL itself, the Dockerfile's upgrade step
   can go.
-- The OpenVAS run and the outside port scan for 0.5 (the maintainer).
+- OpenVAS and the port scan from the LAN once in a while (last 2026-12-06), with new digests when Greenbone's registry drops the pinned ones; the results also go into the private environment repository's README.

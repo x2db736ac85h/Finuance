@@ -60,9 +60,16 @@ case ${1:-} in
     "${compose[@]}" up -d
     if [ ! -s "$dir/admin-password" ]; then
       (umask 077; LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32 >"$dir/admin-password")
-      until "${compose[@]}" exec -T -u gvmd gvmd true 2>/dev/null; do sleep 5; done
-      "${compose[@]}" exec -T -u gvmd gvmd sh -c 'read -r p; gvmd --user=admin --new-password="$p"' <"$dir/admin-password"
     fi
+    # every time, not only when the file is new: `down --volumes` takes gvmd's database and keeps
+    # the file, and a new database's admin doesn't know it (found 2026-12-06: the feed wait was
+    # refused for an hour and a half)
+    # (retried: on a first start gvmd makes its admin a moment after the container runs)
+    for i in $(seq 60); do
+      "${compose[@]}" exec -T -u gvmd gvmd sh -c 'read -r p; gvmd --user=admin --new-password="$p"' <"$dir/admin-password" >/dev/null 2>&1 && break
+      [ "$i" -lt 60 ] || { echo "openvas-scan: couldn't set the admin's password in gvmd" >&2; exit 1; }
+      sleep 5
+    done
     (umask 077; printf '[gmp]\nusername=admin\npassword=%s\n' "$(cat "$dir/admin-password")" >"$dir/gvm-tools.conf")
     chmod 644 "$dir/gvm-tools.conf" # read by the container's gvm user; the folder itself is 700
     echo "openvas-scan: up; the feeds load for 30-60 minutes on the first start (web UI: http://127.0.0.1:9392, user admin)"
