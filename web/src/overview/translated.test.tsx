@@ -455,7 +455,15 @@ describe('the overview in the long language', () => {
     await screen.findByText(/Nó góáls yét/);
     expect(document.querySelectorAll('.ov-card')).toHaveLength(13);
     expect(untranslated(overview(), weekdayData())).toEqual([]);
-    expect(screen.getByText(/thát mónth/)).toBeTruthy();
+    // the month is over: "that month" wherever a month in progress says "this month"
+    for (const said of [
+      /nó íncómé thát mónth/,
+      /nó-spénd dáys thát mónth/,
+      /Nó mónéy móvémént thát mónth/,
+      /Nó éxpénsés thát mónth/,
+    ])
+      expect(screen.getByText(said)).toBeTruthy();
+    expect(overview().textContent).not.toMatch(/thís mónth/);
   });
 
   it('a change against the previous month, in every case', () => {

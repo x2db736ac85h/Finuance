@@ -105,7 +105,11 @@ export function Kpis({ d, cur }: { d: OverviewData; cur: string }) {
         neg={net < 0}
         d={
           r === null ? (
-            t('no income this month')
+            d.partial ? (
+              t('no income this month')
+            ) : (
+              t('no income that month')
+            )
           ) : (
             <T text="savings rate <b>{pct}%</b>" params={{ pct: r.toFixed(0) }} b={<b />} />
           )
