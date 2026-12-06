@@ -44,6 +44,9 @@ type Querier interface {
 	AdviceSlugs(ctx context.Context) ([]AdviceSlugsRow, error)
 	// The data export: every row of the user, oldest first.
 	AllAuditEvents(ctx context.Context, userID uuid.UUID) ([]AllAuditEventsRow, error)
+	// Whether the instance has an administrator at all, disabled ones included (the first
+	// administrator from the environment, task 30.23).
+	AnyAdministrator(ctx context.Context) (bool, error)
 	// The proposal keys of one chat that the user applied (the panel's "Applied" state).
 	AppliedProposals(ctx context.Context, arg AppliedProposalsParams) ([]string, error)
 	// Commit step 1b: re-apply user annotations (group, manual category, note, manual transfer mark)
@@ -481,6 +484,9 @@ type Querier interface {
 	// overrides): concurrent commits of overlapping files would otherwise insert the same identities in
 	// different orders and could deadlock. NO KEY UPDATE doesn't block the FK checks of inserts.
 	LockAccount(ctx context.Context, arg LockAccountParams) (uuid.UUID, error)
+	// One process at a time creates the first administrator: two replicas starting together would
+	// otherwise both find none.
+	LockFirstAdministrator(ctx context.Context) error
 	// The row locked for the check of a code, so two requests can't both use one code.
 	LockSecondFactor(ctx context.Context, userID uuid.UUID) (UserSecondFactor, error)
 	// One writer at a time per group for what moves balances (an expense, a settlement, a member

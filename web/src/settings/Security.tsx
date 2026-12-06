@@ -17,6 +17,7 @@ import { fmtDateTime } from '../lib/dates';
 import { Button } from '../ui/Button';
 import { ErrorText } from '../ui/ErrorText';
 import { TextInput } from '../ui/inputs';
+import { copyAndSay } from '../ui/copy';
 import { errorToast, toast } from '../ui/toastStore';
 import { QrCode } from './QrCode';
 
@@ -59,9 +60,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
       <div className="set-actions">
         <Button
           onClick={() => {
-            void navigator.clipboard.writeText(text).then(() => {
-              toast(t('Copied the recovery codes'));
-            });
+            copyAndSay(text, t('Copied the recovery codes'));
           }}
         >
           {t('Copy')}
@@ -179,9 +178,7 @@ export function SecuritySettings() {
                   size="sm"
                   type="button"
                   onClick={() => {
-                    void navigator.clipboard.writeText(enrolment.secret).then(() => {
-                      toast(t('Copied the key'));
-                    });
+                    copyAndSay(enrolment.secret, t('Copied the key'));
                   }}
                 >
                   {t('Copy')}

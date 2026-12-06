@@ -12,6 +12,7 @@ import { Button } from '../ui/Button';
 import { Segmented, StepSlider, type Step } from '../ui/Controls';
 import { ErrorText } from '../ui/ErrorText';
 import { TextInput } from '../ui/inputs';
+import { copyAndSay } from '../ui/copy';
 import { errorToast, toast } from '../ui/toastStore';
 
 /** How long a new token lives, in the language in force. */
@@ -121,9 +122,7 @@ export function TokensSettings() {
             <Button
               size="sm"
               onClick={() => {
-                void navigator.clipboard.writeText(secret).then(() => {
-                  toast(t('Copied the token'));
-                });
+                copyAndSay(secret, t('Copied the token'));
               }}
             >
               {t('Copy')}

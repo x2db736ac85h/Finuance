@@ -12,6 +12,19 @@ import (
 	"github.com/google/uuid"
 )
 
+const anyAdministrator = `-- name: AnyAdministrator :one
+SELECT EXISTS (SELECT 1 FROM users WHERE is_admin)
+`
+
+// Whether the instance has an administrator at all, disabled ones included (the first
+// administrator from the environment, task 30.23).
+func (q *Queries) AnyAdministrator(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, anyAdministrator)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const createUser = `-- name: CreateUser :one
 
 INSERT INTO users (id, email, password_hash, display_name, is_demo)
@@ -161,6 +174,17 @@ func (q *Queries) GetUserMainCurrency(ctx context.Context, id uuid.UUID) (string
 	var main_currency string
 	err := row.Scan(&main_currency)
 	return main_currency, err
+}
+
+const lockFirstAdministrator = `-- name: LockFirstAdministrator :exec
+SELECT pg_advisory_xact_lock(hashtextextended('finuance first administrator', 0))
+`
+
+// One process at a time creates the first administrator: two replicas starting together would
+// otherwise both find none.
+func (q *Queries) LockFirstAdministrator(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockFirstAdministrator)
+	return err
 }
 
 const setUserDisplayName = `-- name: SetUserDisplayName :exec

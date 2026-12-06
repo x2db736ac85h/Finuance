@@ -11,7 +11,11 @@ notes of their version.
 Phase 30: languages, currencies, neutral sample data and Google Cloud. `v0.10.0-rc.1` holds the base
 for languages and the currencies; `v0.10.0-rc.2` adds the sample data that belongs to no country (the
 demo, the simulator, the sample statements in `samples/`) and the whole interface in Polish, German,
-French and Ukrainian, as beta, with the guide for translators. Four migrations (00042: `users.language`; 00043: one list of 22
+French and Ukrainian, as beta, with the guide for translators; `v0.10.0-rc.3` adds *Show error details*,
+installs without a terminal or a migration step (the platform's `PORT`, migrations at start, the
+first administrator from the environment), the migration job's wait for the database, copy buttons
+that say when they can't copy, and the model server's words kept from a question that can't start.
+Four migrations (00042: `users.language`; 00043: one list of 22
 currencies with their decimals, a check on the form of every currency column a person sets, amounts in
 yen and won brought to whole units, `users.main_currency`; 00044: a budget per category and currency,
 `groups.budget_currency`, and a reduce goal in its owner's main currency; 00045: the schema's
@@ -72,6 +76,14 @@ and `/meta`); nothing is removed.
   (`providerMessage` in the problem and in the stream's error event).
 - **A message with buttons stays while you use it:** an Undo, or an error's (i), no longer leaves
   while the pointer or the keyboard's focus is on it or its details are open; it goes a moment after.
+- **Installs without a terminal or a migration step** (Cloud Run and the like): the api listens on
+  the platform's `PORT` when `FINUANCE_HTTP_ADDR` is not set; `FINUANCE_MIGRATE_ON_START=true` makes
+  it apply the migrations as the owner role before it serves (off by default); and
+  `FINUANCE_ADMIN_EMAIL` with `FINUANCE_ADMIN_PASSWORD_FILE` (or `FINUANCE_ADMIN_PASSWORD`) creates
+  the first administrator at start while the instance has none. Once one exists the variables do
+  nothing, so a later change to them adds nobody and resets no password, and an address already
+  held by an account that is not an administrator stops the start instead of promoting it
+  ([admin.md](docs/admin.md#the-first-administrator)).
 - **Date format and number format** in Settings → General, chosen from examples (`31.12.2026`,
   `31/12/2026`, `12/31/2026`, `2026-12-31`; `1 234,56`, `1,234.56`, `1.234,56`). The number pattern
   sets the marks of every number, percentages and the shared groups' ratios included; the language
@@ -168,6 +180,14 @@ and `/meta`); nothing is removed.
   recurring payments and the transfer detection after each import read every row once per row.
   With 5,000 rows the overview took 5 seconds and the detection 17; both now take tens of
   milliseconds either way.
+- **Copy buttons said nothing on a page that is not secure** (plain `http` at a network address,
+  where the browser has no clipboard): Copy beside a friend code, a new token, the recovery codes,
+  the key for an authenticator app, a one-time password or a developer command failed without a
+  word. It now says it couldn't copy and to select the text instead.
+- **The migration job failed its first attempt on a rollout** while the database's address did not
+  answer yet, and Kubernetes started it again: `finuance migrate` now waits for the database for up
+  to 30 seconds, as the api and the worker do. Two migrations started at once take turns instead of
+  failing half-way.
 - **Deleting a draft colour theme said nothing** in Administration → Colour themes: the list reloaded
   without the theme and its confirmation was lost with the row. It now says *Deleted the draft …*.
 - **A statement with dates month first and a sign before the currency** (`11/30/2026`, `-$17.46`)

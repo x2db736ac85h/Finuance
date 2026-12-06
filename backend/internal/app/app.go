@@ -83,12 +83,22 @@ func (c *common) close(ctx context.Context) {
 
 // Serve runs the API and the admin server until ctx is cancelled (SIGINT/SIGTERM), then drains.
 func Serve(ctx context.Context, cfg config.Config, b Build, log *slog.Logger) error {
+	if cfg.MigrateOnStart {
+		if err := Migrate(ctx, cfg, "up", log, nil); err != nil {
+			return fmt.Errorf("migrations at start (FINUANCE_MIGRATE_ON_START): %w", err)
+		}
+	}
 	c, err := setup(ctx, cfg, b, log, "finuance-api", store.RequestTimeouts)
 	if err != nil {
 		return err
 	}
 	defer c.close(ctx)
 	authSvc := NewAuth(c.store, cfg)
+	if cfg.FirstAdmin != nil {
+		if err := firstAdmin(ctx, authSvc, cfg.FirstAdmin, log); err != nil {
+			return err
+		}
+	}
 	led := ledger.New(c.store, platform.SystemClock{})
 	// Insert-only River client (no queues): handlers enqueue jobs in the same transaction as the
 	// state change (ADR 0006); the worker process runs them.
@@ -289,18 +299,42 @@ func serveAll(ctx context.Context, log *slog.Logger, servers ...*http.Server) er
 	return err
 }
 
+// firstAdmin creates the administrator named by FINUANCE_ADMIN_EMAIL while the instance has none
+// (task 30.23). Its password is read only then. Neither the address nor the password is logged.
+func firstAdmin(ctx context.Context, svc *auth.Service, fa *config.FirstAdmin, log *slog.Logger) error {
+	has, err := svc.HasAdministrator(ctx)
+	if err != nil {
+		return fmt.Errorf("first administrator: %w", err)
+	}
+	if has {
+		log.InfoContext(ctx, "FINUANCE_ADMIN_EMAIL left alone: the instance has an administrator")
+		return nil
+	}
+	pw, err := fa.Password()
+	if err != nil {
+		return fmt.Errorf("first administrator: %w", err)
+	}
+	u, created, err := svc.CreateFirstAdmin(ctx, fa.Email, pw)
+	if err != nil {
+		return fmt.Errorf("first administrator from FINUANCE_ADMIN_EMAIL: %w", err)
+	}
+	if created {
+		log.InfoContext(ctx, "first administrator created from FINUANCE_ADMIN_EMAIL", "user_id", u.ID)
+	} else {
+		log.InfoContext(ctx, "FINUANCE_ADMIN_EMAIL left alone: another process created an administrator")
+	}
+	return nil
+}
+
 // Migrate runs `finuance migrate up|down|status|version` as the owner role. What up and down did
 // goes to log, like everything else the migration job's pod writes (PLAN 24.2); status and version
 // answer a person and print through out.
 func Migrate(ctx context.Context, cfg config.Config, cmd string, log *slog.Logger, out func(format string, args ...any)) error {
-	pool, err := pgxpool.New(ctx, cfg.MigrateDatabaseURL)
+	pool, err := store.OpenOwner(ctx, cfg.MigrateDatabaseURL)
 	if err != nil {
-		return fmt.Errorf("connect: invalid FINUANCE_MIGRATE_DATABASE_URL")
+		return err
 	}
 	defer pool.Close()
-	if err := pool.Ping(ctx); err != nil {
-		return fmt.Errorf("connect as owner: %w", err)
-	}
 	m, err := store.NewMigrator(pool)
 	if err != nil {
 		return err

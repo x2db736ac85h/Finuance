@@ -29,6 +29,7 @@ import { Switch } from '../ui/Controls';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { Pager } from '../ui/Pager';
+import { copyAndSay } from '../ui/copy';
 import { errorToast, toast } from '../ui/toastStore';
 import { ErrorInfo } from '../ui/ErrorInfo';
 import { useErrorState } from '../ui/ErrorText';
@@ -222,9 +223,7 @@ function OneTime({ password }: { password: string }) {
       <Button
         size="sm"
         onClick={() => {
-          void navigator.clipboard.writeText(password).then(() => {
-            toast(t('Copied the one-time password'));
-          });
+          copyAndSay(password, t('Copied the one-time password'));
         }}
       >
         {t('Copy')}

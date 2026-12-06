@@ -23,6 +23,7 @@ import { uiScale } from '../styles/scale';
 import { selectedIn, useSelection } from '../stores/selectionStore';
 import { useViews, viewOf } from '../stores/viewStore';
 import { Icon } from '../ui/Icon';
+import { copyText as copyToClipboard } from '../lib/clipboard';
 import { toast } from '../ui/toastStore';
 import { gutterWidth, textMark, type ColumnDef, type Row } from './columns';
 import { useRows, type Page, type RowSource } from './data';
@@ -347,7 +348,7 @@ function cell(
 /** Double-click a cell: copy its value (legacy). `done` replaces the toast text. */
 export async function copyText(text: string, done?: string): Promise<void> {
   try {
-    await navigator.clipboard.writeText(text);
+    await copyToClipboard(text);
     const shown = text.length > 40 ? `${text.slice(0, 40)}…` : text;
     toast(done ?? (text ? t('Copied “{text}”', { text: shown }) : t('Copied an empty value')));
   } catch {

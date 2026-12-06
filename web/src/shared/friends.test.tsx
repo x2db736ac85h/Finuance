@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Schemas } from '../api/client';
+import { withoutClipboard } from '../test/clipboard';
 import { renderApp, warmUpApp } from '../test/render';
 import { API, db, problem, resetDb, server } from '../test/server';
 
@@ -53,6 +54,20 @@ afterAll(() => {
 });
 
 describe('friends', () => {
+  it('says the code was not copied on a page without a clipboard', async () => {
+    const user = userEvent.setup();
+    renderApp('/shared');
+    await user.click(await screen.findByRole('button', { name: 'Generate my friend code' }));
+    await screen.findByLabelText('Your friend code');
+    await withoutClipboard(async () => {
+      await user.click(screen.getByRole('button', { name: 'Copy' }));
+      expect(await screen.findByText('Copying failed; select the code instead')).toBeTruthy();
+    });
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByText('Copied the code')).toBeTruthy();
+    expect(await navigator.clipboard.readText()).toBe('K7Q4-9MZD');
+  });
+
   it('shows a code with a countdown, adds a friend by code and removes one', async () => {
     const user = userEvent.setup();
     renderApp('/shared');

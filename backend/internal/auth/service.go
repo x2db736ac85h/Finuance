@@ -205,29 +205,91 @@ func (s *Service) CreateUser(ctx context.Context, in SignupInput) (User, error) 
 }
 
 func (s *Service) createUser(ctx context.Context, in SignupInput) (User, error) {
-	ve := &platform.ValidationError{}
-	email := cleanEmail(in.Email, ve)
-	checkPassword("password", in.Password, ve)
-	name := cleanDisplayName(in.DisplayName, ve)
-	if err := ve.Err(); err != nil {
-		return User{}, err
-	}
-	phc, err := s.hash(ctx, in.Password)
+	row, err := s.newUser(ctx, in)
 	if err != nil {
 		return User{}, err
 	}
 	var out User
 	err = s.st.WithoutUser(ctx, func(q *db.Queries, _ pgx.Tx) error {
-		u, err := q.CreateUserWithRole(ctx, db.CreateUserWithRoleParams{ID: platform.NewID(), Email: email, PasswordHash: phc,
-			DisplayName: name, IsAdmin: in.Admin, MustChangePassword: in.MustChangePassword})
+		u, err := q.CreateUserWithRole(ctx, row)
 		out = userOf(u)
 		return err
 	})
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+	if emailTaken(err) {
 		return User{}, fmt.Errorf("an account with this email already exists: %w", platform.ErrConflict)
 	}
 	return out, err
+}
+
+// newUser checks a new account's fields and hashes its password: the row to insert.
+func (s *Service) newUser(ctx context.Context, in SignupInput) (db.CreateUserWithRoleParams, error) {
+	ve := &platform.ValidationError{}
+	email := cleanEmail(in.Email, ve)
+	checkPassword("password", in.Password, ve)
+	name := cleanDisplayName(in.DisplayName, ve)
+	if err := ve.Err(); err != nil {
+		return db.CreateUserWithRoleParams{}, err
+	}
+	phc, err := s.hash(ctx, in.Password)
+	if err != nil {
+		return db.CreateUserWithRoleParams{}, err
+	}
+	return db.CreateUserWithRoleParams{ID: platform.NewID(), Email: email, PasswordHash: phc,
+		DisplayName: name, IsAdmin: in.Admin, MustChangePassword: in.MustChangePassword}, nil
+}
+
+func emailTaken(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
+// HasAdministrator says whether the instance has an administrator at all, disabled ones included.
+func (s *Service) HasAdministrator(ctx context.Context) (bool, error) {
+	var has bool
+	err := s.st.WithoutUser(ctx, func(q *db.Queries, _ pgx.Tx) (err error) {
+		has, err = q.AnyAdministrator(ctx)
+		return err
+	})
+	return has, err
+}
+
+// ErrNotAdministrator is the first administrator's address held by an account that is not one.
+var ErrNotAdministrator = errors.New("an account with this email exists and is not an administrator; " +
+	"make it one in Administration or with another administrator, or name another email")
+
+// CreateFirstAdmin creates an administrator from the start-up environment (FINUANCE_ADMIN_EMAIL,
+// task 30.23) while the instance has none at all, and does nothing once one exists: a later change
+// to the variables never adds, promotes or resets anyone. created says whether it made one. Two
+// processes starting together are serialised by a transaction-scoped advisory lock, so only the
+// first creates it. An account that holds the address without being an administrator is
+// ErrNotAdministrator, never a promotion: on an instance with sign-up open, anyone could have
+// taken the address first. The password stays as given (finuance admin create-user does the same).
+func (s *Service) CreateFirstAdmin(ctx context.Context, email, password string) (u User, created bool, err error) {
+	row, err := s.newUser(ctx, SignupInput{Email: email, Password: password, Admin: true})
+	if err != nil {
+		return User{}, false, err
+	}
+	err = s.st.WithoutUser(ctx, func(q *db.Queries, _ pgx.Tx) error {
+		if err := q.LockFirstAdministrator(ctx); err != nil {
+			return err
+		}
+		if has, err := q.AnyAdministrator(ctx); err != nil || has {
+			return err
+		}
+		r, err := q.CreateUserWithRole(ctx, row)
+		if err != nil {
+			return err
+		}
+		u, created = userOf(r), true
+		return nil
+	})
+	if emailTaken(err) {
+		return User{}, false, fmt.Errorf("%w: %w", ErrNotAdministrator, platform.ErrConflict)
+	}
+	if err != nil {
+		return User{}, false, err
+	}
+	return u, created, nil
 }
 
 // Login checks the credentials and starts a new session. For an account with two-step sign-in it
