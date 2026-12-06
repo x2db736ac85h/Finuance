@@ -13,6 +13,18 @@ read from stdin, so it never appears in the shell history:
 printf '%s\n' 'a long password' | finuance admin create-user -email=you@example.com -admin -password-stdin
 ```
 
+Without a terminal on the server (a platform such as Cloud Run), name it in the api's environment
+instead: `FINUANCE_ADMIN_EMAIL`, with the password in `FINUANCE_ADMIN_PASSWORD_FILE` (a file
+mounted from the platform's secrets, preferred: a variable can show in `docker inspect` and the
+platform's console) or in `FINUANCE_ADMIN_PASSWORD`. A file holds the password on one line; a line
+ending at its end is dropped. At start the api creates that administrator **only while the instance
+has none at all** (disabled ones count), as the CLI would, with the password as given. Once one
+exists the variables do nothing: they can stay set, changing them adds nobody and resets no
+password, and the file is not read. If an account that is not an administrator already holds the
+address, the api stops at start and says so; it never promotes it, since with sign-up open anyone
+could have taken the address first. Change the password after the first sign-in and take the
+secret away.
+
 Or make an existing account an administrator, and take the role away again:
 
 ```bash

@@ -170,3 +170,20 @@ Rehearsed weekly in CI on a kind cluster, including a backup restore and pod kil
 - Single-node k3s step by step (Tailscale certificates, an in-cluster backup bucket, the model server on the host, the per-machine values in a private repository, an image admission policy): [RUNBOOK](RUNBOOK.md#bootstrap-on-single-node-k3s). Measured there: restore in 71 s (RPO 96 s), no failed request while pods are killed, the latency SLO held up to about 77 table requests per second, an OpenVAS scan with nothing above "Log" ([docs/perf.md](perf.md), [docs/security-scan.md](security-scan.md)).
 
 Operating it: [docs/RUNBOOK.md](RUNBOOK.md).
+
+## A platform without a terminal or a migration step
+
+A platform that runs one container and gives it a port, such as Google Cloud Run, has neither a
+shell for the admin CLI nor a job before the rollout. Three settings of the api cover that:
+
+- **`PORT`**: when `FINUANCE_HTTP_ADDR` is not set, the api listens on the port the platform gives
+  (`FINUANCE_HTTP_ADDR` wins when both are set; the default stays `:8080`).
+- **`FINUANCE_MIGRATE_ON_START=true`** with `FINUANCE_MIGRATE_DATABASE_URL`: the api applies the
+  migrations as the owner role before it serves. Replicas starting together take turns. Off by
+  default: Compose and Kubernetes keep their own migration step.
+- **`FINUANCE_ADMIN_EMAIL`** with `FINUANCE_ADMIN_PASSWORD_FILE` (or `FINUANCE_ADMIN_PASSWORD`): the
+  first administrator, created at start while the instance has none
+  ([admin.md](admin.md#the-first-administrator)).
+
+The worker is still a process of its own (`finuance worker`): without it a committed import never
+finishes. A step-by-step guide for Cloud Run is still to come.

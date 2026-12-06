@@ -27,16 +27,25 @@ const (
 
 // Config is the validated application configuration.
 type Config struct {
-	Env                Env
+	Env Env
+	// HTTPAddr is where the API listens: FINUANCE_HTTP_ADDR, else ":$PORT" when the platform gives
+	// a port (Cloud Run and the like), else ":8080".
 	HTTPAddr           string
 	AdminAddr          string
 	PublicOrigin       *url.URL
 	DatabaseURL        string
 	MigrateDatabaseURL string
-	DBMaxConns         int32
-	SessionTTL         time.Duration
-	SessionIdleTTL     time.Duration
-	CookieSecure       bool
+	// MigrateOnStart: the api applies pending migrations as the owner role before it serves
+	// (FINUANCE_MIGRATE_ON_START, off by default), for installs without a migration step of their
+	// own such as a Cloud Run trial (task 30.23).
+	MigrateOnStart bool
+	// FirstAdmin is the administrator the api creates at start while the instance has none
+	// (FINUANCE_ADMIN_EMAIL); nil when the variable is unset.
+	FirstAdmin     *FirstAdmin
+	DBMaxConns     int32
+	SessionTTL     time.Duration
+	SessionIdleTTL time.Duration
+	CookieSecure   bool
 	// ConfirmPassword: creating an access token and changing an administrator's role need the
 	// current password again, so an open session alone can't mint a long-lived credential or
 	// promote an account (FINUANCE_CONFIRM_PASSWORD, on unless set to false).
@@ -120,11 +129,13 @@ func Load(lookup Lookup, req Requirement) (Config, error) {
 	}
 	c := Config{
 		Env:                  Env(p.str("FINUANCE_ENV", "prod")),
-		HTTPAddr:             p.addr("FINUANCE_HTTP_ADDR", ":8080"),
+		HTTPAddr:             p.httpAddr(),
 		AdminAddr:            p.addr("FINUANCE_ADMIN_ADDR", ":9090"),
 		PublicOrigin:         p.origin("FINUANCE_PUBLIC_ORIGIN"),
 		DatabaseURL:          p.dsn("FINUANCE_DATABASE_URL"),
 		MigrateDatabaseURL:   p.dsn("FINUANCE_MIGRATE_DATABASE_URL"),
+		MigrateOnStart:       p.bool("FINUANCE_MIGRATE_ON_START", false),
+		FirstAdmin:           p.firstAdmin(),
 		DBMaxConns:           int32(p.int("FINUANCE_DB_MAX_CONNS", 10, 1, 1000)), //nolint:gosec // bounded to 1..1000 by p.int
 		SessionTTL:           p.duration("FINUANCE_SESSION_TTL", 720*time.Hour),
 		SessionIdleTTL:       p.duration("FINUANCE_SESSION_IDLE_TTL", 168*time.Hour),
@@ -175,6 +186,9 @@ func Load(lookup Lookup, req Requirement) (Config, error) {
 			// a public demo shouldn't list the tools around it, not even to its administrators
 			p.fail("FINUANCE_DEVELOPER_MODE", "must not be true when FINUANCE_DEMO_MODE is")
 		}
+	}
+	if c.MigrateOnStart && c.MigrateDatabaseURL == "" {
+		p.fail("FINUANCE_MIGRATE_DATABASE_URL", "is required when FINUANCE_MIGRATE_ON_START is true")
 	}
 	if c.SessionIdleTTL > c.SessionTTL {
 		p.fail("FINUANCE_SESSION_IDLE_TTL", "must not exceed FINUANCE_SESSION_TTL")
@@ -316,6 +330,25 @@ func (p *parser) addr(name, def string) string {
 		p.fail(name, fmt.Sprintf("has an invalid port in %q", v))
 	}
 	return v
+}
+
+// httpAddr is FINUANCE_HTTP_ADDR when set; otherwise the port a platform such as Cloud Run gives
+// in PORT; otherwise :8080. The healthcheck subcommand reads the same value, so it follows.
+func (p *parser) httpAddr() string {
+	const def = ":8080"
+	if _, ok := p.raw("FINUANCE_HTTP_ADDR"); ok {
+		return p.addr("FINUANCE_HTTP_ADDR", def)
+	}
+	v, ok := p.raw("PORT")
+	if !ok {
+		return def
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 || n > 65535 {
+		p.fail("PORT", fmt.Sprintf("must be a port number from 1 to 65535, got %q", v))
+		return def
+	}
+	return ":" + strconv.Itoa(n)
 }
 
 func (p *parser) httpURL(name string) *url.URL {
