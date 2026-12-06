@@ -168,6 +168,10 @@ and `/meta`); nothing is removed.
   recurring payments and the transfer detection after each import read every row once per row.
   With 5,000 rows the overview took 5 seconds and the detection 17; both now take tens of
   milliseconds either way.
+- **Copy buttons said nothing on a page that is not secure** (plain `http` at a network address,
+  where the browser has no clipboard): Copy beside a friend code, a new token, the recovery codes,
+  the key for an authenticator app, a one-time password or a developer command failed without a
+  word. It now says it couldn't copy and to select the text instead.
 - **Deleting a draft colour theme said nothing** in Administration → Colour themes: the list reloaded
   without the theme and its confirmation was lost with the row. It now says *Deleted the draft …*.
 - **A statement with dates month first and a sign before the currency** (`11/30/2026`, `-$17.46`)

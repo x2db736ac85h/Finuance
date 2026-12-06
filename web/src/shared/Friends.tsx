@@ -24,6 +24,7 @@ import { Button } from '../ui/Button';
 import { ErrorText } from '../ui/ErrorText';
 import { TextInput } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
+import { copyAndSay } from '../ui/copy';
 import { errorToast, toast } from '../ui/toastStore';
 import { ErrorInfo } from '../ui/ErrorInfo';
 import { useErrorState } from '../ui/ErrorText';
@@ -105,14 +106,7 @@ function MyCode() {
           <Button
             icon="copy"
             onClick={() => {
-              void navigator.clipboard.writeText(code.code).then(
-                () => {
-                  toast(t('Copied the code'));
-                },
-                () => {
-                  toast(t('Copying failed; select the code instead'), { kind: 'error' });
-                },
-              );
+              copyAndSay(code.code, t('Copied the code'), t('Copying failed; select the code instead'));
             }}
           >
             {t('Copy')}
