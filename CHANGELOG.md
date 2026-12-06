@@ -91,6 +91,13 @@ and `/meta`); nothing is removed.
 
 ### Changed
 
+- **For contributors: the development stack is the Compose project `finuance-dev`** (it was
+  `finuance`, the name of a Docker install, so an install on a computer that had run `make up` took
+  the development database as its own, and the install guide's `docker compose down -v` deleted it).
+  `make up` starts with an empty development database. If you ran `make up` before, stop the old
+  stack with `docker compose -p finuance down` and, once you no longer need its data, remove its volume
+  with `docker volume rm finuance_db-data` (not on a computer with a Docker install: there it holds
+  the install's data).
 - **No defaults or examples from one country:** the assistant counts "today" in UTC when a
   request names no time zone (it was Europe/Warsaw; the app always sends the browser's, chats and
   digest settings alike), and the examples in the rules box, the assistant's memory and prompts and
