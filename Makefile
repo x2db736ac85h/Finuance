@@ -64,7 +64,7 @@ check-begin:
 	@: > "$(FINUANCE_CHECK_SKIPS)"
 
 .PHONY: check
-check: check-begin lint typecheck test gen-check fixtures-check check-i18n check-secrets check-private check-names check-env-details check-sealed check-toolchain check-no-float check-grep-pipes check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, interface texts, secrets, private-data, real-name, environment-details, sealed-secret, toolchain, float, grep-pipe, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks; fails when a check could not run, unless ALLOW_SKIP=1
+check: check-begin lint typecheck test gen-check fixtures-check check-i18n check-secrets check-private check-pre-push check-names check-env-details check-sealed check-toolchain check-no-float check-grep-pipes check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, interface texts, secrets (history and the pre-push hook), private-data, real-name, environment-details, sealed-secret, toolchain, float, grep-pipe, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks; fails when a check could not run, unless ALLOW_SKIP=1
 	@if [ -s "$(FINUANCE_CHECK_SKIPS)" ]; then \
 	  n=$$(grep -c . "$(FINUANCE_CHECK_SKIPS)"); echo; echo "check: $$n check(s) did not run:"; sed 's/^/  /' "$(FINUANCE_CHECK_SKIPS)"; \
 	  if [ -z "$(ALLOW_SKIP)" ]; then echo "check: FAILED because of them. Provide what is missing, or accept it for this run: ALLOW_SKIP=1 make check"; exit 1; fi; \
@@ -75,6 +75,12 @@ check: check-begin lint typecheck test gen-check fixtures-check check-i18n check
 .PHONY: check-secrets
 check-secrets: $(BIN)/gitleaks ## gitleaks over the history with .github/gitleaks.toml, the same pinned binary as CI's guardrails job
 	@$(BIN)/gitleaks git --config .github/gitleaks.toml --no-banner --redact --log-level warn . && echo "check-secrets: ok"
+
+.PHONY: hooks check-pre-push
+hooks: ## Install this clone's git hooks: a secret scan of the commits before every push (tools/pre-push-secrets.sh; covers its worktrees)
+	@tools/pre-push-secrets.sh install
+check-pre-push: $(BIN)/gitleaks ## The pre-push hook scans exactly the commits being pushed, refuses a finding or a scan that can't run, and never prints a secret
+	@tools/pre-push-secrets-test.sh $(BIN)/gitleaks
 
 .PHONY: check-compose-prod
 check-compose-prod: ## compose.prod.yaml: its database bootstrap equals deploy/db/, it renders with Caddy and without, the guides carry the template's secrets line
