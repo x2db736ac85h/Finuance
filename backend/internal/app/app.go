@@ -141,6 +141,18 @@ func Serve(ctx context.Context, cfg config.Config, b Build, log *slog.Logger) er
 	return serveAll(ctx, log, api, admin)
 }
 
+// withRiverUpkeep sets what River's own upkeep does in the worker. Its reindexer (a REINDEX of the
+// queue table's indexes every night) is off: it runs as the app's role, which may not rebuild indexes
+// (the owner role owns River's tables, ADR 0006), so it failed every night with SQLSTATE 42501 and never
+// rebuilt anything. The queue stays small (River deletes finished jobs after a day) and PostgreSQL
+// reuses the space its indexes free, so nothing needs the rebuild (the maintainer's choice of
+// 2026-12-07, over granting the app's role MAINTAIN on river_job). Its other upkeep (deleting finished
+// jobs, rescuing stuck ones, the periodic jobs) is unchanged.
+func withRiverUpkeep(c *river.Config) *river.Config {
+	c.ReindexerSchedule = river.NeverSchedule()
+	return c
+}
+
 // Worker runs the River client plus an admin server with /metrics, /healthz and /readyz.
 func Worker(ctx context.Context, cfg config.Config, b Build, log *slog.Logger) error {
 	c, err := setup(ctx, cfg, b, log, "finuance-worker", store.Timeouts{})
@@ -156,7 +168,7 @@ func Worker(ctx context.Context, cfg config.Config, b Build, log *slog.Logger) e
 	if err != nil {
 		return err
 	}
-	client, err := river.NewClient(riverpgxv5.New(c.pool), &river.Config{
+	client, err := river.NewClient(riverpgxv5.New(c.pool), withRiverUpkeep(&river.Config{
 		Logger: log,
 		// digests one at a time (ADR 0033): they share a small model server with the questions
 		Queues: map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 4}, jobs.DigestQueue: {MaxWorkers: 1}},
@@ -171,7 +183,7 @@ func Worker(ctx context.Context, cfg config.Config, b Build, log *slog.Logger) e
 		PeriodicJobs: jobs.PeriodicJobs(),
 		Middleware: []rivertype.Middleware{jobs.NewTelemetry(c.tracing.Provider, c.tracing.Propagator,
 			jobs.NewJobMetrics(c.metrics.Registry))},
-	})
+	}))
 	if err != nil {
 		return fmt.Errorf("river client: %w", err)
 	}

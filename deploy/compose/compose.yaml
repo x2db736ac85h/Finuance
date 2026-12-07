@@ -2,7 +2,9 @@
 # Run through the Makefile (make up / down / logs, make db-up …), which passes --env-file .env.
 # The api (:8080) and admin (:9090, :9091) ports are published on localhost for debugging;
 # compose.prod.yaml publishes only web.
-name: finuance
+# Its own project name, not the install's `finuance`: an install on the same computer would otherwise
+# take this stack's database volume as its own (tools/check-compose-prod.sh keeps them apart).
+name: finuance-dev
 
 services:
   db:

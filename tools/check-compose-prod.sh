@@ -3,7 +3,7 @@
 # .env). This fails when a copy differs from deploy/db/bootstrap.sql or deploy/db/initdb/00-bootstrap.sh.
 # Also: the file renders with Caddy (the template's default) and with a proxy of your own, and
 # refuses to render without an address; and the guides run the .env template's secrets lines with
-# the one command the template names.
+# the one command the template names; and the install's Compose project is not the development stack's.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 f=deploy/compose/compose.prod.yaml
@@ -27,6 +27,14 @@ run="sed -n 's/^#> //p' .env | sh"
 for doc in README.md deploy/docker/README.md deploy/compose/.env.prod.example; do
   grep -qF -- "$run" "$doc" || { echo "check-compose-prod: $doc does not run the secrets lines with: $run"; status=1; }
 done
+
+# The install and the development stack are two Compose projects: an install's volumes are found by
+# its name (`finuance`, which can't change under existing installs), and a development stack under the
+# same name would hand its database to an install on the same computer (found 2026-12-02).
+prod_name=$(sed -n 's/^name: //p' "$f")
+dev_name=$(sed -n 's/^name: //p' deploy/compose/compose.yaml)
+[ "$prod_name" = finuance ] || { echo "check-compose-prod: the install's project is '$prod_name'; existing installs find their volumes under 'finuance'"; status=1; }
+[ -n "$dev_name" ] && [ "$dev_name" != "$prod_name" ] || { echo "check-compose-prod: the development stack's project ('$dev_name') must have a name of its own, not the install's"; status=1; }
 
 # The template makes a plain `docker compose …` in the install folder the right command: it names the
 # file and switches Caddy on. Without these lines a command that skips .env starts no HTTPS.
