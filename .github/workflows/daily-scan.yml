@@ -1,6 +1,6 @@
 # The daily scan (PLAN task 22.7): what is released and what the tree depends on, checked against
 # that day's advisories, so that a new one is noticed within a day without anyone pushing a commit.
-# govulncheck, npm audit of both lockfiles (with the accepted findings of .trivyignore), osv-scanner,
+# govulncheck, npm audit of web/package-lock.json (with the accepted findings of .trivyignore), osv-scanner,
 # and Trivy against the image digests of the latest release (what runs, not what is in the tree);
 # the third-party images of the Docker install are scanned and reported without failing the run.
 # It also fails a week before an accepted finding expires (task 22.15). On a finding the run fails
@@ -53,12 +53,14 @@ jobs:
         continue-on-error: true
         working-directory: backend
         run: go tool govulncheck ./...
-      - name: npm audit (both lockfiles)
+      - name: npm audit (any advisory not accepted in .trivyignore)
         id: npm
         continue-on-error: true
         run: |
           set -euo pipefail
-          (cd web && npm audit --json | node ../tools/npm-audit.mjs ../.trivyignore)
+          # npm exits 1 on any advisory, accepted or not; the script decides, and fails when npm
+          # gave no report (tools/npm-audit.mjs)
+          (cd web && { npm audit --json || true; } | node ../tools/npm-audit.mjs ../.trivyignore)
       - name: osv-scanner
         id: osv
         continue-on-error: true
