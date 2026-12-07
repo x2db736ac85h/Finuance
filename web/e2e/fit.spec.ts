@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { check } from './axe';
-import { closeAssistant, FIT_LANGUAGES, fitProblems, holdTestLanguage, widenAssistant } from './fit';
+import { closeAssistant, FIT_LANGUAGES, fitProblems, holdTestLanguage, savedListOpen, widenAssistant } from './fit';
 import { importViaApi, signUpViaApi } from './helpers';
 
 const PAGES = ['general', 'profile', 'security', 'activity', 'categories', 'rules', 'data'];
@@ -29,6 +29,7 @@ for (const language of FIT_LANGUAGES) {
 
     // open on a wide page, the assistant closed: every name fits, and the longest one sets the width
     await page.setViewportSize({ width: 1440, height: 900 });
+    await savedListOpen(page); // foldedList opened it last: the page below loads that choice
     await page.goto('/settings/security');
     await closeAssistant(page);
     const nav = page.locator('nav.set-nav');
@@ -39,7 +40,12 @@ for (const language of FIT_LANGUAGES) {
     const width = (await nav.boundingBox())?.width ?? 0;
     expect(width).toBeGreaterThan(100);
     // one width for both side lists (28.37): admin/fit.spec.ts sees the same
+    await savedListOpen(page);
     await page.goto('/settings/general');
+    // Twice in CI (runs 47515867378 and 47682601056) the list measured here was folded: 166.28 px
+    // narrower, its open width on the runner less the icons' 44 px. Not seen in 40 loads here, so the
+    // test waits for it open; if it stays folded, this line fails and says so.
+    await expect(nav).not.toHaveClass(/icons/);
     const sizer = await nav.locator('.nav-sizer').evaluate((s) => s.getBoundingClientRect().width);
     const own = await nav.evaluate((n) => n.getBoundingClientRect().width);
     expect(Math.abs(own - width), 'the list keeps its width').toBeLessThanOrEqual(1);
@@ -57,6 +63,9 @@ async function everyPage(page: Page): Promise<void> {
         await page.goto(`/settings/${section}`);
         await expect(page.locator('.set-body')).toBeVisible();
         if (chat) await widenAssistant(page);
+        // without it means closed: the pass before opened it, and it stays open from page to page
+        // (until 2026-12-07 the 1101 px pass "without" measured the panel's room again)
+        else if (section === PAGES[0]) await closeAssistant(page);
         expect(await fitProblems(page), `${section} at ${String(width)} px${chat ? ', assistant open' : ''}`).toEqual(
           [],
         );

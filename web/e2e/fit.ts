@@ -4,6 +4,7 @@
 import type { Page } from '@playwright/test';
 
 export async function fitProblems(page: Page): Promise<string[]> {
+  await settled(page);
   return page.evaluate(() => {
     const out: string[] = [];
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
@@ -102,6 +103,8 @@ export async function widenAssistant(page: Page): Promise<void> {
  * wide would squeeze the pages of whichever spec signs in as the same person next.
  */
 export async function resetAssistant(page: Page): Promise<void> {
+  // the saved choice (panel open or not) arrives with the preferences, after the page itself
+  await page.waitForLoadState('networkidle');
   if ((await page.locator('.app.has-chat').count()) > 0) {
     await page.locator('.chat-rz').dblclick();
     await page.locator('.titlebar .aibtn').click();
@@ -123,14 +126,62 @@ export async function closeAssistant(page: Page): Promise<void> {
   await savedAssistant(page, (ai) => ai?.open !== true);
 }
 
-type AssistantPrefs = { open?: boolean; width?: number } | undefined;
+/**
+ * Waits until the section list's open state is saved. A choice is saved half a second after the
+ * last change, and the save sent as a page is left isn't sure to land before the next page reads
+ * the preferences (seen 2026-12-07 with the assistant closed by Ctrl+J just before a reload), so a
+ * page loaded sooner can come back with the old choice.
+ */
+export async function savedListOpen(page: Page): Promise<void> {
+  await savedPrefs(page, (p) => p?.navFolded !== true, "the section list's open state");
+}
 
-/** Waits (up to ten seconds) until the saved state of the assistant's panel is as `done` wants it. */
-async function savedAssistant(page: Page, done: (ai: AssistantPrefs) => boolean): Promise<void> {
+/**
+ * Waits until the page holds still before it is measured: the preferences have arrived (whether the
+ * assistant's panel is open comes with them, after the page), and three frames in a row change
+ * nothing the measurements depend on (the panel, the section list's folding, the page's width). A
+ * page measured after the panel opened but before the list folded on its ResizeObserver had a card
+ * 88 px too narrow (CI run 47694087409, 2026-12-06). After two seconds it is measured as it is.
+ */
+async function settled(page: Page): Promise<void> {
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const state = () =>
+          [
+            document.querySelector('.app.has-chat') ? 'chat' : '',
+            document.querySelector('.set-nav')?.className ?? '',
+            String(document.querySelector('.set-body')?.getBoundingClientRect().width ?? 0),
+          ].join('|');
+        let last = state();
+        let quiet = 0;
+        let frames = 0;
+        const tick = () => {
+          const now = state();
+          quiet = now === last ? quiet + 1 : 0;
+          last = now;
+          if (quiet >= 3 || ++frames > 120) resolve();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+}
+
+type Prefs = { ai?: { open?: boolean; width?: number }; navFolded?: boolean } | undefined;
+
+/** Waits (up to ten seconds) until the saved preferences are as `done` wants them. */
+async function savedPrefs(page: Page, done: (prefs: Prefs) => boolean, what: string): Promise<void> {
   const saved = async () => {
     const r = await page.request.get('/api/v1/preferences');
-    return done(((await r.json()) as { prefs?: { ai?: AssistantPrefs } }).prefs?.ai);
+    return done(((await r.json()) as { prefs?: Prefs }).prefs);
   };
   for (let i = 0; i < 40 && !(await saved()); i++) await page.waitForTimeout(250);
-  if (!(await saved())) throw new Error("the assistant panel's closed state was not saved");
+  if (!(await saved())) throw new Error(`${what} was not saved`);
+}
+
+/** Waits (up to ten seconds) until the saved state of the assistant's panel is as `done` wants it. */
+async function savedAssistant(page: Page, done: (ai: NonNullable<Prefs>['ai']) => boolean): Promise<void> {
+  await savedPrefs(page, (p) => done(p?.ai), "the assistant panel's closed state");
 }
