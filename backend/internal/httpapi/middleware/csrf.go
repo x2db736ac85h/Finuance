@@ -16,13 +16,20 @@ const (
 )
 
 // CSRF rejects unsafe requests (anything but GET, HEAD, OPTIONS) that lack the X-Finuance-Client
-// header or carry an Origin other than the instance's public origin. A cross-site form can't set a
-// custom header, and cross-origin JavaScript would need a CORS preflight, which is never granted;
-// the Origin check covers browsers and proxies that strip nothing. reject writes the 403.
-func CSRF(publicOrigin *url.URL, reject func(http.ResponseWriter, *http.Request, error)) Middleware {
+// header or carry an Origin other than the instance's public origin or one of extraOrigins. A
+// cross-site form can't set a custom header, and cross-origin JavaScript would need a CORS
+// preflight, which is never granted; the Origin check covers browsers and proxies that strip
+// nothing. extraOrigins (FINUANCE_EXTRA_ORIGINS, written like the header) are for a forwarding
+// service that rewrites the browser's Origin, such as a GitHub Codespace's, which sends
+// http(s)://localhost:<port> in place of the codespace's address. reject writes the 403.
+func CSRF(publicOrigin *url.URL, extraOrigins []string, reject func(http.ResponseWriter, *http.Request, error)) Middleware {
 	want := ""
 	if publicOrigin != nil {
 		want = publicOrigin.Scheme + "://" + publicOrigin.Host
+	}
+	allowed := map[string]bool{want: true}
+	for _, o := range extraOrigins {
+		allowed[o] = true
 	}
 	var warnOnce sync.Once
 	return func(next http.Handler) http.Handler {
@@ -42,7 +49,7 @@ func CSRF(publicOrigin *url.URL, reject func(http.ResponseWriter, *http.Request,
 				reject(w, r, fmt.Errorf("missing %s header", ClientHeader))
 				return
 			}
-			if o := r.Header.Get("Origin"); o != "" && o != want {
+			if o := r.Header.Get("Origin"); o != "" && !allowed[o] {
 				// The usual cause on a new install is the address: the browser opened another name, address
 				// or port than FINUANCE_PUBLIC_ORIGIN (or the https://FINUANCE_HOST Compose builds). Say
 				// which address works, and log it once so the operator sees it without a flood.

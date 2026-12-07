@@ -4,7 +4,8 @@
 # template and run as a person would, Caddy in front, the first administrator made with the
 # documented commands, a sign-in over HTTPS with Caddy's own certificate for an IP address, the same
 # install on the template's default address (localhost), then switched to a proxy of your own
-# (Caddy off, FINUANCE_PUBLIC_ORIGIN) and signed in again.
+# (Caddy off, FINUANCE_PUBLIC_ORIGIN) and signed in again, and with the extra origins of a proxy that
+# rewrites the browser's Origin (FINUANCE_EXTRA_ORIGINS, as in a GitHub Codespace).
 #
 #   FINUANCE_VERSION=<version without the v> tools/compose-install-test.sh
 #
@@ -147,4 +148,21 @@ code=$(curl -sS -D "$dir/headers" -o /dev/null -w '%{http_code}' -X POST "http:/
 [ "$code" = 200 ] || fail "sign-in behind your own proxy answered $code"
 grep -qi '^set-cookie: __Host-finuance_session=' "$dir/headers" || fail "no __Host-finuance_session cookie behind your own proxy"
 
-echo "compose-install-test: ok (Finuance $FINUANCE_VERSION served on $origin and $here through Caddy, then on $proxied behind a proxy of your own)"
+# A proxy that rewrites the browser's Origin, as a GitHub Codespace's forwarding does (it sends
+# http:// or https://localhost:8000 in place of the codespace's address): FINUANCE_EXTRA_ORIGINS
+# names what it sends, and only that is accepted besides the public address.
+printf '%s\n' "FINUANCE_EXTRA_ORIGINS=https://localhost:8000,http://localhost:8000" >>"$dir/.env"
+dc up -d --wait
+for rewritten in http://localhost:8000 https://localhost:8000; do
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:$web_port/api/v1/auth/login" \
+    -H 'Host: finance.home.example' -H 'X-Forwarded-Proto: https' \
+    -H 'Content-Type: application/json' -H 'X-Finuance-Client: web' -H "Origin: $rewritten" \
+    -d "{\"email\":\"$email\",\"password\":\"$password\"}")
+  [ "$code" = 200 ] || fail "sign-in with the extra origin $rewritten answered $code"
+done
+body=$(curl -sS -X POST "http://127.0.0.1:$web_port/api/v1/auth/login" -H 'Host: finance.home.example' \
+  -H 'Content-Type: application/json' -H 'X-Finuance-Client: web' -H "Origin: https://localhost:8001" \
+  -d "{\"email\":\"$email\",\"password\":\"$password\"}")
+grep -qF "open $proxied (FINUANCE_PUBLIC_ORIGIN)" <<<"$body" || fail "an origin outside the extra ones was not refused by name: $body"
+
+echo "compose-install-test: ok (Finuance $FINUANCE_VERSION served on $origin and $here through Caddy, then on $proxied behind a proxy of your own, with the extra origins of a rewriting one)"
