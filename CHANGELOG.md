@@ -186,6 +186,11 @@ and `/meta`); nothing is removed.
 
 ### Fixed
 
+- **Signing in to a GitHub Codespace was refused** ("origin … is not allowed"): GitHub's forwarding
+  proxy now passes the codespace's own address, and the start script had set the public address to
+  `https://localhost:8000`, which the proxy used to send. The script now writes the codespace's
+  address, at every start, so an existing codespace is corrected too (`git pull`, then restart it or
+  run `bash .devcontainer/start.sh`).
 - **Gemini 3 answered a question that needs a lookup with an error** ("The model server reported an
   error."): Google wants a step's thought signature back with its lookups, and Finuance didn't send
   it. It does now, for the Gemini API and any other server that puts it on a tool call.
