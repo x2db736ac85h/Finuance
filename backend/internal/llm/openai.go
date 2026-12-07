@@ -8,6 +8,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -56,6 +57,22 @@ type oaToolCall struct {
 		Name      string `json:"name,omitempty"`
 		Arguments string `json:"arguments,omitempty"`
 	} `json:"function"`
+	// ExtraContent is a provider's own data on a call, sent back with it unchanged: Gemini's thought
+	// signature (`{"google":{"thought_signature":…}}`), which Gemini 3 and later require on the
+	// calls of the question being answered, or they answer 400 (30.21).
+	ExtraContent json.RawMessage `json:"extra_content,omitempty"`
+}
+
+// oaReplay is the OpenAI format's Message.Replay: each tool call's extra_content, in the order of
+// the calls (null for a call without one). An object, so that the Anthropic client never reads it
+// as its own thinking blocks (a JSON array), and the other way round.
+type oaReplay struct {
+	ExtraContent []json.RawMessage `json:"toolCallExtraContent"`
+}
+
+// hasExtra: a call's extra_content that says something (not absent, not null).
+func hasExtra(raw json.RawMessage) bool {
+	return len(raw) > 0 && string(raw) != "null"
 }
 
 type oaTool struct {
@@ -106,12 +123,19 @@ func (o *openAIClient) body(req Request) ([]byte, error) {
 			r.Messages = append(r.Messages, oaMessage{Role: "tool", Content: strp(m.Content), ToolCallID: m.ToolCallID})
 		case RoleAssistant:
 			om := oaMessage{Role: "assistant", Content: strp(m.Content)}
-			for _, tc := range m.ToolCalls {
+			var rp oaReplay
+			if len(m.Replay) > 0 && json.Unmarshal(m.Replay, &rp) != nil {
+				rp = oaReplay{} // another format's replay (Anthropic's thinking blocks): not ours
+			}
+			for i, tc := range m.ToolCalls {
 				c := oaToolCall{ID: tc.ID, Type: "function"}
 				c.Function.Name = tc.Name
 				c.Function.Arguments = tc.Arguments
 				if c.Function.Arguments == "" {
 					c.Function.Arguments = "{}"
+				}
+				if i < len(rp.ExtraContent) && hasExtra(rp.ExtraContent[i]) {
+					c.ExtraContent = rp.ExtraContent[i]
 				}
 				om.ToolCalls = append(om.ToolCalls, c)
 			}
@@ -177,6 +201,7 @@ func (o *openAIClient) Chat(ctx context.Context, req Request, onDelta func(Delta
 		}
 	}
 	var calls []*ToolCall
+	extra := map[*ToolCall]json.RawMessage{} // a call's extra_content, as the server sent it
 	out := Result{}
 	mt, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
 	if mt != "text/event-stream" {
@@ -209,7 +234,11 @@ func (o *openAIClient) Chat(ctx context.Context, req Request, onDelta func(Delta
 			sp.write(*m.Content)
 		}
 		for _, tc := range m.ToolCalls {
-			calls = append(calls, &ToolCall{ID: tc.ID, Name: tc.Function.Name, Arguments: tc.Function.Arguments})
+			c := &ToolCall{ID: tc.ID, Name: tc.Function.Name, Arguments: tc.Function.Arguments}
+			calls = append(calls, c)
+			if hasExtra(tc.ExtraContent) {
+				extra[c] = tc.ExtraContent
+			}
 		}
 		out.StopReason = j.Choices[0].FinishReason
 		if j.Usage != nil {
@@ -270,6 +299,9 @@ func (o *openAIClient) Chat(ctx context.Context, req Request, onDelta func(Delta
 				}
 				c.Name += tc.Function.Name
 				c.Arguments += tc.Function.Arguments
+				if hasExtra(tc.ExtraContent) {
+					extra[c] = tc.ExtraContent
+				}
 			}
 			if f := j.Choices[0].FinishReason; f != nil && *f != "" {
 				out.StopReason = *f
@@ -283,10 +315,20 @@ func (o *openAIClient) Chat(ctx context.Context, req Request, onDelta func(Delta
 	sp.close()
 	out.Content = sp.answer.String()
 	out.Reasoning = reasoning.String() + sp.reason.String()
+	var rp oaReplay
 	for _, c := range calls {
 		if c.Name != "" {
 			out.ToolCalls = append(out.ToolCalls, *c)
+			rp.ExtraContent = append(rp.ExtraContent, extra[c])
 		}
+	}
+	if slices.ContainsFunc(rp.ExtraContent, hasExtra) {
+		for i, raw := range rp.ExtraContent {
+			if !hasExtra(raw) {
+				rp.ExtraContent[i] = json.RawMessage("null")
+			}
+		}
+		out.Replay = mustJSON(rp)
 	}
 	if len(out.ToolCalls) == 0 { // models without native tool parsing print <tool_call> blocks
 		out.ToolCalls = sp.calls

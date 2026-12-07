@@ -3,8 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { freeName, googleBaseUrl, mayOffer, providerOf, PROVIDERS, providerTag } from './providers';
 
 describe('providers', () => {
-  it('offers Anthropic, OpenAI and Google by name, then a local server and other', () => {
-    expect(PROVIDERS.map((p) => p.label)).toEqual(['Anthropic', 'OpenAI', 'Google', 'Local server', 'Other']);
+  it('offers Anthropic, OpenAI, Google and the Gemini API by name, then a local server and other', () => {
+    expect(PROVIDERS.map((p) => p.label)).toEqual([
+      'Anthropic',
+      'OpenAI',
+      'Google',
+      'Gemini API',
+      'Local server',
+      'Other',
+    ]);
+    // only the Gemini API's card speaks of its terms: the others' are the providers' paid terms
+    expect(PROVIDERS.filter((p) => p.terms).map((p) => p.id)).toEqual(['gemini']);
   });
 
   it('reads a connection’s provider from its address and kind', () => {
@@ -27,6 +36,14 @@ describe('providers', () => {
     expect(providerOf(c('openai', 'https://aiplatform.googleapis.com/v1', true))).toBe('google');
     expect(providerOf(c('openai', 'https://aiplatform.eu.rep.googleapis.com/v1', true))).toBe('google');
     expect(providerOf(c('openai', 'not an address', true))).toBe('other');
+    // the Gemini API with a key is not Vertex AI: its form has a key field, Vertex AI's has none
+    expect(providerOf(c('openai', 'https://generativelanguage.googleapis.com/v1beta/openai', true))).toBe('gemini');
+    expect(providerOf(c('openai', 'https://generativelanguage.googleapis.com.example.test/v1beta', true))).toBe(
+      'other',
+    );
+    expect(providerTag(c('openai', 'https://generativelanguage.googleapis.com/v1beta/openai', true))).toBe(
+      'Gemini API',
+    );
     expect(providerTag(c('openai', 'https://openrouter.ai/api/v1', true))).toBe('OpenAI-compatible');
     expect(providerTag(c('anthropic', 'https://proxy.example.test', true))).toBe('Anthropic-compatible');
     expect(providerTag(c('openai', 'http://10.0.0.5:1234/v1', false))).toBe('Local server');
