@@ -37,6 +37,9 @@ jobs:
       - name: Pre-push secret hook
         run: tools/pre-push-secrets-test.sh backend/bin/gitleaks
 
+      - name: Codespaces start script (the .env it writes)
+        run: tools/codespace-start-test.sh
+
       - name: Private-data check
         run: tools/check-private.sh && tools/check-private-test.sh
 
