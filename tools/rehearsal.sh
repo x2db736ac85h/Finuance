@@ -111,7 +111,7 @@ backup_done() {
   if [ $# -eq 2 ]; then
     [ "$(kubectl -n "$1" get backups.postgresql.cnpg.io "$2" -o jsonpath='{.status.phase}')" = completed ]
   else
-    kubectl -n "$1" get backups.postgresql.cnpg.io -o jsonpath='{.items[*].status.phase}' | grep -qw completed
+    kubectl -n "$1" get backups.postgresql.cnpg.io -o jsonpath='{.items[*].status.phase}' | grep -w completed >/dev/null
   fi
 }
 
@@ -570,7 +570,7 @@ gateway() {
   done
   wait_for 120 "the api through the Gateway" curl_ca -f -o /dev/null "$BASE/api/v1/meta"
   for p in / /api/v1/meta; do
-    curl_ca -f -D - -o /dev/null "$BASE$p" | tr -d '\r' | grep -qix 'strict-transport-security: max-age=31536000' ||
+    curl_ca -f -D - -o /dev/null "$BASE$p" | tr -d '\r' | grep -ix 'strict-transport-security: max-age=31536000' >/dev/null ||
       { echo "no HSTS header on $p through the Gateway" >&2; return 1; }
   done
   run_smoke "$BASE" finuance

@@ -10,7 +10,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 YQ=${YQ:-yq}
-"$YQ" --version 2>/dev/null | grep -q mikefarah || { echo "bump-homelab-tag: $YQ is not mikefarah's yq v4" >&2; exit 1; }
+"$YQ" --version 2>/dev/null | grep mikefarah >/dev/null || { echo "bump-homelab-tag: $YQ is not mikefarah's yq v4" >&2; exit 1; }
 v=${1:?give the version, e.g. 0.5.0}
 api=${2:?give the api image digest (sha256:…)}
 web=${3:?give the web image digest (sha256:…)}

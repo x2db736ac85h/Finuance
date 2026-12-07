@@ -80,8 +80,8 @@ if [ "$history" = 1 ]; then
   git checkout -q main
   # 5a. private addresses become the no-reply address
   FILTER_BRANCH_SQUELCH_WARNING=1 PUBLISH_KEEP="$noreply" git filter-branch -f --env-filter '
-    if ! printf "%s" "$GIT_AUTHOR_EMAIL" | grep -Eq "$PUBLISH_KEEP"; then GIT_AUTHOR_EMAIL="$PUBLISH_EMAIL"; fi
-    if ! printf "%s" "$GIT_COMMITTER_EMAIL" | grep -Eq "$PUBLISH_KEEP"; then GIT_COMMITTER_EMAIL="$PUBLISH_EMAIL"; fi
+    if ! printf "%s" "$GIT_AUTHOR_EMAIL" | grep -E "$PUBLISH_KEEP" >/dev/null; then GIT_AUTHOR_EMAIL="$PUBLISH_EMAIL"; fi
+    if ! printf "%s" "$GIT_COMMITTER_EMAIL" | grep -E "$PUBLISH_KEEP" >/dev/null; then GIT_COMMITTER_EMAIL="$PUBLISH_EMAIL"; fi
     export GIT_AUTHOR_EMAIL GIT_COMMITTER_EMAIL
   ' -- main >/dev/null 2>&1 || die "rewriting the addresses failed"
   left="$(git log main --format='%ae%n%ce' | sort -u | grep -Ev "$noreply" || true)"

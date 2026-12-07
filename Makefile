@@ -64,7 +64,7 @@ check-begin:
 	@: > "$(FINUANCE_CHECK_SKIPS)"
 
 .PHONY: check
-check: check-begin lint typecheck test gen-check fixtures-check check-i18n check-secrets check-private check-names check-env-details check-sealed check-toolchain check-no-float check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, interface texts, secrets, private-data, real-name, environment-details, sealed-secret, toolchain, float, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks; fails when a check could not run, unless ALLOW_SKIP=1
+check: check-begin lint typecheck test gen-check fixtures-check check-i18n check-secrets check-private check-names check-env-details check-sealed check-toolchain check-no-float check-grep-pipes check-compose-prod check-db-bootstrap check-port-forwards check-pins check-workflows check-zap-hooks check-lab-follow ## Lint, typecheck, unit tests, codegen drift, fixture drift, interface texts, secrets, private-data, real-name, environment-details, sealed-secret, toolchain, float, grep-pipe, prod-Compose, k8s bootstrap, port-forward, pin, workflow, ZAP hook and lab hook checks; fails when a check could not run, unless ALLOW_SKIP=1
 	@if [ -s "$(FINUANCE_CHECK_SKIPS)" ]; then \
 	  n=$$(grep -c . "$(FINUANCE_CHECK_SKIPS)"); echo; echo "check: $$n check(s) did not run:"; sed 's/^/  /' "$(FINUANCE_CHECK_SKIPS)"; \
 	  if [ -z "$(ALLOW_SKIP)" ]; then echo "check: FAILED because of them. Provide what is missing, or accept it for this run: ALLOW_SKIP=1 make check"; exit 1; fi; \
@@ -136,6 +136,11 @@ check-private: ## Fail on account numbers, e-mail addresses, tailnet names, post
 .PHONY: check-no-float
 check-no-float: ## Fail on floating point in internal/money or the fingerprint path
 	@tools/check-no-float.sh
+
+.PHONY: check-grep-pipes
+check-grep-pipes: ## Fail on a shell pipe that ends in grep -q (under pipefail its writer's SIGPIPE fails the line)
+	@tools/check-grep-pipes.sh --self-test
+	@tools/check-grep-pipes.sh
 
 COVER_PKGS := ./internal/ingest/ ./internal/money/
 COVER_MIN  ?= 90
