@@ -41,6 +41,7 @@ const DATA = [
   'Anthropic',
   'OpenAI',
   'Google',
+  'Gemini API',
   'Vertex AI',
   'Gemini 3.5 Flash-Lite',
   'Gemini 3.8 Flash',
@@ -822,9 +823,9 @@ describe("the assistant's administration in the long language", () => {
     ];
     expect(plain(dialog, data)).toEqual([]);
     const providers = within(dialog).getAllByRole('radio');
-    expect(providers).toHaveLength(5);
+    expect(providers).toHaveLength(6);
 
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       await user.click(within(dialog).getAllByRole('radio')[i] as HTMLElement);
       const form = await within(dialog).findByRole('form', { name: /Cónnéctíón/ });
       if (i === 2) {
@@ -839,7 +840,7 @@ describe("the assistant's administration in the long language", () => {
           if ((box as HTMLInputElement).checked) await user.click(box);
         await within(form).findByText(/Tíck át léást óné/);
       }
-      if (i >= 3) {
+      if (i >= 4) {
         // a local server and "other": a default model the list leaves out is refused
         const named = (re: RegExp) => within(form).getByLabelText(re);
         fireEvent.change(named(/^\[Módéls ófféréd/), { target: { value: 'qwen3*' } });
@@ -949,7 +950,7 @@ describe("the assistant's administration in the long language", () => {
     // a connection added, changed and deleted
     await user.click(screen.getByRole('button', { name: /Ádd á cónnéctíón/ }));
     const dialog = await screen.findByRole('dialog', { name: /Ádd á cónnéctíón/ });
-    await user.click(within(dialog).getAllByRole('radio')[3] as HTMLElement);
+    await user.click(within(dialog).getByRole('radio', { name: /Lócál sérvér/ }));
     const add = await within(dialog).findByRole('form', { name: /Cónnéctíón/ });
     fireEvent.change(within(add).getAllByRole('textbox')[2] as HTMLElement, {
       target: { value: 'http://10.0.0.6:1234/v1' },

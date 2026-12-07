@@ -139,6 +139,10 @@ func TestRecordedStreams(t *testing.T) {
 		{name: "non-streaming JSON answer", api: OpenAI, file: "openai-nonstream.json", contentType: "application/json",
 			reasoning: "plan", content: "Checking.", calls: []ToolCall{{Name: "search_transactions", Arguments: "{}"}},
 			stop: "tool_calls", usage: Usage{Input: 10, Output: 5}},
+		{name: "Gemini: two whole calls, the first with a thought signature", api: OpenAI, file: "openai-gemini-toolcall.sse",
+			calls: []ToolCall{{ID: "call_1150", Name: "aggregate_transactions", Arguments: `{"group_by":"category"}`},
+				{ID: "call_1151", Name: "find_values", Arguments: `{"field":"payee","query":"cinema"}`}},
+			stop: "stop", usage: Usage{Input: 5226, Output: 71}, replay: true},
 		{name: "Anthropic: thinking, text and a tool call in pieces", api: Anthropic, file: "anthropic-thinking-toolcall.sse",
 			reasoning: "Last month is February 2025.", content: "I'll total February by category.",
 			calls: []ToolCall{{ID: "toolu_01A", Name: "aggregate_transactions",
@@ -200,6 +204,64 @@ func TestAnthropicReplayKeepsThinkingAndSignature(t *testing.T) {
 	want := []map[string]string{{"type": "thinking", "thinking": "Last month is February 2025.", "signature": "EqQBCgIYAhIM1gbcDa9GJwZA2b3h"}}
 	if diff := cmp.Diff(want, blocks); diff != "" {
 		t.Error(diff)
+	}
+}
+
+// Gemini 3 and later put a thought signature on a step's first tool call and refuse the next request
+// without it (30.21; Google's message: "Function call is missing a thought_signature"). The client
+// keeps each call's extra_content in the order of the calls and sends it back with the same call,
+// unchanged.
+func TestOpenAIReplaysGeminiSignatures(t *testing.T) {
+	srv, _ := serve(t, 200, "text/event-stream", "openai-gemini-toolcall.sse")
+	res, _, err := run(t, client(OpenAI, srv.URL), Request{Model: "models/gemini-3.5-flash-lite"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"toolCallExtraContent":[{"google":{"thought_signature":"sig-A-test"}},null]}`; string(res.Replay) != want {
+		t.Fatalf("replay %s, want %s", res.Replay, want)
+	}
+
+	next, bodies := serve(t, 200, "text/event-stream", "openai-crlf-no-blank.sse")
+	req := Request{Model: "models/gemini-3.5-flash-lite", Messages: []Message{{Role: RoleUser, Content: "Q"},
+		{Role: RoleAssistant, ToolCalls: res.ToolCalls, Replay: res.Replay},
+		{Role: RoleTool, ToolCallID: "call_1150", Content: `{"rows":[]}`},
+		{Role: RoleTool, ToolCallID: "call_1151", Content: `{"values":[]}`}}}
+	if _, _, err := run(t, client(OpenAI, next.URL), req); err != nil {
+		t.Fatal(err)
+	}
+	calls := (*bodies)[0]["messages"].([]any)[1].(map[string]any)["tool_calls"].([]any)
+	first, second := calls[0].(map[string]any), calls[1].(map[string]any)
+	if diff := cmp.Diff(map[string]any{"google": map[string]any{"thought_signature": "sig-A-test"}}, first["extra_content"]); diff != "" {
+		t.Errorf("the first call's extra_content (-want +got):\n%s", diff)
+	}
+	if _, ok := second["extra_content"]; ok {
+		t.Errorf("the second call got extra_content it never had: %v", second)
+	}
+	if first["id"] != "call_1150" || second["id"] != "call_1151" {
+		t.Errorf("calls %v", calls)
+	}
+
+	// Each client ignores the other's replay: Anthropic's thinking blocks are no extra_content, and
+	// an OpenAI replay is no thinking block.
+	anthropicReplay := json.RawMessage(`[{"type":"thinking","thinking":"t","signature":"s"}]`)
+	req.Messages[1].Replay = anthropicReplay
+	if _, _, err := run(t, client(OpenAI, next.URL), req); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range (*bodies)[1]["messages"].([]any)[1].(map[string]any)["tool_calls"].([]any) {
+		if _, ok := c.(map[string]any)["extra_content"]; ok {
+			t.Errorf("an Anthropic replay became extra_content: %v", c)
+		}
+	}
+	an, anBodies := serve(t, 200, "text/event-stream", "anthropic-nonstream.json")
+	req.Messages[1].Replay = res.Replay
+	if _, _, err := run(t, client(Anthropic, an.URL), req); err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range (*anBodies)[0]["messages"].([]any)[1].(map[string]any)["content"].([]any) {
+		if b.(map[string]any)["type"] != "tool_use" {
+			t.Errorf("an OpenAI replay reached Anthropic as %v", b)
+		}
 	}
 }
 

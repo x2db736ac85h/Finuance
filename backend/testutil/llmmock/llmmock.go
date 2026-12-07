@@ -229,6 +229,15 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, anthropic bool) {
 			return
 		}
 	}
+	if !anthropic {
+		// as Google's Gemini API: a step of the question sent back without its signature is a 400
+		if body := geminiRefuses(req); body != "" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, body)
+			return
+		}
+	}
 	reply, ok := s.next()
 	if !ok {
 		reply = brain(req, anthropic)
@@ -243,7 +252,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, anthropic bool) {
 		streamAnthropic(w, r, reply, thinkingSignature(req, len(req.Messages)))
 		return
 	}
-	streamOpenAI(w, r, reply, req.StreamOptions.IncludeUsage)
+	streamOpenAI(w, r, reply, req.StreamOptions.IncludeUsage, geminiSigned.MatchString(req.Model))
 }
 
 // conversation is what the brain needs from a request.
@@ -510,7 +519,9 @@ func (s *sse) send(event string, v any) bool {
 	return s.r.Context().Err() == nil
 }
 
-func streamOpenAI(w http.ResponseWriter, r *http.Request, rep Reply, usage bool) {
+// streamOpenAI streams rep as Chat Completions does; signed puts a thought signature on the first
+// call, as Gemini 3 and later do (gemini.go).
+func streamOpenAI(w http.ResponseWriter, r *http.Request, rep Reply, usage, signed bool) {
 	s := newSSE(w, r, rep.Delay)
 	delta := func(d map[string]any, finish any) map[string]any {
 		return map[string]any{"object": "chat.completion.chunk", "choices": []any{map[string]any{"index": 0, "delta": d, "finish_reason": finish}}}
@@ -546,6 +557,9 @@ func streamOpenAI(w http.ResponseWriter, r *http.Request, rep Reply, usage bool)
 				if first {
 					tc["id"], tc["type"] = id, "function"
 					tc["function"].(map[string]any)["name"] = c.Name
+					if signed && i == 0 {
+						tc["extra_content"] = geminiExtra(id, c.Name)
+					}
 					first = false
 				}
 				if !s.send("", delta(map[string]any{"tool_calls": []any{tc}}, nil)) {

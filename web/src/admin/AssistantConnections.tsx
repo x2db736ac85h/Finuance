@@ -267,7 +267,7 @@ function ConnectionControls({ connection, onDone }: { connection: AdminConnectio
   const service =
     provider === 'google'
       ? 'Vertex AI'
-      : provider === 'anthropic' || provider === 'openai'
+      : provider === 'anthropic' || provider === 'openai' || provider === 'gemini'
         ? providerLabel(provider)
         : undefined;
   const line = s ? serverLine(s, service) : undefined;
@@ -988,6 +988,13 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
             {t(
               '{provider} is a cloud service: each person agrees before their data is sent there, and long numbers are shortened first.',
               { provider: providerLabel(provider) },
+            )}
+            {/* the provider's terms: about the same thing, so in the same paragraph (no double margin) */}
+            {prov.terms && (
+              <>
+                <br />
+                {tm(prov.terms)}
+              </>
             )}
           </p>
           <details className="conn-more">
