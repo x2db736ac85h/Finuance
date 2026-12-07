@@ -56,17 +56,26 @@ make sim-password ANIMAL=fox   # sign in to the lab as an animal and look at its
 make test-e2e-sim              # the tuning page's browser tests against the lab
 tools/check-lab.sh             # actions, Prometheus and Loki checked from outside
 make sim-down                  # stop it (SIM_RESET=1 drops the lab's database too)
-make sim-follow                # from now on, a pull that moves main rebuilds the running lab
+make sim-follow                # from now on, the running lab follows main (checked every 3 hours)
 ```
 
-**The lab runs what was built last.** Nothing updates it by itself: it is the tree as it was at the
-last `make sim-up`. `make sim-follow` installs a git hook (`tools/lab-follow.sh`) so that a `git
-pull` that moves `main` in this clone rebuilds the lab in the background; the lab's database is
-kept. It does nothing on another branch, nothing while the lab is stopped, and never changes the
-working tree. Its output is in `.git/lab-follow.log` (readable by you alone: it holds the page's
-address with its token), and `tools/lab-follow.sh status` shows the last rebuild.
-`make sim-unfollow` takes the hook away. A rebuild takes a few minutes and uses the machine while
-it runs.
+**The lab runs what was built last** until `make sim-follow` (`tools/lab-follow.sh`) makes it follow
+`main`: a systemd timer of yours asks GitHub for `main` every three hours (`LAB_FOLLOW_HOURS=6 make
+sim-follow` for another interval; a check missed while the computer slept runs when it wakes), and a
+`git pull` that moves `main` in this clone asks at once. When `main` moved and the lab is up, the lab
+is rebuilt from it with `make sim-up`; its database is kept. Nothing happens while the lab is stopped,
+and nothing changes the checkout you work in, whatever branch it is on: the lab is built in a copy of
+its own (a git worktree in `.git/lab-follow/src`, at `main`'s commit) that reads this clone's `.env`
+and `.env.lab`. `main` is read over HTTPS (the repository is public; a timer has no SSH agent).
+The output is in `.git/lab-follow.log` (readable by you alone: it holds the page's address with its
+token); `tools/lab-follow.sh status` shows the next check and the last line. `make sim-unfollow`
+takes the timer and the hook away; the copy stays until you remove it after `make sim-down`. A
+rebuild takes a minute or a few and uses the machine while it runs. The timer runs while you are
+signed in to the computer.
+
+The first rebuild from the copy, and the first `make sim-up` from this clone after one, recreate
+the containers that mount files from the checkout (the database, Grafana and Alloy), because the
+files' path changed: the database keeps its volume, Grafana's stack starts empty.
 
 **What is the lab's stays on this machine.** `.env.lab` (the seed, the control token, the lab
 administrator's password, the instance key) is ignored by git and never part of an image; a key an
@@ -193,6 +202,3 @@ connection is closed to them even with an agreement saved. If that connection is
 their questions are refused (`403`), not passed on to another one. The server decides this from
 the user's own mark, which only the server sets.
 
-**Paused on purpose (2026-11-30):** the lab's hook is off so that the lab keeps `v0.9.0-rc.4`'s
-Settings while the homelab runs the redesign of `v0.9.0-rc.5`, for a comparison side by side. `make
-sim-follow` switches it on again once the maintainer has decided (`docs/PROGRESS.md`, 28.37).

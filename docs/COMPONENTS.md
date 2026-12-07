@@ -249,7 +249,7 @@ Namespaces on the reference cluster: `finuance` (web, api, worker, database), `f
 | `tools/fixtures/` | Writes the synthetic CSV fixtures byte for byte (`make fixtures`) |
 | `backend/internal/demo/banks/` | The sample banks: `make samples` writes `samples/` and the three in `web/public/samples/`; the unit tests fail on drift and import each file untouched |
 | `tools/rehearsal.sh`, `homelab-drill.sh` | The deployment rehearsal on kind; backup and restore drills |
-| `make sim-up`, `tools/check-lab.sh`, `tools/lab-follow.sh` | The lab on one machine; a check of its actions, Prometheus and Loki from outside; a git hook that rebuilds a running lab after a pull moves `main` (`make sim-follow`, `sim-unfollow`) |
+| `make sim-up`, `tools/check-lab.sh`, `tools/lab-follow.sh` | The lab on one machine; a check of its actions, Prometheus and Loki from outside; a systemd timer (every three hours) and a git hook that rebuild a running lab from `main` when it moved, in a copy of its own (`make sim-follow`, `sim-unfollow`) |
 | `tools/observe.sh` | The administration tools' port-forwards in one command |
 | `tools/zap-scan.sh`, `openvas-scan.sh` | Dynamic scans |
 | `tools/seal-secrets.sh`, `bump-homelab-tag.sh`, `publish-public.sh` | Secrets, the deploy bump, the alternative way to publish |
