@@ -305,6 +305,19 @@ A free key is for trying the assistant with invented data, as a developer. For r
 Vertex AI below (a location you choose, no stored key) or a key whose project has billing, and say
 which in the paragraph people read before they agree.
 
+What to know when setting it up:
+
+- The card ticks *Gemini 3.5 Flash-Lite* and *Gemini 3.8 Flash*. Google's list also has speech,
+  live and image models, which the assistant can't use; with nothing ticked they are offered too.
+  The API's ids start with `models/`.
+- Google doesn't say how much context a model has, so the connection assumes 8,192 tokens unless
+  *Context tokens* says more (the models take far more). A question has room for several lookups at
+  that size; one that needs more stops with "this question's lookups filled the model's context".
+- The free tier has small limits per minute and per day: a `429` from Google is that limit, not a
+  fault of the connection.
+- `finuance admin llm-probe` (*Checking a model* below) tries a connection step by step and prints
+  Google's own message for a step that fails.
+
 ## Using a cloud model (Google Cloud)
 
 Since 0.7 a connection can use the models on Google Cloud's Vertex AI (Gemini, and the open models

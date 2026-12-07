@@ -96,19 +96,28 @@ test('settings and administration share one layout, and their forms line up', as
   await google.getByLabel('Google Cloud project').fill('demo-project-with-a-long-name1');
   await google.getByLabel('Location').fill('northamerica-northeast1');
   await expect(google.getByText(/^Address:/)).toBeVisible();
-  const past = await page.evaluate(() => {
-    const card = document.querySelector('.modal-card');
-    if (!card) return -1;
-    const right = card.getBoundingClientRect().right;
-    let worst = 0;
-    for (const e of card.querySelectorAll('*')) {
-      const b = e.getBoundingClientRect();
-      if (b.width > 0) worst = Math.max(worst, b.right - right);
-    }
-    return Math.round(worst);
-  });
-  expect(past, 'something in the Google form runs past the dialog').toBe(0);
+  /** How far the widest thing in the dialog runs past its right edge, in px. */
+  const pastDialog = () =>
+    page.evaluate(() => {
+      const card = document.querySelector('.modal-card');
+      if (!card) return -1;
+      const right = card.getBoundingClientRect().right;
+      let worst = 0;
+      for (const e of card.querySelectorAll('*')) {
+        const b = e.getBoundingClientRect();
+        if (b.width > 0) worst = Math.max(worst, b.right - right);
+      }
+      return Math.round(worst);
+    });
+  expect(await pastDialog(), 'something in the Google form runs past the dialog').toBe(0);
   await google.getByRole('button', { name: 'Provider' }).click();
+  // the Gemini API (30.21): its fixed address, its key, its models and the line on Google's terms
+  await page.getByRole('radio', { name: /^Gemini API/ }).click();
+  const gemini = page.getByRole('form', { name: 'Connection' });
+  await expect(gemini.getByText(/Google may use what is sent/)).toBeVisible();
+  await look('admin/assistant: Gemini API');
+  expect(await pastDialog(), 'something in the Gemini API form runs past the dialog').toBe(0);
+  await gemini.getByRole('button', { name: 'Provider' }).click();
   await page.getByRole('radio', { name: /^Other/ }).click();
   await expect(page.getByRole('form', { name: 'Connection' })).toBeVisible();
   await look('admin/assistant: new connection');
@@ -139,6 +148,7 @@ test('settings and administration share one layout, and their forms line up', as
   expect(seen['admin/assistant: new connection']?.fields).toBeGreaterThanOrEqual(8);
   expect(seen['admin/assistant: new connection']?.rows).toBeGreaterThanOrEqual(2);
   expect(seen['admin/assistant: tuning']?.rows).toBeGreaterThanOrEqual(3);
+  expect(seen['admin/assistant: Gemini API']?.fields).toBeGreaterThanOrEqual(2); // its label and its key
   // the connection's controls; "Who picks" was a row of two selects until 28.37 made it a segmented
   // choice (one control, nothing to line up), which is checked to be there instead
   expect(seen['admin/assistant: models and use']?.rows).toBe(1);

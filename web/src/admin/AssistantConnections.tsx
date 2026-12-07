@@ -989,8 +989,14 @@ function ConnectionForm({ provider, connection, taken, onCancel, onBack, onSaved
               '{provider} is a cloud service: each person agrees before their data is sent there, and long numbers are shortened first.',
               { provider: providerLabel(provider) },
             )}
+            {/* the provider's terms: about the same thing, so in the same paragraph (no double margin) */}
+            {prov.terms && (
+              <>
+                <br />
+                {tm(prov.terms)}
+              </>
+            )}
           </p>
-          {prov.terms && <p className="hint">{tm(prov.terms)}</p>}
           <details className="conn-more">
             <summary>{t('More options')}</summary>
             {!connection && nameField}

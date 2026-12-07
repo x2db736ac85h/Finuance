@@ -109,9 +109,18 @@ stays out of "Google" for the reasons above, and becomes a card of its own in th
 (task 30.21): a `key` connection with the address filled in, the key asked for, and one line on
 Google's terms under it. Before, it could only be made through "Other", and the panel then read its
 host as Vertex AI's: the list called it Google, and *Edit* opened the Vertex AI form, which has no key
-field. The panel now reads that host as the Gemini API. The server needed no change for this: it
-always treated the connection as a plain key connection, and a `google` connection stays Vertex AI
-only.
+field. The panel now reads that host as the Gemini API. The server treats it as a plain key
+connection, as it always did, and a `google` connection stays Vertex AI only.
+
+One change in the server was needed, found with the maintainer's key and `finuance admin llm-probe`
+on 2026-12-07: Gemini 3 and later put a *thought signature* on the first tool call of a step
+(`extra_content.google.thought_signature`) and refuse the next request of the same question when
+the step comes back without it (400, "Function call is missing a thought_signature"). Every question
+that needed a lookup failed. The OpenAI-format client now keeps each call's `extra_content` as the
+step's replay (`Message.Replay`, as Claude's thinking blocks are kept) and sends it back with the same
+call. Google checks the question being answered only, so the history of earlier questions is sent
+without signatures, as before. A step with a replay is never cut out of its own question: a question
+whose lookups outgrow the connection's context stops with a note, as with Claude (issue 109).
 
 Google's terms decide what the card says. As read on 2026-12-06 (the Gemini API Additional Terms of
 Service, effective 2026-03-23):

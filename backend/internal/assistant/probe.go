@@ -78,7 +78,8 @@ func Probe(ctx context.Context, c *Connection, m ModelInfo, now time.Time, repor
 	if tc.Err == nil && len(tc.Calls) > 0 {
 		// every call of the step goes back with its replay and a result, as in a run: Gemini takes
 		// a step's calls only whole, the first with its signature (30.21)
-		msgs := []llm.Message{user, {Role: llm.RoleAssistant, Content: tc.Content, ToolCalls: tc.Calls, Replay: tc.Replay}}
+		msgs := make([]llm.Message, 0, 2+len(tc.Calls))
+		msgs = append(msgs, user, llm.Message{Role: llm.RoleAssistant, Content: tc.Content, ToolCalls: tc.Calls, Replay: tc.Replay})
 		for _, call := range tc.Calls {
 			msgs = append(msgs, llm.Message{Role: llm.RoleTool, ToolCallID: call.ID, Content: probeResult})
 		}
