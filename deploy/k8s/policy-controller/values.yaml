@@ -21,4 +21,4 @@ leasescleanup:
   image:
     repository: cgr.dev/chainguard/kubectl
     # docker buildx imagetools inspect cgr.dev/chainguard/kubectl:latest-dev (2026-11-19)
-    version: sha256:8b22ffd64980a61c18ed15910b3a10f20454822d01c7b5d3f8aa309ce13bfbca
+    version: sha256:037db00ebe663c935017c4f6b393fa337d01ba75e789ef497731e1379f589079
