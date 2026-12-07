@@ -25,6 +25,11 @@ and `/meta`); nothing is removed.
 
 ### Added
 
+- **The Gemini API with a key from Google AI Studio** has a card of its own in Administration →
+  Assistant → *Add a connection* (*Gemini API*): the address is filled in, the key asked for, two
+  chat models are ticked, and a line under it says what Google's terms allow (a free key: invented
+  data, as a developer; real statements: billing on the key's project, or Vertex AI). A connection
+  made through *Other* before is recognised as the Gemini API, no longer as Vertex AI.
 - **Codespaces: an administrator from the start.** The first start of a codespace creates
   `admin@example.com` with a random password, which the codespace's first terminal shows once
   Finuance answers, so Administration and the assistant's connections can be tried without a command.
@@ -181,6 +186,9 @@ and `/meta`); nothing is removed.
 
 ### Fixed
 
+- **Gemini 3 answered a question that needs a lookup with an error** ("The model server reported an
+  error."): Google wants a step's thought signature back with its lookups, and Finuance didn't send
+  it. It does now, for the Gemini API and any other server that puts it on a tool call.
 - **An error in the database's log every midnight is gone:** River, the job queue, tried to rebuild
   its table's indexes as the app's database role, which may not (SQLSTATE 42501), so it never rebuilt
   anything. The rebuild is off now; the queue stays small, and nothing else River does changes.

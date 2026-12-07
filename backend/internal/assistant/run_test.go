@@ -239,6 +239,48 @@ func TestRunAnthropicProtocol(t *testing.T) {
 	}
 }
 
+// A Gemini 3 model through the OpenAI-format endpoint wants each step of the question back with the
+// thought signature on its first call (30.21; against AI Studio a question with a lookup failed with
+// "Function call is missing a thought_signature" until it was sent). The mock refuses a step without
+// it, as Google does; the next question's history carries the earlier steps without one, which Google
+// does not check.
+func TestRunGeminiSendsItsSignaturesBack(t *testing.T) {
+	re := newRunEnv(t, 2)
+	re.mock.Models = append(re.mock.Models, "models/gemini-3.5-flash-lite") // before the list is first read
+	chat := re.newChat()
+	gemini := func(r *Request) { r.Model = "models/gemini-3.5-flash-lite" }
+	evs := re.ask(chat, `What did I pay at "kino"?`, gemini)
+	if got := names(evs); got != "reasoning,step,content,done" {
+		t.Fatalf("events %s: %v", got, evs)
+	}
+	reqs := re.mock.Requests()
+	if len(reqs) != 2 || !strings.Contains(string(reqs[0]), `"model":"models/gemini-3.5-flash-lite"`) ||
+		!strings.Contains(string(reqs[1]), `"extra_content":{"google":{"thought_signature":"mock-gsig-`) {
+		t.Fatalf("the step went back without its signature: %s", reqs[len(reqs)-1])
+	}
+	_, msgs, err := re.chats.Get(re.ctx, re.user, chat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(msgs) != 4 || !strings.Contains(string(msgs[1].Replay), `"toolCallExtraContent"`) {
+		t.Errorf("replay not stored: %+v", msgs)
+	}
+
+	evs = re.ask(chat, `And "taxi"?`, gemini)
+	if got := names(evs); got != "reasoning,step,content,done" {
+		t.Fatalf("second question: events %s: %v", got, evs)
+	}
+	reqs = re.mock.Requests()
+	var body struct {
+		Messages []map[string]any `json:"messages"`
+	}
+	_ = json.Unmarshal(reqs[3], &body)
+	calls, _ := body.Messages[len(body.Messages)-2]["tool_calls"].([]any)
+	if len(calls) != 1 || calls[0].(map[string]any)["extra_content"] == nil {
+		t.Errorf("the second question's own step: %v", body.Messages[len(body.Messages)-2])
+	}
+}
+
 func TestRunStop(t *testing.T) {
 	re := newRunEnv(t, 2)
 	chat := re.newChat()
