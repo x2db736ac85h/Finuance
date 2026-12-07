@@ -424,7 +424,12 @@ describe('upload target', () => {
     act(() => {
       importFiles([csv()]);
     });
+    // What the test is about first, the upload naming the account in view, then the window it opens.
+    // As one wait for the window (five seconds for the upload, the move to /imports/:id and the
+    // window's first render) it failed under load four times from 2026-11-21 to 12-04.
+    await waitFor(() => {
+      expect(sent).toBe(db.accounts[0]?.id);
+    });
     await screen.findByRole('dialog', { name: 'Import' });
-    expect(sent).toBe(db.accounts[0]?.id);
   });
 });
