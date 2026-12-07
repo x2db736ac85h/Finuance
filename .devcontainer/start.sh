@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Starts Finuance in a GitHub Codespace; devcontainer.json runs it at every start of the codespace.
 # The latest release's compose.prod.yaml and images in ~/finuance, without Caddy: the codespace
-# forwards port 8000 over its own HTTPS, at https://<codespace>-8000.<forwarding domain>, and that
-# address is the public origin the api checks, written into .env at every start. (GitHub's proxy
-# passes the browser's Origin unchanged, as seen on 2026-12-07; on 2026-12-02 it rewrote this
-# address to https://localhost:8000, which this script used until then, so an .env of that time is
-# corrected here.) Another site is still refused; the browser's cookie belongs to the forwarded host.
+# forwards port 8000 over its own HTTPS, at https://<codespace>-8000.<forwarding domain>, which is
+# the public origin. The forwarding (Microsoft's Dev Tunnels) rewrites a browser's Origin header
+# that names that address to "http(s)://localhost:8000": https on 2026-12-02 and in a browser on
+# 2026-12-07, http for a request on 2026-12-07 too, so both are FINUANCE_EXTRA_ORIGINS (the api
+# accepts them since 0.9.2). Both lines are written at every start, so an .env from before is
+# corrected. Another site is still refused; the browser's cookie belongs to the forwarded host.
 # Nothing is built, so it is ready a minute or two after the codespace. The database passwords are
 # made here, written to ~/finuance/.env (mode 600) and never printed. At the first start it also
 # creates an administrator, admin@example.com, with a random password in ~/finuance/admin-password
@@ -26,7 +27,6 @@ if [ ! -f .env ]; then
   hex() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
   {
     echo "FINUANCE_VERSION=latest"
-    echo "FINUANCE_PUBLIC_ORIGIN=$origin"
     echo "FINUANCE_ALLOW_SIGNUP=true"
     echo "POSTGRES_PASSWORD=$(hex)"
     echo "FINUANCE_OWNER_PASSWORD=$(hex)"
@@ -35,13 +35,17 @@ if [ ! -f .env ]; then
   } >.env
   chmod 600 .env
 fi
-# at every start, so that an .env made when the proxy rewrote the address (https://localhost:8000) is
-# corrected; the passwords stay. sed -i keeps the file's mode.
-if grep -q '^FINUANCE_PUBLIC_ORIGIN=' .env; then
-  sed -i "s|^FINUANCE_PUBLIC_ORIGIN=.*|FINUANCE_PUBLIC_ORIGIN=$origin|" .env
-else
-  echo "FINUANCE_PUBLIC_ORIGIN=$origin" >>.env
-fi
+# At every start, so that an .env made by an earlier version of this script is corrected; the
+# passwords stay. sed -i keeps the file's mode.
+set_env() {
+  if grep -q "^$1=" .env; then
+    sed -i "s|^$1=.*|$1=$2|" .env
+  else
+    echo "$1=$2" >>.env
+  fi
+}
+set_env FINUANCE_PUBLIC_ORIGIN "$origin"
+set_env FINUANCE_EXTRA_ORIGINS "https://localhost:8000,http://localhost:8000"
 [ "${FINUANCE_START_ENV_ONLY:-}" != 1 ] || exit 0
 
 # Docker in Docker starts with the container; wait for it.

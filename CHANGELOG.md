@@ -186,11 +186,9 @@ and `/meta`); nothing is removed.
 
 ### Fixed
 
-- **Signing in to a GitHub Codespace was refused** ("origin … is not allowed"): GitHub's forwarding
-  proxy now passes the codespace's own address, and the start script had set the public address to
-  `https://localhost:8000`, which the proxy used to send. The script now writes the codespace's
-  address, at every start, so an existing codespace is corrected too (`git pull`, then restart it or
-  run `bash .devcontainer/start.sh`).
+- **Signing in to a GitHub Codespace was refused**, as in 0.9.2 (below). The codespace's first
+  terminal shows the address and the administrator's password once, no longer a second time on
+  attach.
 - **Gemini 3 answered a question that needs a lookup with an error** ("The model server reported an
   error."): Google wants a step's thought signature back with its lookups, and Finuance didn't send
   it. It does now, for the Gemini API and any other server that puts it on a tool call.
@@ -256,6 +254,28 @@ and `/meta`); nothing is removed.
   currency.
 - **A new account of someone without accounts starts in EUR** unless the administrator sets the
   instance's default currency in Administration → Defaults and features (it was PLN).
+
+## [0.9.2] - 2026-12-07
+
+A fix for signing in to a GitHub Codespace.
+
+### Fixed
+
+- **Signing in to a GitHub Codespace was refused** ("origin "http://localhost:8000" is not
+  allowed"): the codespace's forwarding (Microsoft's Dev Tunnels) rewrites the browser's `Origin`
+  header to `http://localhost:8000` or `https://localhost:8000`, and only one address was accepted.
+  The api now accepts a list of extra origins next to the public one, `FINUANCE_EXTRA_ORIGINS`
+  (empty by default; exact origins, no wildcard), which `compose.prod.yaml` passes on, and the
+  codespace's start script sets both forms (ADR 0011's addendum).
+
+### Security
+
+- The release is signed with cosign 3.1.6 (four advisories of 3.1.3 fixed).
+
+### Upgrade notes
+
+- Nothing to do for an install. A codespace made before 0.9.2 keeps the release it started with:
+  delete it and make a new one.
 
 ## [0.9.1] - 2026-12-02
 
