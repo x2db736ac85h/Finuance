@@ -206,6 +206,7 @@ Finuance runs on a single-node k3s cluster at home, deployed by Argo CD from thi
 ```sh
 make check              # linters, unit tests, generated-code drift, secrets and private-data guards
                         # (a check that can't run fails the run; ALLOW_SKIP=1 accepts it)
+make hooks              # once per clone: every push is scanned for secrets first (gitleaks)
 make test-integration   # Go tests with PostgreSQL (needs Docker)
 make test-e2e           # Playwright against a fresh stack
 ```

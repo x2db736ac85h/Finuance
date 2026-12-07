@@ -33,6 +33,10 @@ jobs:
           tools/bin-tools.sh gitleaks
           backend/bin/gitleaks git --config .github/gitleaks.toml --no-banner --redact --verbose .
 
+      # The hook `make hooks` installs: a scan before every push, since this job runs only after one.
+      - name: Pre-push secret hook
+        run: tools/pre-push-secrets-test.sh backend/bin/gitleaks
+
       - name: Private-data check
         run: tools/check-private.sh && tools/check-private-test.sh
 
