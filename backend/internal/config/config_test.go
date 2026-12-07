@@ -200,6 +200,44 @@ func TestOriginLikeABrowser(t *testing.T) {
 	}
 }
 
+// TestExtraOrigins: FINUANCE_EXTRA_ORIGINS is a comma-separated list of origins written as a
+// browser writes its Origin header (the CSRF check compares them as text), empty by default; an
+// entry that is not an origin, or a wildcard that would match nothing, stops the start.
+func TestExtraOrigins(t *testing.T) {
+	load := func(v string) (Config, error) {
+		return Load(env(map[string]string{"FINUANCE_PUBLIC_ORIGIN": "https://finance.example", "FINUANCE_EXTRA_ORIGINS": v}), ForHealthcheck)
+	}
+	for _, tc := range []struct {
+		in   string
+		want []string
+	}{
+		{"", nil},
+		{" , ", nil},
+		{"https://localhost:8000,http://localhost:8000", []string{"https://localhost:8000", "http://localhost:8000"}},
+		{" HTTPS://LocalHost:443/ , http://127.0.0.1:80,", []string{"https://localhost", "http://127.0.0.1"}},
+		{"https://[FD00::5]:8443", []string{"https://[fd00::5]:8443"}},
+	} {
+		c, err := load(tc.in)
+		if err != nil {
+			t.Fatalf("%q: %v", tc.in, err)
+		}
+		if strings.Join(c.ExtraOrigins, " ") != strings.Join(tc.want, " ") || len(c.ExtraOrigins) != len(tc.want) {
+			t.Errorf("%q: extra origins %q, want %q", tc.in, c.ExtraOrigins, tc.want)
+		}
+	}
+	for _, in := range []string{"localhost:8000", "https://localhost:8000,ftp://files.example", "https://x.example/app",
+		"https://x.example?a=1", "https://*.app.github.dev", "https://:8000", "https://user@x.example", "*"} {
+		_, err := load(in)
+		var ve ValidationError
+		if !errors.As(err, &ve) || len(ve) != 1 || ve[0].Var != "FINUANCE_EXTRA_ORIGINS" {
+			t.Errorf("%q: err = %v, want FINUANCE_EXTRA_ORIGINS refused", in, err)
+		}
+	}
+	if c, err := Load(env(map[string]string{"FINUANCE_PUBLIC_ORIGIN": "https://finance.example"}), ForHealthcheck); err != nil || c.ExtraOrigins != nil {
+		t.Errorf("unset: %q, %v; want none", c.ExtraOrigins, err)
+	}
+}
+
 // TestOriginWithoutAHost: the Compose file builds https://${FINUANCE_HOST}:443 when no origin is
 // set, so an empty FINUANCE_HOST arrives as https://:443; the start stops and names the variable.
 func TestOriginWithoutAHost(t *testing.T) {

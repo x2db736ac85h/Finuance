@@ -157,7 +157,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 			validator,
 			impl.beforeBody(prod),
 			requireSession(d.Auth, d.Admin, prod, mw.NewLimiter(TokenRate, clock, 0).OnLimited(func() { limited("access_token") }), sessionCookieName(newCookies(d.Config).secure)),
-			gen.MiddlewareFunc(mw.CSRF(d.Config.PublicOrigin, func(w http.ResponseWriter, r *http.Request, err error) {
+			gen.MiddlewareFunc(mw.CSRF(d.Config.PublicOrigin, d.Config.ExtraOrigins, func(w http.ResponseWriter, r *http.Request, err error) {
 				WriteProblem(w, r, fmt.Errorf("%w: %w", platform.ErrForbidden, err), prod)
 			})),
 		},
