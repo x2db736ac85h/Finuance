@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 BASE_URL=${BASE_URL:-http://localhost:8000}
 ZAP_OUT=${ZAP_OUT:-zap-reports}
-ZAP_IMAGE=zaproxy/zap-stable:2.17.0@sha256:030d3df57735dacbb83464854758e674dd9ad01d79d12a129a8e58b1fd384238
+ZAP_IMAGE=zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
 # ZAP runs as uid 1000 and must write its reports, so the folder it gets is open to everyone. It
 # sits inside the reports folder, which is this user's alone; the reports move up at the end.
 mkdir -p "$ZAP_OUT/wrk" && chmod 700 "$ZAP_OUT" && chmod 777 "$ZAP_OUT/wrk"

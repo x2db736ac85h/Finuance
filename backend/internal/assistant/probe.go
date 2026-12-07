@@ -3,6 +3,7 @@ package assistant
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -24,6 +25,7 @@ type ProbeResult struct {
 	Content   string
 	Reasoning string
 	Calls     []llm.ToolCall
+	Replay    json.RawMessage // sent back with the calls, as a run does (Gemini's thought signatures)
 	Stop      string
 	Usage     llm.Usage
 	Err       error
@@ -63,7 +65,7 @@ func Probe(ctx context.Context, c *Connection, m ModelInfo, now time.Time, repor
 			}
 		})
 		r := ProbeResult{Name: name, Duration: time.Since(t0), FirstByte: first, Content: res.Content, Reasoning: res.Reasoning,
-			Calls: res.ToolCalls, Stop: res.StopReason, Usage: res.Usage, Err: err}
+			Calls: res.ToolCalls, Replay: res.Replay, Stop: res.StopReason, Usage: res.Usage, Err: err}
 		report(r)
 		return r
 	}
@@ -74,10 +76,15 @@ func Probe(ctx context.Context, c *Connection, m ModelInfo, now time.Time, repor
 	tc := run("tool_call", llm.Request{System: system, Messages: []llm.Message{user}, Tools: ToolDefs(ToolsetFull),
 		Thinking: llm.ThinkAuto, Temperature: &temp})
 	if tc.Err == nil && len(tc.Calls) > 0 {
-		call := tc.Calls[0]
+		// every call of the step goes back with its replay and a result, as in a run: Gemini takes
+		// a step's calls only whole, the first with its signature (30.21)
+		msgs := make([]llm.Message, 0, 2+len(tc.Calls))
+		msgs = append(msgs, user, llm.Message{Role: llm.RoleAssistant, Content: tc.Content, ToolCalls: tc.Calls, Replay: tc.Replay})
+		for _, call := range tc.Calls {
+			msgs = append(msgs, llm.Message{Role: llm.RoleTool, ToolCallID: call.ID, Content: probeResult})
+		}
 		run("tool_result", llm.Request{System: system, Tools: ToolDefs(ToolsetFull), Thinking: llm.ThinkAuto, Temperature: &temp,
-			Messages: []llm.Message{user, {Role: llm.RoleAssistant, Content: tc.Content, ToolCalls: []llm.ToolCall{call}},
-				{Role: llm.RoleTool, ToolCallID: call.ID, Content: probeResult}}})
+			Messages: msgs})
 	}
 	zero := 0.0
 	run("plan", llm.Request{System: system + PlanInstructions(ToolsetCompact), Messages: []llm.Message{user}, Temperature: &zero,
