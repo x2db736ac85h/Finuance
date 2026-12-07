@@ -189,6 +189,10 @@ and `/meta`); nothing is removed.
 - **Gemini 3 answered a question that needs a lookup with an error** ("The model server reported an
   error."): Google wants a step's thought signature back with its lookups, and Finuance didn't send
   it. It does now, for the Gemini API and any other server that puts it on a tool call.
+- **A setting changed just before reloading or closing the page is kept.** Settings are saved half a
+  second after the last change, or at once when the page is left; that last save was cancelled by
+  the browser as the page went, so the assistant opened just before a reload came back closed. It is
+  now sent so that it finishes after the page is gone.
 - **An error in the database's log every midnight is gone:** River, the job queue, tried to rebuild
   its table's indexes as the app's database role, which may not (SQLSTATE 42501), so it never rebuilt
   anything. The rebuild is off now; the queue stays small, and nothing else River does changes.

@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import type { Preferences } from '../api/hooks/prefs';
 import { applyPrefs, collectPrefs, resetStores } from './persist';
-import { mergeLocal, PrefsSync } from './prefsSync';
+import { mergeLocal, PrefsSync, type SaveOptions } from './prefsSync';
 import { useUi } from './uiStore';
 import { useViews } from './viewStore';
 
-type Put = (version: number, prefs: Record<string, unknown>) => Promise<Preferences>;
+type Put = (version: number, prefs: Record<string, unknown>, opts?: SaveOptions) => Promise<Preferences>;
 
 function stale(current: Preferences) {
   return new ApiError({
@@ -167,6 +167,20 @@ describe('PrefsSync', () => {
     await vi.advanceTimersByTimeAsync(500);
     expect(put).toHaveBeenCalledTimes(2);
     expect(put.mock.calls[1]?.[1]).toMatchObject({ theme: 'light', ui: 1.1 });
+  });
+
+  it('a flush as the page is left asks for keepalive, on a retry too; a debounced save does not', async () => {
+    const srv = server({ version: 1, prefs: {} });
+    const { sync } = startSync(srv.put, srv.state);
+    useUi.getState().setTheme('light');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(srv.put.mock.calls.map((c) => c[2])).toEqual([undefined]);
+    // another browser saved meanwhile, so the save as the page is left meets a conflict first
+    srv.state.version += 3;
+    useUi.getState().setTheme('dark');
+    await sync.flush({ keepalive: true });
+    expect(srv.put.mock.calls.slice(1).map((c) => c[2])).toEqual([{ keepalive: true }, { keepalive: true }]);
+    expect(srv.state.prefs).toMatchObject({ theme: 'dark' });
   });
 
   it('flush saves at once; stop drops a pending save', async () => {
