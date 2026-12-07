@@ -318,13 +318,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
-      - name: npm audit (HIGH/CRITICAL fail the build)
+      - name: npm audit (any advisory not accepted in .trivyignore fails the build)
         working-directory: web
         run: |
+          # production dependencies: HIGH and CRITICAL fail even when accepted
           npm audit --omit=dev --audit-level=high
-          # every dependency: accepted findings come from .trivyignore, with an expiry
+          # every dependency at any severity: accepted findings come from .trivyignore, with an
+          # expiry; npm's own exit code is left out, the script decides and fails without a report
           node ../tools/npm-audit.mjs --self-test
-          npm audit --json | node ../tools/npm-audit.mjs ../.trivyignore
+          { npm audit --json || true; } | node ../tools/npm-audit.mjs ../.trivyignore
 
   helm:
     name: helm (charts, Argo CD manifests, dashboards and alert rules)
