@@ -26,17 +26,17 @@ down() { export LAB_FOLLOW_PROBE=false; }
 count() { [ -f "$built" ] && wc -l <"$built" || echo 0; }
 commit_upstream() { (cd "$tmp/up" && echo "$1" >"f-$1" && g add -A && g commit -qm "$1"); }
 
-tools/lab-follow.sh status | grep -q 'not installed' || fail "status before install"
+tools/lab-follow.sh status | grep 'not installed' >/dev/null || fail "status before install"
 tools/lab-follow.sh install >/dev/null
 [ -x .git/hooks/post-merge ] || fail "install wrote no hook"
-tools/lab-follow.sh status | grep -q '^lab-follow: installed' || fail "status after install"
+tools/lab-follow.sh status | grep '^lab-follow: installed' >/dev/null || fail "status after install"
 
 # the lab is down: a pull of main rebuilds nothing, and says why
 down
 commit_upstream a
 out="$(g pull -q --ff-only 2>&1)"
 [ "$(count)" = 0 ] || fail "rebuilt although the lab is down"
-echo "$out" | grep -q 'not running' || fail "a stopped lab is not explained: $out"
+echo "$out" | grep 'not running' >/dev/null || fail "a stopped lab is not explained: $out"
 
 # the lab is up: a pull that moves main rebuilds once, and the log says from which commit
 up

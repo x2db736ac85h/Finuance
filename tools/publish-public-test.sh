@@ -55,7 +55,7 @@ out="$(run "$publish" HEAD "$bare" 2>&1)" || fail "publishing into an empty remo
 [ "$(git -C "$bare" rev-list --count --all 2>/dev/null)" = 1 ] || fail "the remote doesn't have exactly one commit"
 [ "$(git -C "$bare" for-each-ref --format='%(refname)')" = "refs/heads/main" ] || fail "the remote has refs other than main"
 ! git -C "$bare" cat-file -e "$old_blob" 2>/dev/null || fail "an object of the old history reached the remote"
-! git -C "$bare" log --all --format='%an %ae %B' | grep -q -i 'old\|someone' || fail "the old author or trailer reached the remote"
+! git -C "$bare" log --all --format='%an %ae %B' | grep -i 'old\|someone' >/dev/null || fail "the old author or trailer reached the remote"
 
 # a remote that has refs is refused
 if run "$publish" HEAD "$bare" >/dev/null 2>&1; then fail "a remote with refs was not refused"; fi
@@ -81,8 +81,8 @@ git -C "$src" add -A && git_q -C "$src" commit -q -m "fifth"
 if out="$(cd "$src" && PUBLISH_NAME=handle PUBLISH_EMAIL="$noreply" PUBLISH_PATTERNS="$tmp/patterns.txt" "$publish" --dry-run HEAD 2>&1)"; then
   fail "a personal term in a file was not refused"
 fi
-printf '%s\n' "$out" | grep -q 'docs/thanks.md:1' || fail "the refusal doesn't say where the term is"
-! printf '%s\n' "$out" | grep -q -i kowalski || fail "the refusal prints the term"
+printf '%s\n' "$out" | grep 'docs/thanks.md:1' >/dev/null || fail "the refusal doesn't say where the term is"
+! printf '%s\n' "$out" | grep -i kowalski >/dev/null || fail "the refusal prints the term"
 git -C "$src" mv docs/thanks.md docs/kowalski.md && echo "Thanks" >"$src/docs/kowalski.md"
 git -C "$src" add -A && git_q -C "$src" commit -q -m "sixth"
 if (cd "$src" && PUBLISH_NAME=handle PUBLISH_EMAIL="$noreply" PUBLISH_PATTERNS="$tmp/patterns.txt" "$publish" --dry-run HEAD >/dev/null 2>&1); then
@@ -112,11 +112,11 @@ git init -q --bare "$hbare"
 out="$(cd "$hist" && PUBLISH_NAME=handle PUBLISH_EMAIL="$noreply" "$publish" --history HEAD "$hbare" 2>&1)" || fail "publishing with history failed: $out"
 [ "$(git -C "$hbare" rev-list --count main 2>/dev/null)" = 4 ] || fail "history: expected the three commits and the fingerprint commit"
 [ "$(git -C "$hbare" for-each-ref --format='%(refname)')" = "refs/heads/main" ] || fail "history: a tag or another branch reached the remote"
-! git -C "$hbare" log main --format='%ae %ce' | grep -q -v 'users.noreply.github.com' || fail "history: a private address reached the remote"
-git -C "$hbare" log main --format='%an|%s' | grep -q '^Jan|two, by a private address$' || fail "history: the author name or message changed"
+! git -C "$hbare" log main --format='%ae %ce' | grep -v 'users.noreply.github.com' >/dev/null || fail "history: a private address reached the remote"
+git -C "$hbare" log main --format='%an|%s' | grep '^Jan|two, by a private address$' >/dev/null || fail "history: the author name or message changed"
 ! git -C "$hbare" cat-file -e "$private_commit" 2>/dev/null || fail "history: the commit with the private address reached the remote"
 new_commit="$(git -C "$hbare" log main --format='%H %s' | sed -n 's/ two, by a private address$//p')"
-git -C "$hbare" show main:.gitleaksignore | grep -q "^$new_commit:a.txt:rule:1$" || fail "history: the fingerprint doesn't name the rewritten commit"
+git -C "$hbare" show main:.gitleaksignore | grep "^$new_commit:a.txt:rule:1$" >/dev/null || fail "history: the fingerprint doesn't name the rewritten commit"
 [ "$(git -C "$hbare" show main:a.txt)" = two ] || fail "history: the tree changed"
 # a term that only an old version of a file had is found
 printf 'Kowalski\n' >"$tmp/patterns2.txt"

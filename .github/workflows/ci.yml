@@ -189,6 +189,8 @@ jobs:
         run: go tool govulncheck ./...
       - name: No floating point in money or the fingerprint path
         run: make check-no-float
+      - name: No shell pipe that ends in grep -q
+        run: make check-grep-pipes
       - name: Coverage ingest + money (>= 90 %)
         run: make coverage
       - name: Fuzz smoke (10s per target)

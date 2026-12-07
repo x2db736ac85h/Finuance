@@ -238,7 +238,7 @@ echo "== assistant connections file is mounted where it is read"
   { echo "check-helm: the api, the worker and the migration job don't all mount the database's certificate authority"; exit 1; }
 [ "$("$YQ" -N 'select(.kind == "Deployment" or .kind == "Job") | .spec.template.spec.volumes[]? | select(.name == "db-ca") | .secret.items[].key' "$out/app-homelab-like-values.yaml" | sort | uniq -c | tr -s ' ')" = ' 3 ca.crt' ] ||
   { echo "check-helm: the mounted authority secret carries more than the certificate (its key must stay out of the pods)"; exit 1; }
-grep -c 'sslmode=verify-full&sslrootcert=/etc/finuance-db-ca/ca.crt' "$out/app-homelab-like-values.yaml" | grep -qx 2 ||
+grep -c 'sslmode=verify-full&sslrootcert=/etc/finuance-db-ca/ca.crt' "$out/app-homelab-like-values.yaml" | grep -x 2 >/dev/null ||
   { echo "check-helm: the two database URLs don't name the certificate authority"; exit 1; }
 # NetworkPolicies (register OPS-1, OPS-9, SYS-1): the default deny selects every pod of the
 # namespace; names are resolved in kube-system only; the database is a pod of the release's own
@@ -249,18 +249,18 @@ np="$out/app-homelab-like-values.yaml"
   { echo "check-helm: the default deny does not select every pod of the namespace"; exit 1; }
 [ "$("$YQ" -N 'select(.kind == "NetworkPolicy") | .spec.egress[]?.to[]? | select(.podSelector.matchLabels."k8s-app" == "kube-dns") | .namespaceSelector.matchLabels."kubernetes.io/metadata.name"' "$np" | sort -u)" = kube-system ] ||
   { echo "check-helm: a DNS rule reaches beyond kube-system"; exit 1; }
-"$YQ" -N 'select(.kind == "NetworkPolicy") | .spec.egress[]?.to[]? | select(.podSelector.matchLabels."cnpg.io/cluster") | has("namespaceSelector")' "$np" | grep -q true &&
+"$YQ" -N 'select(.kind == "NetworkPolicy") | .spec.egress[]?.to[]? | select(.podSelector.matchLabels."cnpg.io/cluster") | has("namespaceSelector")' "$np" | grep true >/dev/null &&
   { echo "check-helm: the database rule reaches other namespaces"; exit 1; }
 [ "$("$YQ" -N 'select(.kind == "NetworkPolicy") | .spec.ingress[]? | select(.ports[0].port == 9090) | .from[0].podSelector.matchLabels."app.kubernetes.io/name"' "$np" | sort -u)" = prometheus ] ||
   { echo "check-helm: the metrics port is open to more than Prometheus's pods"; exit 1; }
-"$YQ" -N -o json -I0 'select(.kind == "NetworkPolicy") | .spec | .. | select(tag == "!!map" and has("namespaceSelector")) | .namespaceSelector' "$np" "$out/db-backup-values.yaml" | grep -qx '{}' &&
+"$YQ" -N -o json -I0 'select(.kind == "NetworkPolicy") | .spec | .. | select(tag == "!!map" and has("namespaceSelector")) | .namespaceSelector' "$np" "$out/db-backup-values.yaml" | grep -x '{}' >/dev/null &&
   { echo "check-helm: a NetworkPolicy rule selects every namespace"; exit 1; }
 dbnp="$out/db-homelab.yaml"
 [ "$("$YQ" -N -o json -I0 'select(.kind == "NetworkPolicy") | .spec.ingress[0].from[0].podSelector.matchExpressions[0].values' "$dbnp")" = '["api","worker","migrate"]' ] ||
   { echo "check-helm: the database admits more than the api, the worker and the migration job"; exit 1; }
 [ "$("$YQ" -N -o json -I0 'select(.kind == "NetworkPolicy") | .spec.policyTypes' "$dbnp")" = '["Ingress","Egress"]' ] ||
   { echo "check-helm: the database's policy has no egress rule (the namespace's default deny would cut its pods off)"; exit 1; }
-"$YQ" -N 'select(.kind == "NetworkPolicy") | .spec.ingress[] | select(.from[0].namespaceSelector) | has("ports")' "$dbnp" | grep -q false &&
+"$YQ" -N 'select(.kind == "NetworkPolicy") | .spec.ingress[] | select(.from[0].namespaceSelector) | has("ports")' "$dbnp" | grep false >/dev/null &&
   { echo "check-helm: a namespace reaches every port of the database pods"; exit 1; }
 # Limits at the ingress (PLAN 23.6): off by default (no Middleware but the HSTS one, one Ingress);
 # on: /api/v1/auth/ has its own Ingress with the strict limit, the rest the general one, both the
@@ -291,7 +291,7 @@ traced=$(helm template t "$app" --kube-version "$K8S" -f "$app/ci/homelab-like-v
 n=$(grep -c 'value: "service.instance.id=$(POD_NAME),k8s.pod.name=$(POD_NAME),k8s.namespace.name=$(POD_NAMESPACE),region=home"' <<<"$traced" || true)
 [[ $n == 2 ]] || { echo "check-helm: OTEL_RESOURCE_ATTRIBUTES is set in $n containers, want 2 (api, worker)" >&2; exit 1; }
 grep -q 'FINUANCE_OTEL_SAMPLE_RATIO: "1"' <<<"$traced" || { echo "check-helm: no FINUANCE_OTEL_SAMPLE_RATIO with tracing on" >&2; exit 1; }
-if helm template t "$app" --kube-version "$K8S" -f "$app/ci/minimal-values.yaml" | grep -q 'OTEL_'; then
+if helm template t "$app" --kube-version "$K8S" -f "$app/ci/minimal-values.yaml" | grep 'OTEL_' >/dev/null; then
   echo "check-helm: the chart sets tracing variables although otel.endpoint is empty" >&2; exit 1
 fi
 
@@ -299,7 +299,7 @@ by_digest=$(helm template t "$app" --kube-version "$K8S" -f "$app/ci/homelab-lik
 want=" 3 image: ghcr.io/x2db736ac85h/finuance-api@$d1
  1 image: ghcr.io/x2db736ac85h/finuance-web@$d2"
 [ "$by_digest" = "$want" ] || { echo "check-helm: with image.digests the images are:"; echo "$by_digest"; exit 1; }
-grep -E '^ +image: ' "$out/app-homelab-like-values.yaml" | grep -q '@sha256:' && { echo "check-helm: an image has a digest without image.digests"; exit 1; }
+grep -E '^ +image: ' "$out/app-homelab-like-values.yaml" | grep '@sha256:' >/dev/null && { echo "check-helm: an image has a digest without image.digests"; exit 1; }
 [ "$(grep -E '^ +image: ' "$out/app-homelab.yaml" | grep -cE 'finuance-(api|web)@sha256:[0-9a-f]{64}$')" -eq 4 ] ||
   { echo "check-helm: the homelab's values don't deploy every image by digest"; exit 1; }
 echo "ok"
@@ -365,13 +365,13 @@ grants=$("$YQ" -N 'select(.kind == "Role") | .rules[] | (.apiGroups | join(","))
 want_grants=' pods get,list,watch
  pods/log get'
 [ "$grants" = "$want_grants" ] || { echo "check-helm: the telemetry chart's Roles grant more than reading pod logs:"; echo "$grants"; failures=$((failures + 1)); }
-"$YQ" -N 'select(.kind == "ClusterRole" or .kind == "ClusterRoleBinding") | .kind' "$out/telemetry-homelab.yaml" | grep -q . &&
+"$YQ" -N 'select(.kind == "ClusterRole" or .kind == "ClusterRoleBinding") | .kind' "$out/telemetry-homelab.yaml" | grep . >/dev/null &&
   { echo "check-helm: the telemetry chart renders a cluster-wide grant"; failures=$((failures + 1)); }
 [ "$("$YQ" -N 'select(.kind == "RoleBinding") | .subjects[] | .kind + "/" + .namespace + "/" + .name' "$out/telemetry-homelab.yaml" | sort -u)" = ServiceAccount/monitoring/alloy ] ||
   { echo "check-helm: a telemetry RoleBinding names someone other than Alloy's service account"; failures=$((failures + 1)); }
 elsewhere=$("$YQ" -N 'select(.metadata.namespace != null and .metadata.namespace != "monitoring") | .kind' "$out/telemetry-homelab.yaml" | sort -u | tr '\n' ' ')
 [ "$elsewhere" = "Role RoleBinding " ] || { echo "check-helm: the telemetry chart puts more than its Role and RoleBinding outside monitoring: $elsewhere"; failures=$((failures + 1)); }
-"$YQ" -N 'select(.kind == "Role" or .kind == "RoleBinding") | .kind' "$out/telemetry-logs-off.yaml" | grep -q . &&
+"$YQ" -N 'select(.kind == "Role" or .kind == "RoleBinding") | .kind' "$out/telemetry-logs-off.yaml" | grep . >/dev/null &&
   { echo "check-helm: with logs off the telemetry chart still grants Alloy access to pod logs"; failures=$((failures + 1)); }
 [ "$("$YQ" -N 'select(.kind == "ServiceAccount") | .automountServiceAccountToken' "$out/telemetry-logs-off.yaml")" = false ] ||
   { echo "check-helm: with logs off Alloy still mounts a token"; failures=$((failures + 1)); }
@@ -450,7 +450,7 @@ must_fail "logs are read from no namespace" "/logs/namespaces" "$tel" --set 'log
 echo "== the platform-manifests project lists the kinds of its manifests"
 projects=deploy/k8s/argocd/apps/projects.yaml
 pm='select(.kind == "AppProject" and .metadata.name == "platform-manifests") | .spec'
-"$YQ" -N "$pm | (.clusterResourceWhitelist + .namespaceResourceWhitelist + .destinations)[] | .[]" "$projects" | grep -qx '\*' &&
+"$YQ" -N "$pm | (.clusterResourceWhitelist + .namespaceResourceWhitelist + .destinations)[] | .[]" "$projects" | grep -x '\*' >/dev/null &&
   { echo "check-helm: the platform-manifests project has a wildcard"; failures=$((failures + 1)); }
 [ "$("$YQ" -N "$pm | .sourceRepos | length" "$projects")" = 1 ] || { echo "check-helm: the platform-manifests project reads more than this repository"; failures=$((failures + 1)); }
 allowed=$("$YQ" -N "$pm | (.clusterResourceWhitelist + .namespaceResourceWhitelist)[] | .group + \"/\" + .kind" "$projects" | grep -v '/Namespace$' | sort)
@@ -462,7 +462,7 @@ done
 # the GKE lab's project of the same name: the admission policy and the lab's Gateway (whose folder
 # makes its own namespace, which the project allows as everywhere)
 gprojects=$argo/gke-lab/apps/projects.yaml
-"$YQ" -N "$pm | (.clusterResourceWhitelist + .namespaceResourceWhitelist + .destinations)[] | .[]" "$gprojects" | grep -qx '\*' &&
+"$YQ" -N "$pm | (.clusterResourceWhitelist + .namespaceResourceWhitelist + .destinations)[] | .[]" "$gprojects" | grep -x '\*' >/dev/null &&
   { echo "check-helm: the GKE lab's platform-manifests project has a wildcard"; failures=$((failures + 1)); }
 [ "$("$YQ" -N "$pm | .sourceRepos | length" "$gprojects")" = 1 ] || { echo "check-helm: the GKE lab's platform-manifests project reads more than this repository"; failures=$((failures + 1)); }
 allowed=$("$YQ" -N "$pm | (.clusterResourceWhitelist + .namespaceResourceWhitelist)[] | .group + \"/\" + .kind" "$gprojects" | grep -v '/Namespace$' | sort)

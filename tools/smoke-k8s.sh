@@ -26,7 +26,7 @@ cleanup() {
     c=$(mktemp)
     # bodies on standard input: a command line is visible to every user of the machine
     if printf '{"email":"%s","password":"%s"}' "$email" "$p" | curl -sS -o /dev/null -c "$c" -H "X-Finuance-Client: web" -H "Origin: $ORIGIN" \
-         -H "Content-Type: application/json" --data @- -w '%{http_code}' "$BASE_URL/api/v1/auth/login" | grep -q 200; then
+         -H "Content-Type: application/json" --data @- -w '%{http_code}' "$BASE_URL/api/v1/auth/login" | grep 200 >/dev/null; then
       printf '{"password":"%s"}' "$p" | curl -sS -o /dev/null -b "$c" -X DELETE -H "X-Finuance-Client: web" -H "Origin: $ORIGIN" \
         -H "Content-Type: application/json" --data @- "$BASE_URL/api/v1/me" && echo "smoke-k8s: removed the leftover user $email"
       rm -f "$c"; break

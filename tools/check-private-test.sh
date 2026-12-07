@@ -84,12 +84,12 @@ fi
 
 # the message must not repeat the value it found
 printf '%s\n' "$mail" >"$tmp/docs/c.md"
-if "$root/tools/check-private.sh" "$tmp/docs/c.md" 2>&1 | grep -q "jan.kowalski"; then
+if "$root/tools/check-private.sh" "$tmp/docs/c.md" 2>&1 | grep "jan.kowalski" >/dev/null; then
   echo "check-private-test: the message prints the address it found" >&2
   fails=$((fails + 1))
 fi
 printf '%s\n' "$visa" >"$tmp/docs/c.md"
-if "$root/tools/check-private.sh" "$tmp/docs/c.md" 2>&1 | grep -q "${visa:4}"; then
+if "$root/tools/check-private.sh" "$tmp/docs/c.md" 2>&1 | grep "${visa:4}" >/dev/null; then
   echo "check-private-test: the message prints the card number it found" >&2
   fails=$((fails + 1))
 fi
