@@ -242,7 +242,7 @@ Accepted in version 3 (Phase 23), each with the id of the private register's row
 | Pins | every action by commit SHA, every image the repository doesn't build by digest (`tools/check-pins.sh`) | `make check` | any fails |
 | trufflehog | the whole git history, verified secrets | once (Phase 22), gitleaks stays the gate | any is rotated and recorded |
 | Trivy config | the rendered Helm charts | every push (`helm` job) | HIGH/CRITICAL fail; all severities reviewed in Phase 17 |
-| `npm audit` | web dependencies, production and all | every push | HIGH fails |
+| `npm audit` | web dependencies, production and all | every push | any advisory not accepted in `.trivyignore` fails (2026-12-07); HIGH in production dependencies fails even when accepted |
 | govulncheck | reachable Go vulnerabilities | every push | any fails |
 | gitleaks | the git history | every push | any fails |
 | OWASP ZAP | baseline (passive) on the web app, active API scan from `api/openapi.yaml` signed in as its own user | weekly and on demand (`weekly.yml`, `make zap`) | any WARN or FAIL not in `tools/zap/rules.tsv` fails |

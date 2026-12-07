@@ -6,4 +6,4 @@
 #   hangs under Node 26), and the web image's build stage.
 [tools]
 go = "1.27.4"
-node = "26"
+node = "v26.14.0"

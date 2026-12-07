@@ -32,6 +32,8 @@ for (const language of FIT_LANGUAGES) {
           await page.goto(`/admin/${section}`);
           await expect(page.locator('.set-body')).toBeVisible();
           if (chat) await widenAssistant(page);
+          // without it means closed: the pass before opened it, and it stays open from page to page
+          else if (section === PAGES[0]) await resetAssistant(page);
           expect(await fitProblems(page), `${section} at ${String(width)} px${chat ? ', assistant open' : ''}`).toEqual(
             [],
           );
