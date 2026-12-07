@@ -69,6 +69,16 @@
       "matchStrings": ["repository:\\s*(?<depName>cgr\\.dev/chainguard/kubectl)\\s*\\n(?:\\s*#[^\\n]*\\n)*\\s*version:\\s*(?<currentDigest>sha256:[a-f0-9]{64})"],
       "currentValueTemplate": "latest-dev",
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "The CRD catalog that tools/check-helm.sh and tools/check-observability.sh validate against (datree's CRDs-catalog), pinned to a commit of its main in a raw URL: it has no releases, so a digest update of its main",
+      "managerFilePatterns": ["/^tools/check-helm\\.sh$/", "/^tools/check-observability\\.sh$/"],
+      "matchStrings": ["https://raw\\.githubusercontent\\.com/datreeio/CRDs-catalog/(?<currentDigest>[a-f0-9]{40})/"],
+      "currentValueTemplate": "main",
+      "depNameTemplate": "datreeio/CRDs-catalog",
+      "packageNameTemplate": "https://github.com/datreeio/CRDs-catalog",
+      "datasourceTemplate": "git-refs"
     }
   ],
   "packageRules": [
@@ -117,6 +127,12 @@
       "description": "A moving tag's new digest: the registry gives it no release date, so the seven-day wait would never end",
       "matchPackageNames": ["cgr.dev/chainguard/kubectl"],
       "minimumReleaseAge": null
+    },
+    {
+      "description": "The CRD catalog's commit (the custom manager above): a commit has no release date, so the seven-day wait would never end; once a month instead, so that its main moving most weeks doesn't bring a pull request each time (the maintainer, 2026-12-07)",
+      "matchDepNames": ["datreeio/CRDs-catalog"],
+      "minimumReleaseAge": null,
+      "schedule": ["* 0-5 1 * *"]
     },
     {
       "description": "Images this repository builds itself (Compose and the rehearsal name them without a registry: finuance-backend:dev). They are on no registry; looked up on Docker Hub they answer 401, which is the dashboard's \"Error obtaining docker token\"",
