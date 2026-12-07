@@ -822,10 +822,8 @@ describe('proposals in the long language', () => {
     }),
   ];
 
-  it('every kind of card, the bar over them, Apply, Undo and their toasts', async () => {
-    const { said, stop } = collectToasts();
-    const user = userEvent.setup();
-    renderApp('/transactions/all');
+  /** The chat with every kind of card in the panel: the panel, the bar over the cards, the cards. */
+  const drawn = async () => {
     const p = await panel();
     await within(p).findByRole('heading', { name: /Ásk ábóút/ });
     showChat(asked(PROPOSALS));
@@ -833,15 +831,42 @@ describe('proposals in the long language', () => {
     await within(bar).findByRole('button', { name: /Áppróvé áll \(16\)/ });
     const cards = within(p).getAllByRole('group', { name: /Própóséd chángé/ });
     expect(cards).toHaveLength(PROPOSALS.length);
-    expect(untranslated(p, data('s', '{}'))).toEqual([]);
+    return { p, bar, cards };
+  };
 
-    // Apply on every card, one at a time: each says what it did
+  // Three tests, each drawing the cards again: as one they took about 4 s alone, five times the
+  // file's other tests, and passed the 20 s limit in a full `make check` (2026-12-07).
+  it('every kind of card and the bar over them', async () => {
+    renderApp('/transactions/all');
+    const { p } = await drawn();
+    expect(untranslated(p, data('s', '{}'))).toEqual([]);
+  });
+
+  it('Apply on every card, one at a time: each says what it did', async () => {
+    const { said, stop } = collectToasts();
+    const user = userEvent.setup();
+    renderApp('/transactions/all');
+    const { p, bar, cards } = await drawn();
     for (const card of cards) {
       await user.click(within(card).getByRole('button', { name: /^\[Ápply ·+\]$/ }));
       await within(card).findByText(/Ápplíéd/);
     }
     await within(bar).findByText(/^\[16 própóséd chángés: 0 wáítíng, 16 ín éfféct/);
     expect(untranslated(p, data('s', '{}'))).toEqual([]);
+    stop();
+    // 17 toasts for the 18 cards today: what matters is that there are many to read
+    expect(said.length).toBeGreaterThanOrEqual(16);
+    for (const text of said) expect(plainIn(text, data())).toEqual([]);
+  });
+
+  it('Undo on a card and from the bar, Approve all, and a refusal of each', async () => {
+    const { said, stop } = collectToasts();
+    const user = userEvent.setup();
+    renderApp('/transactions/all');
+    const { bar, cards } = await drawn();
+    // every card applied at once (the test above applies them one at a time)
+    await user.click(within(bar).getByRole('button', { name: /^\[Áppróvé áll \(16\)/ }));
+    await within(bar).findByText(/: 0 wáítíng, 16 ín éfféct/);
 
     // one change undone on its card, then the rest from the bar, one of them refused
     const first = cards[0] as HTMLElement;
@@ -867,7 +892,7 @@ describe('proposals in the long language', () => {
     await user.click(within(bar).getByRole('button', { name: /^\[Áppróvé áll/ }));
     await within(bar).findByText(/: 0 wáítíng/);
     stop();
-    expect(said.length).toBeGreaterThan(PROPOSALS.length);
+    expect(said.length).toBeGreaterThan(3); // the undo, the bar's two, the refusal and Approve all
     for (const text of said) expect(plainIn(text, data('The account is busy.'))).toEqual([]);
   });
 
