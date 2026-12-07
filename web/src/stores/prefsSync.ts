@@ -10,8 +10,11 @@ import { parsePrefs, type ParsedPrefs, type PrefsDoc } from './prefs';
 
 type Raw = Record<string, unknown>;
 
+/** How a save is sent: `keepalive` when the page is being left, so the request outlives it. */
+export type SaveOptions = { keepalive?: boolean };
+
 export type SyncDeps = {
-  put: (version: number, prefs: Raw) => Promise<Preferences>;
+  put: (version: number, prefs: Raw, opts?: SaveOptions) => Promise<Preferences>;
   /** The persisted slices of the stores, now. */
   collect: () => PrefsDoc;
   /** Writes a parsed document into the stores. */
@@ -73,11 +76,11 @@ export class PrefsSync {
   }
 
   /** Saves now if anything changed (also waits for a save already under way). */
-  async flush(): Promise<void> {
+  async flush(opts?: SaveOptions): Promise<void> {
     clearTimeout(this.timer);
     while (this.running) await this.running;
     if (this.stopped || !this.base || json(this.deps.collect()) === json(this.base)) return;
-    this.running = this.save().finally(() => {
+    this.running = this.save(opts).finally(() => {
       this.running = null;
     });
     await this.running;
@@ -102,12 +105,12 @@ export class PrefsSync {
     this.base = this.deps.collect();
   }
 
-  private async save(): Promise<void> {
+  private async save(opts?: SaveOptions): Promise<void> {
     const base = this.base;
     if (!base) return;
     const local = this.deps.collect();
     try {
-      this.saved(await this.deps.put(this.version, { ...this.raw, ...local }), local);
+      this.saved(await this.deps.put(this.version, { ...this.raw, ...local }, opts), local);
       return;
     } catch (e) {
       const current = staleCurrent(e);
@@ -122,7 +125,7 @@ export class PrefsSync {
       this.raw = current.prefs;
       const retry = this.deps.collect();
       try {
-        this.saved(await this.deps.put(this.version, { ...merged, ...retry }), retry);
+        this.saved(await this.deps.put(this.version, { ...merged, ...retry }, opts), retry);
       } catch (e2) {
         const again = staleCurrent(e2);
         if (again) this.adopt(again);

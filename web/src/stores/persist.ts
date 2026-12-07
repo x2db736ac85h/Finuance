@@ -107,9 +107,11 @@ export function startPrefsSync(
   const unsubViews = useViews.subscribe(() => {
     sync.schedule();
   });
-  // A tab being hidden may be closed next: save without waiting for the debounce.
+  // A tab being hidden may be closed next, and a page being left is hidden first: save without
+  // waiting for the debounce, as a request that outlives the page (without keepalive the browser
+  // cancelled it as the page unloaded, and a change made just before a reload was lost).
   const onHide = () => {
-    if (document.visibilityState === 'hidden') void sync.flush();
+    if (document.visibilityState === 'hidden') void sync.flush({ keepalive: true });
   };
   document.addEventListener('visibilitychange', onHide);
   return () => {
