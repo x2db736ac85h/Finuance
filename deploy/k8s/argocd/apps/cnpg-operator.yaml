@@ -11,7 +11,7 @@ spec:
   source:
     repoURL: https://cloudnative-pg.github.io/charts
     chart: cloudnative-pg
-    targetRevision: 0.29.1 # operator 1.30.1
+    targetRevision: 0.29.2 # operator 1.30.1
     helm:
       # The operator's image by tag and digest, the chart's appVersion: the operator also runs it as
       # each database pod's bootstrap container, the signature check rewrites that to tag@digest,
