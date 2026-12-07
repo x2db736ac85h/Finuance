@@ -1,0 +1,6 @@
+data: {"choices":[{"delta":{"role":"assistant","tool_calls":[{"extra_content":{"google":{"thought_signature":"sig-A-test"}},"function":{"arguments":"{\"group_by\":\"category\"}","name":"aggregate_transactions"},"id":"call_1150","type":"function"},{"function":{"arguments":"{\"field\":\"payee\",\"query\":\"cinema\"}","name":"find_values"},"id":"call_1151","type":"function"}]},"index":0}],"created":1796604099,"model":"models/gemini-3.5-flash-lite","object":"chat.completion.chunk","usage":{"completion_tokens":71,"prompt_tokens":5226,"total_tokens":5297}}
+
+data: {"choices":[{"delta":{"role":"assistant"},"finish_reason":"stop","index":0}],"created":1796604099,"model":"models/gemini-3.5-flash-lite","object":"chat.completion.chunk","usage":{"completion_tokens":71,"prompt_tokens":5226,"total_tokens":5297}}
+
+data: [DONE]
+

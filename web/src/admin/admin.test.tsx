@@ -1214,6 +1214,9 @@ describe('administration', () => {
         apiKey: 'not-a-real-key',
       });
     });
+    // its two chat models ticked, with the API's own ids: left empty, the list would offer Google's
+    // speech and live models too, and the first of them would be the default
+    expect(posted[0]?.models).toEqual(['models/gemini-3.5-flash-lite', 'models/gemini-3.8-flash']);
     // a key connection, not Google's credentials
     expect(posted[0]?.auth).not.toBe('google');
     expect(await within(list).findAllByText('Gemini API')).toHaveLength(2);

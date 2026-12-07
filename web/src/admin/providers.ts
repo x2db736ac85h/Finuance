@@ -221,6 +221,12 @@ export function knownModels(provider: ProviderId, api: 'openai' | 'anthropic'): 
             },
             { id: 'google/gemini-3.8-flash', label: 'Gemini 3.8 Flash', about: msg('the balanced one') },
           ];
+    case 'gemini':
+      // the Gemini API lists speech, live and image models beside these, and its ids carry `models/`
+      return [
+        { id: 'models/gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', about: msg('the fastest and cheapest') },
+        { id: 'models/gemini-3.8-flash', label: 'Gemini 3.8 Flash', about: msg('the balanced one') },
+      ];
     default:
       return [];
   }
