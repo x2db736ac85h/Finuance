@@ -2,7 +2,6 @@
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { newQueryClient } from '../App';
@@ -14,7 +13,7 @@ import { useUi } from '../stores/uiStore';
 import { useViews } from '../stores/viewStore';
 import { useLayers } from '../ui/layers';
 import { useToasts } from '../ui/toastStore';
-import { account, API, db, resetDb, server, txRow } from './server';
+import { account, db, resetDb, server, txRow } from './server';
 
 export function renderApp(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -42,8 +41,6 @@ export async function warmUpApp(): Promise<void> {
   resetDb();
   db.accounts = [account({ txCount: 1 })];
   db.transactions = [txRow(1, { payee: 'Warm-up row' })];
-  // the shared handlers leave the category list to the files that use it
-  server.use(http.get(`${API}/categories`, () => HttpResponse.json([])));
   renderApp('/transactions/all');
   // the toolbar's "rows × columns" comes from the list request, whatever the file's layout stubs
   await screen.findByText(/^1 × \d+$/, undefined, { timeout: 10_000 });

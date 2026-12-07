@@ -1,9 +1,16 @@
 // Vitest setup. jsdom lacks matchMedia and ResizeObserver; tests that care stub them themselves.
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { File as NodeFile } from 'node:buffer';
 import { afterEach } from 'vitest';
 
 import { useToasts } from '../ui/toastStore';
+
+// How long findBy… and waitFor look before they give up. Testing Library's default is one second,
+// which a first render of the whole app doesn't always make on a busy machine (the lab rebuilding,
+// a rollout on the same host: seven recorded failures, each passing alone). It is a deadline, not a
+// delay: a wait still returns the moment its element is there, so passing tests take no longer.
+// vite.config.ts gives a test 20 s in all, so a wait that runs out is still reported as that wait.
+configure({ asyncUtilTimeout: 5000 });
 
 if (typeof window.matchMedia !== 'function') {
   Object.defineProperty(window, 'matchMedia', {

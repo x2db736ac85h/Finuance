@@ -43,6 +43,9 @@ if docker compose version >/dev/null 2>&1; then
   grep -q '^  caddy:$' <<<"$out" || { echo "check-compose-prod: no caddy service with COMPOSE_PROFILES=caddy"; status=1; }
   out=$(render FINUANCE_PUBLIC_ORIGIN=https://finance.example 2>&1) || { echo "check-compose-prod: does not render with a proxy of your own: $out"; status=1; }
   if grep -q '^  caddy:$' <<<"$out"; then echo "check-compose-prod: caddy runs without its profile"; status=1; fi
+  # The extra origins reach the api (a codespace's forwarding rewrites the browser's Origin).
+  out=$(render FINUANCE_PUBLIC_ORIGIN=https://finance.example FINUANCE_EXTRA_ORIGINS=https://localhost:8000,http://localhost:8000 2>&1) || { echo "check-compose-prod: does not render with extra origins: $out"; status=1; }
+  grep -q 'FINUANCE_EXTRA_ORIGINS: https://localhost:8000,http://localhost:8000$' <<<"$out" || { echo "check-compose-prod: FINUANCE_EXTRA_ORIGINS does not reach the api"; status=1; }
   # Without an address the origin has no host; the api refuses it at start and names FINUANCE_HOST
   # (config.TestOriginWithoutAHost), and Caddy's entrypoint does too.
   out=$(render 2>&1) || { echo "check-compose-prod: does not render without an address: $out"; status=1; }

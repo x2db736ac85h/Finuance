@@ -43,3 +43,11 @@ The web app and the API share one origin (PLAN §3.1). Users sign in with email 
 - **JWT in a cookie or `Authorization` header:** not revocable without a denylist, which is a session table by another name. It is also larger, and easy to get wrong.
 - **Synchronizer CSRF tokens:** they need a token endpoint and per-form state. With same-origin, SameSite and a custom header they add nothing.
 - **Storing the raw token:** a database leak would hand out live sessions.
+
+## Addendum (2026-12-07, 0.9.2): extra origins behind a proxy that rewrites the header
+
+A GitHub Codespace forwards its port through Microsoft's Dev Tunnels, which by default rewrite a browser's `Origin` header that names the forwarded address to `http(s)://localhost:<port>`. Both schemes were seen (https on 2026-12-02 and from a browser on 2026-12-07, http from a request on 2026-12-07), so no single `FINUANCE_PUBLIC_ORIGIN` signs in every time.
+
+- **Decision (the maintainer's choice of the server fix, shipped as 0.9.2):** `FINUANCE_EXTRA_ORIGINS`, a comma-separated list of exact origins, empty by default, that the Origin check accepts next to the public origin. Each entry is written as a browser writes the header (lowercase, without the default port) and compared as text; an entry that is not an origin, or holds a wildcard, stops the start. A refusal still names the public origin. A codespace sets both localhost forms (`.devcontainer/start.sh`).
+- **Why this is no weaker there:** the rewrite already makes the codespace's own requests look like localhost, and the custom header and SameSite=Lax still keep a page on someone's own `localhost:8000` from sending a request with the cookie.
+- **Alternatives:** Codespaces offers no setting for the tunnel's Origin option. A small proxy in the codespace that writes the header back would work without a release, but adds a container to every request. Turning the Origin check off in a codespace would leave only two layers.

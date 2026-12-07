@@ -20,7 +20,7 @@ func TestCSRFNamesThePublicOrigin(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
 	var refused []string
-	h := CSRF(&url.URL{Scheme: "https", Host: "finance.example"}, func(w http.ResponseWriter, _ *http.Request, err error) {
+	h := CSRF(&url.URL{Scheme: "https", Host: "finance.example"}, nil, func(w http.ResponseWriter, _ *http.Request, err error) {
 		refused = append(refused, err.Error())
 		w.WriteHeader(http.StatusForbidden)
 	})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
@@ -51,5 +51,42 @@ func TestCSRFNamesThePublicOrigin(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), "request_origin=https://192.168.1.50") {
 		t.Errorf("the warning doesn't name the address used:\n%s", logs.String())
+	}
+}
+
+// TestCSRFExtraOrigins: behind a forwarding service that rewrites the browser's Origin (a GitHub
+// Codespace sends http:// or https://localhost:8000 in place of the codespace's address), the
+// origins in FINUANCE_EXTRA_ORIGINS are accepted next to the public one, compared exactly: another
+// scheme, port or name is still refused, and the refusal names the public origin.
+func TestCSRFExtraOrigins(t *testing.T) {
+	public := &url.URL{Scheme: "https", Host: "fuzzy-tribble-8000.app.github.dev"}
+	var refused []string
+	h := CSRF(public, []string{"https://localhost:8000", "http://localhost:8000"}, func(w http.ResponseWriter, _ *http.Request, err error) {
+		refused = append(refused, err.Error())
+		w.WriteHeader(http.StatusForbidden)
+	})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	do := func(origin string) int {
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", nil)
+		r.Header.Set(ClientHeader, ClientValue)
+		r.Header.Set("Origin", origin)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for _, o := range []string{"https://fuzzy-tribble-8000.app.github.dev", "https://localhost:8000", "http://localhost:8000"} {
+		if c := do(o); c != http.StatusNoContent {
+			t.Errorf("%s: %d, want it accepted", o, c)
+		}
+	}
+	for _, o := range []string{"https://localhost:8001", "http://localhost", "https://localhost:8000.evil.example",
+		"http://fuzzy-tribble-8000.app.github.dev", "https://other-8000.app.github.dev", "https://evil.example", "null"} {
+		if c := do(o); c != http.StatusForbidden {
+			t.Errorf("%s: %d, want 403", o, c)
+		}
+	}
+	for _, msg := range refused {
+		if !strings.Contains(msg, "open https://fuzzy-tribble-8000.app.github.dev (FINUANCE_PUBLIC_ORIGIN)") {
+			t.Errorf("refusal %q doesn't name the public origin", msg)
+		}
 	}
 }

@@ -27,10 +27,15 @@ const (
 
 // Config is the validated application configuration.
 type Config struct {
-	Env                Env
-	HTTPAddr           string
-	AdminAddr          string
-	PublicOrigin       *url.URL
+	Env          Env
+	HTTPAddr     string
+	AdminAddr    string
+	PublicOrigin *url.URL
+	// ExtraOrigins are origins the CSRF check accepts besides PublicOrigin, written like a browser's
+	// Origin header (FINUANCE_EXTRA_ORIGINS, comma-separated, empty by default): for a forwarding
+	// service that rewrites that header, such as a GitHub Codespace's, which sends
+	// http(s)://localhost:<port> in place of the codespace's address (ADR 0011's addendum).
+	ExtraOrigins       []string
 	DatabaseURL        string
 	MigrateDatabaseURL string
 	DBMaxConns         int32
@@ -123,6 +128,7 @@ func Load(lookup Lookup, req Requirement) (Config, error) {
 		HTTPAddr:             p.addr("FINUANCE_HTTP_ADDR", ":8080"),
 		AdminAddr:            p.addr("FINUANCE_ADMIN_ADDR", ":9090"),
 		PublicOrigin:         p.origin("FINUANCE_PUBLIC_ORIGIN"),
+		ExtraOrigins:         p.origins("FINUANCE_EXTRA_ORIGINS"),
 		DatabaseURL:          p.dsn("FINUANCE_DATABASE_URL"),
 		MigrateDatabaseURL:   p.dsn("FINUANCE_MIGRATE_DATABASE_URL"),
 		DBMaxConns:           int32(p.int("FINUANCE_DB_MAX_CONNS", 10, 1, 1000)), //nolint:gosec // bounded to 1..1000 by p.int
@@ -348,6 +354,31 @@ func (p *parser) origin(name string) *url.URL {
 		u.Host = originHost(u)
 	}
 	return u
+}
+
+// origins reads a comma-separated list of origins (scheme://host[:port], a trailing slash allowed),
+// each written as originHost writes a browser's, for the CSRF check's exact comparison. An entry
+// that is not an origin, or holds a wildcard (which would compare as plain text and match
+// nothing), stops the start.
+func (p *parser) origins(name string) []string {
+	v, ok := p.raw(name)
+	if !ok {
+		return nil
+	}
+	var out []string
+	for _, s := range strings.Split(v, ",") {
+		if s = strings.TrimSpace(s); s == "" {
+			continue
+		}
+		u, err := url.Parse(s)
+		if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+			u.Path != "" && u.Path != "/" || u.RawQuery != "" || u.Fragment != "" || strings.Contains(u.Host, "*") {
+			p.fail(name, fmt.Sprintf("each entry must be an origin like https://host:port, without a path or a wildcard; got %q", s))
+			return nil
+		}
+		out = append(out, u.Scheme+"://"+originHost(u))
+	}
+	return out
 }
 
 // originHost writes the host the way a browser's Origin header does: lowercase and without the

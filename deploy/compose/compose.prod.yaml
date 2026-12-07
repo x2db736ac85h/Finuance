@@ -74,6 +74,9 @@ services:
       FINUANCE_ENV: prod
       FINUANCE_LOG_LEVEL: ${FINUANCE_LOG_LEVEL:-info}
       FINUANCE_PUBLIC_ORIGIN: *public-origin
+      # other origins a browser's request may carry behind a proxy that rewrites it, comma-separated
+      # (a GitHub Codespace sends http(s)://localhost:8000; .devcontainer/start.sh sets them)
+      FINUANCE_EXTRA_ORIGINS: ${FINUANCE_EXTRA_ORIGINS:-}
       FINUANCE_DATABASE_URL: postgres://finuance_app:${FINUANCE_APP_PASSWORD}@db:5432/finuance?sslmode=disable
       FINUANCE_COOKIE_SECURE: "true"
       FINUANCE_ALLOW_SIGNUP: ${FINUANCE_ALLOW_SIGNUP:-false}

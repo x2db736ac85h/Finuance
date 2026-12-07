@@ -18,5 +18,7 @@ export default defineConfig(({ mode }) => ({
     setupFiles: ['src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'sim/**/*.test.{ts,tsx}'],
     css: false,
+    // above Testing Library's five-second waits (src/test/setup.ts), so the wait reports, not the test
+    testTimeout: 20_000,
   },
 }));
