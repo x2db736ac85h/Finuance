@@ -10,7 +10,7 @@
 //   node scripts/e2e-summary.mjs --self-test
 //
 // It reads the report of Playwright's JSON reporter, which playwright.config.ts writes in CI.
-// The self-test reads scripts/testdata/e2e-report.json: a real report of Playwright 1.56.1, written
+// The self-test reads scripts/testdata/e2e-report.json: a real report of Playwright 1.65.1, written
 // by throw-away specs (a plain pass, a pass inside two describe blocks, two flaky tests, one by an
 // assertion and one by a timeout, a failure, a skipped test, a fixme, and a project that did not run
 // because the one it depends on failed), with the local paths replaced by a runner's.
