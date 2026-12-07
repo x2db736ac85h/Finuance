@@ -6,6 +6,28 @@ notes of their version.
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-07
+
+A fix for signing in to a GitHub Codespace.
+
+### Fixed
+
+- **Signing in to a GitHub Codespace was refused** ("origin "http://localhost:8000" is not
+  allowed"): the codespace's forwarding (Microsoft's Dev Tunnels) rewrites the browser's `Origin`
+  header to `http://localhost:8000` or `https://localhost:8000`, and only one address was accepted.
+  The api now accepts a list of extra origins next to the public one, `FINUANCE_EXTRA_ORIGINS`
+  (empty by default; exact origins, no wildcard), which `compose.prod.yaml` passes on, and the
+  codespace's start script sets both forms (ADR 0011's addendum).
+
+### Security
+
+- The release is signed with cosign 3.1.6 (four advisories of 3.1.3 fixed).
+
+### Upgrade notes
+
+- Nothing to do for an install. A codespace made before 0.9.2 keeps the release it started with:
+  delete it and make a new one.
+
 ## [0.9.1] - 2026-12-02
 
 Security fixes, HTTPS in the Docker install with a step-by-step guide, Open in GitHub Codespaces,
