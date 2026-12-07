@@ -271,6 +271,8 @@ A fix for signing in to a GitHub Codespace.
 ### Security
 
 - The release is signed with cosign 3.1.6 (four advisories of 3.1.3 fixed).
+- minimatch 11.0.10, a development dependency of the linters (GHSA-3924-r96c-gp9w, low; not in
+  the images).
 
 ### Upgrade notes
 
