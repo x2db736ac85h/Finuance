@@ -351,11 +351,11 @@ sim-down: ## Stop the lab and keep its database (SIM_RESET=1 drops the database 
 	$(LAB_COMPOSE) down $(if $(SIM_RESET),--volumes,)
 
 .PHONY: sim-follow sim-unfollow check-lab-follow
-sim-follow: ## The lab follows main: a pull that moves main in this clone rebuilds a running lab (a git hook; tools/lab-follow.sh)
+sim-follow: ## The lab follows main: checked every 3 hours (LAB_FOLLOW_HOURS) and after a pull of main; a running lab is rebuilt when it moved (tools/lab-follow.sh)
 	@tools/lab-follow.sh install
-sim-unfollow: ## Take the lab's hook away again
+sim-unfollow: ## Take the lab's timer and hook away again
 	@tools/lab-follow.sh remove
-check-lab-follow: ## The lab's hook rebuilds after a pull of main with the lab up, and only then
+check-lab-follow: ## The lab's timer and hook rebuild from main when it moved with the lab up, and only then
 	@tools/lab-follow-test.sh
 
 .PHONY: test-e2e-sim
