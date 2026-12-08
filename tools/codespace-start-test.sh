@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Tests the .env step of .devcontainer/start.sh (FINUANCE_START_ENV_ONLY=1, in a throwaway HOME): the
-# public origin is the codespace's own forwarded address, at the first start and at every later one
-# (an .env written when GitHub's proxy rewrote that address to https://localhost:8000 is corrected),
-# the passwords are made once and kept, and the file stays private. Part of `make check`.
+# public origin is the codespace's own forwarded address and the two forms the forwarding rewrites it
+# to (http and https://localhost:8000) are FINUANCE_EXTRA_ORIGINS, at the first start and at every
+# later one (an .env of an earlier script is corrected), the passwords are made once and kept, and the
+# file stays private. Also that devcontainer.json shows the sign-in in one place only. Part of
+# `make check`.
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
@@ -27,6 +29,8 @@ export CODESPACE_NAME=fuzzy-tribble-7x9q GITHUB_CODESPACES_PORT_FORWARDING_DOMAI
 start || fail "the first start failed"
 [ "$(value FINUANCE_PUBLIC_ORIGIN)" = "https://fuzzy-tribble-7x9q-8000.app.github.dev" ] || fail "the origin is '$(value FINUANCE_PUBLIC_ORIGIN)', not the codespace's address"
 [ "$(grep -c '^FINUANCE_PUBLIC_ORIGIN=' "$env_file")" = 1 ] || fail "the origin is written more than once"
+extra=https://localhost:8000,http://localhost:8000
+[ "$(value FINUANCE_EXTRA_ORIGINS)" = "$extra" ] || fail "the extra origins are '$(value FINUANCE_EXTRA_ORIGINS)', not both localhost forms"
 [ "$(stat -c %a "$env_file")" = 600 ] || fail ".env is mode $(stat -c %a "$env_file"), not 600"
 for k in POSTGRES_PASSWORD FINUANCE_OWNER_PASSWORD FINUANCE_APP_PASSWORD; do
   [[ "$(value $k)" =~ ^[0-9a-f]{48}$ ]] || fail "$k is not 48 random hex digits"
@@ -38,11 +42,14 @@ pw="$(value POSTGRES_PASSWORD)"
 start || fail "a second start failed"
 [ "$(value POSTGRES_PASSWORD)" = "$pw" ] || fail "a second start changed the database password"
 [ "$(grep -c '^FINUANCE_PUBLIC_ORIGIN=' "$env_file")" = 1 ] || fail "a second start wrote the origin twice"
+[ "$(grep -c '^FINUANCE_EXTRA_ORIGINS=' "$env_file")" = 1 ] || fail "a second start wrote the extra origins twice"
 
-# an .env of the time the proxy rewrote the address: corrected, everything else kept, still private
-sed -i 's|^FINUANCE_PUBLIC_ORIGIN=.*|FINUANCE_PUBLIC_ORIGIN=https://localhost:8000|' "$env_file"
+# an .env of 0.9.1's script (localhost as the public origin, no extra origins): corrected, everything
+# else kept, still private
+sed -i -e 's|^FINUANCE_PUBLIC_ORIGIN=.*|FINUANCE_PUBLIC_ORIGIN=https://localhost:8000|' -e '/^FINUANCE_EXTRA_ORIGINS=/d' "$env_file"
 start || fail "a start with an old .env failed"
 [ "$(value FINUANCE_PUBLIC_ORIGIN)" = "https://fuzzy-tribble-7x9q-8000.app.github.dev" ] || fail "an old .env's origin stayed '$(value FINUANCE_PUBLIC_ORIGIN)'"
+[ "$(value FINUANCE_EXTRA_ORIGINS)" = "$extra" ] || fail "an old .env got no extra origins"
 [ "$(value POSTGRES_PASSWORD)" = "$pw" ] || fail "correcting the origin changed the database password"
 [ "$(stat -c %a "$env_file")" = 600 ] || fail "correcting the origin made .env mode $(stat -c %a "$env_file")"
 
@@ -60,6 +67,12 @@ GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN=preview.app.github.dev start || fail "a
 # outside a codespace it refuses, and says why
 if (unset CODESPACE_NAME && start) 2>"$tmp/err"; then fail "it ran outside a codespace"; fi
 grep 'CODESPACE_NAME' "$tmp/err" >/dev/null || fail "outside a codespace it doesn't say why: $(cat "$tmp/err")"
+
+# the sign-in is shown in one place: the first terminal (hello.sh --once from the line --install
+# writes), not on attach as well, which showed it twice (2026-12-07)
+dc="$root/.devcontainer/devcontainer.json"
+grep -q '"onCreateCommand": "bash .devcontainer/hello.sh --install"' "$dc" || fail "devcontainer.json no longer installs the terminal's greeting"
+if grep -qE '"post(Attach|Create|Start)Command":.*hello\.sh' "$dc"; then fail "devcontainer.json runs hello.sh on a lifecycle command too: the sign-in shows twice"; fi
 
 [ ! -s "$tmp/calls" ] || fail "the .env step went on to Docker or the network: $(head -3 "$tmp/calls")"
 

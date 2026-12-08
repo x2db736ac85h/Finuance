@@ -224,6 +224,8 @@ FINUANCE_PUBLIC_ORIGIN=https://finance.home.example
 
 `FINUANCE_HOST` is then not used. Signing in works only on this exact address: another name, address or port of the same computer is refused.
 
+A few forwarding services rewrite the browser's `Origin` header on the way (a GitHub Codespace's sends `http://localhost:8000` or `https://localhost:8000` in place of its own address). Only behind one of those, add what it sends, comma-separated: `FINUANCE_EXTRA_ORIGINS=https://localhost:8000,http://localhost:8000`.
+
 **3. Point your proxy at Finuance.** Its web server listens on `127.0.0.1:8000`, this computer only.
 
 - A proxy **on the same computer, outside Docker**, uses `http://127.0.0.1:8000` as it is.
@@ -289,7 +291,7 @@ Start with `docker compose ps` (what runs) and `docker compose logs api` (or `ca
 | `Pool overlaps with other one on this address space` | Another network uses Finuance's internal one: add `FINUANCE_SUBNET=172.16.42.0/24` to `.env` ([details](../../docs/deploying.md#troubleshooting)). |
 | `service "migrate" didn't complete successfully` | `docker compose logs migrate`. *password authentication failed* on a new install means the database was made with other passwords than those in `.env`: [details](../../docs/deploying.md#troubleshooting). |
 | A blank page, or the browser says it can't provide a secure connection | You opened another name or address of the computer than `FINUANCE_HOST` (for example `localhost` or `127.0.0.1` when `.env` has `192.168.1.50`). Caddy answers only the address in `.env`: open exactly `https://<FINUANCE_HOST>`, with its port when it isn't 443. Changed `.env`? Run `docker compose up -d --wait` again. |
-| The page opens but signing in fails | With your own proxy: open exactly `FINUANCE_PUBLIC_ORIGIN`, not another name of the computer. The error message names the address that works. |
+| The page opens but signing in fails | With your own proxy: open exactly `FINUANCE_PUBLIC_ORIGIN`, not another name of the computer. The error message names the address that works. It says *origin "http://localhost:…" is not allowed* although you opened the right address: your proxy rewrites the `Origin` header; add what it sends to `FINUANCE_EXTRA_ORIGINS` (step 2). |
 | Other devices can't connect, this computer can | `FINUANCE_HOST` is still `localhost` (step 5), or a firewall on the computer blocks port 443. |
 | The browser warns about the certificate again and again | Expected for `localhost` or an address on your network until the device trusts it: [Stop the certificate warning](#stop-the-certificate-warning). |
 | It works on `http://localhost:8000` but not on `https://` | Caddy didn't start: run `docker compose` in the folder without `-f`, and check the line `COMPOSE_PROFILES=caddy` in `.env`. |

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Says where Finuance is and how to sign in, once it answers.
-#   hello.sh            now (devcontainer.json's postAttachCommand, or anyone: bash .devcontainer/hello.sh)
+#   hello.sh            now (anyone: bash .devcontainer/hello.sh)
 #   hello.sh --once     from the codespace's terminals: the first terminal a person opens after each
 #                       boot of the codespace shows it, waiting for the start if needed; later
 #                       terminals stay quiet
 #   hello.sh --install  adds that line to ~/.bashrc and ~/.zshrc (onCreateCommand, before any
 #                       terminal opens)
-# The terminals are where it is seen: the postAttachCommand's own terminal is not always the one in
-# view (found by the maintainer on 2026-12-03), and start.sh's output goes to the creation log.
+# The terminals are where it is seen: start.sh's output goes to the creation log, and a
+# postAttachCommand's own terminal is not always the one in view (the maintainer, 2026-12-03). The
+# terminal is its only place: run on attach as well, it showed twice (the maintainer, 2026-12-07).
 # The password stands alone on its line, to be copied; colours unless NO_COLOR is set.
 set -euo pipefail
 pw="$HOME/finuance/admin-password"
