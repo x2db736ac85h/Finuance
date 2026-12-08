@@ -6,12 +6,15 @@ notes of their version.
 
 ## [Unreleased]
 
-## [0.10.0] - 2026-12-04
+## [0.10.0] - 2026-12-08
 
-Phase 30: languages, currencies, neutral sample data and Google Cloud. `v0.10.0-rc.1` holds the base
-for languages and the currencies; `v0.10.0-rc.2` adds the sample data that belongs to no country (the
+Phase 30: languages, currencies, neutral sample data and the first of Google Cloud, tried as
+`v0.10.0-rc.1` to `rc.3`. Since `rc.3`: Gemini through Google AI Studio, signing in to a GitHub
+Codespace (as in 0.9.2) and the smaller fixes below. Vertex AI's first run against Google and the
+Cloud Run trial are not in this release; they follow in 0.10.1. `v0.10.0-rc.1` held the base
+for languages and the currencies; `v0.10.0-rc.2` added the sample data that belongs to no country (the
 demo, the simulator, the sample statements in `samples/`) and the whole interface in Polish, German,
-French and Ukrainian, as beta, with the guide for translators; `v0.10.0-rc.3` adds *Show error details*,
+French and Ukrainian, as beta, with the guide for translators; `v0.10.0-rc.3` added *Show error details*,
 installs without a terminal or a migration step (the platform's `PORT`, migrations at start, the
 first administrator from the environment), the migration job's wait for the database, copy buttons
 that say when they can't copy, and the model server's words kept from a question that can't start.

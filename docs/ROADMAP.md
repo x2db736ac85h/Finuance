@@ -26,7 +26,7 @@ The repository became public in November 2026 with synthetic test data only and 
 
 ## Now
 
-**Phase 29 is closed** (0.9.1, released 2026-12-02, its gate approved on 2026-12-03): security fixes, HTTPS for Docker installs with a step-by-step guide, Open in GitHub Codespaces (with an administrator made at the first start since then), and a shorter README. Next comes a short phase of small features (0.10.0), still to be planned; the new interface and phone follow it.
+**`v0.10.0` is released** (2026-12-08; Phase 30's batches A to D and the first of E): the interface in four more languages as beta, a currency per account with no total across currencies, sample data and sample statements that belong to no country, *Show error details*, Gemini through Google AI Studio, and what an install without a terminal needs. Phase 30 stays open for the rest of its Google batch, **`v0.10.1`**: Vertex AI's first run against Google with its evals, and the Cloud Run trial. Before it, 0.9.2 (2026-12-07) fixed signing in to a GitHub Codespace, and Phase 29 closed with 0.9.1 (2026-12-02).
 
 ## Next
 
