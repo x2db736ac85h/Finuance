@@ -1,0 +1,12 @@
+{
+  "about": "Made-up prices for the harness's own tests. No provider charges these.",
+  "models": [
+    {"model": "test-small-*", "connection": "cheap", "inputPerMTok": "0.10", "outputPerMTok": "0.40", "asOf": "2026-01-02", "source": "https://prices.example.test/cheap"},
+    {"model": "test-small-*", "inputPerMTok": "0.25", "outputPerMTok": "1.25", "asOf": "2026-01-02", "source": "https://prices.example.test/small"},
+    {"model": "test-large", "inputPerMTok": "3", "outputPerMTok": "15.5", "asOf": "2026-01-03", "source": "https://prices.example.test/large"},
+    {"model": "vendor/test-*", "inputPerMTok": "1.000001", "outputPerMTok": "2", "asOf": "2026-01-03", "source": "https://prices.example.test/vendor"}
+  ],
+  "examples": [
+    {"model": "test-ignored", "inputPerMTok": "not a number", "outputPerMTok": "", "asOf": "", "source": ""}
+  ]
+}

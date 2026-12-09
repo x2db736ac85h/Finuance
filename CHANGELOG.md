@@ -6,6 +6,18 @@ notes of their version.
 
 ## [Unreleased]
 
+### Changed
+
+- **The assistant's evals compare like with like.** `make eval-assistant` takes `REPEAT=n` and keeps every
+  try of every question: a question is correct when every try passed, and one that passed only
+  sometimes is listed as unstable. A result records the question set, the setup and the commit it was
+  made on, and per try the tokens the model server reported, the time to the first chunk, the mode and
+  whether tools were refused. `docs/evals.md` compares only runs on the current question set and lists
+  the others apart with their own number of questions; every run stored so far is there, until the
+  models are run again. A cost appears only from `evals/assistant/prices.json` and reported tokens.
+  `make eval-report` rebuilds the report without a model. Questions can forbid a text or a number,
+  check a proposal, ask follow-ups in one chat, and give the eval user a language or a memory.
+
 ## [0.10.0] - 2026-12-08
 
 Phase 30: languages, currencies, neutral sample data and the first of Google Cloud, tried as

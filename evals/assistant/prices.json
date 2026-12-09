@@ -1,0 +1,7 @@
+{
+  "about": "What a provider charges for a model, for the Cost columns of docs/evals.md: US dollars per million tokens. `models` is read in order and the first entry that matches wins. `model` is a model id as the result files have it, or a glob (`*` does not cross a `/`); `connection` (optional) limits the entry to connections of that name or glob, for a model id that costs differently at two providers. `inputPerMTok` and `outputPerMTok` are decimals written as text; `asOf` is the day (yyyy-mm-dd) the price was read and `source` the provider's own price page. A run's cost is the tokens its server reported times these prices; a model without an entry, or a run whose server reported no tokens, shows \"–\". Nothing here is estimated: an entry is added only from the provider's page, with its day and its address. `examples` shows the form and is never used for a cost.",
+  "models": [],
+  "examples": [
+    {"model": "example-model-*", "connection": "example-connection", "inputPerMTok": "0.00", "outputPerMTok": "0.00", "asOf": "2026-01-01", "source": "https://example.com/pricing"}
+  ]
+}
