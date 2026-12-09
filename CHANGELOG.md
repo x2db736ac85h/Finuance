@@ -51,6 +51,12 @@ notes of their version.
   comparison start again, because the series recorded before carry no namespace; and the SLO
   dashboard's "At the ingress" row now reads a recording rule (`finuance:ingress_requests:rate5m`)
   (`docs/SLO.md`, "Two instances on one cluster").
+- **For operators: a database span says which query ran.** In a trace, a statement from the query
+  files was named only `SELECT`, `INSERT` or `UPDATE`; it is now named after its query
+  (`LinkImportRows`, `CreateAccount`), so a slow request shows which statement took the time. The
+  queries built for each request and statements written in the code keep their keyword. A span
+  still carries neither a statement's text nor its arguments. A saved Tempo search for
+  `name = "SELECT"` now finds only those other statements (`docs/observability.md`, "Traces").
 
 ### Fixed
 

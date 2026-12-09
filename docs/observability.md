@@ -163,6 +163,7 @@ A request is one trace: the server span named after the route pattern, its datab
 | Span | Kind | What it covers | Its own attributes |
 |---|---|---|---|
 | the route pattern, e.g. `POST /api/v1/imports/{id}/commit` | server | one request; always a new trace, a client's `traceparent` is only kept as a link | the HTTP method, route and status |
+| a query's name, e.g. `LinkImportRows`, or a keyword (`SELECT`, `WITH`, `BEGIN`) | client | one database statement | `pgx.rows_affected`, the database's address and name; on a failure the SQLSTATE |
 | `job <kind>` | consumer | one attempt of a job, as a child of the request that queued it | `river.kind`, `river.job_id`, `river.attempt`, `river.queue` |
 | `assistant.run` | internal | one question to the assistant | `assistant.mode`, `assistant.result`, `assistant.rounds` |
 | `llm.request` | client | one request to a model server | `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.time_to_first_chunk`, `gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens` when the server reports them, `error.type`, `assistant.connection`, `assistant.round` |
@@ -171,6 +172,17 @@ A request is one trace: the server span named after the route pattern, its datab
 The `gen_ai.*` names follow the OpenTelemetry GenAI conventions, which were still in development
 when they were last checked (2026-11-20); they may be renamed. No span carries a prompt, an answer,
 a tool's arguments or its result, and no trace context is sent to a model server.
+
+**Database statements.** A statement that comes from the query files
+(`backend/internal/store/queries/*.sql`, and River's own queries) is named after its query, so a
+slow span says which one ran: search Tempo with `{ name = "LinkImportRows" }`. The name is read
+from the comment line the generator puts first in the text (`-- name: LinkImportRows :execrows`)
+and is taken only when the line has exactly that form. Every other statement (the table's queries,
+which are built for each request, a statement written in the code, the transaction's `BEGIN` and
+`COMMIT`) keeps its first keyword, or `SQL` when it doesn't begin with a plain word. No span
+carries a statement's text or its arguments, as before: the name is one run of letters and digits
+of at most 80 characters, and nothing else is taken from the statement
+(`backend/internal/store/spanname.go`).
 
 Every span's resource names the service (`service.name`: `finuance-api` or `finuance-worker`), its
 version, the environment (`deployment.environment.name`) and the instance (`service.instance.id`).
