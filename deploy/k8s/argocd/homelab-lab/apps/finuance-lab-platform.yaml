@@ -1,0 +1,25 @@
+# What staging needs around its pods (deploy/environments/homelab-lab/platform, ADR 0057): the low
+# PriorityClass, the quota and limit range of both namespaces, and staging's own certificate
+# authority (two namespaced Issuers of the cluster's cert-manager). After the secrets, which make
+# the namespaces; before the database, so that no pod of staging's ever starts without them.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: finuance-lab-platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: finuance-lab
+  source:
+    repoURL: git@github.com:x2db736ac85h/Finuance.git
+    targetRevision: main
+    path: deploy/environments/homelab-lab/platform
+  destination:
+    server: https://kubernetes.default.svc
+    # the manifests name their namespace themselves (finuance-lab, finuance-sim)
+    namespace: finuance-lab
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

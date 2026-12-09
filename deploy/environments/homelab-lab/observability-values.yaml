@@ -1,0 +1,11 @@
+# Staging's rules (README.md, ADR 0057): the observability chart a second time, in the monitoring
+# namespace beside production's release, for the instance in finuance-lab (Argo CD application
+# deploy/k8s/argocd/homelab-lab/apps/finuance-lab-observability.yaml). Its alerts carry
+# environment=staging and are not mailed; the dashboards are production's release's, which choose
+# the instance by namespace; the objectives count the simulator's traffic, the only traffic here.
+appNamespace: finuance-lab
+environment: staging
+dashboards:
+  enabled: false
+slo:
+  includeSynthetic: true

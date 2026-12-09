@@ -1,0 +1,36 @@
+# The traffic simulator (deploy/helm/finuance-sim) in its own namespace, playing fifty animals
+# against staging. It reaches staging through the ingress controller, as a browser does (ADR 0043):
+# the private overlay names staging's address and the Service it resolves to inside the cluster
+# (ADR 0023; sim-values.example.yaml shows it). Then the switch (deploy/environments/homelab-lab;
+# ADR 0057). In staging's last wave: it starts once the instance is up, and nothing waits for it.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: finuance-sim
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: finuance-lab
+  sources:
+    - repoURL: git@github.com:x2db736ac85h/Finuance.git
+      targetRevision: main
+      path: deploy/helm/finuance-sim
+      helm:
+        releaseName: finuance-sim
+        valueFiles:
+          - ../../environments/homelab-lab/sim-values.yaml
+          - $env/homelab-lab/sim-values.yaml
+          - ../../environments/homelab-lab/power.yaml
+    - repoURL: git@github.com:x2db736ac85h/finuance-env.git
+      targetRevision: main
+      ref: env
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: finuance-sim
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

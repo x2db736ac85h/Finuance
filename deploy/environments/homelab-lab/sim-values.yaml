@@ -1,0 +1,70 @@
+# Staging's simulator and mock model (README.md, ADR 0057): the simulator's chart, installed twice by
+# Argo CD. In finuance-sim as the simulator (this file, then the private overlay with the lab's real
+# name and where it resolves to; sim-values.example.yaml shows it), and in finuance-lab as the mock
+# model (this file, then mock-values.yaml, which switches the simulator off and the mock on).
+# power.yaml comes last in both.
+
+image:
+  # The release, as in values.yaml: both images by digest (the namespaces are under the signature
+  # check). A bump of staging writes this block with values.yaml's: the tag, `sim` and `mock`
+  # (ghcr.io/x2db736ac85h/finuance-sim and finuance-llmmock; the release's notes list both under
+  # "For a lab").
+  tag: "0.10.0"
+  digests:
+    sim: "sha256:d5a8a6fe726bdaffb821e8100cf73b9365f7fa596a824ee1ab7b24e197a582e1"
+    mock: "sha256:0c15decf84c84bc62683b94f2727822fa97051896d99d7b1823f2397e579c897"
+
+# below production (platform/priority.yaml)
+priorityClassName: finuance-staging
+
+simulator:
+  enabled: true
+  # Set by the private overlay, with hostAliases: staging's name resolves nowhere inside the
+  # cluster, so the pod is told that it is the ingress controller's Service (ADR 0043, decision 3:
+  # the simulator comes in through the front door, as a browser does).
+  target: https://finuance-staging.internal
+  timeZone: UTC
+  # Realistic mode at the characters' own pace, with as many animals as values.yaml makes
+  # (simulation.syntheticUsers.count). Load mode is started by hand from the page.
+  personas: 50
+  intensity: 1000
+  activeHours: true
+  seedSecret: { name: finuance-sim-seed, key: seed }
+  controlTokenSecret: { name: finuance-sim-control, key: token }
+  # staging's own authority (platform/ca.yaml): its certificate alone, sealed for this namespace
+  caSecret: { name: finuance-lab-ca, key: ca.crt }
+  # the page's live strip of what the load costs (ADR 0044) and the feed's links to Grafana, which
+  # is reached by the same port-forward as production's (RUNBOOK "Local ports")
+  prometheus: { url: "http://kube-prometheus-stack-prometheus.monitoring.svc:9090", namespace: finuance-lab }
+  grafana: http://localhost:3000
+  egress:
+    # k3s's Traefik, on its HTTPS container port (a policy sees the port after the Service's
+    # translation of 443)
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports: [8443]
+    # Prometheus, for the live strip
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: monitoring }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: prometheus }
+      ports: [9090]
+  # fifty animals and load mode; half a core at most, so that the load generator itself cannot
+  # take the node
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+
+mock:
+  enabled: false
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { cpu: 150m, memory: 128Mi }
+
+podMonitor:
+  # kube-prometheus-stack scrapes the simulator (job finuance-sim)
+  enabled: true

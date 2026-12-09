@@ -112,3 +112,36 @@ spec:
   clusterResourceWhitelist:
     - group: ""
       kind: Namespace
+---
+# A fourth project, for staging (ADR 0057; its applications are in ../homelab-lab/apps, under the
+# nested root finuance-lab-root.yaml). Its own project and not "finuance", so that a mistake in a
+# staging application cannot write into production's namespaces: `finuance` and `s3` are not among
+# its destinations (tools/check-helm.sh).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: finuance-lab
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  description: The staging instance, its PostgreSQL cluster, its mock model, the traffic simulator and their sealed secrets.
+  sourceRepos:
+    - git@github.com:x2db736ac85h/Finuance.git
+    # the private environment repository with staging's overlay and sealed secrets (ADR 0023)
+    - git@github.com:x2db736ac85h/finuance-env.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: finuance-lab
+    - server: https://kubernetes.default.svc
+      namespace: finuance-sim
+    # staging's recording and alert rules next to the monitoring stack
+    - server: https://kubernetes.default.svc
+      namespace: monitoring
+  # The two namespaces, and the PriorityClass that puts staging's pods below everything else
+  # (deploy/environments/homelab-lab/platform); everything else stays inside the namespaces.
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+    - group: scheduling.k8s.io
+      kind: PriorityClass

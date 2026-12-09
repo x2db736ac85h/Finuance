@@ -1,0 +1,80 @@
+# What staging may take from the node it shares with production (ADR 0057).
+# Every container has a CPU limit (the charts' values, and the LimitRange for the ones that set
+# none: the migration's and the personas' jobs, CloudNativePG's helpers), and the quotas bound the
+# sum, whatever a values file or a hand says later.
+#
+# By the values a load test can use 4 cores at most: 3.5 in finuance-lab with the autoscaler at its
+# 4 api pods and backups on, 0.5 for the simulator (tools/check-helm.sh adds them up and refuses
+# more). The quota of finuance-lab is one core above its 3.5: a rolling update starts the new pod
+# before it stops the old one, and the two jobs run beside the pods.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: finuance-staging
+  namespace: finuance-lab
+  labels: { app.kubernetes.io/part-of: finuance }
+spec:
+  hard:
+    # api 4 × 300m, worker 250m, web 2 × 100m, database 2 × (750m + its backup sidecar's 100m),
+    # mock 150m = 3500m
+    limits.cpu: 4500m
+    requests.cpu: 1500m
+    # database 2 × (4 Gi + 512 Mi), api 4 × 512 Mi, worker 512 Mi, web 2 × 128 Mi, mock 128 Mi:
+    # just under 12 Gi
+    limits.memory: 15Gi
+    requests.memory: 6Gi
+    pods: "20"
+    # the database's two volumes of 10 Gi, and room to make an instance again beside the old one
+    persistentvolumeclaims: "4"
+    requests.storage: 30Gi
+    # nothing of staging's opens a port on the node or asks for an address of its own
+    services.nodeports: "0"
+    services.loadbalancers: "0"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: finuance-staging
+  namespace: finuance-lab
+  labels: { app.kubernetes.io/part-of: finuance }
+spec:
+  limits:
+    - type: Container
+      # a container that names no limit or request gets these (a quota on limits refuses a pod
+      # without them)
+      default: { cpu: 250m, memory: 256Mi }
+      defaultRequest: { cpu: 25m, memory: 64Mi }
+      # nothing in staging asks for more than a database instance has
+      max: { cpu: "1", memory: 4Gi }
+---
+# The simulator alone, and exactly one of it (its Deployment stops the old pod before it starts
+# the new one): 500m and 512 Mi, as sim-values.yaml says. A larger simulator needs this changed too.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: finuance-staging
+  namespace: finuance-sim
+  labels: { app.kubernetes.io/part-of: finuance }
+spec:
+  hard:
+    limits.cpu: 500m
+    requests.cpu: 250m
+    limits.memory: 512Mi
+    requests.memory: 256Mi
+    pods: "1"
+    persistentvolumeclaims: "0"
+    services.nodeports: "0"
+    services.loadbalancers: "0"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: finuance-staging
+  namespace: finuance-sim
+  labels: { app.kubernetes.io/part-of: finuance }
+spec:
+  limits:
+    - type: Container
+      default: { cpu: 250m, memory: 256Mi }
+      defaultRequest: { cpu: 25m, memory: 64Mi }
+      max: { cpu: 500m, memory: 512Mi }

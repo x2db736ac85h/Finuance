@@ -401,6 +401,12 @@ jobs:
           if tools/bump-homelab-tag.sh 9.8.7-beta "$a" "$w" "$f"; then exit 1; fi
           tools/bump-homelab-tag.sh 9.8.8-rc.1 "$a" "$w" "$f"
           if tools/bump-homelab-tag.sh 9.8.8 "$a" sha256:short "$f"; then exit 1; fi
+          # staging's values have the same block (ADR 0057): the same script moves it, to a release candidate too
+          s="$RUNNER_TEMP/staging-values.yaml"; cp deploy/environments/homelab-lab/values.yaml "$s"
+          tools/bump-homelab-tag.sh 9.8.7-rc.1 "$a" "$w" "$s"
+          test "$(diff deploy/environments/homelab-lab/values.yaml "$s" | grep -c '^[<>]')" -eq 6
+          rendered="$(helm template finuance deploy/helm/finuance -n finuance-lab --kube-version 1.33.0 -f deploy/environments/homelab/values.yaml -f "$s" -f deploy/environments/homelab-lab/host-values.example.yaml)"
+          test "$(grep -c "image: ghcr.io/x2db736ac85h/finuance-api@$a" <<<"$rendered")" -eq 4
       - name: Sealing round trip (tools/seal-secrets.sh with a throwaway key)
         run: |
           set -euo pipefail
@@ -445,6 +451,27 @@ jobs:
           mkdir -p "$d/grafana"
           GRAFANA_SECRETS_DIR="$d/grafana" tools/seal-secrets.sh homelab grafana
           unseal "$d/grafana/grafana-admin.sealed.yaml" | python3 -c 'import base64,json,sys; s=json.load(sys.stdin); assert s["metadata"]["namespace"]=="monitoring"; assert base64.b64decode(s["data"]["admin-user"])==b"admin"; assert len(base64.b64decode(s["data"]["admin-password"]))==32; print("grafana: admin login sealed for monitoring")'
+          # sim: one random seed for the lab's namespace and the simulator's, a random control token (ADR 0057)
+          mkdir -p "$d/lab" "$d/sim"
+          SECRETS_DIR="$d/lab" SIM_SECRETS_DIR="$d/sim" tools/seal-secrets.sh homelab-lab sim >"$d/sim.out"
+          python3 - <(unseal "$d/lab/finuance-sim-seed.sealed.yaml") <(unseal "$d/sim/finuance-sim-seed.sealed.yaml") <(unseal "$d/sim/finuance-sim-control.sealed.yaml") "$d/sim.out" <<'PY'
+          import base64, json, sys
+          lab, sim, control = (json.load(open(p)) for p in sys.argv[1:4])
+          assert lab["metadata"]["namespace"] == "finuance-lab" and sim["metadata"]["namespace"] == "finuance-sim" == control["metadata"]["namespace"]
+          seed, token = base64.b64decode(lab["data"]["seed"]), base64.b64decode(control["data"]["token"])
+          assert lab["data"]["seed"] == sim["data"]["seed"] and len(seed) >= 32 and len(token) >= 32 and seed != token
+          for s in (lab, sim, control): assert "cnpg.io/reload" not in s["metadata"].get("labels", {})
+          said = open(sys.argv[4]).read()
+          assert seed.decode() not in said and token.decode() not in said, "a value was printed"
+          print("sim: the same seed in finuance-lab and finuance-sim, a control token, nothing printed")
+          PY
+          # lab-ca: an authority's certificate for the simulator; a file with a key is refused
+          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout "$d/ca.key" -out "$d/ca.crt" -days 1 -subj "/CN=test authority" 2>/dev/null
+          SIM_SECRETS_DIR="$d/sim" tools/seal-secrets.sh homelab-lab lab-ca "$d/ca.crt"
+          unseal "$d/sim/finuance-lab-ca.sealed.yaml" | python3 -c 'import base64,json,sys; s=json.load(sys.stdin); assert s["metadata"]["namespace"]=="finuance-sim"; assert list(s["data"])==["ca.crt"]; assert base64.b64decode(s["data"]["ca.crt"]).decode().strip()==open(sys.argv[1]).read().strip(); print("lab-ca: the certificate alone sealed for finuance-sim")' "$d/ca.crt"
+          cat "$d/ca.crt" "$d/ca.key" >"$d/both.pem"
+          if SIM_SECRETS_DIR="$d/sim" tools/seal-secrets.sh homelab-lab lab-ca "$d/both.pem"; then echo "::error::lab-ca sealed a file with a private key"; exit 1; fi
+          if SIM_SECRETS_DIR="$d/sim" tools/seal-secrets.sh homelab-lab lab-ca "$d/ca.key"; then echo "::error::lab-ca sealed a key"; exit 1; fi
 
   web:
     name: web (React)

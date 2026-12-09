@@ -1,0 +1,53 @@
+# The staging instance (deploy/helm/finuance) in finuance-lab: production's values, then staging's
+# differences, then the private overlay with the real host name (ADR 0023; host-values.example.yaml
+# shows it), then the switch (deploy/environments/homelab-lab; ADR 0057). Automated: a merged change
+# to any of them deploys (the release's bump of values.yaml among them); reverting it rolls back.
+# Migrations run first as a PreSync hook, the personas' job after the sync; neither while asleep.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: finuance-lab
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: finuance-lab
+  sources:
+    - repoURL: git@github.com:x2db736ac85h/Finuance.git
+      targetRevision: main
+      path: deploy/helm/finuance
+      helm:
+        # the release keeps the chart's own name: the mock's and the database's policies select
+        # the pods by it (app.kubernetes.io/name: finuance), as in every lab
+        releaseName: finuance
+        valueFiles:
+          - ../../environments/homelab/values.yaml
+          - ../../environments/homelab-lab/values.yaml
+          - $env/homelab-lab/host-values.yaml
+          - ../../environments/homelab-lab/power.yaml
+    - repoURL: git@github.com:x2db736ac85h/finuance-env.git
+      targetRevision: main
+      ref: env
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: finuance-lab
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    # waking up: the migration job starts beside the database and may give up before it answers
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
+  # The HPA owns the api's replica count (asleep there is none, and the chart says 0).
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: finuance-api
+      jsonPointers:
+        - /spec/replicas

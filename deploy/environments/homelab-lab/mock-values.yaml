@@ -1,0 +1,10 @@
+# Staging's mock model (README.md): the simulator's chart a second time, in finuance-lab, applied
+# AFTER sim-values.yaml (the release's images and the priority class are there): the mock instead
+# of the simulator. Staging's assistant talks to it (values.yaml).
+simulator:
+  enabled: false
+mock:
+  enabled: true
+podMonitor:
+  # the PodMonitor is the simulator's
+  enabled: false

@@ -1,0 +1,29 @@
+# Staging on the homelab (ADR 0057, deploy/environments/homelab-lab): an app-of-apps of its own
+# under production's root, pointing at ../homelab-lab/apps. Nested, so that staging never holds
+# production's sync:
+#   - the last wave of production's root: Argo CD does not wait for the health of a sync's last
+#     wave, so nothing of production's is ordered behind staging;
+#   - left out of the root's health: a staging that is being installed, asleep or broken does not
+#     turn `finuance-root` yellow or red.
+# Staging's own waves, and what waits for what there, are in ../homelab-lab/apps.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: finuance-lab-root
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+    argocd.argoproj.io/ignore-healthcheck: "true"
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:x2db736ac85h/Finuance.git
+    targetRevision: main
+    path: deploy/k8s/argocd/homelab-lab/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

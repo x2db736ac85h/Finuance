@@ -1,0 +1,11 @@
+# Example of staging's overlay for the app chart, which lives in the private environment repository
+# (finuance-env: homelab-lab/host-values.yaml, ADR 0023). Argo CD applies it after
+# ../homelab/values.yaml and values.yaml, so these values win; tools/check-helm.sh renders the
+# layers with this file standing in. The name is private (no public DNS, no public certificate):
+# the cluster's own authority signs its certificate, and a hosts-file line on each machine that
+# opens it points at the node (RUNBOOK "Staging").
+# Placeholder: staging.homelab.example.
+
+publicOrigin: https://staging.homelab.example
+ingress:
+  host: staging.homelab.example

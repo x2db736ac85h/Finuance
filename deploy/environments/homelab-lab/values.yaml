@@ -1,0 +1,68 @@
+# Staging on the homelab (README.md, ADR 0057): the app chart in finuance-lab, applied by the Argo CD
+# application deploy/k8s/argocd/homelab-lab/apps/finuance-lab.yaml AFTER ../homelab/values.yaml.
+# Production's values are the base, so staging has production's replicas, autoscaler, disruption
+# budgets, requests and memory limits, tracing, PodMonitor, ingress class and entry point, network
+# policies and Developer links without a second copy to keep in step; this file is the whole
+# difference. After it come the private overlay (the real host name; host-values.example.yaml shows
+# it) and power.yaml (asleep or awake).
+
+image:
+  # The release staging runs: every release and release candidate (vX.Y.Z and vX.Y.Z-rc.N), with
+  # the digests that release pushed and signed (the release's notes list them). Both namespaces
+  # are under the signature check, so the digests are required; a revert of the bump rolls back.
+  # Same shape as production's block: `tools/bump-homelab-tag.sh <version> <api> <web> <this file>`
+  # edits it.
+  tag: "0.10.0"
+  digests:
+    api: "sha256:05058d522fabea16d0a524f08c9ead8b284bd5dc77067dea887e9ae5c2982444"
+    web: "sha256:56cb50f2fb80d1e3a273505eccd163fb4ad02527535caed6a4aa2cce45fca8f5"
+
+# Set by the private overlay; the placeholder keeps a render without it obviously wrong. A private
+# name: the maintainer's machines resolve it by a hosts-file line, pods never do (RUNBOOK "Staging").
+publicOrigin: https://finuance-staging.internal
+ingress:
+  host: finuance-staging.internal
+  tls:
+    # A certificate of the cluster's own authority for staging (platform/ca.yaml): cert-manager
+    # makes this Secret for the Ingress's host because of the annotation below. Not the chart's
+    # certManager mode, which names a ClusterIssuer: this Issuer exists in finuance-lab only.
+    mode: secret
+    secretName: finuance-lab-tls
+  annotations:
+    cert-manager.io/issuer: finuance-lab-ca
+
+# Below production (platform/priority.yaml): when the node runs short, staging's pods go first.
+priorityClassName: finuance-staging
+
+# A lab (ADR 0043): synthetic users can exist and sign in, and a job makes the simulator's personas
+# after every sync. Fifty of them: the simulator can only play the animals this job made.
+simulation:
+  enabled: true
+  syntheticUsers:
+    count: 50
+    seedSecret: { name: finuance-sim-seed, key: seed }
+
+assistant:
+  # The mock model in the same namespace (mock-values.yaml), never production's model server: the
+  # overlay's Ollama connection is production's alone.
+  connectionsFile: |
+    {"connections":[{"name":"mock","label":"Mock model","api":"openai","baseUrl":"http://finuance-llmmock:11434/v1","defaultModel":"mock-tools"}]}
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: finuance-sim, app.kubernetes.io/component: mock }
+      ports: [11434]
+
+# CPU limits, which production has none of: a load test must not take the node from production.
+# Requests and memory stay production's (the chart's). At most, with the
+# autoscaler at its 4 api pods: 4 × 300m + 250m + 2 × 100m = 1.65 cores for this chart
+# (platform/limits.yaml has the whole sum and the quota that holds it).
+api:
+  resources:
+    limits: { cpu: 300m }
+worker:
+  resources:
+    limits: { cpu: 250m }
+web:
+  resources:
+    limits: { cpu: 100m }
