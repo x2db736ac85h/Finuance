@@ -3,11 +3,13 @@
 # none: the migration's and the personas' jobs, CloudNativePG's helpers), and the quotas bound the
 # sum, whatever a values file or a hand says later.
 #
-# By the values a load test can use 4.1 cores at most (the check's ceiling is 4.2; the maintainer, 2026-12-09): 3.5 in finuance-lab with the autoscaler at its
-# 4 api pods, 0.5 for the simulator, 0.1 for staging's backup store, whose quota is with its
-# manifests (../backup-store/rustfs.yaml); tools/check-helm.sh adds them up and refuses more. The
-# quota of finuance-lab is about one core above its 3.5: a rolling update starts the new pod before
-# it stops the old one, and the two jobs run beside the pods.
+# By the values a load test can use 4.2 cores at most, which is the check's ceiling (the
+# maintainer, 2026-12-09): 3.6 in finuance-lab with the autoscaler at its 4 api pods, 0.5 for the
+# simulator, 0.1 for staging's backup store, whose quota is with its manifests
+# (../backup-store/rustfs.yaml); tools/check-helm.sh adds them up and refuses more, so a limit
+# raised from here is taken from another one. The quota of finuance-lab is 0.9 cores above its
+# 3.6: a rolling update starts the new pod before it stops the old one, and the two jobs run
+# beside the pods.
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -16,8 +18,8 @@ metadata:
   labels: { app.kubernetes.io/part-of: finuance }
 spec:
   hard:
-    # api 4 × 300m, worker 250m, web 2 × 100m, database 2 × (750m + its backup sidecar's 100m),
-    # mock 150m = 3500m
+    # api 4 × 300m, worker 250m, web 2 × 100m, database 2 × (750m + its backup sidecar's 150m),
+    # mock 150m = 3600m
     limits.cpu: 4500m
     requests.cpu: 1500m
     # database 2 × (4 Gi + 512 Mi), api 4 × 512 Mi, worker 512 Mi, web 2 × 128 Mi, mock 128 Mi:
@@ -50,6 +52,13 @@ spec:
 ---
 # The simulator alone, and exactly one of it (its Deployment stops the old pod before it starts
 # the new one): 500m and 512 Mi, as sim-values.yaml says. A larger simulator needs this changed too.
+#
+# Each bound is a little above that one pod, never at it: a quota used to the last unit fires the
+# alert KubeQuotaFullyUsed for as long as the simulator runs (it did for limits.cpu, limits.memory
+# and pods on 2026-12-09), and an alert that always fires hides the day it means something. What
+# keeps the simulator single is the sum, not the pod count: a second simulator would need 1000m
+# and 1024 Mi, and the room left beside the first is 100m and 128 Mi. The limit range below still
+# holds any one container to 500m and 512 Mi. tools/check-helm.sh checks all of this.
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -58,11 +67,11 @@ metadata:
   labels: { app.kubernetes.io/part-of: finuance }
 spec:
   hard:
-    limits.cpu: 500m
+    limits.cpu: 600m
     requests.cpu: 250m
-    limits.memory: 512Mi
+    limits.memory: 640Mi
     requests.memory: 256Mi
-    pods: "1"
+    pods: "2"
     persistentvolumeclaims: "0"
     services.nodeports: "0"
     services.loadbalancers: "0"

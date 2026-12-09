@@ -23,10 +23,18 @@ objectStore:
   endpointURL: http://rustfs.finuance-lab-s3.svc:9000
   # synthetic data, and a load test writes a lot of WAL onto the disk production also uses
   retention: 3d
-  # the plugin's sidecar in each instance pod
+  # The plugin's sidecar in each instance pod. It works in bursts: one short process for every WAL
+  # file, about a second of CPU each, and with a limit it gets that much of every tenth of a second
+  # and waits for the rest. At 100m the primary's sidecar was held back in 80 to 99 % of the
+  # periods it ran in (staging's first hour, 2026-12-09) while it used 3m on average; production's,
+  # which has no limit, peaked at 0.3 cores over a minute and 0.17 over five in 7 days. 150m is
+  # what staging's ceiling leaves without taking from another container (platform/limits.yaml); a
+  # file is archived half again as fast, and the alert CPUThrottlingHigh (info) is still expected
+  # for this container: only a limit near one core would end it (README.md, "What production is
+  # protected by").
   sidecarResources:
     requests: { cpu: 25m, memory: 64Mi }
-    limits: { cpu: 100m, memory: 512Mi }
+    limits: { cpu: 150m, memory: 512Mi }
 backup:
   # production's value, said again: staging's backups are on (asleep, the schedule is suspended)
   enabled: true

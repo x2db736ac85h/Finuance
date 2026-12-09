@@ -65,9 +65,18 @@ they did are still there, and the rules come back. More in the [RUNBOOK](../../.
 
 - **Priority**: every pod of staging's is in the class `finuance-staging`, below a pod without a
   class. The scheduler places production first, and a node short of memory evicts staging first.
-- **CPU**: every container has a limit; by the values a load test can use 4.1 cores (3.5 in
-  `finuance-lab`, 0.5 the simulator, 0.1 the store), and `make helm-lint` refuses more than 4.2. A quota in
-  each namespace holds the sum whatever the values say.
+- **CPU**: every container has a limit; by the values a load test can use 4.2 cores (3.6 in
+  `finuance-lab`, 0.5 the simulator, 0.1 the store), and `make helm-lint` refuses more than 4.2:
+  a limit raised from here is taken from another one. A quota in each namespace holds the sum
+  whatever the values say. The simulator's quota is a little above its one pod (600m and 640 Mi
+  for a pod of 500m and 512 Mi), so that it is never full and no alert says so; a second
+  simulator still does not fit.
+- **The database's backup sidecar is the one container the limit is known to hold back**: it
+  archives each WAL file with a short process of about a second of CPU, and at its 150m that
+  takes several seconds. `CPUThrottlingHigh` (info) for `plugin-barman-cloud` in `finuance-lab`
+  is therefore expected and says nothing about production. Under an import flood, watch that
+  archiving keeps up ([RUNBOOK](../../../docs/RUNBOOK.md#staging)); if it does not, the sidecar
+  needs more and another container less, or a higher ceiling, which is the maintainer's to give.
 - **Memory**: staging's containers have production's memory limits; the quota bounds their sum.
 - **Disk is not bounded**: the cluster's storage does not enforce a volume's size. A load test that
   fills the disk fills production's disk; `kubectl -n finuance-lab get pvc` and the node's disk
@@ -75,6 +84,27 @@ they did are still there, and the rules come back. More in the [RUNBOOK](../../.
 - **Access**: staging's Argo CD project cannot write into `finuance` or `s3`, staging's database
   admits staging's pods only, its store admits staging's database only, and nothing of staging's
   reads a Secret of production's.
+
+## Whose address the api sees
+
+Staging trusts the same proxies as production: the cluster's pod network, where Traefik runs
+(`trustedProxies`, production's value). A browser on the tailnet reaches Traefik on the node's
+port, Traefik passes its address on, and the api counts and logs that person by it, as in
+production.
+
+The simulator is the exception, by design: it comes in through the front door from a pod (ADR
+0043), so the address Traefik passes on is the simulator pod's, which lies inside the trusted
+range itself. The api finds no address in the request that is not a trusted proxy, uses the
+simulator pod's (the right one: all fifty animals do come from that one pod) and says so once
+per api pod, at the first such request:
+
+> forwarded requests name only trusted proxies, no client: …
+
+That line is expected on staging and is no misconfiguration; the per-address limits and the
+activity log see the animals as one visitor because they are one client. It would be a finding
+in production, whose visitors all come from outside the cluster. Nothing is changed for it:
+taking the pod network out of the trusted range, or adding the simulator's address to some
+list of clients, would only move staging away from what production runs.
 
 ## Backups
 
