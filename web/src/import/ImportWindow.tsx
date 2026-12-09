@@ -23,7 +23,7 @@ import {
 import { t, tn, tx } from '../i18n/core';
 import { fmtDay } from '../lib/dates';
 import { english } from '../lib/errors';
-import { fmtBytes } from '../lib/format';
+import { fmtBytes, knownCurrencies } from '../lib/format';
 import { TableView } from '../shell/Views';
 import { Button } from '../ui/Button';
 import { ErrorInfo } from '../ui/ErrorInfo';
@@ -65,6 +65,8 @@ export function ImportWindow({ id }: { id: string }) {
   // '' while nothing failed; an error keeps its details for the (i) (30.20)
   const [failure, setFailure, failureInfo] = useErrorState();
   const [mapOpen, setMapOpen] = useState(false);
+  // the currency a new account was asked for from the line about rows left out
+  const [createIn, setCreateIn] = useState<string | null>(null);
 
   const p = state.preview;
   const eff = effective(state);
@@ -163,6 +165,10 @@ export function ImportWindow({ id }: { id: string }) {
             eff={eff}
             lockAccount={mode === 'stored'}
             readOnly={status === 'failed' || busy !== null}
+            createIn={createIn}
+            onCreateEnd={() => {
+              setCreateIn(null);
+            }}
             onChange={(ch) => {
               editor?.change(ch);
             }}
@@ -195,10 +201,28 @@ export function ImportWindow({ id }: { id: string }) {
             )}
             {p.warnings.map((w) => {
               const [said, ...more] = warningText(w, p).split('\n');
+              // the rows left out for their currency can go into an account of their own
+              const other =
+                w.code === 'other_currencies' && live && status !== 'failed' && busy === null
+                  ? leftOutCurrency(p)
+                  : undefined;
               return (
                 <div key={w.code} className="conn-err">
                   {said}
                   {more.length > 0 && <span className="sub">{more.join(' ')}</span>}
+                  {other && other !== createIn && (
+                    <>
+                      {' '}
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setCreateIn(other);
+                        }}
+                      >
+                        {t('Import into a new {currency} account', { currency: other })}
+                      </Button>
+                    </>
+                  )}
                 </div>
               );
             })}
@@ -282,6 +306,24 @@ export function ImportWindow({ id }: { id: string }) {
   );
 }
 
+/**
+ * The currency most of the rows left out are in, when it is one an account can have: what "Import
+ * into a new … account" offers. A text the file wrote that names no currency offers nothing.
+ */
+export function leftOutCurrency(p: ImportPreview): string | undefined {
+  const known = new Set(knownCurrencies().map((c) => c.code));
+  return p.stats.otherCurrencies?.find((c) => known.has(c.currency))?.currency;
+}
+
+/** Why "Import" can't be pressed, for an import that is not ready. */
+export function notReady(p: ImportPreview, accountId: string | undefined): string {
+  if (!accountId) return t('Choose or create an account first');
+  if (p.missing.length > 0) return t('Map the date and amount columns first');
+  if (p.stats.rows === 0 && p.stats.otherCurrencies?.length)
+    return t('No row of this file is in {currency}, the currency of this import', { currency: p.currency });
+  return t('No row of this file can be imported');
+}
+
 function Footer({
   preview: p,
   eff,
@@ -348,13 +390,7 @@ function Footer({
           variant="primary"
           onClick={onCommit}
           disabled={!ready || busy !== null || saving}
-          title={
-            ready
-              ? undefined
-              : !eff.accountId
-                ? t('Choose or create an account first')
-                : t('Map the date and amount columns first')
-          }
+          title={ready ? undefined : notReady(p, eff.accountId)}
         >
           {busy === 'committing'
             ? t('Importing…')

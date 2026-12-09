@@ -27,11 +27,15 @@ export function useLoadDemo() {
   });
 }
 
-/** POST /accounts with a name (the import preview's "Create account"). */
+/**
+ * POST /accounts with a name (the import preview's "Create account"). Without a currency the
+ * account starts in the person's main currency and takes its first statement's.
+ */
 export function useCreateAccount() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (name: string) => data(await api.POST('/accounts', { body: { name } })),
+    mutationFn: async ({ name, currency }: { name: string; currency?: string }) =>
+      data(await api.POST('/accounts', { body: currency ? { name, currency } : { name } })),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.accounts }),
   });
 }

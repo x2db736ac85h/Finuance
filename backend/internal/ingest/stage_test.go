@@ -382,3 +382,84 @@ func TestStageWronglyMappedCurrency(t *testing.T) {
 		t.Errorf("%d rows in %d groups, %d unknown", total, len(st.OtherCurrencies), len(st.UnknownCurrencies))
 	}
 }
+
+// TestStageAmountSigns: the code or sign beside an amount (task 30.29). With AmountSigns a row that
+// names one other currency there is left out, as a currency cell would leave it out; without it the
+// row is read in the import's currency, as before. A sign several currencies share leaves nothing
+// out either way and is counted when the import's currency is none of its meanings.
+func TestStageAmountSigns(t *testing.T) {
+	tb := table([]string{"Date", "Payee", "Amount"},
+		[]string{"2026-01-02", "Shop A", "£12.00"},
+		[]string{"2026-01-03", "Shop B", "-£3.50"},
+		[]string{"2026-01-04", "Shop C", "-4.00 zł"},
+		[]string{"2026-01-05", "Shop D", "-5.00"},
+		[]string{"2026-01-06", "Shop E", "-6.00 EUR"},
+		[]string{"2026-01-07", "Shop F", "-$7.00"},
+		[]string{"2026-01-08", "Shop G", "-8.00 kr"},
+		[]string{"2026-01-09", "Shop H", "-9.00 CR"}, // no currency: a bank's mark for a credit
+	)
+	m := NewMapping()
+	m.BookedOn, m.Payee, m.Amount = 0, 1, 2
+
+	rows, st, err := Stage(context.Background(), tb, m, StageOptions{Only: "PLN", AmountSigns: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var idx []int
+	for _, r := range rows {
+		idx = append(idx, r.RowIndex)
+		if r.Currency != "PLN" {
+			t.Errorf("row %d is in %q", r.RowIndex, r.Currency)
+		}
+	}
+	if !slices.Equal(idx, []int{2, 3, 5, 6, 7}) {
+		t.Errorf("staged rows %v, want the zloty row, the bare ones and the shared signs (2, 3, 5, 6, 7)", idx)
+	}
+	if st.Rows != 5 || len(st.OtherCurrencies) != 2 || st.OtherCurrencies["GBP"] != 2 || st.OtherCurrencies["EUR"] != 1 {
+		t.Errorf("rows %d, left out %v, want 5 and GBP 2, EUR 1", st.Rows, st.OtherCurrencies)
+	}
+	if len(st.AmbiguousSigns) != 2 || st.AmbiguousSigns["$"] != 1 || st.AmbiguousSigns["kr"] != 1 {
+		t.Errorf("shared signs: %v, want $ 1 and kr 1", st.AmbiguousSigns)
+	}
+	if len(st.UnknownCurrencies) != 0 {
+		t.Errorf("unknown: %v", st.UnknownCurrencies)
+	}
+
+	// without the option nothing is left out for a sign (an account that can still take the
+	// import's currency); the shared signs are counted all the same
+	rows, st, _ = Stage(context.Background(), tb, m, StageOptions{Only: "PLN"})
+	if len(rows) != 8 || st.OtherCurrencies != nil || st.AmbiguousSigns["$"] != 1 || st.AmbiguousSigns["kr"] != 1 {
+		t.Errorf("without AmountSigns: %d rows, left out %v, shared %v", len(rows), st.OtherCurrencies, st.AmbiguousSigns)
+	}
+
+	// a shared sign that can mean the import's currency is that currency, and says nothing
+	rows, st, _ = Stage(context.Background(), tb, m, StageOptions{Only: "CAD", AmountSigns: true})
+	if len(rows) != 4 || st.AmbiguousSigns["$"] != 0 || st.AmbiguousSigns["kr"] != 1 || st.OtherCurrencies["PLN"] != 1 {
+		t.Errorf("a Canadian account: %d rows, left out %v, shared %v", len(rows), st.OtherCurrencies, st.AmbiguousSigns)
+	}
+
+	// a currency cell goes before the amount's sign; the sign speaks for a row whose cell is empty
+	col := table([]string{"Date", "Amount", "Currency"},
+		[]string{"2026-01-02", "£12.00", "PLN"},
+		[]string{"2026-01-03", "£3.00", ""},
+	)
+	m = NewMapping()
+	m.BookedOn, m.Amount, m.Currency = 0, 1, 2
+	rows, st, _ = Stage(context.Background(), col, m, StageOptions{Only: "PLN", AmountSigns: true})
+	if len(rows) != 1 || rows[0].RowIndex != 0 || st.OtherCurrencies["GBP"] != 1 {
+		t.Errorf("with a currency column: %d rows, left out %v", len(rows), st.OtherCurrencies)
+	}
+
+	// columns of money out and money in
+	two := table([]string{"Date", "Out", "In"},
+		[]string{"2026-01-02", "€ 5.00", ""},
+		[]string{"2026-01-03", "", "€ 7.00"},
+		[]string{"2026-01-04", "2.00", ""},
+	)
+	m = NewMapping()
+	m.BookedOn, m.Debit, m.Credit = 0, 1, 2
+	rows, st, _ = Stage(context.Background(), two, m, StageOptions{Only: "USD", AmountSigns: true, AmountMode: AmountDebitCredit})
+	if len(rows) != 1 || st.OtherCurrencies["EUR"] != 2 {
+		t.Errorf("money out and in: %d rows, left out %v", len(rows), st.OtherCurrencies)
+	}
+}

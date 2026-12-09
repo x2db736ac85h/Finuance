@@ -4771,7 +4771,8 @@ components:
           description: >-
             The import's currency when chosen in its settings; empty lets the file and the account
             say (`ImportPreview.currency` is the one in force). Ignored for an account that already
-            has payments: its currency is fixed. The name is from the time it was only a fallback.
+            has payments: its currency is fixed. It is chosen for one import: a remembered mapping
+            neither keeps nor applies it. The name is from the time it was only a fallback.
     RawField:
       type: object
       additionalProperties: false
@@ -4852,7 +4853,9 @@ components:
           type: array
           description: >-
             Rows left out because the file gives them another currency than the import's
-            (ADR 0054), the largest group first. They are in none of the other counts.
+            (ADR 0054), the largest group first. They are in none of the other counts. The file
+            says it in a currency column or, without one, with the code or the sign of one currency
+            beside the amount (`£`).
           items:
             type: object
             additionalProperties: false
@@ -4861,6 +4864,23 @@ components:
               currency:
                 type: string
                 description: A currency code, or the file's own text (shortened) when it names none.
+              rows:
+                type: integer
+        ambiguousSigns:
+          type: array
+          description: >-
+            Rows, among `rows`, whose amount carries a sign that several currencies share (`$`,
+            `kr`), none of them the import's. The sign can't say which currency it means, so they
+            are read in the import's currency and the preview warns (`ambiguous_currency_sign`).
+            The largest group first; absent when there are none.
+          items:
+            type: object
+            additionalProperties: false
+            required: [sign, rows]
+            properties:
+              sign:
+                type: string
+                description: The sign as the file writes it.
               rows:
                 type: integer
     ImportSummary:
@@ -4949,6 +4969,13 @@ components:
         currencyFixed:
           type: boolean
           description: The account has payments, so the import's settings can't choose another currency.
+        fileCurrency:
+          type: string
+          description: >-
+            The currency the file itself says: its currency column, else the code or sign beside its
+            amounts (of several, the account's when the file has rows in it, else the one most rows
+            name). It is what an empty `options.currencyFallback` ("Automatic") gives while the
+            account has no payments. Absent when the file names no currency.
         stats:
           $ref: "#/components/schemas/ImportStats"
         suggestedAccount:

@@ -344,6 +344,8 @@
   "Auto": "Авто",
   "Auto-detect": "Визначати автоматично",
   "Automatic": "Автоматично",
+  "Automatic ({currency})": "Автоматично ({currency})",
+  "Automatic ({currency}, from the file)": "Автоматично ({currency}, з файлу)",
   "Automatic ({example})": "Автоматично ({example})",
   "Automatic formats follow the region your device is set to. Month names are always in the language of the interface.": "Автоматичні формати відповідають регіону, вибраному на твоєму пристрої. Назви місяців завжди подаються мовою інтерфейсу.",
   "Automatic — 1,234.56": "Автоматично — 1,234.56",
@@ -918,6 +920,7 @@
   "Import CSV files first.": "Спершу імпортуй файли CSV.",
   "Import files…": "Імпортувати файли…",
   "Import from the single-file app": "Імпорт з однофайлового застосунку",
+  "Import into a new {currency} account": "Імпортувати на новий рахунок у {currency}",
   "Import known layouts without review": "Імпортувати знайомі формати без перегляду",
   "Import profile {label}: files with the same columns share a label": "Профіль імпорту {label}: файли з однаковими стовпцями мають однакову мітку",
   "Import settings": "Налаштування імпорту",
@@ -1236,6 +1239,7 @@
   "New rule from filters": "Нове правило з фільтрів",
   "New shared group": "Нова спільна група",
   "New theme": "Нова тема",
+  "New {currency} account": "Новий рахунок у {currency}",
   "Newest first": "Спершу новіші",
   "New||a button that makes a new group": "Нова",
   "Next chart (→)": "Наступна діаграма (→)",
@@ -1288,6 +1292,8 @@
   "No money out in this group.": "У цій групі немає витрат.",
   "No payees with money out.": "Немає отримувачів із витратами.",
   "No repeating payments detected yet (needs 3+ months, 6+ weeks or 2+ years of data).": "Повторюваних платежів ще не знайдено (потрібні дані щонайменше за 3 місяці, 6 тижнів або 2 роки).",
+  "No row of this file can be imported": "Жоден рядок цього файлу не можна імпортувати",
+  "No row of this file is in {currency}, the currency of this import": "Жоден рядок цього файлу не є в {currency}, валюті цього імпорту",
   "No rows match the current search and filters.": "Жоден рядок не відповідає поточному пошуку й фільтрам.",
   "No rules yet.": "Правил ще немає.",
   "No spending in this selection": "Немає витрат у цьому виділенні",
@@ -3182,6 +3188,12 @@
     "few": "{n} рядки",
     "many": "{n} рядків",
     "other": "{n} рядка"
+  },
+  "{n} row carries a sign that several currencies share ({signs}): it was read as {currency}. Check that the file belongs in this account.": {
+    "one": "{n} рядок має знак, спільний для кількох валют ({signs}): його прочитано як {currency}. Перевір, чи файл належить до цього рахунку.",
+    "few": "{n} рядки мають знак, спільний для кількох валют ({signs}): їх прочитано як {currency}. Перевір, чи файл належить до цього рахунку.",
+    "many": "{n} рядків мають знак, спільний для кількох валют ({signs}): їх прочитано як {currency}. Перевір, чи файл належить до цього рахунку.",
+    "other": "{n} рядка мають знак, спільний для кількох валют ({signs}): їх прочитано як {currency}. Перевір, чи файл належить до цього рахунку."
   },
   "{n} row in between": {
     "one": "ще {n} рядок між ними",

@@ -4320,8 +4320,11 @@ type ImportPreview struct {
 	DecimalMark *ImportPreviewDecimalMark `json:"decimalMark,omitempty"`
 
 	// Detected Columns per canonical role (PLAN §4.3). An absent role is not mapped.
-	Detected Mapping      `json:"detected"`
-	Import   ImportDetail `json:"import"`
+	Detected Mapping `json:"detected"`
+
+	// FileCurrency The currency the file itself says: its currency column, else the code or sign beside its amounts (of several, the account's when the file has rows in it, else the one most rows name). It is what an empty `options.currencyFallback` ("Automatic") gives while the account has no payments. Absent when the file names no currency.
+	FileCurrency *string      `json:"fileCurrency,omitempty"`
+	Import       ImportDetail `json:"import"`
 
 	// Missing Required roles that are not mapped yet; the commit needs this empty.
 	Missing []string `json:"missing"`
@@ -4360,6 +4363,13 @@ type ImportRowPage struct {
 
 // ImportStats defines model for ImportStats.
 type ImportStats struct {
+	// AmbiguousSigns Rows, among `rows`, whose amount carries a sign that several currencies share (`$`, `kr`), none of them the import's. The sign can't say which currency it means, so they are read in the import's currency and the preview warns (`ambiguous_currency_sign`). The largest group first; absent when there are none.
+	AmbiguousSigns *[]struct {
+		Rows int `json:"rows"`
+
+		// Sign The sign as the file writes it.
+		Sign string `json:"sign"`
+	} `json:"ambiguousSigns,omitempty"`
 	DateFrom *openapi_types.Date `json:"dateFrom,omitempty"`
 	DateTo   *openapi_types.Date `json:"dateTo,omitempty"`
 
@@ -4372,7 +4382,7 @@ type ImportStats struct {
 	HeaderAt    int `json:"headerAt"`
 	NewEstimate int `json:"newEstimate"`
 
-	// OtherCurrencies Rows left out because the file gives them another currency than the import's (ADR 0054), the largest group first. They are in none of the other counts.
+	// OtherCurrencies Rows left out because the file gives them another currency than the import's (ADR 0054), the largest group first. They are in none of the other counts. The file says it in a currency column or, without one, with the code or the sign of one currency beside the amount (`£`).
 	OtherCurrencies *[]struct {
 		// Currency A currency code, or the file's own text (shortened) when it names none.
 		Currency string `json:"currency"`

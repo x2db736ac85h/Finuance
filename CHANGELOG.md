@@ -18,6 +18,10 @@ notes of their version.
   `make eval-report` rebuilds the report without a model. Questions can forbid a text or a number,
   check a proposal, ask follow-ups in one chat, and give the eval user a language or a memory.
 
+### Fixed
+
+- **The import's currency comes from the file, and a statement in another currency is refused.** A currency chosen in the import window was remembered with the columns ("Remember this mapping") and used for the next file of that layout, whatever that file said; it is now a choice for one import, and the selector's first option is "Automatic (EUR, from the file)". A file is expected to hold one currency, and no currency is imported into an account of another: a row that writes another currency beside its amount ("£12.00", "-31,43 PLN") than the one the import is read in was imported as that currency; it is now left out and counted, like a row with a currency column, whether the import's currency is the account's, the one most rows of the file name, or one chosen by hand (choose "Automatic" to get the rows back in the file's currency). A sign several currencies share ("$", "kr") leaves nothing out and gives a warning when the account's currency is none of them. The line about rows left out offers "Import into a new … account", the reason a currency can't be chosen is on the screen, and the Import button says when no row is in the import's currency. An import already read in the wrong currency is not changed: remove it and import the file into an account of its currency. **For API clients:** `ImportPreview.fileCurrency`, `ImportStats.ambiguousSigns` and the warning code `ambiguous_currency_sign` are new; a remembered layout no longer keeps `options.currencyFallback` (ADR 0054, addendum).
+
 ## [0.10.0] - 2026-12-08
 
 Phase 30: languages, currencies, neutral sample data and the first of Google Cloud, tried as

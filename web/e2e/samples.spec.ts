@@ -26,7 +26,7 @@ test('a sample statement from the start screen imports untouched', async ({ page
   await expect(win).toBeVisible();
   // proposed from the file, nothing set by hand: money out and in, and the pound
   await expect(win.getByRole('combobox', { name: 'Amount', exact: true })).toHaveValue('debit_credit');
-  await expect(win.getByRole('combobox', { name: 'Currency' })).toHaveValue(/^GBP/);
+  await expect(win.getByRole('combobox', { name: 'Currency' })).toHaveValue('Automatic (GBP, from the file)');
   // a new account: the window proposes no name for this file, so it is chosen from the list
   await win.getByRole('combobox', { name: 'Account', exact: true }).selectOption({ label: 'New account…' });
   await win.getByRole('textbox', { name: 'New account name' }).fill('Hollyhock');

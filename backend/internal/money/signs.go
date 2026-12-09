@@ -44,3 +44,14 @@ func CodeOf(text, expected string) string {
 	}
 	return s
 }
+
+// Meanings returns the currencies of the list that text can mean: the one a code names, the one or
+// several of a sign ("$": the dollars), nil for anything else. A text with more than one meaning
+// can't say on its own which currency a statement is in.
+func Meanings(text string) []string {
+	s := strings.ToUpper(strings.TrimSpace(text))
+	if Known(s) {
+		return []string{s}
+	}
+	return slices.Clone(signs[s])
+}

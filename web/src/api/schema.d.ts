@@ -3242,7 +3242,7 @@ export interface components {
             amountMode?: "single" | "debit_credit";
             debitColumn?: components["schemas"]["ColRef"];
             creditColumn?: components["schemas"]["ColRef"];
-            /** @description The import's currency when chosen in its settings; empty lets the file and the account say (`ImportPreview.currency` is the one in force). Ignored for an account that already has payments: its currency is fixed. The name is from the time it was only a fallback. */
+            /** @description The import's currency when chosen in its settings; empty lets the file and the account say (`ImportPreview.currency` is the one in force). Ignored for an account that already has payments: its currency is fixed. It is chosen for one import: a remembered mapping neither keeps nor applies it. The name is from the time it was only a fallback. */
             currencyFallback?: string;
         };
         RawField: {
@@ -3285,10 +3285,16 @@ export interface components {
             headerAt: number;
             /** @description Short summary rows left out. */
             dropped: number;
-            /** @description Rows left out because the file gives them another currency than the import's (ADR 0054), the largest group first. They are in none of the other counts. */
+            /** @description Rows left out because the file gives them another currency than the import's (ADR 0054), the largest group first. They are in none of the other counts. The file says it in a currency column or, without one, with the code or the sign of one currency beside the amount (`£`). */
             otherCurrencies?: {
                 /** @description A currency code, or the file's own text (shortened) when it names none. */
                 currency: string;
+                rows: number;
+            }[];
+            /** @description Rows, among `rows`, whose amount carries a sign that several currencies share (`$`, `kr`), none of them the import's. The sign can't say which currency it means, so they are read in the import's currency and the preview warns (`ambiguous_currency_sign`). The largest group first; absent when there are none. */
+            ambiguousSigns?: {
+                /** @description The sign as the file writes it. */
+                sign: string;
                 rows: number;
             }[];
         };
@@ -3339,6 +3345,8 @@ export interface components {
             currency: string;
             /** @description The account has payments, so the import's settings can't choose another currency. */
             currencyFixed: boolean;
+            /** @description The currency the file itself says: its currency column, else the code or sign beside its amounts (of several, the account's when the file has rows in it, else the one most rows name). It is what an empty `options.currencyFallback` ("Automatic") gives while the account has no payments. Absent when the file names no currency. */
+            fileCurrency?: string;
             stats: components["schemas"]["ImportStats"];
             /** @description The account matching the file's own-account column (pre-filled when unique), or a name for a new one. */
             suggestedAccount: {

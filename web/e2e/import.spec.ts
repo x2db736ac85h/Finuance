@@ -190,8 +190,9 @@ test('fast path: a known layout is imported at once and Undo removes it', async 
 });
 
 // The account owns its currency (ADR 0054): the import is read in one currency, proposed from the
-// file; rows in another are left out and said so; the new account takes the import's currency, and
-// from then on it is fixed.
+// file ("Automatic"); rows in another are left out and said so; the new account takes the import's
+// currency, and from then on it is fixed. A currency chosen for one import is not remembered with
+// the layout, and the rows left out can go into a new account of their own (task 30.29).
 test('a statement in two currencies: one is imported, the other is left out and counted', async ({ page }) => {
   await signUp(page);
   const statement = (shop: string) =>
@@ -211,8 +212,8 @@ test('a statement in two currencies: one is imported, the other is left out and 
   const w = win(page);
   await expect(w).toBeVisible();
   const currency = w.getByRole('combobox', { name: 'Currency' });
-  // most rows are in dollars
-  await expect(currency).toHaveValue(/^USD · /);
+  // most rows are in dollars: that is what "Automatic" gives
+  await expect(currency).toHaveValue('Automatic (USD, from the file)');
   await expect(currency).toBeEnabled();
   await expect(w.getByText('1 row in EUR was left out: this import is in USD', { exact: false })).toBeVisible();
   await newAccount(page, 'Travel card');
@@ -223,9 +224,18 @@ test('a statement in two currencies: one is imported, the other is left out and 
   await w.getByRole('option', { name: /^EUR · / }).click();
   await expect(w.getByText('2 rows in USD were left out: this import is in EUR', { exact: false })).toBeVisible();
   await expect(w.getByRole('button', { name: 'Import 2 transactions' })).toBeEnabled();
+  // "Automatic" takes the choice back. The new account is empty and in euro, the main currency, and
+  // the file has a row in euro, so the file is read as a statement of that account.
+  await currency.click();
+  await currency.fill('automatic');
+  await w.getByRole('option', { name: /^Automatic \(/ }).click();
+  await expect(currency).toHaveValue('Automatic (EUR, from the file)');
+  await expect(w.getByText('2 rows in USD were left out: this import is in EUR', { exact: false })).toBeVisible();
+  // dollars, by choice, for this import
   await currency.click();
   await currency.fill('usd');
   await w.getByRole('option', { name: /^USD · / }).click();
+  await expect(currency).toHaveValue(/^USD · /);
   const go = w.getByRole('button', { name: 'Import 3 transactions' });
   await expect(go).toBeEnabled();
   await go.click();
@@ -241,13 +251,66 @@ test('a statement in two currencies: one is imported, the other is left out and 
   const rows = await transactions(page);
   expect(rows.map((r) => r.payee).sort()).toEqual(['Shop A', 'Shop B', 'Shop D']);
 
-  // a second file into it: the currency is the account's and can't be chosen any more
+  // A second file of the same layout. The dollars chosen for the first one were not remembered
+  // with its columns: the currency is "Automatic" again, from what this file says.
   await page.goto('/transactions/all');
   await open('two-currencies-2.csv', statement('Store'));
   await expect(w).toBeVisible();
+  await expect(currency).toHaveValue('Automatic (USD, from the file)');
+  // into the dollar account: the currency is the account's, can't be chosen any more, and a line says why
   await w.getByRole('combobox', { name: 'Account', exact: true }).selectOption({ label: 'Travel card' });
   await expect(currency).toHaveValue(/^USD · /);
   await expect(currency).toBeDisabled();
+  await expect(w.getByText('This account has transactions in USD: its currency can no longer change.')).toBeVisible();
+  await expect(w.getByText('1 row in EUR was left out: this import is in USD', { exact: false })).toBeVisible();
+
+  // the row left out goes into a new account of its currency: the import is read in euro there
+  await w.getByRole('button', { name: 'Import into a new EUR account' }).click();
+  await expect(w.getByText('New EUR account')).toBeVisible();
+  await newAccount(page, 'Euro card');
+  await expect(currency).toHaveValue(/^EUR · /);
+  await expect(currency).toBeEnabled();
+  await expect(w.getByText('2 rows in USD were left out: this import is in EUR', { exact: false })).toBeVisible();
+  await w.getByRole('button', { name: 'Import 2 transactions' }).click();
+  await expect(page.getByRole('status')).toContainText('Imported 2 transactions');
+  const after = (await (await page.request.get('/api/v1/accounts', { headers: API })).json()) as typeof accounts;
+  expect(after.map((a) => [a.name, a.currency, a.txCount]).sort()).toEqual([
+    ['Euro card', 'EUR', 2],
+    ['Travel card', 'USD', 3],
+  ]);
+
+  // A statement that writes pounds beside its amounts, into the dollar account: every row is left
+  // out, nothing is imported as dollars, and the button says why it can't be pressed.
+  await page.goto('/transactions/all');
+  await open('pounds.csv', 'Date;Payee;Amount\n2026-12-01;Cafe A;-£4.00\n2026-12-02;Cafe B;-£6.00\n');
+  await expect(w).toBeVisible();
+  await expect(currency).toHaveValue('Automatic (GBP, from the file)');
+  await w.getByRole('combobox', { name: 'Account', exact: true }).selectOption({ label: 'Travel card' });
+  await expect(currency).toHaveValue(/^USD · /);
+  await expect(w.getByText('2 rows in GBP were left out: this import is in USD', { exact: false })).toBeVisible();
+  const none = w.getByRole('button', { name: 'Import 0 transactions' });
+  await expect(none).toBeDisabled();
+  await expect(none).toHaveAttribute('title', 'No row of this file is in USD, the currency of this import');
+  await w.getByRole('button', { name: 'Import into a new GBP account' }).click();
+  await newAccount(page, 'Pounds');
+  await expect(currency).toHaveValue(/^GBP · /);
+  await expect(w.getByRole('button', { name: 'Import 2 transactions' })).toBeEnabled();
+
+  // The same holds while the currency can still be chosen: euro chosen for a statement in pounds
+  // reads no row as euro, and "Automatic" brings the rows back in the file's currency.
+  await currency.click();
+  await currency.fill('euro');
+  await w.getByRole('option', { name: /^EUR · / }).click();
+  await expect(w.getByText('2 rows in GBP were left out: this import is in EUR', { exact: false })).toBeVisible();
+  await expect(none).toBeDisabled();
+  await expect(none).toHaveAttribute('title', 'No row of this file is in EUR, the currency of this import');
+  await expect(currency).toBeEnabled();
+  await currency.click();
+  await currency.fill('automatic');
+  await w.getByRole('option', { name: 'Automatic (GBP, from the file)' }).click();
+  await expect(currency).toHaveValue('Automatic (GBP, from the file)');
+  await expect(w.getByRole('button', { name: 'Import 2 transactions' })).toBeEnabled();
+  await expect(w.getByText('were left out', { exact: false })).toHaveCount(0);
 });
 
 test('a statement of another country is read as it is written', async ({ page }) => {
@@ -265,7 +328,7 @@ test('a statement of another country is read as it is written', async ({ page })
     .setInputFiles({ name: 'uk.csv', mimeType: 'text/csv', buffer: Buffer.from(statement, 'utf8') });
   const w = win(page);
   await expect(w).toBeVisible();
-  await expect(w.getByRole('combobox', { name: 'Currency' })).toHaveValue(/^GBP/);
+  await expect(w.getByRole('combobox', { name: 'Currency' })).toHaveValue('Automatic (GBP, from the file)');
   await expect(w.getByRole('combobox', { name: 'Amount', exact: true })).toHaveValue('debit_credit');
   await expect(w.getByRole('combobox', { name: 'Decimal mark' }).locator('option:checked')).toHaveText(
     'Automatic — 1,234.56',

@@ -314,6 +314,8 @@
   "Auto": "Auto",
   "Auto-detect": "Automatisch erkennen",
   "Automatic": "Automatisch",
+  "Automatic ({currency})": "Automatisch ({currency})",
+  "Automatic ({currency}, from the file)": "Automatisch ({currency}, aus der Datei)",
   "Automatic ({example})": "Automatisch ({example})",
   "Automatic formats follow the region your device is set to. Month names are always in the language of the interface.": "Automatische Formate richten sich nach der Region, die auf deinem Gerät eingestellt ist. Monatsnamen stehen immer in der Sprache der Oberfläche.",
   "Automatic — 1,234.56": "Automatisch – 1,234.56",
@@ -880,6 +882,7 @@
   "Import CSV files first.": "Importiere zuerst CSV-Dateien.",
   "Import files…": "Dateien importieren…",
   "Import from the single-file app": "Import aus der Einzeldatei-App",
+  "Import into a new {currency} account": "In ein neues {currency}-Konto importieren",
   "Import known layouts without review": "Bekannte Formate ohne Prüfung importieren",
   "Import profile {label}: files with the same columns share a label": "Importprofil {label}: Dateien mit denselben Spalten haben dieselbe Bezeichnung",
   "Import settings": "Importeinstellungen",
@@ -1172,6 +1175,7 @@
   "New rule from filters": "Neue Regel aus Filtern",
   "New shared group": "Neue gemeinsame Gruppe",
   "New theme": "Neues Design",
+  "New {currency} account": "Neues {currency}-Konto",
   "Newest first": "Neueste zuerst",
   "New||a button that makes a new group": "Neu",
   "Next chart (→)": "Nächstes Diagramm (→)",
@@ -1224,6 +1228,8 @@
   "No money out in this group.": "Keine Ausgaben in dieser Gruppe.",
   "No payees with money out.": "Keine Empfänger mit Ausgaben.",
   "No repeating payments detected yet (needs 3+ months, 6+ weeks or 2+ years of data).": "Noch keine wiederkehrenden Zahlungen erkannt (dafür braucht es Daten aus mindestens 3 Monaten, 6 Wochen oder 2 Jahren).",
+  "No row of this file can be imported": "Keine Zeile dieser Datei kann importiert werden",
+  "No row of this file is in {currency}, the currency of this import": "Keine Zeile dieser Datei ist in {currency}, der Währung dieses Imports",
   "No rows match the current search and filters.": "Keine Zeilen passen zur aktuellen Suche und den Filtern.",
   "No rules yet.": "Noch keine Regeln.",
   "No spending in this selection": "Keine Ausgaben in dieser Auswahl",
@@ -2864,6 +2870,10 @@
   "{n} row": {
     "one": "{n} Zeile",
     "other": "{n} Zeilen"
+  },
+  "{n} row carries a sign that several currencies share ({signs}): it was read as {currency}. Check that the file belongs in this account.": {
+    "one": "{n} Zeile trägt ein Zeichen, das mehrere Währungen verwenden ({signs}): Sie wurde als {currency} gelesen. Prüfe, ob die Datei zu diesem Konto gehört.",
+    "other": "{n} Zeilen tragen ein Zeichen, das mehrere Währungen verwenden ({signs}): Sie wurden als {currency} gelesen. Prüfe, ob die Datei zu diesem Konto gehört."
   },
   "{n} row in between": {
     "one": "{n} Zeile dazwischen",
