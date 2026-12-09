@@ -4236,7 +4236,8 @@ type IdsRequest struct {
 
 // ImportChanges defines model for ImportChanges.
 type ImportChanges struct {
-	AccountId *openapi_types.UUID `json:"accountId,omitempty"`
+	// AccountId The account the import goes to. `null` takes the account away again (an import that is not committed yet): the file is then read as for no account, in its own currency. Left out, the account stays.
+	AccountId ledger.AccountChange `json:"accountId,omitempty,omitzero"`
 
 	// Mapping Columns per canonical role (PLAN §4.3). An absent role is not mapped.
 	Mapping *Mapping `json:"mapping,omitempty"`

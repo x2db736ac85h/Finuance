@@ -23,7 +23,8 @@ export function effective(s: EditorState): Effective | null {
   if (!s.preview) return null;
   const imp = s.preview.import;
   return {
-    accountId: s.draft?.accountId ?? imp.accountId,
+    // a pending null takes the account away
+    accountId: s.draft?.accountId === undefined ? imp.accountId : (s.draft.accountId ?? undefined),
     mapping: s.draft?.mapping ?? imp.mapping,
     options: { ...imp.options, ...s.draft?.options },
   };

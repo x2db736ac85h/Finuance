@@ -347,12 +347,12 @@ describe('the import window in the long language', () => {
     const data = [...DATA, 'USD'];
     expect(untranslated(dlg, data)).toEqual([]);
 
-    // a new account over the chosen one is made by its own button: the line and the reason say so
+    // a new account over the chosen one waits for Import, like any other: the line and the reason
     fireEvent.click(within(dlg).getByRole('button', { name: /Impórt íntó á néw USD áccóúnt/ }));
-    expect(within(dlg).getByRole('button', { name: /Créáté/ })).toBeTruthy();
-    expect(within(dlg).getByText(/Créáté thís áccóúnt, ór píck án éxístíng óné/)).toBeTruthy();
+    expect(within(dlg).getByText(/Néw USD áccóúnt/)).toBeTruthy();
+    expect(within(dlg).getByText(/Gívé thé néw áccóúnt á námé/)).toBeTruthy();
     expect(why(within(dlg).getByRole('button', { name: /Impórt 0 tránsáctíóns/ }))).toMatch(
-      /Créáté thé néw áccóúnt ór píck án éxístíng óné fírst/,
+      /Námé thé néw áccóúnt fírst/,
     );
     expect(untranslated(dlg, data)).toEqual([]);
     fireEvent.click(within(dlg).getByRole('button', { name: /Píck éxístíng/ }));

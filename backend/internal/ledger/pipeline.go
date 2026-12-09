@@ -321,8 +321,11 @@ func (l *Ledger) CreatePreview(ctx context.Context, userID uuid.UUID, up Upload)
 // Changes is PATCH /imports/{id}: any of the account, the mapping and the options.
 type Changes struct {
 	AccountID *uuid.UUID
-	Mapping   *MappingDoc
-	Options   *OptionsDoc
+	// ClearAccount takes the import's account away (a previewed import only): the file is then
+	// read as for no account, in its own currency. AccountID is not looked at with it.
+	ClearAccount bool
+	Mapping      *MappingDoc
+	Options      *OptionsDoc
 }
 
 // UpdatePreview applies changes to a previewed import: it re-reads the stored bytes with the
@@ -344,7 +347,10 @@ func (l *Ledger) UpdatePreview(ctx context.Context, userID, id uuid.UUID, ch Cha
 		opts = *ch.Options
 	}
 	account := imp.AccountID
-	if ch.AccountID != nil {
+	switch {
+	case ch.ClearAccount:
+		account = nil
+	case ch.AccountID != nil:
 		account = ch.AccountID
 	}
 	var currency accountCurrency

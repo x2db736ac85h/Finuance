@@ -18,6 +18,7 @@ import {
   deleteImport,
   getImport,
   reprocessImport,
+  type ImportChanges,
   type ImportDetail,
   type ImportPreview,
 } from '../api/hooks/imports';
@@ -79,6 +80,8 @@ export function ImportWindow({ id }: { id: string }) {
   const [asked, setAsked] = useState<{ currency: string; restore?: string } | null>(null);
   // the account this window made for the import: made once, whatever happens to the import after
   const [made, setMade] = useState<{ id: string; name: string } | null>(null);
+  // the account the import had when a new one was asked for: "Pick existing" puts it back
+  const [previous, setPrevious] = useState<string | null>(null);
   // the server's refusal of the new account, said under its name
   const [accountError, setAccountError] = useState<unknown>(null);
 
@@ -118,10 +121,9 @@ export function ImportWindow({ id }: { id: string }) {
     (picker === 'new' ||
       asked !== null ||
       (picker === 'auto' && !chosen && (noAccounts || !!p.suggestedAccount.createName)));
-  // Without a chosen account the preview is the one of a new, empty account (the file's currency,
-  // no duplicates), so the new account can wait for Import. Over a chosen account the file is read
-  // for that one, and the new account has to exist before its preview can be shown.
-  const fieldMode: AccountField['mode'] = !naming ? 'list' : chosen ? 'create' : 'pending';
+  // A new account waits for Import. Its preview is the one of an import without an account (the
+  // file's currency, no duplicates), so an account that was chosen is taken from the import first.
+  const fieldMode: AccountField['mode'] = naming ? 'pending' : 'list';
   const proposed = !p
     ? ''
     : noAccounts
@@ -130,25 +132,33 @@ export function ImportWindow({ id }: { id: string }) {
   const name = typed ?? proposed;
   const need: AccountNeed | null = !live
     ? null
-    : fieldMode === 'create'
-      ? 'create'
-      : fieldMode === 'pending'
-        ? name.trim()
-          ? null
-          : 'name'
-        : chosen
-          ? null
-          : 'choose';
+    : fieldMode === 'pending'
+      ? name.trim()
+        ? null
+        : 'name'
+      : chosen
+        ? null
+        : 'choose';
 
-  /** "Import into a new USD account": the name of a new account, and the import read in its currency. */
-  const askNew = (currency: string) => {
+  /**
+   * A new account is asked for: the import lets go of the account it had, which is remembered for
+   * "Pick existing". With a currency ("Import into a new USD account") the import is read in it.
+   */
+  const startNew = (currency?: string) => {
+    if (!eff) return;
     setAccountError(null);
-    if (chosen || !eff) {
-      setAsked({ currency });
-      return;
+    if (chosen) {
+      setPrevious(chosen);
+      // an account this window made is one of the existing ones from here on
+      setMade(null);
     }
-    setAsked({ currency, restore: asked?.restore ?? eff.options.currencyFallback ?? '' });
-    editor?.change({ options: { currencyFallback: currency } });
+    if (currency) setAsked({ currency, restore: asked?.restore ?? eff.options.currencyFallback ?? '' });
+    else setPicker('new');
+    const ch: ImportChanges = {
+      ...(eff.accountId ? { accountId: null } : {}),
+      ...(currency ? { options: { currencyFallback: currency } } : {}),
+    };
+    if (ch.accountId === null || ch.options) editor?.change(ch);
   };
 
   const field: AccountField = {
@@ -164,19 +174,20 @@ export function ImportWindow({ id }: { id: string }) {
       setAccountError(null);
     },
     onNew: () => {
-      setPicker('new');
+      startNew();
     },
     onExisting: () => {
-      // the currency the import was read in for the new account goes with it
-      if (asked?.restore !== undefined) editor?.change({ options: { currencyFallback: asked.restore } });
+      // the account the import had comes back, and the currency it was read in for the new
+      // account goes with the new account
+      const ch: ImportChanges = {
+        ...(previous ? { accountId: previous } : {}),
+        ...(asked?.restore !== undefined ? { options: { currencyFallback: asked.restore } } : {}),
+      };
+      if (ch.accountId || ch.options) editor?.change(ch);
+      setPrevious(null);
       setAsked(null);
       setPicker('list');
       setAccountError(null);
-    },
-    onCreated: () => {
-      setAsked(null);
-      setPicker('list');
-      setTyped(null);
     },
   };
 
@@ -198,6 +209,7 @@ export function ImportWindow({ id }: { id: string }) {
         return false;
       }
       setMade(account);
+      setPrevious(null);
       setAsked(null);
       setPicker('list');
       setTyped(null);
@@ -219,6 +231,11 @@ export function ImportWindow({ id }: { id: string }) {
     setAccountError(null);
     setBusy('committing');
     try {
+      // a new account is named, but the import still has the old one (letting go of it failed):
+      // that comes first again
+      if (fieldMode === 'pending' && effective(editor.getState())?.accountId) {
+        editor.change({ accountId: null, ...(asked ? { options: { currencyFallback: asked.currency } } : {}) });
+      }
       await editor.flush();
       // an account made by a try that got no further: giving it to the import again is the next
       // change, and the refusal still on the screen is that try's
@@ -269,7 +286,7 @@ export function ImportWindow({ id }: { id: string }) {
       // the preview stays in the history; closing the window still works
     }
     settle(id, 'skipped');
-    leave(eff?.accountId);
+    leave(eff?.accountId ?? previous ?? undefined);
   };
 
   const title = mode === 'stored' ? t('Import settings') : tx('a noun: the window that reads a file in', 'Import');
@@ -299,10 +316,11 @@ export function ImportWindow({ id }: { id: string }) {
             onChange={(ch) => {
               // another currency chosen by hand: the new account is no longer the one asked for
               const set = ch.options?.currencyFallback;
-              if (asked?.restore !== undefined && set !== undefined && set !== asked.currency) {
+              if (asked && set !== undefined && set !== asked.currency) {
                 setAsked(null);
                 setPicker('new');
               }
+              if (ch.accountId) setPrevious(null);
               editor?.change(ch);
             }}
           />
@@ -356,7 +374,7 @@ export function ImportWindow({ id }: { id: string }) {
                       <Button
                         size="sm"
                         onClick={() => {
-                          askNew(other);
+                          startNew(other);
                         }}
                       >
                         {t('Import into a new {currency} account', { currency: other })}

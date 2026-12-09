@@ -47,10 +47,9 @@ export function proposedAccountName(suggested: string | undefined, filename: str
 
 /**
  * What an import still needs of its account. `choose`: none is chosen in the list. `name`: the new
- * account, made when Import is pressed, has no name yet. `create`: a new account is being named
- * over a chosen one, and is made by its own Create button.
+ * account, made when Import is pressed, has no name yet.
  */
-export type AccountNeed = 'choose' | 'name' | 'create';
+export type AccountNeed = 'choose' | 'name';
 
 /** The need as the line under the account field says it. */
 export function accountNeedLine(need: AccountNeed): string {
@@ -59,8 +58,6 @@ export function accountNeedLine(need: AccountNeed): string {
       return t('Choose an account or create a new one.');
     case 'name':
       return t('Give the new account a name.');
-    case 'create':
-      return t('Create this account, or pick an existing one.');
   }
 }
 
@@ -71,7 +68,5 @@ export function accountNeedReason(need: AccountNeed): string {
       return t('Choose or create an account first');
     case 'name':
       return t('Name the new account first');
-    case 'create':
-      return t('Create the new account or pick an existing one first');
   }
 }

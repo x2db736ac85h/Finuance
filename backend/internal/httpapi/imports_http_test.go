@@ -445,3 +445,62 @@ func TestUploadRateLimit(t *testing.T) {
 		t.Error("429 without Retry-After")
 	}
 }
+
+// TestClearImportAccountHTTP: PATCH /imports/{id} with `"accountId": null` takes the account away
+// from a previewed import, which is then read as for no account (task 30.30); left out, the
+// account stays. Another person's import is not found, and a committed import keeps its account.
+func TestClearImportAccountHTTP(t *testing.T) {
+	e := newTestEnv(t, nil, true)
+	b := signedIn(t, e, testEmail(t))
+	acc := b.do("POST", "/accounts", map[string]any{"name": "Euro account", "currency": "EUR"})
+	expect(t, acc, 201, "")
+	id := acc.body["id"].(string)
+	first := b.upload("", "first.csv", []byte("Date;Payee;Amount;Currency\n2026-10-03;Shop C;-30,00;EUR\n2026-09-01;Shop Z;-1,00;EUR\n"), id)
+	expect(t, first, 201, "")
+	b.commit(obj(t, first.body, "import")["id"].(string))
+
+	// a statement mostly in dollars, into the euro account: its one euro row, a duplicate
+	two := "Date;Payee;Amount;Currency\n2026-10-01;Shop A;-10,00;USD\n2026-10-02;Shop B;-20,00;USD\n2026-10-03;Shop C;-30,00;EUR\n"
+	up := b.upload("", "two.csv", []byte(two), id)
+	expect(t, up, 201, "")
+	imp := obj(t, up.body, "import")["id"].(string)
+	if s := obj(t, up.body, "stats"); up.body["currency"] != "EUR" || up.body["currencyFixed"] != true || num(s["rows"]) != 1 || num(s["newEstimate"]) != 0 {
+		t.Fatalf("into the euro account: currency %v fixed %v stats %v", up.body["currency"], up.body["currencyFixed"], s)
+	}
+
+	// left out: the account stays
+	kept := b.do("PATCH", "/imports/"+imp, map[string]any{"options": obj(t, obj(t, up.body, "import"), "options")})
+	expect(t, kept, 200, "")
+	if obj(t, kept.body, "import")["accountId"] != id || kept.body["currency"] != "EUR" {
+		t.Fatalf("without accountId: account %v currency %v", obj(t, kept.body, "import")["accountId"], kept.body["currency"])
+	}
+
+	// another person can't clear it
+	other := signedIn(t, e, "other-"+testEmail(t))
+	expect(t, other.do("PATCH", "/imports/"+imp, map[string]any{"accountId": nil}), 404, "not_found")
+
+	// null: no account, the file's currency, nothing counted as a duplicate
+	cleared := b.do("PATCH", "/imports/"+imp, map[string]any{"accountId": nil})
+	expect(t, cleared, 200, "")
+	if s := obj(t, cleared.body, "stats"); obj(t, cleared.body, "import")["accountId"] != nil || cleared.body["currency"] != "USD" ||
+		cleared.body["currencyFixed"] != false || num(s["rows"]) != 2 || num(s["newEstimate"]) != 2 {
+		t.Fatalf("cleared: account %v currency %v fixed %v stats %v", obj(t, cleared.body, "import")["accountId"], cleared.body["currency"], cleared.body["currencyFixed"], s)
+	}
+	if got := b.do("GET", "/imports/"+imp, nil); got.body["accountId"] != nil {
+		t.Fatalf("stored account = %v", got.body["accountId"])
+	}
+	// and it can't be committed as it is
+	expect(t, b.do("POST", "/imports/"+imp+"/commit", map[string]any{}), 422, "validation_failed")
+	// a text that is no id is still refused
+	expect(t, b.do("PATCH", "/imports/"+imp, map[string]any{"accountId": "not-an-id"}), 422, "validation_failed")
+
+	// into a dollar account and committed: the account can no longer be taken away
+	usd := b.do("POST", "/accounts", map[string]any{"name": "Dollar account", "currency": "USD"})
+	expect(t, usd, 201, "")
+	expect(t, b.do("PATCH", "/imports/"+imp, map[string]any{"accountId": usd.body["id"]}), 200, "")
+	b.commit(imp)
+	expect(t, b.do("PATCH", "/imports/"+imp, map[string]any{"accountId": nil}), 409, "conflict")
+	if got := b.do("GET", "/imports/"+imp, nil); got.body["accountId"] != usd.body["id"] {
+		t.Fatalf("the committed import's account = %v", got.body["accountId"])
+	}
+}

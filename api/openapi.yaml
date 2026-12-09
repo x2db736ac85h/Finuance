@@ -5062,6 +5062,16 @@ components:
         accountId:
           type: string
           format: uuid
+          nullable: true
+          description: >-
+            The account the import goes to. `null` takes the account away again (an import that is
+            not committed yet): the file is then read as for no account, in its own currency. Left
+            out, the account stays.
+          x-go-type: ledger.AccountChange
+          x-go-type-import:
+            path: github.com/x2db736ac85h/finuance/backend/internal/ledger
+          x-go-type-skip-optional-pointer: true
+          x-omitzero: true
         mapping:
           $ref: "#/components/schemas/Mapping"
         options:
