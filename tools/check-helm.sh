@@ -626,9 +626,22 @@ wave() { "$YQ" -N '.metadata.annotations["argocd.argoproj.io/sync-wave"] // "0"'
 [ "$(wave "$nsapp")" -lt "$(wave "$argo/apps/telemetry.yaml")" ] && [ "$(wave "$nsapp")" -gt "$("$YQ" -N 'select(.metadata.name == "finuance-lab") | .metadata.annotations["argocd.argoproj.io/sync-wave"]' "$argo/apps/projects.yaml")" ] &&
   [ "$("$YQ" -N '.spec.project + " " + .spec.source.path + " " + (.spec.syncPolicy.automated.prune | tostring)' "$nsapp")" = "finuance-lab $hl/namespaces false" ] ||
   { echo "check-helm: staging's namespaces are not made after their project and before telemetry, from $hl/namespaces, without pruning"; exit 1; }
+# Production's backup store has its logs read too: its namespace is made by its own application
+# (CreateNamespace), which syncs before telemetry as well.
+store_ns=$("$YQ" -N '.spec.destination.namespace' "$argo/apps/rustfs.yaml")
+[ "$(wave "$argo/apps/rustfs.yaml")" -lt "$(wave "$argo/apps/telemetry.yaml")" ] && [ "$("$YQ" -N '.spec.syncPolicy.syncOptions[] | select(. == "CreateNamespace=true")' "$argo/apps/rustfs.yaml")" = CreateNamespace=true ] ||
+  { echo "check-helm: production's backup store does not make its namespace before telemetry"; exit 1; }
 for n in $("$YQ" -N '.logs.namespaces[]' deploy/environments/homelab/telemetry-values.yaml); do
-  [ "$n" = finuance ] || "$YQ" -e "select(.metadata.name == \"$n\")" "$nsf" >/dev/null 2>&1 || { echo "check-helm: telemetry reads logs in $n, which no application creates before it"; exit 1; }
+  [ "$n" = finuance ] || [ "$n" = "$store_ns" ] || "$YQ" -e "select(.metadata.name == \"$n\")" "$nsf" >/dev/null 2>&1 || { echo "check-helm: telemetry reads logs in $n, which no application creates before it"; exit 1; }
 done
+# Both stores' logs are collected (2026-12-07: a store stalled the disk and its lines went with its
+# pod), and staging's store has the limit on its lines that staging's other two namespaces have.
+lab_store_ns=$("$YQ" -N 'select(.kind == "Deployment") | .metadata.namespace' "$store")
+for n in "$store_ns" "$lab_store_ns"; do
+  "$YQ" -e ".logs.namespaces[] | select(. == \"$n\")" deploy/environments/homelab/telemetry-values.yaml >/dev/null 2>&1 || { echo "check-helm: the logs of the backup store in $n are not collected"; exit 1; }
+done
+[ "$("$YQ" -N '.logs.limit.namespaces | sort | join(" ")' deploy/environments/homelab/telemetry-values.yaml)" = "finuance-lab finuance-lab-s3 finuance-sim" ] ||
+  { echo "check-helm: the namespaces with a limit on their log lines are not staging's three"; exit 1; }
 if grep -l 'CreateNamespace\|managedNamespaceMetadata' "$slab"/*.yaml; then echo "check-helm: a staging application makes a namespace itself (above); they come from $nsf"; exit 1; fi
 # a sealed secret that leaves git is not deleted by itself, and the store's volume neither
 for a in finuance-lab-secrets finuance-sim-secrets finuance-lab-store; do
@@ -649,11 +662,25 @@ validate "$out/observability-homelab-staging.yaml"
 [ "$("$YQ" -N '.ingress.traefik.ingressName' "$hl/observability-values.yaml")" = "$("$YQ" -N 'select(.kind == "Ingress") | .metadata.name' "$out/app-staging.yaml" | head -1)" ] ||
   { echo "check-helm: staging's ingress rules watch another Ingress than the staging app's"; exit 1; }
 if grep -q 'namespace="finuance"\|environment: "production"\|environment="production"' "$out/observability-homelab-staging.yaml"; then echo "check-helm: staging's rules read or label production's series"; exit 1; fi
+# each release watches its own backup store: staging's rules the store in $lab_store_ns, production's
+# (the chart's default, which the homelab's values keep) the one in $store_ns, and neither the other's
+store_alerts() { "$YQ" -N 'select(.kind == "PrometheusRule") | .spec.groups[] | select(.name == "finuance-backup-store.alerts") | .rules[].expr' "$1"; }
+helm template finuance-observability "$obs" -n monitoring --kube-version "$K8S" -f deploy/environments/homelab/observability-values.yaml >"$out/observability-homelab.yaml"
+[ "$(store_alerts "$out/observability-homelab-staging.yaml" | grep -c "namespace=\"$lab_store_ns\"" || true)" = 3 ] && [ "$(store_alerts "$out/observability-homelab.yaml" | grep -c "namespace=\"$store_ns\"" || true)" = 3 ] ||
+  { echo "check-helm: the two releases don't each watch their own backup store's memory and page faults"; exit 1; }
+if store_alerts "$out/observability-homelab-staging.yaml" | grep "namespace=\"$store_ns\"" >/dev/null || store_alerts "$out/observability-homelab.yaml" | grep "namespace=\"$lab_store_ns\"" >/dev/null; then
+  echo "check-helm: a release's alerts read the other instance's backup store"; exit 1
+fi
 [ "$("$YQ" -N 'select(.kind == "PrometheusRule") | .spec.groups[].rules[] | select(.alert != null) | .alert' "$out/observability-homelab-staging.yaml" | grep -c 'Backup\|Database\|WAL\|Replication' || true)" -ge 2 ] ||
   { echo "check-helm: staging's rules have no database and backup alerts"; exit 1; }
 [ "$(helm template finuance-lab-observability "$obs" -n monitoring --kube-version "$K8S" -f "$hl/observability-values.yaml" -f "$hl/power.yaml" --set hibernate=true | "$YQ" -N '.kind' | sort | xargs)" = AlertmanagerConfig ] ||
   { echo "check-helm: staging asleep still has rules (they would fire for pods that are meant to be gone)"; exit 1; }
 must_fail "hibernate is not a boolean (observability)" "/hibernate" "$obs" --set-string hibernate=yes
+must_fail "the backup store's namespace is no namespace's name" "/backups/storeNamespace" "$obs" --set backups.storeNamespace=Not_A_Name
+# no store on the cluster, or no kubelet and kube-state-metrics series: no alerts about a store
+for off in backups.storeNamespace= rules.kubernetes=false rules.backups=false; do
+  if helm template t "$obs" --kube-version "$K8S" --set "$off" | grep 'FinuanceBackupStore' >/dev/null; then echo "check-helm: with $off the chart still renders the backup store's alerts"; exit 1; fi
+done
 # tracing: production's collector, one request in ten
 [ "$("$YQ" -N 'select(.kind == "ConfigMap") | .data.FINUANCE_OTEL_SAMPLE_RATIO | select(. != null)' "$out/app-staging.yaml")" = 0.1 ] ||
   { echo "check-helm: staging does not trace one request in ten"; exit 1; }

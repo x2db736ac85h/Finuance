@@ -8,14 +8,21 @@
 # its simulator (finuance-sim). Every line and every span carries its namespace
 # ({namespace="finuance-lab"} in Loki, resource.k8s.namespace.name in Tempo). The Roles need the
 # namespaces to exist: the applications that create finuance-lab and finuance-sim sync before this
-# one (the Argo CD project platform-manifests names the three as destinations).
+# one (the Argo CD project platform-manifests names every namespace here as a destination).
+#
+# The two backup stores are collected too (s3 is production's, finuance-lab-s3 staging's; since
+# 2026-12-09): when production's store stalled the machine's disk on 2026-12-07, what it wrote
+# was gone with its pod. RustFS writes a few warnings at its start and no request lines, and none
+# of them names a key (read on both stores that day). Their namespaces exist before this
+# application too: s3 by the `rustfs` application, finuance-lab-s3 with staging's other two.
 logs:
   enabled: true
-  namespaces: [finuance, finuance-lab, finuance-sim]
-  # Staging and its simulator can't use up Loki's ingestion limit, which is one for everything: each
-  # may write 500 lines a second, the rest of theirs is dropped. Production is not limited.
+  namespaces: [finuance, finuance-lab, finuance-sim, s3, finuance-lab-s3]
+  # Staging, its simulator and its store can't use up Loki's ingestion limit, which is one for
+  # everything: each may write 500 lines a second, the rest of theirs is dropped. Production is not
+  # limited.
   limit:
-    namespaces: [finuance-lab, finuance-sim]
+    namespaces: [finuance-lab, finuance-sim, finuance-lab-s3]
     linesPerSecond: 500
     burstLines: 2500
 traces:

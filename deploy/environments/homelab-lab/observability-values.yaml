@@ -19,6 +19,10 @@ rules:
   # staging has production's database and backups of its own (db-values.yaml)
   database: true
   backups: true
+# staging's own backup store (backup-store/rustfs.yaml); the default is production's `s3`, which
+# staging's rules never read (tools/check-helm.sh)
+backups:
+  storeNamespace: finuance-lab-s3
 ingress:
   traefik:
     enabled: true

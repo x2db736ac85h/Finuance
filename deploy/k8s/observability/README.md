@@ -17,6 +17,10 @@ It needs the app chart's `podMonitor.enabled=true` (api and worker, `job` = `fin
 before they reach the api: the SLO dashboard's "At the ingress" row and `FinuanceIngressErrors`. The
 routers are found by their names, `[<entry point>-]<appNamespace>-<ingressName>-…`: set
 `ingress.traefik.ingressName` when the app's release, and so its Ingress, is not named `finuance`.
+With `rules.backups` and `rules.kubernetes` two alerts watch the backup store inside the cluster
+(`backups.storeNamespace`, default `s3`; from the kubelet's cAdvisor series and kube-state-metrics):
+`FinuanceBackupStoreMemoryHigh` and `FinuanceBackupStoreThrashing`. Set it to the store's namespace,
+or to `""` when the backups go to a store outside the cluster.
 The homelab's values: `deploy/environments/homelab/observability-values.yaml`.
 
 ## One release for each instance

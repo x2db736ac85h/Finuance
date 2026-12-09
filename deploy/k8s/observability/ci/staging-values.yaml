@@ -11,6 +11,9 @@ slo:
   includeSynthetic: true
 rules:
   labels: { release: kube-prometheus-stack }
+# its own backup store, not production's `s3`
+backups:
+  storeNamespace: finuance-lab-s3
 ingress:
   traefik:
     enabled: true

@@ -243,6 +243,43 @@ spec:
             description: >-
               The Barman Cloud plugin reports no available backup (none taken yet, the plugin isn't running, or the database PodMonitor is missing).
     {{- end }}
+    {{- /* The instance's backup store on this cluster (backups.storeNamespace; deploy/k8s/rustfs):
+           the kubelet's figures for its containers and kube-state-metrics' for their limits. */}}
+    {{- with .Values.backups.storeNamespace }}
+    {{- if and $.Values.rules.backups $.Values.rules.kubernetes }}
+    - name: finuance-backup-store.alerts
+      rules:
+        # The working set, not the usage: a store's usage sits at its limit whenever it has read or
+        # written more than the limit, and that is page cache the kernel gives back. The working set
+        # leaves the idle cache out; it was 87 % of the limit for days before the store stalled the
+        # disk on 2026-12-07 and 95 % while it did (docs/RUNBOOK.md "The backup store").
+        - alert: FinuanceBackupStoreMemoryHigh
+          expr: |
+            max by (pod, container) (container_memory_working_set_bytes{namespace="{{ . }}",container!=""})
+            / on (pod, container)
+            max by (pod, container) (kube_pod_container_resource_limits{namespace="{{ . }}",resource="memory"})
+            > 0.85
+          for: 30m
+          labels: { severity: ticket, {{ $own }} }
+          annotations:
+            summary: >-
+              {{`The backup store {{ $labels.pod }} uses {{ $value | humanizePercentage }} of its memory limit`}}
+            description: >-
+              {{`The working set of {{ $labels.container }} in the namespace`}} {{ . }} {{`has been above 85 % of its limit for 30 minutes. At the limit the store reads its own pages from the disk again and again, which slows every write on the machine, the database's included. RUNBOOK "The backup store".`}}
+        # Major page faults: pages read back from the disk. None while idle, hundreds a second while
+        # the store thrashed at its limit.
+        - alert: FinuanceBackupStoreThrashing
+          expr: |
+            sum by (pod, container) (rate(container_memory_failures_total{namespace="{{ . }}",container!="",failure_type="pgmajfault",scope="container"}[5m])) > 50
+          for: 5m
+          labels: { severity: ticket, {{ $own }} }
+          annotations:
+            summary: >-
+              {{`The backup store {{ $labels.pod }} reads its memory back from the disk ({{ $value | humanize }} major page faults a second)`}}
+            description: >-
+              {{`{{ $labels.container }} in the namespace`}} {{ . }} {{`has had more than 50 major page faults a second for 5 minutes: it is short of memory and keeps the disk busy, so commits and WAL archiving slow down. RUNBOOK "The backup store".`}}
+    {{- end }}
+    {{- end }}
     {{- if .Values.rules.kubernetes }}
     - name: finuance-kubernetes.alerts
       rules:

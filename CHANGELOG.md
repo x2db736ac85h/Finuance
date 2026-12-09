@@ -22,6 +22,16 @@ notes of their version.
   certificate for the simulator (`lab-ca`), and `backup-store` takes `RUSTFS_NAMESPACE` for a
   second store with a key pair of its own. The image admission policy admits the backup store's
   two images in `finuance-lab-s3` as well. An existing install changes nothing.
+- **For operators: the backup store inside the cluster is watched.** The observability chart gains
+  two alerts about the store's containers (`backups.storeNamespace`, default `s3`; with
+  `rules.backups` and `rules.kubernetes`): `FinuanceBackupStoreMemoryHigh` when a working set stays
+  above 85 % of its memory limit for 30 minutes, and `FinuanceBackupStoreThrashing` when it has more
+  than 50 major page faults a second for 5 minutes. Both are tickets: a store at its limit once
+  kept a machine's only disk busy until the database's commits and WAL archiving suffered (RUNBOOK
+  "The backup store"). The reference environment also collects both stores' logs in Loki.
+  **When upgrading:** set `backups.storeNamespace` to the store's namespace if it is not `s3`, or
+  to `""` when the backups go to a store outside the cluster; a second instance's release names
+  its own store, or it would watch the first one's.
 
 ### Changed
 

@@ -32,6 +32,7 @@ barman_cloud_cloudnative_pg_io_last_available_backup_timestamp
 barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp
 # kube-state-metrics
 kube_deployment_status_replicas_available
+kube_pod_container_resource_limits
 kube_pod_container_status_restarts_total
 kube_pod_container_status_waiting_reason
 # node-exporter (kube-prometheus-stack; the daily digest's machine figures)
@@ -43,10 +44,12 @@ node_memory_MemTotal_bytes
 # Traefik v3 (k3s's bundled chart 40.x; with metrics.prometheus.addRoutersLabels)
 traefik_router_requests_total
 # cAdvisor: the kubelet's on a cluster, Alloy v1.22.0's prometheus.exporter.cadvisor on the Compose
-# lab (deploy/compose/observability/metrics.alloy; the dashboard "Finuance · Lab resources")
+# lab (deploy/compose/observability/metrics.alloy; the dashboard "Finuance · Lab resources"); the
+# kubelet's alone for the backup store's alerts (memory failures by type and scope)
 container_cpu_usage_seconds_total
 container_fs_reads_bytes_total
 container_fs_writes_bytes_total
+container_memory_failures_total
 container_memory_working_set_bytes
 # postgres_exporter in Alloy v1.22.0 (prometheus.exporter.postgres, collector stat_database), the
 # Compose lab only; a cluster has CloudNativePG's names above

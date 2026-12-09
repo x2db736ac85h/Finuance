@@ -414,7 +414,9 @@ kubectl -n monitoring port-forward svc/loki 13100:3100 & curl -s localhost:13100
 
 **Switching logs off** (if they cost too much, or while something is investigated): `logs.enabled:
 false` in `deploy/environments/homelab/telemetry-values.yaml`, through a pull request. Argo CD then
-removes Loki, its volume claim, the Role in `finuance` and the data source; Alloy keeps carrying the
+removes Loki, its volume claim, the Role in every namespace it read (`logs.namespaces`: both
+instances, the simulator and the two backup stores, `{namespace="s3"}` and
+`{namespace="finuance-lab-s3"}`) and the data source; Alloy keeps carrying the
 traces. Loki's volume is deleted with it (local-path), so the collected lines are gone.
 
 **What they cost** (decided by the maintainer, 2026-11-21: on while Loki and Alloy together use less
@@ -1196,6 +1198,37 @@ Symptoms: `finuance-root` stays "Progressing" with an operation "Running" and th
 - **Database volume**: PostgreSQL stops accepting writes. The most common cause is **WAL piling up because archiving fails** (bucket unreachable, wrong keys). Check `kubectl cnpg status` (WAL archiving / last failed WAL) and the logs of the instance pod's plugin sidecar (`kubectl -n finuance logs <instance> --all-containers`). Fix the store or the keys; archiving catches up and PostgreSQL removes the archived WAL. If the volume can't grow (`local-path`), restore into a larger cluster.
 - **Node disk** (images, logs, local-path volumes): `kubectl describe node` (DiskPressure); prune unused images on the node (`crictl rmi --prune` on k3s).
 - **Bucket full**: lower `objectStore.retention` only after checking that the remaining window is enough; better, add space.
+
+### The backup store
+
+Two alerts watch the backup store inside the cluster (RustFS; `backups.storeNamespace` in the observability chart: `s3` for production, `finuance-lab-s3` for staging). Both are tickets: production's come by e-mail once a day and are in the daily digest, staging's are mailed to nobody.
+
+| Alert | Fires when | What it means |
+|---|---|---|
+| `FinuanceBackupStoreMemoryHigh` | a container's working set is above 85 % of its memory limit for 30 minutes | the store keeps more and more memory of its own; at the limit it has no room left for the pages it reads |
+| `FinuanceBackupStoreThrashing` | more than 50 major page faults a second for 5 minutes | it reads its own pages back from the disk again and again: the disk is busy for everything else on the machine |
+
+Why: on 2026-12-07, 02:16–02:53 UTC, production's store (RustFS before 1.0.7, limit 1 GiB) had sat at its limit for days and then read about 400 MB a second from the machine's one disk for 38 minutes, with 365 to 393 major page faults a second. Production's commits took up to 25 seconds, the replica fell 112 seconds behind and WAL archiving failed (`FinuanceWalArchivingFailing`). Nothing had warned: its working set had been 87 % of the limit on average over the days before. With RustFS 1.0.7 both stores use about 8 % of their limits and have next to no major page faults (2026-12-09).
+
+The memory alert reads the **working set**, not the usage. A store's usage (`container_memory_usage_bytes`) reaches its limit whenever it has read or written more than the limit, because the page cache counts; the kernel gives that back, and staging's store sat at 99 % that way while it was healthy. The working set leaves the idle cache out.
+
+Look, in Prometheus (`s3` or `finuance-lab-s3`):
+
+```promql
+max by (pod, container) (container_memory_working_set_bytes{namespace="s3",container!=""})
+  / on (pod, container) max by (pod, container) (kube_pod_container_resource_limits{namespace="s3",resource="memory"})
+sum by (pod, container) (rate(container_memory_failures_total{namespace="s3",container!="",failure_type="pgmajfault",scope="container"}[5m]))
+max by (pod) (rate(container_fs_reads_bytes_total{namespace="s3",container!=""}[5m]))   # bytes a second it reads from the disk (a series for each device: the largest)
+max by (pod) (cnpg_pg_replication_lag{namespace="finuance"})                        # what production feels
+```
+
+and what the store wrote, in Grafana → Explore → Loki: `{namespace="s3"}` (kept 14 days, also after its pod is gone; `kubectl -n s3 logs deploy/rustfs` has only the running pod's lines).
+
+Then:
+
+- **Thrashing now, production slow:** restart the store, which gives its memory back: `kubectl -n s3 rollout restart deploy/rustfs`. Its data is on the volume. While it restarts, WAL archiving and a running backup fail and are tried again (`FinuanceWalArchivingFailing` pages when that lasts half an hour). Check `kubectl cnpg status finuance-db -n finuance` afterwards (WAL archiving working, no failed WAL left).
+- **Memory high, nothing slow yet:** there is time. Look at how fast the working set grows (the first query over a week) and whether a newer RustFS fixes it; a restart at a quiet hour puts it back to its start. Raising the limit (`deploy/k8s/rustfs/rustfs.yaml`, through a pull request) only moves the day it is reached.
+- **Staging's store:** the same with `finuance-lab-s3`; staging's store has a limit of 512 MiB and shares the disk with production, so a thrashing staging store slows production too.
 
 ### api not ready / crash-looping
 

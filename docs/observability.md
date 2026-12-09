@@ -155,6 +155,16 @@ number of lines a second each; Alloy drops what is above it and counts the dropp
 (`loki_process_dropped_lines_total`). Production has no such limit. A test runs the limit on sample
 lines (`deploy/k8s/telemetry/tests/limits_test.alloy`).
 
+**The backup stores** are read too on the homelab (`s3` for production, `finuance-lab-s3` for
+staging, the second one under the limit above): `{namespace="s3"}`. A store's lines pass the stages
+untouched, since no stage names its containers (`rustfs`, `bucket`). RustFS 1.0.7 writes a few
+warnings when it starts (its log folder, its storage class, a notice about SSE-KMS) and no line
+for a request, and the bucket job's pod had written nothing; none of those lines names a key (read
+on both stores on 2026-12-09). Read them again when the store's version or its log
+level changes: a line with a key would need a stage that cuts it. The store's own figures are not
+scraped; two alerts read the kubelet's about its containers, memory near the limit and memory
+read back from the disk ([RUNBOOK](RUNBOOK.md#the-backup-store), "The backup store").
+
 ## Traces
 
 A request is one trace: the server span named after the route pattern, its database statements

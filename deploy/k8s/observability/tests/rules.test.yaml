@@ -380,3 +380,72 @@ tests:
             exp_annotations:
               summary: 30% of Finuance's requests fail at the ingress
               description: 'Compare with the api''s 5xx (SLO dashboard): failures only here mean requests that never reached the api (no ready pod, timeouts).'
+
+  # The backup store (backups.storeNamespace: s3), in the shape of 2026-12-07: ten quiet minutes as
+  # it is today (8 % of its 1 GiB), then a working set of 87 % of the limit, as in the days before,
+  # then 95 % and 305 major page faults a second, as while it stalled the disk. The pod's own
+  # series (no container) doesn't count a second time, and another instance's store at its limit
+  # (finuance-lab-s3) is not this release's.
+  - interval: 1m
+    input_series:
+      - series: 'container_memory_working_set_bytes{namespace="s3",pod="rustfs-1",container="rustfs"}'
+        values: '86000000x10 940000000x39 1018000000x40'
+      - series: 'container_memory_working_set_bytes{namespace="s3",pod="rustfs-1"}'
+        values: '87000000x10 941000000x39 1019000000x40'
+      - series: 'kube_pod_container_resource_limits{namespace="s3",pod="rustfs-1",container="rustfs",resource="memory",unit="byte"}'
+        values: '1073741824x91'
+      - series: 'kube_pod_container_resource_limits{namespace="s3",pod="rustfs-1",container="rustfs",resource="cpu",unit="core"}'
+        values: '1x91'
+      - series: 'container_memory_failures_total{namespace="s3",pod="rustfs-1",container="rustfs",failure_type="pgmajfault",scope="container"}'
+        values: '0x10 180+180x39 25500+18300x40'
+      - series: 'container_memory_failures_total{namespace="s3",pod="rustfs-1",failure_type="pgmajfault",scope="container"}'
+        values: '0x10 180+180x39 25500+18300x40'
+      # minor faults are no sign of anything
+      - series: 'container_memory_failures_total{namespace="s3",pod="rustfs-1",container="rustfs",failure_type="pgfault",scope="container"}'
+        values: '0+600000x91'
+      - series: 'container_memory_working_set_bytes{namespace="finuance-lab-s3",pod="rustfs-2",container="rustfs"}'
+        values: '530000000x91'
+      - series: 'kube_pod_container_resource_limits{namespace="finuance-lab-s3",pod="rustfs-2",container="rustfs",resource="memory",unit="byte"}'
+        values: '536870912x91'
+      - series: 'container_memory_failures_total{namespace="finuance-lab-s3",pod="rustfs-2",container="rustfs",failure_type="pgmajfault",scope="container"}'
+        values: '0+18300x91'
+    alert_rule_test:
+      - { eval_time: 10m, alertname: FinuanceBackupStoreMemoryHigh, exp_alerts: [] }
+      # above 85 % since minute 11, a ticket half an hour later
+      - { eval_time: 35m, alertname: FinuanceBackupStoreMemoryHigh, exp_alerts: [] }
+      - eval_time: 45m
+        alertname: FinuanceBackupStoreMemoryHigh
+        exp_alerts:
+          - exp_labels: { severity: ticket, namespace: finuance, environment: production, pod: rustfs-1, container: rustfs }
+            exp_annotations:
+              summary: The backup store rustfs-1 uses 87.54% of its memory limit
+              description: 'The working set of rustfs in the namespace s3 has been above 85 % of its limit for 30 minutes. At the limit the store reads its own pages from the disk again and again, which slows every write on the machine, the database''s included. RUNBOOK "The backup store".'
+      # 3 faults a second, as the version before 1.0.7 had between its bursts, are nothing
+      - { eval_time: 50m, alertname: FinuanceBackupStoreThrashing, exp_alerts: [] }
+      - eval_time: 60m
+        alertname: FinuanceBackupStoreThrashing
+        exp_alerts:
+          - exp_labels: { severity: ticket, namespace: finuance, environment: production, pod: rustfs-1, container: rustfs }
+            exp_annotations:
+              summary: The backup store rustfs-1 reads its memory back from the disk (305 major page faults a second)
+              description: 'rustfs in the namespace s3 has had more than 50 major page faults a second for 5 minutes: it is short of memory and keeps the disk busy, so commits and WAL archiving slow down. RUNBOOK "The backup store".'
+
+  # The store as both were on 2026-12-09 (RustFS 1.0.7): a working set of 8 % of the limit and next
+  # to no major page faults (at most 0.2 a second). Staging's whole usage was 99 % of its limit
+  # then, all of it page cache the kernel gives back: the alert reads the working set, so a full
+  # cache is no alert. One minute's burst of 100 faults a second is none either.
+  - interval: 1m
+    input_series:
+      - series: 'container_memory_working_set_bytes{namespace="s3",pod="rustfs-1",container="rustfs"}'
+        values: '86000000x91'
+      - series: 'container_memory_usage_bytes{namespace="s3",pod="rustfs-1",container="rustfs"}'
+        values: '1066000000x91'
+      - series: 'kube_pod_container_resource_limits{namespace="s3",pod="rustfs-1",container="rustfs",resource="memory",unit="byte"}'
+        values: '1073741824x91'
+      - series: 'container_memory_failures_total{namespace="s3",pod="rustfs-1",container="rustfs",failure_type="pgmajfault",scope="container"}'
+        values: '0+12x40 6480+12x50'
+    alert_rule_test:
+      - { eval_time: 42m, alertname: FinuanceBackupStoreThrashing, exp_alerts: [] }
+      - { eval_time: 50m, alertname: FinuanceBackupStoreThrashing, exp_alerts: [] }
+      - { eval_time: 90m, alertname: FinuanceBackupStoreThrashing, exp_alerts: [] }
+      - { eval_time: 90m, alertname: FinuanceBackupStoreMemoryHigh, exp_alerts: [] }
