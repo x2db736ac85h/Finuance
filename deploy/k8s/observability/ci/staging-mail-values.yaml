@@ -1,0 +1,23 @@
+# CI render: the staging instance of staging-values.yaml with its alerts by e-mail after all. The
+# monitoring stack's own alerts and the weekly sign of life stay with production's release
+# (tests/routes-staging-mail.test.yaml checks that nothing is mailed twice).
+appNamespace: finuance-lab
+environment: staging
+dashboards:
+  enabled: false
+slo:
+  includeSynthetic: true
+alerting:
+  email:
+    enabled: true
+    to: alerts@example.com
+    from: finuance@example.com
+    smarthost: smtp.example.com:587
+    authUsername: finuance@example.com
+  platform:
+    severities: []
+  heartbeat:
+    enabled: false
+    weekday: monday
+    startTime: "06:00"
+    endTime: "08:00"

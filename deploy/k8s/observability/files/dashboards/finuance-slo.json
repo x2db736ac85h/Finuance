@@ -359,7 +359,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "finuance:slo_availability:error_ratio_rate1h{} / 0.005",
+          "expr": "finuance:slo_availability:error_ratio_rate1h{namespace=\"$namespace\"} / 0.005",
           "legendFormat": "1 h",
           "refId": "A"
         },
@@ -368,7 +368,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "finuance:slo_availability:error_ratio_rate6h{} / 0.005",
+          "expr": "finuance:slo_availability:error_ratio_rate6h{namespace=\"$namespace\"} / 0.005",
           "legendFormat": "6 h",
           "refId": "B"
         },
@@ -377,7 +377,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "finuance:slo_availability:error_ratio_rate3d{} / 0.005",
+          "expr": "finuance:slo_availability:error_ratio_rate3d{namespace=\"$namespace\"} / 0.005",
           "legendFormat": "3 d",
           "refId": "C"
         }
@@ -431,7 +431,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "finuance:slo_latency:error_ratio_rate1h{} / 0.05",
+          "expr": "finuance:slo_latency:error_ratio_rate1h{namespace=\"$namespace\"} / 0.05",
           "legendFormat": "1 h",
           "refId": "A"
         },
@@ -440,7 +440,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "finuance:slo_latency:error_ratio_rate6h{} / 0.05",
+          "expr": "finuance:slo_latency:error_ratio_rate6h{namespace=\"$namespace\"} / 0.05",
           "legendFormat": "6 h",
           "refId": "B"
         },
@@ -449,7 +449,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "finuance:slo_latency:error_ratio_rate3d{} / 0.05",
+          "expr": "finuance:slo_latency:error_ratio_rate3d{namespace=\"$namespace\"} / 0.05",
           "legendFormat": "3 d",
           "refId": "C"
         }
@@ -559,7 +559,7 @@
       "id": 10,
       "type": "timeseries",
       "title": "Requests at the ingress by status",
-      "description": "What users get, including requests the ingress refused before they reached the api (e.g. 503 when no api pod was ready). The SLOs above are measured at the api.",
+      "description": "What users get, including requests the ingress refused before they reached the api (e.g. 503 when no api pod was ready). The SLOs above are measured at the api. From the recording rule of the instance's own release of the chart, which names its routers.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -570,7 +570,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (code) (rate(traefik_router_requests_total{job=\"traefik\",router=~\"([a-z0-9]+-)?$namespace-.+\"}[5m]))",
+          "expr": "sum by (code) (finuance:ingress_requests:rate5m{namespace=\"$namespace\"})",
           "legendFormat": "{{code}}",
           "refId": "A"
         }
@@ -624,7 +624,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(sum(rate(traefik_router_requests_total{job=\"traefik\",router=~\"([a-z0-9]+-)?$namespace-.+\",code=~\"5..\"}[5m])) or vector(0)) / (sum(rate(traefik_router_requests_total{job=\"traefik\",router=~\"([a-z0-9]+-)?$namespace-.+\"}[5m])))",
+          "expr": "(sum(finuance:ingress_requests:rate5m{namespace=\"$namespace\",code=~\"5..\"}) or vector(0)) / (sum(finuance:ingress_requests:rate5m{namespace=\"$namespace\"}))",
           "legendFormat": "ingress 5xx",
           "refId": "A"
         },
@@ -689,7 +689,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "ALERTS{alertname=~\"Finuance.*\",alertstate=\"firing\"}",
+          "expr": "ALERTS{alertname=~\"Finuance.*\",namespace=\"$namespace\",alertstate=\"firing\"}",
           "legendFormat": "",
           "refId": "A",
           "format": "table",

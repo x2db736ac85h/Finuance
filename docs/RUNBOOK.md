@@ -368,8 +368,8 @@ Four Argo CD apps in the namespace `monitoring`, none of them exposed (port-forw
 |---|---|---|
 | `tempo` | −6 | Tempo 2.9.5 from `deploy/k8s/tempo` (the Helm chart is deprecated): OTLP/HTTP on 4318 only, traces kept 72 h on a 5 Gi volume, read-only as uid 10001; its NetworkPolicy admits 4318 from Alloy and 3200 from Grafana |
 | `kube-prometheus-stack` | −4 | chart 93.4.1 (Grafana 13.3.1, Prometheus 3.16.0) with `homelab/monitoring-values.yaml`: Prometheus (7 days or 8 GB on a 10 Gi volume, exemplar storage), Alertmanager, Grafana (dashboard and data source sidecars, Tempo data source), kube-state-metrics, node-exporter; k3s's built-in etcd/scheduler/controller-manager/proxy aren't scraped (nothing separate to scrape). After Sealed Secrets, because it also syncs Grafana's sealed admin login |
-| `finuance-observability` | 1 | `deploy/k8s/observability` (the six dashboards, SLO and alert rules, the e-mail receiver) with `homelab/observability-values.yaml` and the overlay's addresses (`$env/homelab/observability-values.yaml`, template `observability-values.example.yaml`), plus the sealed SMTP password |
-| `telemetry` | 1 | `deploy/k8s/telemetry` with `homelab/telemetry-values.yaml` (Phase 24.6, ADR 0042): Alloy v1.22.0 (the app's traces on to Tempo; the logs of the `finuance` namespace through the Kubernetes API, with a read-only Role there) and Loki 3.7.10 (single binary, 14 days on a 5 Gi volume, uid 10001), Grafana's Loki data source. See [Logs](#logs) |
+| `finuance-observability` | 1 | `deploy/k8s/observability` (the six dashboards, SLO and alert rules, the e-mail receiver) with `homelab/observability-values.yaml` and the overlay's addresses (`$env/homelab/observability-values.yaml`, template `observability-values.example.yaml`), plus the sealed SMTP password. It watches production (`environment: production`); the staging instance has a release of its own, whose alerts are not mailed ([SLO.md](SLO.md#two-instances-on-one-cluster)) |
+| `telemetry` | 1 | `deploy/k8s/telemetry` with `homelab/telemetry-values.yaml` (Phase 24.6, ADR 0042): Alloy v1.22.0 (the traces of production and the staging instance on to Tempo; the logs of the namespaces `finuance`, `finuance-lab` and `finuance-sim` through the Kubernetes API, with a read-only Role in each, the last two held to 500 lines a second) and Loki 3.7.10 (single binary, 14 days on a 5 Gi volume, uid 10001), Grafana's Loki data source. The three namespaces have to exist before it syncs. See [Logs](#logs) |
 
 Before pushing the apps:
 
@@ -433,30 +433,44 @@ day's numbers are recorded below.
 |---|---|---|---|---|
 | 2026-11-23, over the day before | 317 MiB | 0.012 of a CPU | not read (it needs root on the node) | stay on: under a third of the memory and 6 % of the CPU the rule allows |
 
-**Test alert** (an e-mail now and a *resolved* one after about 5 minutes; Alertmanager's `alertmanager_notifications_total{integration="email"}` counts the sent ones, `…_failed_total` the failures by reason):
+**Test alert** (an e-mail now and a *resolved* one after about 5 minutes; Alertmanager's `alertmanager_notifications_total{integration="email"}` counts the sent ones, `…_failed_total` the failures by reason). It names its environment, as every alert of the chart does: the e-mail route takes `environment="production"` only, and a `Finuance*` alert without it is mailed to nobody:
 
 ```sh
 kubectl -n monitoring port-forward svc/kube-prometheus-stack-alertmanager 9093:9093 &
 curl -XPOST localhost:9093/api/v2/alerts -H 'Content-Type: application/json' -d "[{
-  \"labels\": {\"alertname\": \"FinuanceTestAlert\", \"severity\": \"ticket\", \"namespace\": \"finuance\"},
+  \"labels\": {\"alertname\": \"FinuanceTestAlert\", \"severity\": \"ticket\", \"namespace\": \"finuance\", \"environment\": \"production\"},
   \"annotations\": {\"summary\": \"Test alert\", \"description\": \"Sent by hand to check e-mail delivery.\"},
   \"endsAt\": \"$(date -u -d '+5 min' +%Y-%m-%dT%H:%M:%SZ)\"}]"
 ```
 
 The first mail from a new sending account may land in spam: mark it *Not spam* once.
 
-What goes by e-mail (`deploy/k8s/observability`, `alerting.*`): every `Finuance*` alert (pages at
-once and hourly, tickets daily), the monitoring stack's own `critical` alerts (nodes, disks,
-Kubernetes, Prometheus; every 4 hours while they last), and once a week, on Monday 06:00–08:00 UTC,
-the always-firing `Watchdog` as a sign of life: **if that Monday mail doesn't come, the alert path is
-broken** (machine off, Alertmanager down, the app password revoked). Every day at 12:00 Central
-European Time the **daily digest** sums up the last 24 hours ([SLO.md](SLO.md#daily-digest)); a
-missing digest means the same. Warnings stay on the dashboards.
-Which route an alert takes, checked inside Alertmanager:
+What goes by e-mail (`deploy/k8s/observability`, `alerting.*`): every `Finuance*` alert of
+production (pages at once and hourly, tickets daily), the monitoring stack's own `critical` alerts
+(nodes, disks, Kubernetes, Prometheus; every 4 hours while they last), and once a week, on Monday
+06:00–08:00 UTC, the always-firing `Watchdog` as a sign of life: **if that Monday mail doesn't come,
+the alert path is broken** (machine off, Alertmanager down, the app password revoked). Every day at
+12:00 Central European Time the **daily digest** sums up the last 24 hours
+([SLO.md](SLO.md#daily-digest)); a missing digest means the same. Warnings stay on the dashboards.
+
+What does not: **anything about the staging instance.** Its own alerts carry
+`environment="staging"` and go to a receiver that sends nothing, and the stack's alerts about its
+namespaces (`finuance-lab`, `finuance-sim`; `quietNamespaces` in production's values) are left out
+of the mail and of the digest ([SLO.md](SLO.md#two-instances-on-one-cluster)). They are all in
+Alertmanager (`environment="staging"` or `namespace="finuance-lab"` in its filter) and, the
+instance's own, on the SLO dashboard with the Namespace selector on `finuance-lab`. A staging
+instance scaled to zero keeps `FinuanceApiNoReadyPods` and `FinuanceApiAbsent` firing there (and
+`FinuanceIngressErrors` while something still asks for it): that is expected, and silent.
+
+Which route an alert takes, checked inside Alertmanager (the last receiver named `…-quiet/nobody`
+or `null` sends nothing):
 
 ```sh
 kubectl -n monitoring exec alertmanager-kube-prometheus-stack-alertmanager-0 -c alertmanager -- \
   amtool config routes test --config.file=/etc/alertmanager/config_out/alertmanager.env.yaml alertname=Watchdog
+kubectl -n monitoring exec alertmanager-kube-prometheus-stack-alertmanager-0 -c alertmanager -- \
+  amtool config routes test --config.file=/etc/alertmanager/config_out/alertmanager.env.yaml \
+  alertname=FinuanceApiNoReadyPods severity=page namespace=finuance-lab environment=staging
 ```
 
 **Check** (2026-10-31): every app `Synced`/`Healthy`; all Prometheus targets up (api ×2, worker, database ×2, kubelet, API server, CoreDNS, node-exporter, kube-state-metrics, the stack's own); the 27 Finuance rules (6 groups) healthy, only `Watchdog` firing (it always fires, to show the pipeline works); Grafana with the six Finuance dashboards in the *Finuance* folder, Prometheus and Tempo data sources healthy, the default password refused; one trace in Tempo from `POST /api/v1/imports/{id}/commit` (api) through `job commit_import` and `job reclassify` (worker) with their SQL; the test alert sent by Alertmanager (1 e-mail, 0 failed).

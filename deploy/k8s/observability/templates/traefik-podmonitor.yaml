@@ -1,7 +1,8 @@
 {{- with .Values.ingress.traefik }}
-{{- if .enabled }}
+{{- if and .enabled .podMonitor }}
 # Traefik's metrics (ingress.traefik): what users get at the ingress, including requests refused
 # before they reach the api. Lives next to the stack; selects the Traefik pods in their namespace.
+# One per cluster: a second instance's release reads the same series (ingress.traefik.podMonitor).
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:

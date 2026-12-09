@@ -2,9 +2,20 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["appNamespace", "dashboards", "rules", "alerting"],
+  "required": ["appNamespace", "environment", "dashboards", "rules", "alerting"],
   "properties": {
     "appNamespace": { "type": "string", "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" },
+    "environment": {
+      "description": "the environment label of every alert and recorded series of this release",
+      "type": "string",
+      "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+    },
+    "quietNamespaces": {
+      "description": "namespaces of other instances: not mailed by the platform route, left out of the digest's restarts and alerts",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" }
+    },
     "dashboards": {
       "type": "object",
       "additionalProperties": false,
@@ -38,9 +49,11 @@
         "traefik": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["enabled", "namespace", "selector", "port"],
+          "required": ["enabled", "ingressName", "podMonitor", "namespace", "selector", "port"],
           "properties": {
             "enabled": { "type": "boolean" },
+            "ingressName": { "type": "string", "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" },
+            "podMonitor": { "type": "boolean" },
             "namespace": { "type": "string", "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" },
             "selector": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "string" } },
             "port": { "type": "string", "minLength": 1 }

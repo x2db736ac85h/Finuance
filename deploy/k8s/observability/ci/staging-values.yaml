@@ -1,0 +1,20 @@
+# CI render: a second instance next to production on one cluster (a staging instance in
+# finuance-lab; tools/check-observability.sh renders both and checks that nothing of one counts for
+# the other). No dashboards (they are shared and choose the namespace), the simulator's traffic
+# counts for the objectives, no e-mail: its alerts go to a receiver that sends nothing. The ingress
+# rules are on, read from the series that production's release already scrapes.
+appNamespace: finuance-lab
+environment: staging
+dashboards:
+  enabled: false
+slo:
+  includeSynthetic: true
+rules:
+  labels: { release: kube-prometheus-stack }
+ingress:
+  traefik:
+    enabled: true
+    ingressName: finuance
+    podMonitor: false
+alerting:
+  labels: { alertmanagerConfig: finuance }

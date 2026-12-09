@@ -1,5 +1,18 @@
 {{- if .Values.rules.enabled }}
 {{- $ns := .Values.appNamespace }}
+{{- /* One release watches one instance (values.yaml): what a rule records carries its namespace,
+       and an alert its namespace and environment, so two releases on one cluster write different
+       series and the alert routes can tell their alerts apart. */}}
+{{- $rec := printf `namespace: %q` $ns }}
+{{- $own := printf `namespace: %q, environment: %q` $ns .Values.environment }}
+{{- /* this release's recorded series */}}
+{{- $self := printf `namespace="%s"` $ns }}
+{{- /* Finuance's routers at Traefik, "[<entry point>-]<namespace>-<ingress>-<host>…": with the
+       Ingress's name, so that "finuance" doesn't take the routers of "finuance-lab". */}}
+{{- $routers := printf `job="traefik",router=~"([a-z0-9]+-)?%s-%s-.+"` $ns .Values.ingress.traefik.ingressName }}
+{{- /* the other instances' namespaces (quietNamespaces), for the digest */}}
+{{- $quiet := "" }}
+{{- with .Values.quietNamespaces }}{{ $quiet = printf `namespace!~"%s"` (join "|" .) }}{{ end }}
 {{- /* Requests that count for availability: every API route except health checks, the
        assistant (its failures are the model server's; FinuanceAssistantModelErrors covers them)
        and unmatched paths. */}}
@@ -31,11 +44,13 @@ spec:
         # "or vector(0)": with no 5xx at all the series doesn't exist, and the ratio would be empty
         # instead of 0 (no burn rate, blank dashboards).
         - record: finuance:slo_availability:error_ratio_rate{{ $w }}
+          labels: { {{ $rec }} }
           expr: |
             (sum(rate(http_server_requests_total{ {{- $avail }},status_class="5xx"}[{{ $w }}])) or vector(0))
             /
             sum(rate(http_server_requests_total{ {{- $avail }}}[{{ $w }}]))
         - record: finuance:slo_latency:error_ratio_rate{{ $w }}
+          labels: { {{ $rec }} }
           expr: |
             1 - (
               sum(rate(http_server_request_duration_seconds_bucket{ {{- $lat }},le="0.3"}[{{ $w }}]))
@@ -47,10 +62,10 @@ spec:
       rules:
         - alert: FinuanceAvailabilityBurnFast
           expr: |
-            finuance:slo_availability:error_ratio_rate1h > (14.4 * 0.005)
+            finuance:slo_availability:error_ratio_rate1h{ {{- $self }}} > (14.4 * 0.005)
             and
-            finuance:slo_availability:error_ratio_rate5m > (14.4 * 0.005)
-          labels: { severity: page, slo: availability }
+            finuance:slo_availability:error_ratio_rate5m{ {{- $self }}} > (14.4 * 0.005)
+          labels: { severity: page, slo: availability, {{ $own }} }
           annotations:
             summary: >-
               Finuance API errors burn the 30-day availability budget 14× too fast
@@ -58,10 +73,10 @@ spec:
               {{`More than {{ $value | humanizePercentage }} of API requests failed with 5xx in the last hour (SLO 99.5 %). RUNBOOK: "api not ready", recent deploys.`}}
         - alert: FinuanceAvailabilityBurnSlow
           expr: |
-            finuance:slo_availability:error_ratio_rate6h > (6 * 0.005)
+            finuance:slo_availability:error_ratio_rate6h{ {{- $self }}} > (6 * 0.005)
             and
-            finuance:slo_availability:error_ratio_rate30m > (6 * 0.005)
-          labels: { severity: ticket, slo: availability }
+            finuance:slo_availability:error_ratio_rate30m{ {{- $self }}} > (6 * 0.005)
+          labels: { severity: ticket, slo: availability, {{ $own }} }
           annotations:
             summary: >-
               Finuance API errors burn the 30-day availability budget 6× too fast
@@ -69,10 +84,10 @@ spec:
               {{`{{ $value | humanizePercentage }} of API requests failed with 5xx over 6 hours (SLO 99.5 %).`}}
         - alert: FinuanceLatencyBurnFast
           expr: |
-            finuance:slo_latency:error_ratio_rate1h > (14.4 * 0.05)
+            finuance:slo_latency:error_ratio_rate1h{ {{- $self }}} > (14.4 * 0.05)
             and
-            finuance:slo_latency:error_ratio_rate5m > (14.4 * 0.05)
-          labels: { severity: page, slo: latency }
+            finuance:slo_latency:error_ratio_rate5m{ {{- $self }}} > (14.4 * 0.05)
+          labels: { severity: page, slo: latency, {{ $own }} }
           annotations:
             summary: >-
               Table and chart requests are slow (latency budget burning 14× too fast)
@@ -80,10 +95,10 @@ spec:
               {{`{{ $value | humanizePercentage }} of /transactions/query and /insights requests took over 300 ms in the last hour (SLO: 95 % under 300 ms).`}}
         - alert: FinuanceLatencyBurnSlow
           expr: |
-            finuance:slo_latency:error_ratio_rate6h > (6 * 0.05)
+            finuance:slo_latency:error_ratio_rate6h{ {{- $self }}} > (6 * 0.05)
             and
-            finuance:slo_latency:error_ratio_rate30m > (6 * 0.05)
-          labels: { severity: ticket, slo: latency }
+            finuance:slo_latency:error_ratio_rate30m{ {{- $self }}} > (6 * 0.05)
+          labels: { severity: ticket, slo: latency, {{ $own }} }
           annotations:
             summary: >-
               Table and chart requests are slow (latency budget burning 6× too fast)
@@ -94,7 +109,7 @@ spec:
         - alert: FinuanceTargetDown
           expr: up{job=~"finuance-(api|worker)",namespace="{{ $ns }}"} == 0
           for: 5m
-          labels: { severity: page }
+          labels: { severity: page, {{ $own }} }
           annotations:
             summary: >-
               {{`{{ $labels.job }} pod {{ $labels.pod }} can't be scraped`}}
@@ -103,7 +118,7 @@ spec:
         - alert: FinuanceApiAbsent
           expr: absent(up{job="finuance-api",namespace="{{ $ns }}"} == 1)
           for: 10m
-          labels: { severity: page }
+          labels: { severity: page, {{ $own }} }
           annotations:
             summary: >-
               No Finuance api pod is up
@@ -111,7 +126,7 @@ spec:
               No api target has answered for 10 minutes (or the PodMonitor is missing).
         - alert: FinuancePanic
           expr: sum(increase(finuance_panics_total{job="finuance-api",namespace="{{ $ns }}"}[1h])) > 0
-          labels: { severity: ticket }
+          labels: { severity: ticket, {{ $own }} }
           annotations:
             summary: >-
               A request handler panicked
@@ -119,7 +134,7 @@ spec:
               {{`{{ $value | humanize }} request(s) ended in a panic in the last hour: a bug. Each is a 500 for its user. Find the log line "panic" (it has the stack and the request id) and the access line with the same request_id.`}}
         - alert: FinuanceImportFailed
           expr: increase(finuance_imports_total{job="finuance-worker",namespace="{{ $ns }}",result="failed"}[1h]) > 0
-          labels: { severity: ticket }
+          labels: { severity: ticket, {{ $own }} }
           annotations:
             summary: >-
               An import commit failed after all its retries
@@ -132,7 +147,7 @@ spec:
             sum by (kind) (rate(finuance_jobs_total{job="finuance-worker",namespace="{{ $ns }}"}[15m]))
             > 0.1
           for: 15m
-          labels: { severity: ticket }
+          labels: { severity: ticket, {{ $own }} }
           annotations:
             summary: >-
               {{`More than 10 % of {{ $labels.kind }} jobs fail`}}
@@ -142,7 +157,7 @@ spec:
           expr: |
             max by (job, pod) (pgxpool_acquired_conns{namespace="{{ $ns }}"} / pgxpool_max_conns{namespace="{{ $ns }}"}) > 0.9
           for: 10m
-          labels: { severity: ticket }
+          labels: { severity: ticket, {{ $own }} }
           annotations:
             summary: >-
               {{`{{ $labels.pod }} uses over 90 % of its database connections`}}
@@ -156,7 +171,7 @@ spec:
             sum by (connection) (rate(finuance_assistant_model_requests_total{job=~"finuance-(api|worker)",namespace="{{ $ns }}"}[15m]))
             > 0.5
           for: 15m
-          labels: { severity: ticket }
+          labels: { severity: ticket, {{ $own }} }
           annotations:
             summary: >-
               {{`The model server of the assistant connection {{ $labels.connection }} fails`}}
@@ -168,7 +183,7 @@ spec:
         - alert: FinuancePostgresDown
           expr: cnpg_collector_up{job="finuance-db",namespace="{{ $ns }}"} == 0
           for: 5m
-          labels: { severity: page }
+          labels: { severity: page, {{ $own }} }
           annotations:
             summary: >-
               {{`PostgreSQL on {{ $labels.pod }} is down`}}
@@ -177,7 +192,7 @@ spec:
         - alert: FinuancePostgresAbsent
           expr: absent(cnpg_collector_up{job="finuance-db",namespace="{{ $ns }}"} == 1)
           for: 10m
-          labels: { severity: page }
+          labels: { severity: page, {{ $own }} }
           annotations:
             summary: >-
               No PostgreSQL instance of Finuance is up
@@ -186,7 +201,7 @@ spec:
         - alert: FinuancePostgresReplicationLag
           expr: max by (pod) (cnpg_pg_replication_lag{job="finuance-db",namespace="{{ $ns }}"}) > 300
           for: 10m
-          labels: { severity: ticket }
+          labels: { severity: ticket, {{ $own }} }
           annotations:
             summary: >-
               {{`The replica {{ $labels.pod }} is {{ $value | humanizeDuration }} behind`}}
@@ -198,7 +213,7 @@ spec:
             or
             max by (pod) (cnpg_collector_pg_wal_archive_status{job="finuance-db",namespace="{{ $ns }}",value="ready"}) > 10
           for: 30m
-          labels: { severity: page }
+          labels: { severity: page, {{ $own }} }
           annotations:
             summary: >-
               WAL archiving to the backup bucket is failing
@@ -212,7 +227,7 @@ spec:
           expr: |
             time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{job="finuance-db",namespace="{{ $ns }}"}) > 26 * 3600
           for: 15m
-          labels: { severity: page }
+          labels: { severity: page, {{ $own }} }
           annotations:
             summary: >-
               The last successful backup is older than 26 hours
@@ -221,7 +236,7 @@ spec:
         - alert: FinuanceBackupMetricsAbsent
           expr: absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{job="finuance-db",namespace="{{ $ns }}"})
           for: 2h
-          labels: { severity: ticket }
+          labels: { severity: ticket, {{ $own }} }
           annotations:
             summary: >-
               No backup has been reported
@@ -234,7 +249,7 @@ spec:
         - alert: FinuancePodCrashLooping
           expr: max by (namespace, pod, container) (kube_pod_container_status_waiting_reason{namespace="{{ $ns }}",reason="CrashLoopBackOff"}) == 1
           for: 5m
-          labels: { severity: page }
+          labels: { severity: page, {{ $own }} }
           annotations:
             summary: >-
               {{`{{ $labels.pod }} ({{ $labels.container }}) is crash-looping`}}
@@ -245,7 +260,7 @@ spec:
         - alert: FinuanceApiNoReadyPods
           expr: max by (namespace, deployment) (kube_deployment_status_replicas_available{namespace="{{ $ns }}",deployment=~".+-api"}) == 0
           for: 1m
-          labels: { severity: page }
+          labels: { severity: page, {{ $own }} }
           annotations:
             summary: >-
               {{`No {{ $labels.deployment }} pod is ready: requests are refused at the ingress`}}
@@ -253,15 +268,22 @@ spec:
               {{`kubectl -n {{ $labels.namespace }} get pods; curl the api's /readyz (docs/RUNBOOK.md "api not ready")`}}
     {{- end }}
     {{- if .Values.ingress.traefik.enabled }}
+    # What this instance's routers answered, by status: the SLO dashboard's "At the ingress" row
+    # reads it by namespace, so which routers are an instance's is said here only.
+    - name: finuance-ingress.rules
+      rules:
+        - record: finuance:ingress_requests:rate5m
+          labels: { {{ $rec }} }
+          expr: sum by (code) (rate(traefik_router_requests_total{ {{- $routers }}}[5m]))
     - name: finuance-ingress.alerts
       rules:
         # 5xx answered at the ingress for Finuance's routers, the requests refused there included.
         - alert: FinuanceIngressErrors
           expr: >-
-            (sum(rate(traefik_router_requests_total{job="traefik",router=~"([a-z0-9]+-)?{{ $ns }}-.+",code=~"5.."}[5m])) or vector(0))
-            / sum(rate(traefik_router_requests_total{job="traefik",router=~"([a-z0-9]+-)?{{ $ns }}-.+"}[5m])) > 0.05
+            (sum(rate(traefik_router_requests_total{ {{- $routers }},code=~"5.."}[5m])) or vector(0))
+            / sum(rate(traefik_router_requests_total{ {{- $routers }}}[5m])) > 0.05
           for: 5m
-          labels: { severity: page }
+          labels: { severity: page, {{ $own }} }
           annotations:
             summary: >-
               {{`{{ $value | humanizePercentage }} of Finuance's requests fail at the ingress`}}
@@ -290,33 +312,37 @@ spec:
     {{- $ind = append $ind (dict "name" "database_growth" "unit" "bytes" "expr" (printf `max(cnpg_pg_database_size_bytes{job="finuance-db",namespace="%s",datname="finuance"}) - max(cnpg_pg_database_size_bytes{job="finuance-db",namespace="%s",datname="finuance"} offset 24h)` $ns $ns)) }}
     {{- end }}
     {{- if $.Values.rules.kubernetes }}
-    {{- $ind = append $ind (dict "name" "restarts" "unit" "count" "expr" `sum(increase(kube_pod_container_status_restarts_total[24h])) or vector(0)`) }}
+    {{- $ind = append $ind (dict "name" "restarts" "unit" "count" "expr" (printf `sum(increase(kube_pod_container_status_restarts_total%s[24h])) or vector(0)` (ternary (printf "{%s}" $quiet) "" (ne $quiet "")))) }}
     {{- end }}
     {{- if .node }}
     {{- $ind = append $ind (dict "name" "cpu_peak" "unit" "ratio" "expr" `max_over_time((1 - avg(rate(node_cpu_seconds_total{mode="idle"}[15m])))[24h:5m])`) }}
     {{- $ind = append $ind (dict "name" "memory_peak" "unit" "ratio" "expr" `max_over_time((1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes))[24h:5m])`) }}
     {{- end }}
     {{- if $.Values.ingress.traefik.enabled }}
-    {{- $ind = append $ind (dict "name" "ingress_5xx" "unit" "count" "expr" (printf `sum(increase(traefik_router_requests_total{job="traefik",router=~"([a-z0-9]+-)?%s-.+",code=~"5.."}[24h])) or vector(0)` $ns)) }}
+    {{- $ind = append $ind (dict "name" "ingress_5xx" "unit" "count" "expr" (printf `sum(increase(traefik_router_requests_total{%s,code=~"5.."}[24h])) or vector(0)` $routers)) }}
     {{- end }}
-    {{- $base := `finuance:digest_24h[7d] offset 1d` }}
-    {{- $enough := printf `finuance:digest_24h:stddev7d > 0 and finuance:digest_24h:samples7d >= %d` (div (mul .anomalies.minHistoryHours 3600) 600) }}
+    {{- $base := printf `finuance:digest_24h{%s}[7d] offset 1d` $self }}
+    {{- $enough := printf `finuance:digest_24h:stddev7d{%s} > 0 and finuance:digest_24h:samples7d{%s} >= %d` $self $self (div (mul .anomalies.minHistoryHours 3600) 600) }}
     - name: finuance-digest.rules
       interval: 10m
       rules:
         {{- range $ind }}
         - record: finuance:digest_24h
-          labels: { indicator: {{ .name }}, unit: {{ .unit }} }
+          labels: { indicator: {{ .name }}, unit: {{ .unit }}, {{ $rec }} }
           expr: {{ .expr | toJson }}
         {{- end }}
         # the breakdowns the digest lists, recorded with their totals so both are of the same moment
         - record: finuance:digest_24h_failed_jobs:by_kind
+          labels: { {{ $rec }} }
           expr: sum by (kind) (increase(finuance_jobs_total{namespace="{{ $ns }}",result="error"}[24h]))
         {{- if $.Values.rules.kubernetes }}
+        # "namespace" is this release's on every series it records: the pods' is pod_namespace
         - record: finuance:digest_24h_restarts:by_namespace
-          expr: sum by (namespace) (increase(kube_pod_container_status_restarts_total[24h]))
+          labels: { {{ $rec }} }
+          expr: sum by (pod_namespace) (label_replace(increase(kube_pod_container_status_restarts_total{{ with $quiet }}{ {{- . }}}{{ end }}[24h]), "pod_namespace", "$1", "namespace", "(.*)"))
         {{- end }}
-        # the previous 7 days of each figure (the last day left out, so a spike doesn't hide itself)
+        # the previous 7 days of each figure (the last day left out, so a spike doesn't hide itself);
+        # these keep the labels of the figures, the namespace included
         - record: finuance:digest_24h:avg7d
           expr: avg_over_time({{ $base }})
         - record: finuance:digest_24h:stddev7d
@@ -328,14 +354,17 @@ spec:
         - record: finuance:digest_anomaly
           expr: |
             (
-              abs(finuance:digest_24h - finuance:digest_24h:avg7d) > {{ .anomalies.sigma }} * finuance:digest_24h:stddev7d
+              abs(finuance:digest_24h{ {{- $self }}} - finuance:digest_24h:avg7d{ {{- $self }}}) > {{ .anomalies.sigma }} * finuance:digest_24h:stddev7d{ {{- $self }}}
               and on (indicator, unit) ({{ $enough }})
             )
             or
             (
-              abs(finuance:digest_24h - finuance:digest_24h:avg7d) > {{ .anomalies.change }} * abs(finuance:digest_24h:avg7d)
+              abs(finuance:digest_24h{ {{- $self }}} - finuance:digest_24h:avg7d{ {{- $self }}}) > {{ .anomalies.change }} * abs(finuance:digest_24h:avg7d{ {{- $self }}})
               unless on (indicator, unit) ({{ $enough }})
             )
+    {{- /* The alerts the digest lists: this environment's and the ones of no environment (the
+           monitoring stack's), not another instance's. */}}
+    {{- $alerts := printf `alertstate="firing",alertname!~"Watchdog|InfoInhibitor|FinuanceDailyDigest",environment=~"%s|"%s` $.Values.environment (ternary (printf ",%s" $quiet) "" (ne $quiet "")) }}
     - name: finuance-digest.alerts
       rules:
         {{- /* The local hour in UTC, standard time and (with EU summer time) summer time. */}}
@@ -356,11 +385,11 @@ spec:
                 hour() == {{ $std }}
             {{- end }}
             )
-          labels: { severity: digest }
+          labels: { severity: digest, {{ $own }} }
           annotations:
-            summary: {{ $.Files.Get "files/digest-summary.tmpl" | trim | replace "__NS__" $ns | replace "__EVAL__" (toString .evaluationSeconds) | toJson }}
+            summary: {{ $.Files.Get "files/digest-summary.tmpl" | trim | replace "__NS__" $ns | replace "__ALERTS__" $alerts | replace "__EVAL__" (toString .evaluationSeconds) | toJson }}
             digest: |
-              {{- $.Files.Get "files/digest.tmpl" | replace "__NS__" $ns | replace "__EVAL__" (toString .evaluationSeconds) | replace "__DATABASE__" (toString $.Values.rules.database) | replace "__BACKUPS__" (toString $.Values.rules.backups) | replace "__KUBERNETES__" (toString $.Values.rules.kubernetes) | replace "__NODE__" (toString .node) | replace "__INGRESS__" (toString $.Values.ingress.traefik.enabled) | replace "__SIGMA__" (toString .anomalies.sigma) | replace "__CHANGE__" (toString (mulf .anomalies.change 100)) | nindent 14 }}
+              {{- $.Files.Get "files/digest.tmpl" | replace "__NS__" $ns | replace "__ALERTS__" $alerts | replace "__EVAL__" (toString .evaluationSeconds) | replace "__DATABASE__" (toString $.Values.rules.database) | replace "__BACKUPS__" (toString $.Values.rules.backups) | replace "__KUBERNETES__" (toString $.Values.rules.kubernetes) | replace "__NODE__" (toString .node) | replace "__INGRESS__" (toString $.Values.ingress.traefik.enabled) | replace "__SIGMA__" (toString .anomalies.sigma) | replace "__CHANGE__" (toString (mulf .anomalies.change 100)) | nindent 14 }}
     {{- end }}
     {{- end }}
 {{- end }}

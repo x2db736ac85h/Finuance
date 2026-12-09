@@ -8,7 +8,8 @@
 # data source. Off, Alloy still carries the traces to Tempo.
 logs:
   enabled: true
-  # Alloy reads the logs of every pod in these namespaces (a Role in each, read-only)
+  # Alloy reads the logs of every pod in these namespaces (a Role in each, read-only). A line
+  # carries its namespace as a label, which tells two instances on one cluster apart.
   namespaces: [finuance]
   retention: 336h # 14 days
   storage:
@@ -18,13 +19,26 @@ logs:
   ingestion:
     rateMB: 4
     burstMB: 8
+  # Namespaces whose lines Alloy holds to a rate before they reach Loki, each on its own; what is
+  # above it is dropped (Alloy counts it: loki_process_dropped_lines_total). For a second instance
+  # next to production (a staging instance under load, its simulator): Loki's limit above is one for
+  # everything, and a push over it is refused whole, production's lines with it. 500 lines a second
+  # of 500 bytes are a sixteenth of that limit; a load test of 200 requests a second writes about
+  # 400 (the api's line and the proxy's).
+  limit:
+    namespaces: []
+    linesPerSecond: 500
+    burstLines: 2500
 
 traces:
   # Tempo's OTLP over HTTP endpoint, without a path (the exporter adds /v1/traces)
   endpoint: http://tempo.monitoring.svc:4318
   tempoPodSelector:
     matchLabels: { app.kubernetes.io/name: tempo }
-  # the pods that may send traces to Alloy (OTLP over HTTP, port 4318)
+  # the pods that may send traces to Alloy (OTLP over HTTP, port 4318): an entry for every
+  # instance. A span carries its pod's namespace (k8s.namespace.name, set by the app chart), which
+  # tells the instances apart in Tempo. Tempo keeps every span it is sent: an instance under a load
+  # test samples (the app chart's otel.sampleRatio).
   senders:
     - namespaceSelector:
         matchLabels: { kubernetes.io/metadata.name: finuance }

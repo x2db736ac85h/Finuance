@@ -31,6 +31,23 @@ notes of their version.
   models are run again. A cost appears only from `evals/assistant/prices.json` and reported tokens.
   `make eval-report` rebuilds the report without a model. Questions can forbid a text or a number,
   check a proposal, ask follow-ups in one chat, and give the eval user a language or a memory.
+- **For operators: the monitoring keeps two instances on one cluster apart.** One release of the
+  observability chart (`deploy/k8s/observability`) watches one instance, and a second instance (a
+  staging instance next to production) gets a release of its own. Every series a rule records
+  carries `namespace`, and every alert `namespace` and `environment` (a new value, `production`
+  by default); the e-mail routes take only their own environment's alerts, and a release of another
+  environment without the e-mail receiver sends its alerts to a receiver that mails nobody.
+  `quietNamespaces` keeps the monitoring stack's alerts about another instance's namespaces out of
+  the mail and out of the daily digest. Traefik's routers are matched with the Ingress's name
+  (`ingress.traefik.ingressName`, default `finuance`), so the namespace `finuance` no longer counts
+  the routers of `finuance-lab`. The telemetry chart can hold a namespace's log lines to a rate
+  (`logs.limit`), so that one instance can't use up Loki's ingestion limit for both.
+  **When upgrading:** set `ingress.traefik.ingressName` if the app's release is not named
+  `finuance` (the ingress alert and panels are empty otherwise); an alert sent to Alertmanager by
+  hand needs `environment="production"` to be mailed; the burn-rate panels and the digest's 7-day
+  comparison start again, because the series recorded before carry no namespace; and the SLO
+  dashboard's "At the ingress" row now reads a recording rule (`finuance:ingress_requests:rate5m`)
+  (`docs/SLO.md`, "Two instances on one cluster").
 
 ### Fixed
 

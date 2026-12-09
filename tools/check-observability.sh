@@ -5,9 +5,13 @@
 # every metric a dashboard or rule uses exists: in metrics.txt (what the api and worker register,
 # kept current by TestMetricNames), sim-metrics.txt (the simulator's, TestSimMetricNames) or
 # external-metrics.txt (CloudNativePG, the Barman Cloud plugin,
-# kube-state-metrics, the Go collectors). For the telemetry chart (PLAN 24.6): Loki accepts its
-# configuration, Alloy validates its own, every Alloy file is formatted, and the log stages turn the
-# sample lines in deploy/k8s/telemetry/tests into tests/stages.expected (UPDATE=1 rewrites it).
+# kube-state-metrics, the Go collectors). Two releases of the chart on one cluster (production and
+# a staging instance) leave each other alone: their rules together pass tests/two-instances*.test.yaml,
+# and their alerts take the routes tests/routes*.test.yaml name (tools/observability/alert-routes.mjs).
+# For the telemetry chart (PLAN 24.6): Loki accepts its
+# configuration, Alloy validates its own, every Alloy file is formatted, the log stages turn the
+# sample lines in deploy/k8s/telemetry/tests into tests/stages.expected, and the limit on a second
+# instance's lines lets through what tests/limits.expected lists (UPDATE=1 rewrites both).
 # Needs helm, kubeconform, mikefarah's yq ($YQ), node, Docker (Loki's and Alloy's images, from the
 # chart's values) and promtool ($PROMTOOL; by default the pinned prom/prometheus image through Docker).
 set -euo pipefail
@@ -70,6 +74,39 @@ DIGEST_EXPR=$("$YQ" '.groups[].rules[] | select(.alert == "FinuanceDailyDigest")
 promtool check rules --lint=all --lint-fatal rules.yaml
 promtool test rules rules.test.yaml digest.test.yaml digest-time.test.yaml
 
+echo "== two instances on one cluster: production and a staging instance, a release each"
+# Production as on the homelab (with the example overlay's e-mail receiver) and a staging instance
+# next to it (ci/staging-values.yaml; here with its digest on too, so both write their figures).
+# Nothing of one may count for the other: tests/two-instances*.test.yaml for the rules, and
+# tests/routes*.test.yaml for where their alerts go (tools/observability/alert-routes.mjs).
+helm template finuance-observability "$chart" -n monitoring --kube-version "$K8S" -f "$H/observability-values.yaml" \
+  -f "$H/observability-values.example.yaml" --set digest.evaluationSeconds=600 >"$work/production.yaml"
+helm template finuance-lab-observability "$chart" -n monitoring --kube-version "$K8S" -f "$chart/ci/staging-values.yaml" \
+  --set digest.enabled=true --set digest.evaluationSeconds=600 >"$work/staging.yaml"
+helm template finuance-lab-observability "$chart" -n monitoring --kube-version "$K8S" -f "$chart/ci/staging-mail-values.yaml" >"$work/staging-mail.yaml"
+if [ -n "${RENDER_DIR:-}" ]; then cp "$work/staging.yaml" "$RENDER_DIR/observability-staging.yaml"; fi
+for i in production staging; do "$YQ" 'select(.kind == "PrometheusRule") | .spec' "$work/$i.yaml" >"$work/rules-$i.yaml"; done
+promtool check rules --lint=all --lint-fatal rules-production.yaml rules-staging.yaml
+promtool test rules two-instances.test.yaml two-instances-digest.test.yaml
+# the two releases share the namespace monitoring: no object of one may have the name of the other's
+same=$("$YQ" -N '.kind + "/" + .metadata.name' "$work/production.yaml" "$work/staging.yaml" | sort | uniq -d)
+[ -z "$same" ] || { echo "check-observability: both releases render $same"; exit 1; }
+# the second release brings no dashboards (they are shared) and no second scrape of Traefik
+extra=$("$YQ" -N 'select(.kind == "ConfigMap" or .kind == "PodMonitor") | .kind + "/" + .metadata.name' "$work/staging.yaml")
+[ -z "$extra" ] || { echo "check-observability: the staging release renders $extra"; exit 1; }
+# every alert says whose it is: the routes choose by the environment, the dashboards by the namespace
+for i in production staging; do
+  bare=$("$YQ" -N '.groups[].rules[] | select(has("alert")) | select(.labels.namespace == null or .labels.environment == null) | .alert' "$work/rules-$i.yaml")
+  [ -z "$bare" ] || { echo "check-observability: alerts of $i without a namespace or an environment: $bare"; exit 1; }
+done
+routes() { # <the second release's render> <the cases>
+  "$YQ" ea -o=json '[.] | map(select(.kind == "AlertmanagerConfig"))' "$work/production.yaml" "$work/$1.yaml" >"$work/alertmanagerconfigs.json"
+  "$YQ" -o=json '.' "$chart/tests/$2.test.yaml" >"$work/cases.json"
+  node tools/observability/alert-routes.mjs "$work/alertmanagerconfigs.json" "$work/cases.json"
+}
+routes staging routes
+routes staging-mail routes-staging-mail
+
 echo "== the local profile's rules are the chart's (deploy/compose/observability/rules.yaml)"
 local_rules=deploy/compose/observability/rules.yaml
 {
@@ -110,14 +147,22 @@ ALLOY_IMAGE=$("$YQ" '.alloy.image' "$tel/values.yaml")
 helm template telemetry "$tel" -n monitoring --kube-version "$K8S" -f deploy/environments/homelab/telemetry-values.yaml >"$work/telemetry.yaml"
 mkdir -p "$work/loki" "$work/alloy"
 "$YQ" 'select(.kind == "ConfigMap" and .metadata.name == "loki") | .data["loki.yaml"]' "$work/telemetry.yaml" >"$work/loki/loki.yaml"
-for f in traces logs stages; do
+for f in traces logs limits stages; do
   "$YQ" "select(.kind == \"ConfigMap\" and .metadata.name == \"alloy\") | .data[\"$f.alloy\"]" "$work/telemetry.yaml" >"$work/alloy/$f.alloy"
 done
 docker run --rm --network none -v "$work/loki:/conf:ro" "$LOKI_IMAGE" -config.file=/conf/loki.yaml -verify-config >"$work/loki.out" 2>&1 ||
   { cat "$work/loki.out"; echo "check-observability: Loki refuses its configuration"; exit 1; }
-docker run --rm --network none -e LOG_NAMESPACES=finuance -e LOKI_PUSH_URL=http://loki:3100/loki/api/v1/push \
-  -e TEMPO_OTLP_ENDPOINT=http://tempo:4318 -v "$work/alloy:/etc/alloy:ro" "$ALLOY_IMAGE" validate /etc/alloy ||
-  { echo "check-observability: Alloy refuses its configuration"; exit 1; }
+# with the environment its Deployment gives it: the homelab's (two instances, the second one's
+# namespaces limited) and the chart's own values (one instance, nothing limited)
+alloy_validates() { # <rendered chart>
+  local env=() e
+  while IFS= read -r e; do env+=(-e "$e"); done < <("$YQ" -N 'select(.kind == "Deployment" and .metadata.name == "alloy") | .spec.template.spec.containers[0].env[] | .name + "=" + .value' "$1")
+  docker run --rm --network none "${env[@]}" -v "$work/alloy:/etc/alloy:ro" "$ALLOY_IMAGE" validate /etc/alloy ||
+    { echo "check-observability: Alloy refuses its configuration ($1)"; exit 1; }
+}
+alloy_validates "$work/telemetry.yaml"
+helm template telemetry "$tel" -n monitoring --kube-version "$K8S" >"$work/telemetry-default.yaml"
+alloy_validates "$work/telemetry-default.yaml"
 for f in "$tel"/files/*.alloy "$tel"/tests/*.alloy; do
   docker run --rm --network none -v "$PWD/$tel:/c:ro" "$ALLOY_IMAGE" fmt "/c/${f#"$tel"/}" | diff -q - "$f" >/dev/null ||
     { echo "check-observability: $f is not formatted (alloy fmt)"; exit 1; }
@@ -135,28 +180,50 @@ for f in "$compose"/*.alloy; do
 done
 echo ok
 
+# echoed <folder of Alloy files> <lines to wait for>: Alloy runs the files on the sample lines under
+# tests/ and its loki.echo writes what would reach Loki; prints that, sorted.
+echoed() {
+  docker run -d --name "$stages_container" --network none --user "$(id -u):$(id -g)" --tmpfs /data \
+    -v "$1:/conf:ro" -v "$PWD/$tel/tests:/tests:ro" "$ALLOY_IMAGE" run /conf --storage.path=/data >/dev/null
+  # as many lines as expected, then a moment for any line too many
+  for _ in $(seq 1 60); do
+    [ "$(docker logs "$stages_container" 2>&1 | grep -c 'component_id=loki.echo.out labels=')" -ge "$2" ] && break
+    sleep 0.5
+  done
+  sleep 1
+  # the labels, the line and its structured metadata (not the time it was read)
+  docker logs "$stages_container" 2>&1 | grep 'component_id=loki.echo.out labels=' |
+    sed -E 's/^.* (labels=)/\1/; s/ entry_timestamp=[^ ]+//' | sort
+  docker rm -f "$stages_container" >/dev/null
+}
+
 echo "== telemetry: the log stages on the sample lines"
 mkdir -p "$work/stages"
 cp "$tel/files/stages.alloy" "$tel/tests/stages_test.alloy" "$work/stages/"
-docker run -d --name "$stages_container" --network none --user "$(id -u):$(id -g)" --tmpfs /data \
-  -v "$work/stages:/conf:ro" -v "$PWD/$tel/tests:/tests:ro" "$ALLOY_IMAGE" run /conf --storage.path=/data >/dev/null
-# as many lines as the expectation has (a stage drops some), then a moment for any line too many
+# as many lines as the expectation has (a stage drops some)
 lines=$(grep -c . "$tel/tests/stages.expected" || true)
 [ "${UPDATE:-}" = 1 ] && lines=$(cat "$tel"/tests/*.log | grep -c .)
-for _ in $(seq 1 60); do
-  [ "$(docker logs "$stages_container" 2>&1 | grep -c 'component_id=loki.echo.out labels=')" -ge "$lines" ] && break
-  sleep 0.5
-done
-sleep 1
-# what would reach Loki: the labels, the line and its structured metadata (not the time it was read)
-docker logs "$stages_container" 2>&1 | grep 'component_id=loki.echo.out labels=' |
-  sed -E 's/^.* (labels=)/\1/; s/ entry_timestamp=[^ ]+//' | sort >"$work/stages.out"
-docker rm -f "$stages_container" >/dev/null
+echoed "$work/stages" "$lines" >"$work/stages.out"
 if [ "${UPDATE:-}" = 1 ]; then cp "$work/stages.out" "$tel/tests/stages.expected"; fi
 diff "$tel/tests/stages.expected" "$work/stages.out" || { echo "check-observability: the log stages changed (UPDATE=1 after checking the diff)"; exit 1; }
 # the fields THREAT-MODEL §5 names never reach Loki, whatever the expectation says
 if grep -E 'detail\\":|query\\":|request: |upstream: |referrer: |\] (DETAIL|STATEMENT|CONTEXT|QUERY):' "$work/stages.out"; then
   echo "check-observability: a field the stages must cut reaches Loki"; exit 1
 fi
+echo ok
+
+echo "== telemetry: the limit on a second instance's lines"
+# tests/limits_test.alloy: six lines each from production, a staging instance and its simulator, the
+# last two limited to a burst of two. Every line of production arrives, two of each of the others.
+mkdir -p "$work/limits"
+cp "$tel/files/limits.alloy" "$tel/tests/limits_test.alloy" "$work/limits/"
+lines=$(grep -c . "$tel/tests/limits.expected" || true)
+[ "${UPDATE:-}" = 1 ] && lines=$(cat "$tel"/tests/limits/*.log | grep -c .)
+echoed "$work/limits" "$lines" >"$work/limits.out"
+if [ "${UPDATE:-}" = 1 ]; then cp "$work/limits.out" "$tel/tests/limits.expected"; fi
+diff "$tel/tests/limits.expected" "$work/limits.out" || { echo "check-observability: the log limit changed (UPDATE=1 after checking the diff)"; exit 1; }
+# whatever the expectation says: no line of a namespace without a limit is lost
+[ "$(grep -c 'namespace=\\"finuance\\"' "$work/limits.out")" = "$(grep -c . "$tel/tests/limits/production.log")" ] ||
+  { echo "check-observability: the limit dropped a line of a namespace that has none"; exit 1; }
 echo ok
 echo "check-observability: ok"
