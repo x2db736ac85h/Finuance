@@ -9,7 +9,7 @@ metadata:
     {{- include "finuance.labels" . | nindent 4 }}
     app.kubernetes.io/component: worker
 spec:
-  replicas: {{ .Values.worker.replicas }}
+  replicas: {{ ternary 0 .Values.worker.replicas .Values.hibernate }}
   revisionHistoryLimit: 5
   selector:
     matchLabels:
@@ -24,6 +24,9 @@ spec:
     spec:
       serviceAccountName: {{ $name }}
       automountServiceAccountToken: false
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}

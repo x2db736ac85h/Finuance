@@ -13,7 +13,7 @@ metadata:
     {{- include "sim.labels" . | nindent 4 }}
     app.kubernetes.io/component: sim
 spec:
-  replicas: 1
+  replicas: {{ ternary 0 1 .Values.hibernate }}
   strategy: { type: Recreate }
   selector:
     matchLabels:
@@ -25,6 +25,9 @@ spec:
         app.kubernetes.io/component: sim
     spec:
       automountServiceAccountToken: false
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}

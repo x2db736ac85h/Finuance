@@ -1,4 +1,4 @@
-{{- if .Values.api.autoscaling.enabled }}
+{{- if and .Values.api.autoscaling.enabled (not .Values.hibernate) }}
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:

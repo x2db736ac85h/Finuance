@@ -8,6 +8,11 @@ metadata:
     {{- include "db.labels" . | nindent 4 }}
 spec:
   retentionPolicy: {{ $os.retention | quote }}
+  {{- with $os.sidecarResources }}
+  instanceSidecarConfiguration:
+    resources:
+      {{- toYaml . | nindent 6 }}
+  {{- end }}
   configuration:
     destinationPath: {{ required "objectStore.destinationPath is required when backup or recovery is on (e.g. s3://finuance-backups/)" $os.destinationPath | quote }}
     {{- with $os.endpointURL }}

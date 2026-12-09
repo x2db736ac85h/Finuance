@@ -43,6 +43,16 @@ trustedProxies: "10.42.0.0/16"
 maxUploadBytes: 20971520
 # Further non-secret settings, FINUANCE_* name → value (strings).
 extraEnv: {}
+# The PriorityClass of every pod of the release (api, worker, web, the migration and personas'
+# jobs). Empty: none, the cluster's default. An instance that shares its node with a more important
+# one names a low class, so that it is the first to go when the node runs short (ADR 0057).
+priorityClassName: ""
+# Asleep (ADR 0057): api, worker and web at zero replicas, no autoscaler and no disruption budgets
+# (an autoscaler would start the api again; a budget over no pods reads as broken), and no
+# migration or personas' job, which need the database. The Services, the Ingress and the policies
+# stay, so waking up is this value alone. The database chart has the same value
+# (deploy/k8s/db: hibernate), and so has the simulator's.
+hibernate: false
 
 database:
   # The CloudNativePG read-write service (<cluster>-rw), or any PostgreSQL host.

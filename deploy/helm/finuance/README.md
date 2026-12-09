@@ -46,6 +46,8 @@ Everything is documented in [`values.yaml`](values.yaml) and checked by [`values
 | `otel.endpoint` | the full OTLP/HTTP traces URL, path included (`http://tempo.monitoring.svc:4318/v1/traces`); a bare `host:4318` is refused |
 | `podMonitor.enabled` | PodMonitors for api and worker (`job` = `finuance-api` / `finuance-worker`) |
 | `extraEnv` | further `FINUANCE_*` settings, e.g. `FINUANCE_AI_TIMEOUT` / `FINUANCE_AI_IDLE_TIMEOUT` for a slow model server |
+| `priorityClassName` | empty by default; a PriorityClass for every pod, for an instance that shares its node with a more important one (ADR 0057) |
+| `hibernate` | `false` by default; `true` leaves no pod: deployments at zero, no autoscaler, no disruption budgets, no migration or personas' job. The database chart and the simulator's have the same value |
 
 Wrong settings stop the render with a message (no host, no issuer, a path in `publicOrigin`, a non-`FINUANCE_*` name in `extraEnv`, an OTLP endpoint without a path, …).
 

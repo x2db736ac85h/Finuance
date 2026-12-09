@@ -1,0 +1,29 @@
+# Rendered by the CI helm job: the simulator and the mock beside an instance that matters more
+# (ADR 0057): a priority class and CPU limits on both, the lab's own authority, the lab's name
+# resolved to the ingress controller. tools/check-helm.sh also renders it asleep (hibernate).
+priorityClassName: staging-low
+simulator:
+  enabled: true
+  target: https://staging.example.com
+  personas: 50
+  seedSecret: { name: finuance-sim-seed, key: seed }
+  controlTokenSecret: { name: finuance-sim-control, key: token }
+  caSecret: { name: staging-ca, key: ca.crt }
+  hostAliases:
+    - ip: 10.43.0.80
+      hostnames: [staging.example.com]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: traefik }
+      ports: [8443]
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+mock:
+  enabled: true
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { cpu: 150m, memory: 128Mi }

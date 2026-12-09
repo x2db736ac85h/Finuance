@@ -2,7 +2,7 @@
 {{- if and $su.seedSecret.name (not .Values.simulation.enabled) }}
 {{- fail "simulation.syntheticUsers.seedSecret needs simulation.enabled: synthetic users exist on a lab only (ADR 0041)" }}
 {{- end }}
-{{- if and .Values.simulation.enabled $su.seedSecret.name }}
+{{- if and .Values.simulation.enabled $su.seedSecret.name (not .Values.hibernate) }}
 {{- $name := include "finuance.fullname" . -}}
 {{- $dbCA := .Values.database.caSecret.name -}}
 # The traffic simulator's personas (PLAN 25.9, ADR 0043): made after every install and upgrade with
@@ -35,6 +35,9 @@ spec:
       # NetworkPolicy can be refused for a moment
       restartPolicy: OnFailure
       automountServiceAccountToken: false
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}

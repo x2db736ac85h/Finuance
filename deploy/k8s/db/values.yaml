@@ -29,6 +29,9 @@ cluster:
     # search text): the statement's text has placeholders only (PLAN 23.4).
     log_parameter_max_length: "0"
     log_parameter_max_length_on_error: "0"
+  # The PriorityClass of every pod CloudNativePG makes for the cluster (instances and its jobs).
+  # Empty: none, the cluster's default (ADR 0057: a staging database beside production's).
+  priorityClassName: ""
   # Keep the instances on different nodes when there are several (a single-node cluster still works).
   podAntiAffinityType: preferred
   # A PodMonitor for the Prometheus operator (templates/podmonitor.yaml; the operator's own
@@ -71,6 +74,9 @@ objectStore:
   # Recovery window: backups older than the newest one before now − retention are deleted.
   retention: 14d
   compression: gzip
+  # Requests and limits of the plugin's sidecar in every instance pod (it archives WAL and takes
+  # the backups). Empty: the plugin's own (none), or the namespace's LimitRange.
+  sidecarResources: {}
 
 backup:
   enabled: true
@@ -81,6 +87,11 @@ backup:
   # The folder in the bucket. Empty: the cluster name. A restored cluster must write somewhere
   # else than the cluster it was restored from.
   serverName: ""
+
+# Asleep (ADR 0057): CloudNativePG's declarative hibernation. The instances stop and their volumes
+# stay; the scheduled backup is suspended. False again: the instances start from their volumes.
+# The app chart has the same value (deploy/helm/finuance: hibernate) for the pods that use the database.
+hibernate: false
 
 # Bootstrap from the object store instead of an empty database (restore; docs/RUNBOOK.md).
 recovery:
