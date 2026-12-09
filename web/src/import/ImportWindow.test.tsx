@@ -18,9 +18,22 @@ let patches: ImportChanges[];
 let commits: number;
 let deleted: string[];
 let failNextCommit: boolean;
+/** The commit request itself is refused once (503), the import staying a preview. */
+let refuseNextCommit: boolean;
+/** The next PATCH that gives the import an account is refused (500). */
+let failNextAttach: boolean;
 /** The server's fast path (autoCommit=true commits a known layout). */
 let fastPath: boolean;
 let uploads: number;
+/** What POST /accounts was sent, and the order of the requests that make and commit an import. */
+let created: { name: string; currency?: string }[];
+let log: ('account' | 'patch' | 'commit')[];
+
+/** The account the fake server makes. */
+const NEW_ID = '00000000-0000-4000-8000-0000000000a9';
+/** What the window says of an account it made when the import then went wrong. */
+const madeLine = (name: string) =>
+  `The account “${name}” was created and stays selected: importing again does not create another.`;
 
 function detail(): ImportDetail {
   return {
@@ -56,8 +69,12 @@ beforeEach(() => {
   commits = 0;
   deleted = [];
   failNextCommit = false;
+  refuseNextCommit = false;
+  failNextAttach = false;
   fastPath = false;
   uploads = 0;
+  created = [];
+  log = [];
   server.use(
     http.post(`${API}/imports`, ({ request }) => {
       // every upload is a new import: IMPORT_ID first, then …f2, …f3
@@ -80,6 +97,11 @@ beforeEach(() => {
     http.patch(`${API}/imports/:id`, async ({ request }) => {
       const ch = (await request.json()) as ImportChanges;
       patches.push(ch);
+      log.push('patch');
+      if (ch.accountId && failNextAttach) {
+        failNextAttach = false;
+        return problem(500, 'internal', 'The server could not read the file again.');
+      }
       if (ch.mapping?.bookedOn?.index === 9) {
         return problem(422, 'validation_failed', 'Invalid mapping.', {
           errors: [{ field: 'mapping.bookedOn', message: 'Column 10 does not exist in this file.' }],
@@ -105,6 +127,11 @@ beforeEach(() => {
       return HttpResponse.json({ rows, total: rows.length });
     }),
     http.post(`${API}/imports/:id/commit`, () => {
+      log.push('commit');
+      if (refuseNextCommit) {
+        refuseNextCommit = false;
+        return problem(503, 'unavailable', 'The server is busy. Try again in a moment.');
+      }
       commits++;
       status = 'committing';
       const fail = failNextCommit;
@@ -119,8 +146,10 @@ beforeEach(() => {
       return new HttpResponse(null, { status: 204 });
     }),
     http.post(`${API}/accounts`, async ({ request }) => {
-      const { name } = (await request.json()) as { name: string };
-      const a = account({ id: '00000000-0000-4000-8000-0000000000a9', name });
+      const body = (await request.json()) as { name: string; currency?: string };
+      created.push(body);
+      log.push('account');
+      const a = account({ id: NEW_ID, name: body.name, ...(body.currency ? { currency: body.currency } : {}) });
       db.accounts = [...db.accounts, a];
       return HttpResponse.json(a, { status: 201 });
     }),
@@ -148,31 +177,313 @@ async function openUpload() {
   return { user, dlg, ...view };
 }
 
+/** The text an element is described by (aria-describedby), '' without one. */
+const describedBy = (el: HTMLElement): string => {
+  const id = el.getAttribute('aria-describedby');
+  return (id && document.getElementById(id)?.textContent) || '';
+};
+
+/** The footer's chip for a required field: "✓ Account" or "! Account". */
+const chip = (dlg: HTMLElement, label: string): string =>
+  [...dlg.querySelectorAll('.imp-req span')].find((s) => s.textContent.endsWith(` ${label}`))?.textContent ?? '';
+
+/** Opens a file while the person has accounts: the table is on the screen, not the empty state. */
+async function openUploadOverTable() {
+  const user = userEvent.setup();
+  const view = renderApp('/');
+  await waitFor(() => {
+    expect(document.querySelector('.toolbar')).not.toBeNull();
+  });
+  act(() => {
+    importFiles([csv()]);
+  });
+  const dlg = await screen.findByRole('dialog', { name: 'Import' });
+  return { user, dlg, ...view };
+}
+
 describe('import window', () => {
-  it('previews an upload, creates the account and imports', async () => {
+  it('with no account yet, names a new one, and Import makes it and then imports', async () => {
     const { user, dlg, router } = await openUpload();
     expect(router.state.location.pathname).toBe(`/imports/${IMPORT_ID}`);
     expect(within(dlg).getByText(/wyciag\.csv/)).toBeTruthy();
-    const importBtn = within(dlg).getByRole('button', { name: 'Import 3 transactions' });
-    expect((importBtn as HTMLButtonElement).disabled).toBe(true); // no account yet
 
-    // the suggested name is offered for a new account
-    const name = within(dlg).getByRole('textbox', { name: 'New account name' });
-    expect((name as HTMLInputElement).value).toBe('Account ••0001');
-    await user.click(within(dlg).getByRole('button', { name: 'Create' }));
-    await waitFor(() => {
-      expect(patches.at(-1)?.accountId).toBe('00000000-0000-4000-8000-0000000000a9');
-    });
-    await waitFor(() => {
-      expect((importBtn as HTMLButtonElement).disabled).toBe(false);
-    });
+    // the window opens on "New account", with the name the server made from the file's account number
+    const name = within(dlg).getByRole<HTMLInputElement>('textbox', { name: 'New account name' });
+    expect(name.value).toBe('Account ••0001');
+    // the line under the name says what Import will do; the account is not made by a button of its own
+    expect(describedBy(name)).toBe('This account is created when you import.');
+    expect(name.getAttribute('aria-invalid')).toBeNull();
+    expect(within(dlg).queryByRole('button', { name: 'Create' })).toBeNull();
+    expect(within(dlg).queryByRole('button', { name: 'Pick existing' })).toBeNull();
+    expect(chip(dlg, 'Account')).toBe('✓ Account');
+    // ready to confirm: nothing stands in the way of Import, and nothing was made yet
+    const importBtn = within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 3 transactions' });
+    expect(importBtn.disabled).toBe(false);
+    expect(describedBy(importBtn)).toBe('');
+    expect(created).toEqual([]);
 
     await user.click(importBtn);
     expect(await screen.findByText('Imported 2 transactions · 1 duplicate skipped')).toBeTruthy();
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/transactions/00000000-0000-4000-8000-0000000000a9');
+      expect(router.state.location.pathname).toBe(`/transactions/${NEW_ID}`);
     });
+    // the account first, in the currency the preview was read in; the import takes it; the commit: once each
+    expect(created).toEqual([{ name: 'Account ••0001', currency: 'PLN' }]);
+    expect(patches).toEqual([{ accountId: NEW_ID }]);
+    expect(log).toEqual(['account', 'patch', 'commit']);
     expect(commits).toBe(1);
+  });
+
+  it("with no account yet and no name from the server, proposes one from the file's name", async () => {
+    // what the sample statements are like: no column names the person's own account
+    cur = preview({ suggestedAccount: {} });
+    const { user, dlg } = await openUpload();
+    const name = within(dlg).getByRole<HTMLInputElement>('textbox', { name: 'New account name' });
+    expect(name.value).toBe('Wyciag');
+    const importBtn = within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 3 transactions' });
+    expect(importBtn.disabled).toBe(false);
+    expect(describedBy(name)).toBe('This account is created when you import.');
+    // a name typed over the proposal is the one the account gets
+    await user.clear(name);
+    await user.type(name, 'Everyday');
+    await user.click(importBtn);
+    expect(await screen.findByText('Imported 2 transactions · 1 duplicate skipped')).toBeTruthy();
+    expect(created).toEqual([{ name: 'Everyday', currency: 'PLN' }]);
+  });
+
+  it("proposes the word Account when the file's name says nothing", async () => {
+    cur = preview({ suggestedAccount: {}, import: { ...preview().import, filename: '_.csv' } });
+    const { dlg } = await openUpload();
+    expect(within(dlg).getByRole<HTMLInputElement>('textbox', { name: 'New account name' }).value).toBe('Account');
+    expect(within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 3 transactions' }).disabled).toBe(false);
+  });
+
+  it('a new account without a name: the line under it and the text beside Import say so', async () => {
+    const { user, dlg } = await openUpload();
+    const name = within(dlg).getByRole<HTMLInputElement>('textbox', { name: 'New account name' });
+    await user.clear(name);
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(describedBy(name)).toBe('Give the new account a name.');
+    const importBtn = within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 3 transactions' });
+    expect(importBtn.disabled).toBe(true);
+    expect(importBtn.title).toBe('');
+    expect(describedBy(importBtn)).toBe('Name the new account first');
+    expect(chip(dlg, 'Account')).toBe('! Account');
+    // Enter in the name makes no account
+    await user.type(name, 'Daily{Enter}');
+    expect(importBtn.disabled).toBe(false);
+    expect(describedBy(importBtn)).toBe('');
+    expect(created).toEqual([]);
+  });
+
+  it('with accounts but none chosen, says so under the list and beside Import', async () => {
+    db.accounts = [account()];
+    cur = preview({ suggestedAccount: {} });
+    const { user, dlg } = await openUpload();
+    await within(dlg).findByText('Shop 0');
+    // the list, as before: nothing is proposed while the person has accounts
+    const list = within(dlg).getByRole<HTMLSelectElement>('combobox', { name: 'Account' });
+    expect(list.selectedOptions[0]?.textContent).toBe('Choose an account…');
+    expect(within(dlg).queryByRole('textbox', { name: 'New account name' })).toBeNull();
+    expect(list.getAttribute('aria-invalid')).toBe('true');
+    expect(describedBy(list)).toBe('Choose an account or create a new one.');
+    const importBtn = within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 3 transactions' });
+    expect(importBtn.disabled).toBe(true);
+    // the reason is text on the screen, tied to the button; no hover text holds it
+    expect(importBtn.title).toBe('');
+    expect(describedBy(importBtn)).toBe('Choose or create an account first');
+    expect(within(dlg).getByText('Choose or create an account first')).toBeTruthy();
+    expect(chip(dlg, 'Account')).toBe('! Account');
+
+    await user.selectOptions(list, db.accounts[0]?.id ?? '');
+    await waitFor(() => {
+      expect(importBtn.disabled).toBe(false);
+    });
+    expect(list.getAttribute('aria-invalid')).toBeNull();
+    expect(describedBy(list)).toBe('');
+    expect(describedBy(importBtn)).toBe('');
+    expect(within(dlg).queryByText('Choose or create an account first')).toBeNull();
+    expect(chip(dlg, 'Account')).toBe('✓ Account');
+  });
+
+  it('"New account…" with none chosen waits for Import; "Pick existing" goes back to the list', async () => {
+    db.accounts = [account()];
+    cur = preview({ suggestedAccount: {} });
+    const { user, dlg } = await openUpload();
+    await within(dlg).findByText('Shop 0');
+    await user.selectOptions(within(dlg).getByRole('combobox', { name: 'Account' }), 'New account…');
+    const name = within(dlg).getByRole<HTMLInputElement>('textbox', { name: 'New account name' });
+    // nothing is proposed beside the person's own accounts: the name is theirs to give
+    expect(name.value).toBe('');
+    expect(describedBy(name)).toBe('Give the new account a name.');
+    expect(within(dlg).queryByRole('button', { name: 'Create' })).toBeNull();
+    await user.type(name, 'Savings');
+    expect(describedBy(name)).toBe('This account is created when you import.');
+    await user.click(within(dlg).getByRole('button', { name: 'Pick existing' }));
+    expect(within(dlg).getByRole('combobox', { name: 'Account' })).toBeTruthy();
+    expect(created).toEqual([]);
+
+    // and again, through to the import
+    await user.selectOptions(within(dlg).getByRole('combobox', { name: 'Account' }), 'New account…');
+    await user.click(within(dlg).getByRole('button', { name: 'Import 3 transactions' }));
+    expect(await screen.findByText('Imported 2 transactions · 1 duplicate skipped')).toBeTruthy();
+    expect(created).toEqual([{ name: 'Savings', currency: 'PLN' }]);
+    expect(log).toEqual(['account', 'patch', 'commit']);
+  });
+
+  it('over a chosen account a new one is made by Create, and Import waits for it', async () => {
+    const existing = account({ txCount: 3 });
+    db.accounts = [existing];
+    cur = preview({ import: { ...preview().import, accountId: existing.id }, suggestedAccount: {} });
+    const { user, dlg } = await openUploadOverTable();
+    await within(dlg).findByText('Shop 0');
+    const importBtn = within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 3 transactions' });
+    expect(importBtn.disabled).toBe(false);
+    await user.selectOptions(within(dlg).getByRole('combobox', { name: 'Account' }), 'New account…');
+    // the file is read for the chosen account until the new one exists: it is made here, at once
+    const name = within(dlg).getByRole<HTMLInputElement>('textbox', { name: 'New account name' });
+    expect(describedBy(name)).toBe('Create this account, or pick an existing one.');
+    expect(importBtn.disabled).toBe(true);
+    expect(describedBy(importBtn)).toBe('Create the new account or pick an existing one first');
+    await user.type(name, 'Second');
+    await user.click(within(dlg).getByRole('button', { name: 'Create' }));
+    await waitFor(() => {
+      expect(patches).toEqual([{ accountId: NEW_ID }]);
+    });
+    expect(created).toEqual([{ name: 'Second' }]);
+    await waitFor(() => {
+      expect(importBtn.disabled).toBe(false);
+    });
+    expect(within(dlg).getByRole<HTMLSelectElement>('combobox', { name: 'Account' }).value).toBe(NEW_ID);
+  });
+
+  it('a commit refused after the account was made keeps the account, and Import makes no second one', async () => {
+    refuseNextCommit = true;
+    const { user, dlg, router } = await openUpload();
+    const importBtn = within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 3 transactions' });
+    await user.click(importBtn);
+    // the refusal, and what became of the account
+    expect(await within(dlg).findByText(/The server is busy/)).toBeTruthy();
+    expect(within(dlg).getByText(madeLine('Account ••0001'))).toBeTruthy();
+    // the window can be used: the list of accounts with the new one chosen, and Import again
+    await waitFor(() => {
+      expect(within(dlg).getByRole<HTMLSelectElement>('combobox', { name: 'Account' }).value).toBe(NEW_ID);
+    });
+    expect(within(dlg).queryByRole('textbox', { name: 'New account name' })).toBeNull();
+    expect(importBtn.disabled).toBe(false);
+    await user.click(importBtn);
+    expect(await screen.findByText('Imported 2 transactions · 1 duplicate skipped')).toBeTruthy();
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/transactions/${NEW_ID}`);
+    });
+    expect(created).toHaveLength(1);
+    expect(log).toEqual(['account', 'patch', 'commit', 'commit']);
+  });
+
+  it('an import that fails in the worker after the account was made: Try again makes no second one', async () => {
+    failNextCommit = true;
+    const { user, dlg } = await openUpload();
+    await user.click(within(dlg).getByRole('button', { name: 'Import 3 transactions' }));
+    const err = await screen.findByText(/The database went away/);
+    expect(screen.getByText(madeLine('Account ••0001'))).toBeTruthy();
+    await user.click(within(err).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Imported 2 transactions · 1 duplicate skipped')).toBeTruthy();
+    expect(created).toHaveLength(1);
+    expect(commits).toBe(2);
+  });
+
+  it('an account the import could not take yet stays chosen, and Import gives it again', async () => {
+    failNextAttach = true;
+    const { user, dlg } = await openUpload();
+    const importBtn = within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 3 transactions' });
+    await user.click(importBtn);
+    expect(await within(dlg).findByText(/The server could not read the file again/)).toBeTruthy();
+    expect(within(dlg).getByText(madeLine('Account ••0001'))).toBeTruthy();
+    expect(commits).toBe(0);
+    await waitFor(() => {
+      expect(within(dlg).getByRole<HTMLSelectElement>('combobox', { name: 'Account' }).value).toBe(NEW_ID);
+    });
+    expect(importBtn.disabled).toBe(false);
+    await user.click(importBtn);
+    expect(await screen.findByText('Imported 2 transactions · 1 duplicate skipped')).toBeTruthy();
+    expect(created).toHaveLength(1);
+    expect(log).toEqual(['account', 'patch', 'patch', 'commit']);
+    expect(patches).toEqual([{ accountId: NEW_ID }, { accountId: NEW_ID }]);
+  });
+
+  it('an account the server refuses is said under its name, and nothing is imported', async () => {
+    let refuse = true;
+    server.use(
+      http.post(`${API}/accounts`, async ({ request }) => {
+        const body = (await request.json()) as { name: string; currency?: string };
+        if (refuse) return problem(409, 'conflict', 'You have an account with this name already.');
+        created.push(body);
+        const a = account({ id: NEW_ID, name: body.name });
+        db.accounts = [...db.accounts, a];
+        return HttpResponse.json(a, { status: 201 });
+      }),
+    );
+    const { user, dlg } = await openUpload();
+    const importBtn = within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 3 transactions' });
+    await user.click(importBtn);
+    const alert = await within(dlg).findByRole('alert');
+    expect(alert.textContent).toBe('You have an account with this name already.');
+    const name = within(dlg).getByRole<HTMLInputElement>('textbox', { name: 'New account name' });
+    expect(describedBy(name)).toBe('You have an account with this name already.');
+    expect(patches).toEqual([]);
+    expect(commits).toBe(0);
+    // the window is still on the new account: another name, and Import again
+    refuse = false;
+    await user.clear(name);
+    await user.type(name, 'Second');
+    expect(within(dlg).queryByRole('alert')).toBeNull();
+    await user.click(importBtn);
+    expect(await screen.findByText('Imported 2 transactions · 1 duplicate skipped')).toBeTruthy();
+    expect(created).toEqual([{ name: 'Second', currency: 'PLN' }]);
+  });
+
+  it('does not commit a file that reads differently in the account just made', async () => {
+    server.use(
+      http.patch(`${API}/imports/:id`, async ({ request }) => {
+        const ch = (await request.json()) as ImportChanges;
+        patches.push(ch);
+        cur = {
+          ...cur,
+          import: { ...cur.import, ...(ch.accountId ? { accountId: ch.accountId } : {}) },
+          currency: 'EUR',
+        };
+        return HttpResponse.json(cur);
+      }),
+    );
+    const { user, dlg } = await openUpload();
+    await user.click(within(dlg).getByRole('button', { name: 'Import 3 transactions' }));
+    expect(
+      await within(dlg).findByText(
+        'The file reads differently in the new account. Check the preview, then import again.',
+      ),
+    ).toBeTruthy();
+    expect(within(dlg).getByText(madeLine('Account ••0001'))).toBeTruthy();
+    expect(created).toHaveLength(1);
+    expect(commits).toBe(0);
+  });
+
+  it('says beside Reprocess why a stored import cannot be read again', async () => {
+    db.accounts = [account()];
+    status = 'committed';
+    const base = preview();
+    cur = {
+      ...base,
+      import: { ...base.import, accountId: db.accounts[0]?.id ?? '' },
+      stats: { ...base.stats, rows: 0 },
+    };
+    renderApp(`/imports/${IMPORT_ID}`);
+    const dlg = await screen.findByRole('dialog', { name: 'Import settings' });
+    const reprocess = await within(dlg).findByRole<HTMLButtonElement>('button', { name: 'Reprocess' });
+    expect(reprocess.disabled).toBe(true);
+    expect(describedBy(reprocess)).toBe('No row of this file can be imported');
+    // a stored import has its account: nothing is asked of it
+    expect(chip(dlg, 'Account')).toBe('✓ Account');
+    expect(dlg.querySelector('.imp-acc-note')).toBeNull();
   });
 
   it('sets a column meaning from the role menu', async () => {
@@ -332,7 +643,74 @@ describe('import window', () => {
     expect(within(dlg).getByText(/2 rows in EUR were left out/)).toBeTruthy();
   });
 
-  it('offers a new account in the currency of the rows left out, and reads the import in it', async () => {
+  it('with no account chosen, a new account for the rows left out waits for Import: the file is read in its currency first', async () => {
+    db.accounts = [account({ txCount: 3 })];
+    const base = preview();
+    const leftOut = (currency: string) => ({
+      currency: currency === 'EUR' ? 'EUR' : 'USD',
+      stats: { ...base.stats, otherCurrencies: [{ currency: currency === 'EUR' ? 'USD' : 'EUR', rows: 2 }] },
+      warnings: [{ code: 'other_currencies', message: 'rows in another currency were left out' }],
+    });
+    cur = preview({ suggestedAccount: {}, fileCurrency: 'USD', ...leftOut('USD') });
+    // the fake server reads the file in the currency chosen for the import, as the real one does
+    server.use(
+      http.patch(`${API}/imports/:id`, async ({ request }) => {
+        const ch = (await request.json()) as ImportChanges;
+        patches.push(ch);
+        log.push('patch');
+        const chosen = ch.options?.currencyFallback;
+        cur = {
+          ...cur,
+          import: {
+            ...cur.import,
+            ...(ch.accountId ? { accountId: ch.accountId } : {}),
+            ...(ch.options ? { options: ch.options } : {}),
+          },
+          ...(chosen === undefined ? {} : leftOut(chosen || 'USD')),
+        };
+        return HttpResponse.json(cur);
+      }),
+    );
+    const { user, dlg } = await openUploadOverTable();
+    await within(dlg).findByText('Shop 0');
+    await user.click(within(dlg).getByRole('button', { name: 'Import into a new EUR account' }));
+    // the name of the new account is asked for, and the file is read in euro: no account is made for that
+    expect(within(dlg).getByRole('textbox', { name: 'New account name' })).toBeTruthy();
+    expect(within(dlg).getByText('New EUR account')).toBeTruthy();
+    expect(within(dlg).queryByRole('button', { name: 'Create' })).toBeNull();
+    await waitFor(() => {
+      expect(patches).toHaveLength(1);
+    });
+    expect(patches[0]?.options).toMatchObject({ currencyFallback: 'EUR', encoding: 'auto' });
+    expect(patches[0]?.accountId).toBeUndefined();
+    await within(dlg).findByRole('button', { name: 'Import into a new USD account' });
+
+    // "Pick existing" takes the offer back, and the currency with it
+    await user.click(within(dlg).getByRole('button', { name: 'Pick existing' }));
+    await waitFor(() => {
+      expect(patches).toHaveLength(2);
+    });
+    expect(patches[1]?.options).toMatchObject({ currencyFallback: '' });
+    expect(within(dlg).getByRole('combobox', { name: 'Account' })).toBeTruthy();
+    expect(created).toEqual([]);
+
+    // again, and through: Import makes the account in euro and imports into it
+    await user.click(await within(dlg).findByRole('button', { name: 'Import into a new EUR account' }));
+    await user.type(within(dlg).getByRole('textbox', { name: 'New account name' }), 'Euro card');
+    const importBtn = within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 3 transactions' });
+    await waitFor(() => {
+      expect(importBtn.disabled).toBe(false);
+    });
+    expect(created).toEqual([]);
+    log = [];
+    await user.click(importBtn);
+    expect(await screen.findByText('Imported 2 transactions · 1 duplicate skipped')).toBeTruthy();
+    expect(created).toEqual([{ name: 'Euro card', currency: 'EUR' }]);
+    expect(patches.at(-1)).toEqual({ accountId: NEW_ID });
+    expect(log).toEqual(['account', 'patch', 'commit']);
+  });
+
+  it('over a chosen account, offers a new account in the currency of the rows left out, and reads the import in it', async () => {
     const existing = account({ txCount: 3 });
     db.accounts = [existing];
     const base = preview();
@@ -371,16 +749,20 @@ describe('import window', () => {
     const dlg = await screen.findByRole('dialog', { name: 'Import' });
     await within(dlg).findByText(/3 rows in USD were left out/);
 
-    // nothing to import, and the button says the real reason
+    // nothing to import, and the text beside the button says the real reason
     const importBtn = within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 0 transactions' });
     expect(importBtn.disabled).toBe(true);
-    expect(importBtn.title).toBe('No row of this file is in PLN, the currency of this import');
+    expect(importBtn.title).toBe('');
+    expect(describedBy(importBtn)).toBe('No row of this file is in PLN, the currency of this import');
 
     await user.click(within(dlg).getByRole('button', { name: 'Import into a new USD account' }));
     // the account control asks for the new account's name; the offer is taken, so it goes
     const name = within(dlg).getByRole('textbox', { name: 'New account name' });
     expect(within(dlg).getByText('New USD account')).toBeTruthy();
     expect(within(dlg).queryByRole('button', { name: 'Import into a new USD account' })).toBeNull();
+    // the file is read for the chosen account, so this one is made by its own button: nothing yet
+    expect(describedBy(importBtn)).toBe('Create the new account or pick an existing one first');
+    expect(patches).toEqual([]);
     await user.type(name, 'Dollars');
     await user.click(within(dlg).getByRole('button', { name: 'Create' }));
     await waitFor(() => {
@@ -434,7 +816,7 @@ describe('import window', () => {
     expect(within(dlg).getByRole('button', { name: 'Import into a new GBP account' })).toBeTruthy();
     const importBtn = within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 0 transactions' });
     expect(importBtn.disabled).toBe(true);
-    expect(importBtn.title).toBe('No row of this file is in USD, the currency of this import');
+    expect(describedBy(importBtn)).toBe('No row of this file is in USD, the currency of this import');
 
     // "Automatic" names the file's currency and clears the choice
     await user.click(currency);
@@ -448,8 +830,11 @@ describe('import window', () => {
 
   it('says why nothing can be imported, and offers no account for a text that is no currency', () => {
     const base = preview();
-    expect(notReady(base, undefined)).toBe('Choose or create an account first');
-    expect(notReady(preview({ missing: ['amount'] }), 'a1')).toBe('Map the date and amount columns first');
+    // the account comes first, whatever else is missing
+    expect(notReady(preview({ missing: ['amount'] }), 'choose')).toBe('Choose or create an account first');
+    expect(notReady(base, 'name')).toBe('Name the new account first');
+    expect(notReady(base, 'create')).toBe('Create the new account or pick an existing one first');
+    expect(notReady(preview({ missing: ['amount'] }), null)).toBe('Map the date and amount columns first');
     const none = preview({
       currency: 'EUR',
       stats: {
@@ -461,8 +846,8 @@ describe('import window', () => {
         ],
       },
     });
-    expect(notReady(none, 'a1')).toBe('No row of this file is in EUR, the currency of this import');
-    expect(notReady(preview({ stats: { ...base.stats, rows: 2, errors: 2 } }), 'a1')).toBe(
+    expect(notReady(none, null)).toBe('No row of this file is in EUR, the currency of this import');
+    expect(notReady(preview({ stats: { ...base.stats, rows: 2, errors: 2 } }), null)).toBe(
       'No row of this file can be imported',
     );
     // the largest group an account can be made for
@@ -507,13 +892,32 @@ describe('import window', () => {
     expect(await within(dlg).findByText('Shop 0')).toBeTruthy();
   });
 
-  it('cancel deletes the preview', async () => {
+  it('cancel deletes the preview, and leaves no account behind', async () => {
     const { user, dlg, router } = await openUpload();
+    // a new account is on the screen with a name, typed over the proposal
+    const name = within(dlg).getByRole<HTMLInputElement>('textbox', { name: 'New account name' });
+    await user.clear(name);
+    await user.type(name, 'Never made');
     await user.click(within(dlg).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/transactions/all');
     });
     expect(deleted).toEqual([IMPORT_ID]);
+    expect(created).toEqual([]);
+    expect(db.accounts).toEqual([]);
+    expect(log).toEqual([]);
+  });
+
+  it('closing the window with Esc leaves no account behind either', async () => {
+    const { user, dlg } = await openUpload();
+    expect(within(dlg).getByRole<HTMLInputElement>('textbox', { name: 'New account name' }).value).toBe(
+      'Account ••0001',
+    );
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(deleted).toEqual([IMPORT_ID]);
+    });
+    expect(created).toEqual([]);
   });
 
   it('a failed commit offers Try again', async () => {
