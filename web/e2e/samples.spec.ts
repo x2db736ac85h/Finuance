@@ -1,13 +1,26 @@
 // The sample statements (task 30.12): the start screen offers three, the web image serves them, and
 // one imports without a setting changed: its columns, dates and amounts read, and a new account
-// takes the file's currency.
+// takes the file's currency. It is a person's first import (task 30.30): the window opens on a new
+// account named after the file, which is made when Import is pressed and not before.
 import { readFileSync } from 'node:fs';
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
+import { check } from './axe';
 import { API_HEADERS as API, signUp } from './helpers';
 
+/** The person's accounts through the API, as "name currency transactions". */
+async function accounts(page: Page): Promise<string[]> {
+  const list = (await (await page.request.get('/api/v1/accounts', { headers: API })).json()) as {
+    name: string;
+    currency: string;
+    txCount: number;
+  }[];
+  return list.map((a) => `${a.name} ${a.currency} ${String(a.txCount)}`);
+}
+
 test('a sample statement from the start screen imports untouched', async ({ page }) => {
+  test.setTimeout(60_000); // axe looks at the window twice, in both colour modes
   await signUp(page);
   const [download] = await Promise.all([
     page.waitForEvent('download'),
@@ -27,24 +40,45 @@ test('a sample statement from the start screen imports untouched', async ({ page
   // proposed from the file, nothing set by hand: money out and in, and the pound
   await expect(win.getByRole('combobox', { name: 'Amount', exact: true })).toHaveValue('debit_credit');
   await expect(win.getByRole('combobox', { name: 'Currency' })).toHaveValue('Automatic (GBP, from the file)');
-  // a new account: the window proposes no name for this file, so it is chosen from the list
-  await win.getByRole('combobox', { name: 'Account', exact: true }).selectOption({ label: 'New account…' });
-  await win.getByRole('textbox', { name: 'New account name' }).fill('Hollyhock');
-  await win.getByRole('button', { name: 'Create' }).click();
+  // A person without an account: the window is on "New account" with a name made from the file's,
+  // the line under it says when the account is made, and Import can be pressed as it stands.
+  const name = win.getByRole('textbox', { name: 'New account name' });
+  await expect(name).toHaveValue('United kingdom hollyhock bank');
+  await expect(name).toHaveAccessibleDescription('This account is created when you import.');
+  await expect(win.getByText('This account is created when you import.')).toBeVisible();
+  await expect(win.getByRole('button', { name: 'Create', exact: true })).toHaveCount(0);
   const commit = win.getByRole('button', { name: `Import ${String(rows)} transactions` });
+  await expect(commit).toBeEnabled();
+  await check(page, 'import: a first account', '[role=dialog]');
+  // nothing was made by opening the window
+  expect(await accounts(page)).toEqual([]);
+
+  // without a name the button is off, and the reason is text beside it and under the field
+  await name.fill('');
+  await expect(commit).toBeDisabled();
+  await expect(commit).toHaveAccessibleDescription('Name the new account first');
+  await expect(win.getByText('Name the new account first')).toBeVisible();
+  await expect(name).toHaveAccessibleDescription('Give the new account a name.');
+  await check(page, 'import: a first account without a name', '[role=dialog]');
+
+  // a name of the person's own; Import makes the account and imports into it
+  await name.fill('Hollyhock');
   await expect(commit).toBeEnabled();
   await commit.click();
   await expect(page.getByRole('status')).toContainText(`Imported ${String(rows)} transactions`);
 
-  // the account took the file's currency
-  await expect
-    .poll(async () => {
-      const accounts = (await (await page.request.get('/api/v1/accounts', { headers: API })).json()) as {
-        name: string;
-        currency: string;
-        txCount: number;
-      }[];
-      return accounts.map((a) => `${a.name} ${a.currency} ${String(a.txCount)}`);
-    })
-    .toEqual([`Hollyhock GBP ${String(rows)}`]);
+  // one account, and it took the file's currency
+  await expect.poll(() => accounts(page)).toEqual([`Hollyhock GBP ${String(rows)}`]);
+});
+
+test('a first import that is cancelled leaves no account behind', async ({ page }) => {
+  await signUp(page);
+  await page.locator('input[type=file][accept*=".csv"]').setInputFiles('../samples/united-kingdom-hollyhock-bank.csv');
+  const win = page.getByRole('dialog', { name: 'Import' });
+  const name = win.getByRole('textbox', { name: 'New account name' });
+  await expect(name).toHaveValue('United kingdom hollyhock bank');
+  await name.fill('Never made');
+  await win.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(win).toBeHidden();
+  expect(await accounts(page)).toEqual([]);
 });

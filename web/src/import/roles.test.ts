@@ -76,4 +76,11 @@ describe('requiredChecks', () => {
       'Description:false',
     ]);
   });
+
+  it('puts the account first when the import says whether it has one', () => {
+    const missing = requiredChecks(base, single, false);
+    expect(missing.map((c) => c.label)).toEqual(['Account', 'Date', 'Amount', 'Name', 'Description']);
+    expect(missing[0]).toEqual({ label: 'Account', ok: false, required: true });
+    expect(requiredChecks(base, single, true)[0]).toEqual({ label: 'Account', ok: true, required: true });
+  });
 });

@@ -2,8 +2,6 @@
 // skip rows, date order, decimal mark, amount mode and the three switches. "Automatic" names what
 // the server worked out for this file, where the preview says it.
 
-import { useState } from 'react';
-
 import { useAccounts, useCreateAccount } from '../api/hooks/accounts';
 import type { ImportChanges, ImportOptions, ImportPreview } from '../api/hooks/imports';
 import { t, tx } from '../i18n/core';
@@ -11,10 +9,42 @@ import { T } from '../i18n/T';
 import { currencyOptions } from '../lib/currencies';
 
 import { Button } from '../ui/Button';
+import { ErrorText } from '../ui/ErrorText';
 import { Checkbox, Select, TextInput, type Option } from '../ui/inputs';
 import { SearchSelect } from '../ui/SearchSelect';
 import { errorToast } from '../ui/toastStore';
+import { accountNeedLine, type AccountNeed } from './account';
 import type { Effective } from './editor';
+
+/**
+ * The account control as the window holds it (task 30.30). A new account is made when Import is
+ * pressed (`pending`), so a window that is cancelled leaves none behind; over an account already
+ * chosen it is made by its own Create button (`create`), because the file is read for the chosen
+ * account until another one exists.
+ */
+export type AccountField = {
+  /** The account chosen, if any. */
+  value: string | undefined;
+  /** list: the person's accounts; pending and create: the name of a new one. */
+  mode: 'list' | 'pending' | 'create';
+  /** The new account's name, as proposed or typed. */
+  name: string;
+  /** The currency a new account was asked for ("Import into a new USD account"), for its label. */
+  currency: string | null;
+  /** What the import still needs of its account: the line under the control says it. */
+  need: AccountNeed | null;
+  /** What the line says when nothing is missing ('' for nothing). */
+  note: string;
+  /** The server's refusal of the new account, shown in the line; null without one. */
+  error: unknown;
+  onName: (name: string) => void;
+  /** "New account…" in the list. */
+  onNew: () => void;
+  /** "Pick existing". */
+  onExisting: () => void;
+  /** The Create button made the account: the list again, with it chosen. */
+  onCreated: () => void;
+};
 
 type Props = {
   preview: ImportPreview;
@@ -23,13 +53,7 @@ type Props = {
   lockAccount?: boolean;
   /** Nothing can change (a failed import: only Try again or Cancel). */
   readOnly?: boolean;
-  /**
-   * A currency the person asked a new account for ("Import into a new USD account"): the account
-   * control asks for the new account's name, and the import is then read in that currency.
-   */
-  createIn?: string | null;
-  /** The new account was made, or the person went back to the existing ones. */
-  onCreateEnd?: () => void;
+  account: AccountField;
   onChange: (ch: ImportChanges) => void;
 };
 
@@ -87,7 +111,7 @@ export function delimiterLabel(d: string): string {
   return delimiters().find((o) => o.value === d || (d === '\t' && o.value === '\\t'))?.label ?? d;
 }
 
-export function ImportBar({ preview, eff, lockAccount, readOnly, createIn, onCreateEnd, onChange }: Props) {
+export function ImportBar({ preview, eff, lockAccount, readOnly, account, onChange }: Props) {
   const o = eff.options;
   const opt = (options: ImportOptions) => {
     onChange({ options });
@@ -98,11 +122,10 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, createIn, onCre
   return (
     <div className="imp-bar">
       <AccountPicker
-        value={eff.accountId}
+        field={account}
         suggested={preview.suggestedAccount}
         disabled={!!readOnly || !!lockAccount}
-        createIn={createIn ?? null}
-        onCreateEnd={() => onCreateEnd?.()}
+        locked={!!lockAccount}
         onChange={(accountId, currency) => {
           // a new account made for a currency: the import is read in it, for this import only
           onChange(currency ? { accountId, options: { currencyFallback: currency } } : { accountId });
@@ -314,38 +337,51 @@ function CurrencyPicker({
 }
 
 const NEW = '__new';
+const NOTE = 'imp-acc-note';
 
 function AccountPicker({
-  value,
+  field,
   suggested,
   disabled,
-  createIn,
-  onCreateEnd,
+  locked,
   onChange,
 }: {
-  value: string | undefined;
+  field: AccountField;
   suggested: ImportPreview['suggestedAccount'];
   disabled: boolean;
-  /** The currency a new account was asked for; null when the person chose "New account" here. */
-  createIn: string | null;
-  onCreateEnd: () => void;
+  /** A stored import keeps its account: nothing is missing and no line is kept under the control. */
+  locked: boolean;
   /** currency: the one the account was made for, which the import is then read in. */
   onChange: (id: string, currency?: string) => void;
 }) {
   const accounts = useAccounts();
   const create = useCreateAccount();
-  const [creating, setCreating] = useState(!value && !!suggested.createName);
-  const [name, setName] = useState(suggested.createName ?? '');
-  if ((creating || createIn) && !disabled) {
+  const { value, mode, name, need } = field;
+  const said = field.error !== null || need !== null || field.note !== '';
+  // the line under the control: what is missing, else what Import will do; kept while it is empty,
+  // so that the rows below hold still when an account is chosen
+  const line = !locked && (
+    <span id={NOTE} className={field.error !== null || need ? 'imp-acc-note miss' : 'imp-acc-note'}>
+      {field.error !== null ? (
+        <ErrorText as="span" className="" role="alert" error={field.error} />
+      ) : need ? (
+        accountNeedLine(need)
+      ) : (
+        field.note
+      )}
+    </span>
+  );
+  const described = !locked && said ? NOTE : undefined;
+  if (mode !== 'list') {
+    // over a chosen account the new one is made here, in the currency it was asked for
     const submit = () => {
       const n = name.trim();
-      if (!n) return;
-      const currency = createIn ?? undefined;
+      if (mode !== 'create' || !n || disabled || create.isPending) return;
+      const currency = field.currency ?? undefined;
       create.mutate(currency ? { name: n, currency } : { name: n }, {
         onSuccess: (a) => {
           onChange(a.id, currency);
-          setCreating(false);
-          onCreateEnd();
+          field.onCreated();
         },
         onError: (e) => {
           errorToast(e);
@@ -353,41 +389,48 @@ function AccountPicker({
       });
     };
     return (
-      <label className="imp-acc">
-        {createIn ? t('New {currency} account', { currency: createIn }) : t('New account')}
-        <span className="row2">
-          <TextInput
-            value={name}
-            placeholder={t('Account name')}
-            aria-label={t('New account name')}
-            autoFocus
-            onChange={(e) => {
-              setName(e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                submit();
-              }
-            }}
-          />
-          <Button size="sm" variant="primary" disabled={!name.trim() || create.isPending} onClick={submit}>
-            {t('Create')}
-          </Button>
-          {(accounts.data?.length ?? 0) > 0 && (
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                setCreating(false);
-                onCreateEnd();
+      <div className="imp-acc-f">
+        <label className="imp-acc">
+          {field.currency ? t('New {currency} account', { currency: field.currency }) : t('New account')}
+          <span className="row2">
+            <TextInput
+              value={name}
+              placeholder={t('Account name')}
+              aria-label={t('New account name')}
+              aria-invalid={need === 'name' || undefined}
+              aria-describedby={described}
+              maxLength={80}
+              autoFocus
+              disabled={disabled}
+              onChange={(e) => {
+                field.onName(e.target.value);
               }}
-            >
-              {t('Pick existing')}
-            </button>
-          )}
-        </span>
-      </label>
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+            />
+            {mode === 'create' && (
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={disabled || !name.trim() || create.isPending}
+                onClick={submit}
+              >
+                {t('Create')}
+              </Button>
+            )}
+            {(accounts.data?.length ?? 0) > 0 && (
+              <button type="button" className="link" disabled={disabled} onClick={field.onExisting}>
+                {t('Pick existing')}
+              </button>
+            )}
+          </span>
+        </label>
+        {line}
+      </div>
     );
   }
   const options: Option<string>[] = [
@@ -399,17 +442,22 @@ function AccountPicker({
     { value: NEW, label: t('New account…') },
   ];
   return (
-    <label className="imp-acc">
-      {t('Account')}
-      <Select
-        value={value ?? ''}
-        options={options}
-        disabled={disabled}
-        onChange={(v) => {
-          if (v === NEW) setCreating(true);
-          else if (v) onChange(v);
-        }}
-      />
-    </label>
+    <div className="imp-acc-f">
+      <label className="imp-acc">
+        {t('Account')}
+        <Select
+          value={value ?? ''}
+          options={options}
+          disabled={disabled}
+          aria-invalid={need === 'choose' || undefined}
+          aria-describedby={described}
+          onChange={(v) => {
+            if (v === NEW) field.onNew();
+            else if (v) onChange(v);
+          }}
+        />
+      </label>
+      {line}
+    </div>
   );
 }

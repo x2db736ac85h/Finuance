@@ -2,7 +2,8 @@
 // window): settings bar, raw lines with header picking, column meanings, the preview table and a
 // footer with the required fields, the file facts and the commit buttons.
 //
-// - previewed: every change re-stages on the server; "Import N transactions" commits.
+// - previewed: every change re-stages on the server; "Import N transactions" commits, and first
+//   makes the new account when one was named (task 30.30): a window that is cancelled leaves none.
 // - committed: the stored rows and settings; "Reprocess" applies changed settings.
 // - failed: the error and "Try again" (commit again).
 
@@ -11,7 +12,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
-import { invalidateData } from '../api/hooks/accounts';
+import { invalidateData, useAccounts, useCreateAccount } from '../api/hooks/accounts';
 import {
   commitImport,
   deleteImport,
@@ -31,8 +32,9 @@ import { useErrorState, ErrorText } from '../ui/ErrorText';
 import { Checkbox } from '../ui/inputs';
 import { Modal } from '../ui/Modal';
 import { toast } from '../ui/toastStore';
-import { effective, type Effective } from './editor';
-import { delimiterLabel, ImportBar } from './ImportBar';
+import { accountNeedReason, proposedAccountName, type AccountNeed } from './account';
+import { effective, type Effective, type PreviewEditor } from './editor';
+import { delimiterLabel, ImportBar, type AccountField } from './ImportBar';
 import { MappingEditor } from './MappingEditor';
 import { useImportModel } from './model';
 import { PreviewTable } from './PreviewTable';
@@ -65,8 +67,20 @@ export function ImportWindow({ id }: { id: string }) {
   // '' while nothing failed; an error keeps its details for the (i) (30.20)
   const [failure, setFailure, failureInfo] = useErrorState();
   const [mapOpen, setMapOpen] = useState(false);
-  // the currency a new account was asked for from the line about rows left out
-  const [createIn, setCreateIn] = useState<string | null>(null);
+  const accounts = useAccounts();
+  const createAccount = useCreateAccount();
+  // The account control. auto: the list, or the name of a new account when the person has no
+  // account yet or the file names one that is not theirs; then what the person chose.
+  const [picker, setPicker] = useState<'auto' | 'list' | 'new'>('auto');
+  // the new account's name once it was typed; until then the proposed one
+  const [typed, setTyped] = useState<string | null>(null);
+  // The currency a new account was asked for from the line about rows left out. `restore`: the
+  // import is read in it already (no account was chosen), and this was its currency setting before.
+  const [asked, setAsked] = useState<{ currency: string; restore?: string } | null>(null);
+  // the account this window made for the import: made once, whatever happens to the import after
+  const [made, setMade] = useState<{ id: string; name: string } | null>(null);
+  // the server's refusal of the new account, said under its name
+  const [accountError, setAccountError] = useState<unknown>(null);
 
   const p = state.preview;
   const eff = effective(state);
@@ -94,15 +108,131 @@ export function ImportWindow({ id }: { id: string }) {
     setBusy(null);
   };
 
+  // The account as the control shows it. An account made here that the import could not take yet
+  // (the request failed) stays the chosen one: Import tries again with it.
+  const noAccounts = accounts.data?.length === 0;
+  const chosen = eff?.accountId ?? made?.id;
+  const naming =
+    live &&
+    !!p &&
+    (picker === 'new' ||
+      asked !== null ||
+      (picker === 'auto' && !chosen && (noAccounts || !!p.suggestedAccount.createName)));
+  // Without a chosen account the preview is the one of a new, empty account (the file's currency,
+  // no duplicates), so the new account can wait for Import. Over a chosen account the file is read
+  // for that one, and the new account has to exist before its preview can be shown.
+  const fieldMode: AccountField['mode'] = !naming ? 'list' : chosen ? 'create' : 'pending';
+  const proposed = !p
+    ? ''
+    : noAccounts
+      ? proposedAccountName(p.suggestedAccount.createName, p.import.filename)
+      : (p.suggestedAccount.createName ?? '');
+  const name = typed ?? proposed;
+  const need: AccountNeed | null = !live
+    ? null
+    : fieldMode === 'create'
+      ? 'create'
+      : fieldMode === 'pending'
+        ? name.trim()
+          ? null
+          : 'name'
+        : chosen
+          ? null
+          : 'choose';
+
+  /** "Import into a new USD account": the name of a new account, and the import read in its currency. */
+  const askNew = (currency: string) => {
+    setAccountError(null);
+    if (chosen || !eff) {
+      setAsked({ currency });
+      return;
+    }
+    setAsked({ currency, restore: asked?.restore ?? eff.options.currencyFallback ?? '' });
+    editor?.change({ options: { currencyFallback: currency } });
+  };
+
+  const field: AccountField = {
+    value: chosen,
+    mode: fieldMode,
+    name,
+    currency: asked?.currency ?? null,
+    need,
+    note: fieldMode === 'pending' && !need ? t('This account is created when you import.') : '',
+    error: fieldMode === 'pending' ? accountError : null,
+    onName: (n) => {
+      setTyped(n);
+      setAccountError(null);
+    },
+    onNew: () => {
+      setPicker('new');
+    },
+    onExisting: () => {
+      // the currency the import was read in for the new account goes with it
+      if (asked?.restore !== undefined) editor?.change({ options: { currencyFallback: asked.restore } });
+      setAsked(null);
+      setPicker('list');
+      setAccountError(null);
+    },
+    onCreated: () => {
+      setAsked(null);
+      setPicker('list');
+      setTyped(null);
+    },
+  };
+
+  /**
+   * Makes the named account and gives it to the import: the first half of Import for a new
+   * account. The account is made in the currency the preview was read in, so the file reads the
+   * same in it. False when something stopped it, which is then on the screen.
+   */
+  const attachNewAccount = async (ed: PreviewEditor): Promise<boolean> => {
+    const before = ed.getState().preview;
+    if (!before) return false;
+    let account = made;
+    if (!account) {
+      try {
+        const a = await createAccount.mutateAsync({ name: name.trim(), currency: before.currency });
+        account = { id: a.id, name: a.name };
+      } catch (e) {
+        setAccountError(e);
+        return false;
+      }
+      setMade(account);
+      setAsked(null);
+      setPicker('list');
+      setTyped(null);
+    }
+    ed.change({ accountId: account.id });
+    await ed.flush();
+    const after = ed.getState();
+    if (after.problem || !after.preview) return false;
+    if (after.preview.currency !== before.currency || importableRows(after.preview) !== importableRows(before)) {
+      setFailure(t('The file reads differently in the new account. Check the preview, then import again.'));
+      return false;
+    }
+    return true;
+  };
+
   const commit = async () => {
     if (!editor) return;
     setFailure('');
+    setAccountError(null);
     setBusy('committing');
     try {
       await editor.flush();
-      if (editor.getState().problem) {
+      // an account made by a try that got no further: giving it to the import again is the next
+      // change, and the refusal still on the screen is that try's
+      const again = made !== null && !effective(editor.getState())?.accountId;
+      if (editor.getState().problem && !again) {
         setBusy(null);
         return;
+      }
+      // a new account comes first: the one named, or the one made already
+      if (again || (fieldMode === 'pending' && !effective(editor.getState())?.accountId)) {
+        if (!(await attachNewAccount(editor))) {
+          setBusy(null);
+          return;
+        }
       }
       await commitImport(id, remember);
       finish(await waitForCommit({ getImport }, id), 'Imported');
@@ -165,11 +295,14 @@ export function ImportWindow({ id }: { id: string }) {
             eff={eff}
             lockAccount={mode === 'stored'}
             readOnly={status === 'failed' || busy !== null}
-            createIn={createIn}
-            onCreateEnd={() => {
-              setCreateIn(null);
-            }}
+            account={field}
             onChange={(ch) => {
+              // another currency chosen by hand: the new account is no longer the one asked for
+              const set = ch.options?.currencyFallback;
+              if (asked?.restore !== undefined && set !== undefined && set !== asked.currency) {
+                setAsked(null);
+                setPicker('new');
+              }
               editor?.change(ch);
             }}
           />
@@ -199,6 +332,13 @@ export function ImportWindow({ id }: { id: string }) {
                 }
               />
             )}
+            {made && (failed || refused) && (
+              <div className="conn-err">
+                {t('The account “{name}” was created and stays selected: importing again does not create another.', {
+                  name: made.name,
+                })}
+              </div>
+            )}
             {p.warnings.map((w) => {
               const [said, ...more] = warningText(w, p).split('\n');
               // the rows left out for their currency can go into an account of their own
@@ -210,13 +350,13 @@ export function ImportWindow({ id }: { id: string }) {
                 <div key={w.code} className="conn-err">
                   {said}
                   {more.length > 0 && <span className="sub">{more.join(' ')}</span>}
-                  {other && other !== createIn && (
+                  {other && other !== asked?.currency && (
                     <>
                       {' '}
                       <Button
                         size="sm"
                         onClick={() => {
-                          setCreateIn(other);
+                          askNew(other);
                         }}
                       >
                         {t('Import into a new {currency} account', { currency: other })}
@@ -282,6 +422,7 @@ export function ImportWindow({ id }: { id: string }) {
           <Footer
             preview={p}
             eff={eff}
+            need={need}
             mode={mode}
             status={status}
             busy={busy}
@@ -315,18 +456,29 @@ export function leftOutCurrency(p: ImportPreview): string | undefined {
   return p.stats.otherCurrencies?.find((c) => known.has(c.currency))?.currency;
 }
 
-/** Why "Import" can't be pressed, for an import that is not ready. */
-export function notReady(p: ImportPreview, accountId: string | undefined): string {
-  if (!accountId) return t('Choose or create an account first');
+/** The rows an import would bring in: the ones read without an error. */
+export function importableRows(p: ImportPreview): number {
+  return Math.max(0, p.stats.rows - p.stats.errors);
+}
+
+/**
+ * Why "Import" can't be pressed, for an import that is not ready: the text beside the button.
+ * `need` is what the import still needs of its account (null: nothing).
+ */
+export function notReady(p: ImportPreview, need: AccountNeed | null): string {
+  if (need) return accountNeedReason(need);
   if (p.missing.length > 0) return t('Map the date and amount columns first');
   if (p.stats.rows === 0 && p.stats.otherCurrencies?.length)
     return t('No row of this file is in {currency}, the currency of this import', { currency: p.currency });
   return t('No row of this file can be imported');
 }
 
+const WHY = 'imp-why';
+
 function Footer({
   preview: p,
   eff,
+  need,
   mode,
   status,
   busy,
@@ -339,6 +491,8 @@ function Footer({
 }: {
   preview: ImportPreview;
   eff: Effective;
+  /** What the import still needs of its account. */
+  need: AccountNeed | null;
   mode: 'preview' | 'stored' | null;
   status: ImportDetail['status'] | undefined;
   busy: Busy;
@@ -351,8 +505,11 @@ function Footer({
 }) {
   const s = p.stats;
   const imp = p.import;
-  const importable = Math.max(0, s.rows - s.errors);
-  const ready = !!eff.accountId && p.missing.length === 0 && importable > 0;
+  const importable = importableRows(p);
+  const ready = !need && p.missing.length === 0 && importable > 0;
+  // why the button is off, as text beside it: a tooltip is no place for a reason (PLAN §7.1)
+  const acts = mode === 'preview' || (mode === 'stored' && status === 'committed');
+  const why = acts && !ready && busy === null ? notReady(p, need) : '';
   // the file's facts, each a phrase of its own; the encoding's name is the same in every language
   const facts = [
     imp.encoding,
@@ -367,10 +524,10 @@ function Footer({
     ...(s.dateFrom && s.dateTo ? [`${fmtDay(s.dateFrom)} – ${fmtDay(s.dateTo)}`] : []),
   ];
   return (
-    <div className="imp-f">
+    <div className={why ? 'imp-f why' : 'imp-f'}>
       <span className="hint">
         <span className="imp-req">
-          {requiredChecks(eff.mapping, eff.options).map((c) => (
+          {requiredChecks(eff.mapping, eff.options, !need).map((c) => (
             <span key={c.label} className={c.ok ? 'ok' : c.required ? 'miss' : undefined}>
               {c.ok ? '✓' : '!'} {c.label}
             </span>
@@ -378,10 +535,12 @@ function Footer({
         </span>
         <span>{facts.join(' · ')}</span>
       </span>
-      <span className="spacer" />
       {mode === 'preview' && (
         <Checkbox checked={remember} onChange={onRemember} label={t('Remember this mapping for files like this')} />
       )}
+      <span id={WHY} className="imp-why">
+        {why}
+      </span>
       <Button variant="ghost" onClick={onCancel} disabled={busy !== null}>
         {status === 'previewed' ? t('Cancel') : t('Close')}
       </Button>
@@ -390,7 +549,7 @@ function Footer({
           variant="primary"
           onClick={onCommit}
           disabled={!ready || busy !== null || saving}
-          title={ready ? undefined : notReady(p, eff.accountId)}
+          aria-describedby={why ? WHY : undefined}
         >
           {busy === 'committing'
             ? t('Importing…')
@@ -398,7 +557,12 @@ function Footer({
         </Button>
       )}
       {mode === 'stored' && status === 'committed' && (
-        <Button variant="primary" onClick={onReprocess} disabled={busy !== null || !ready}>
+        <Button
+          variant="primary"
+          onClick={onReprocess}
+          disabled={busy !== null || !ready}
+          aria-describedby={why ? WHY : undefined}
+        >
           {busy === 'reprocessing' ? t('Reprocessing…') : t('Reprocess')}
         </Button>
       )}

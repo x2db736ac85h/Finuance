@@ -135,6 +135,12 @@ async function upload(...files: File[]) {
   return { dlg, ...view };
 }
 
+/** The text beside a button that says why it can't be pressed (aria-describedby); '' without one. */
+const why = (button: HTMLElement): string => {
+  const id = button.getAttribute('aria-describedby');
+  return (id && document.getElementById(id)?.textContent) || '';
+};
+
 /** The toast on screen once it says `text`. */
 async function toastSaying(text: RegExp): Promise<Element> {
   await screen.findByText(text);
@@ -148,9 +154,10 @@ describe('the import window in the long language', () => {
     // an account of the person's already: a new one can still be left for it
     db.accounts = [account()];
     const { dlg } = await upload(csv(), csv('second.csv'));
-    // the batch's step, the new account's field, every option of every list
+    // the batch's step, the new account's field with the line under it, every option of every list
     expect(within(dlg).getByText(/fílé 1 óf 2/)).toBeTruthy();
     expect(within(dlg).getByRole('textbox', { name: /Néw áccóúnt námé/ })).toBeTruthy();
+    expect(within(dlg).getByText(/Thís áccóúnt ís créátéd whén yóú ímpórt/)).toBeTruthy();
     expect(within(dlg).getByRole('button', { name: /Píck éxístíng/ })).toBeTruthy();
     const raw = within(dlg).getByRole('listbox', { name: /Ráw fílé línés/ });
     await waitFor(() => {
@@ -226,13 +233,20 @@ describe('the import window in the long language', () => {
     expect(within(dlg).getByRole<HTMLInputElement>('combobox', { name: /Cúrréncy/ }).value).toMatch(
       /Áútómátíc \(PLN\)/,
     );
-    // the second line of the unknown currency's warning is the server's own; "kr" is the file's sign
-    const data = [...DATA, 'USD', UNKNOWN, 'kr'];
+    // no account is chosen: the line under the list and the text beside Import say so
+    expect(within(dlg).getByText(/Chóósé án áccóúnt ór créáté á néw óné/)).toBeTruthy();
+    expect(within(dlg).getByText(/Chóósé ór créáté án áccóúnt fírst/)).toBeTruthy();
+    // the second line of the unknown currency's warning is the server's own; "kr" is the file's sign;
+    // the dollar's name is the browser's (the import is read in dollars for the new account)
+    const data = [...DATA, currencyLabel('USD'), 'USD', UNKNOWN, 'kr'];
     expect(untranslated(dlg, data)).toEqual([]);
 
-    // the rows left out can go into a new account of their currency; back to the existing ones
+    // the rows left out can go into a new account of their currency, which has no name yet; back
+    // to the existing ones
     fireEvent.click(within(dlg).getByRole('button', { name: /Impórt íntó á néw USD áccóúnt/ }));
     expect(within(dlg).getByText(/Néw USD áccóúnt/)).toBeTruthy();
+    expect(within(dlg).getByText(/Gívé thé néw áccóúnt á námé/)).toBeTruthy();
+    expect(within(dlg).getByText(/Námé thé néw áccóúnt fírst/)).toBeTruthy();
     expect(untranslated(dlg, data)).toEqual([]);
     fireEvent.click(within(dlg).getByRole('button', { name: /Píck éxístíng/ }));
 
@@ -251,6 +265,56 @@ describe('the import window in the long language', () => {
     fireEvent.click(within(dlg).getByRole('button', { name: /2 róws wíth érrórs/ }));
     await within(dlg).findByRole('button', { name: /Shów móré/ });
     expect(untranslated(dlg, data)).toEqual([]);
+  });
+
+  it('a first import, with no account yet: the new account, and an import that goes wrong after it was made', async () => {
+    // the file names no account of its own: the name is made from the file's
+    cur = { ...cur, suggestedAccount: {} };
+    const made = account({ id: SAVINGS, name: 'Wyciag' });
+    server.use(
+      http.post(`${API}/accounts`, () => {
+        db.accounts = [made];
+        return HttpResponse.json(made, { status: 201 });
+      }),
+      // the file reads in another currency once it has its account
+      http.patch(`${API}/imports/:id`, async ({ request }) => {
+        const ch = (await request.json()) as ImportChanges;
+        cur = {
+          ...cur,
+          import: { ...cur.import, ...(ch.accountId ? { accountId: ch.accountId } : {}) },
+          currency: 'EUR',
+        };
+        return HttpResponse.json(cur);
+      }),
+    );
+    const { dlg } = await upload();
+    const name = within(dlg).getByRole<HTMLInputElement>('textbox', { name: /Néw áccóúnt námé/ });
+    expect(name.value).toBe('Wyciag');
+    expect(within(dlg).getByText(/Thís áccóúnt ís créátéd whén yóú ímpórt/)).toBeTruthy();
+    const data = [...DATA, 'Wyciag', 'EUR', currencyLabel('EUR')];
+    expect(untranslated(dlg, data)).toEqual([]);
+
+    // without a name: the line under the field and the reason beside the button
+    fireEvent.change(name, { target: { value: '' } });
+    expect(within(dlg).getByText(/Gívé thé néw áccóúnt á námé/)).toBeTruthy();
+    const go = within(dlg).getByRole('button', { name: /Impórt 3 tránsáctíóns/ });
+    expect(why(go)).toMatch(/Námé thé néw áccóúnt fírst/);
+    expect(untranslated(dlg, data)).toEqual([]);
+
+    // a name again, and Import: the account is made, and the file then reads differently in it
+    fireEvent.change(name, { target: { value: 'Wyciag' } });
+    fireEvent.click(go);
+    await within(dlg).findByText(/Thé fílé réáds dífféréntly ín thé néw áccóúnt/);
+    expect(within(dlg).getByText(/Thé áccóúnt “Wyciag” wás créátéd ánd stáys séléctéd/)).toBeTruthy();
+    expect(untranslated(dlg, data)).toEqual([]);
+  });
+
+  it("the name offered for a first account when the file's name says nothing", async () => {
+    cur = { ...cur, suggestedAccount: {}, import: { ...cur.import, filename: '_.csv' } };
+    const { dlg } = await upload();
+    expect(within(dlg).getByRole<HTMLInputElement>('textbox', { name: /Néw áccóúnt námé/ }).value).toMatch(
+      /^\[Áccóúnt/,
+    );
   });
 
   it('a statement in another currency than its account: the fixed currency and why nothing is imported', async () => {
@@ -275,13 +339,23 @@ describe('the import window in the long language', () => {
     });
     const dlg = await screen.findByRole('dialog', { name: /Impórt/ });
     await within(dlg).findAllByText(/Shop 0/);
-    // the line under the currency, and the reason on the button that can't be pressed
+    // the line under the currency, and the reason beside the button that can't be pressed
     expect(within(dlg).getByText(/Thís áccóúnt hás tránsáctíóns ín PLN/)).toBeTruthy();
-    expect(within(dlg).getByRole('button', { name: /Impórt 0 tránsáctíóns/ }).title).toMatch(
+    expect(why(within(dlg).getByRole('button', { name: /Impórt 0 tránsáctíóns/ }))).toMatch(
       /Nó rów óf thís fílé ís ín PLN, thé cúrréncy óf thís ímpórt/,
     );
     const data = [...DATA, 'USD'];
     expect(untranslated(dlg, data)).toEqual([]);
+
+    // a new account over the chosen one is made by its own button: the line and the reason say so
+    fireEvent.click(within(dlg).getByRole('button', { name: /Impórt íntó á néw USD áccóúnt/ }));
+    expect(within(dlg).getByRole('button', { name: /Créáté/ })).toBeTruthy();
+    expect(within(dlg).getByText(/Créáté thís áccóúnt, ór píck án éxístíng óné/)).toBeTruthy();
+    expect(why(within(dlg).getByRole('button', { name: /Impórt 0 tránsáctíóns/ }))).toMatch(
+      /Créáté thé néw áccóúnt ór píck án éxístíng óné fírst/,
+    );
+    expect(untranslated(dlg, data)).toEqual([]);
+    fireEvent.click(within(dlg).getByRole('button', { name: /Píck éxístíng/ }));
 
     // rows that can't be read are another reason; and a file that names its currency says so
     cur = {
@@ -293,7 +367,7 @@ describe('the import window in the long language', () => {
     };
     fireEvent.click(within(dlg).getByRole('checkbox', { name: /Skíp súmmáry/ }));
     await waitFor(() => {
-      expect(within(dlg).getByRole('button', { name: /Impórt 0 tránsáctíóns/ }).title).toMatch(
+      expect(why(within(dlg).getByRole('button', { name: /Impórt 0 tránsáctíóns/ }))).toMatch(
         /Nó rów óf thís fílé cán bé ímpórtéd/,
       );
     });

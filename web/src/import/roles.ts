@@ -157,10 +157,19 @@ export function detectedRole(detected: Mapping | null, j: number): SingleRole | 
   return SINGLE.find((r) => detected[r]?.index === j) ?? null;
 }
 
-/** Legacy required-fields footer: Date, Amount, Name, Description with ✓ or !, in the language in force. */
-export function requiredChecks(m: Mapping, o: ImportOptions): { label: string; ok: boolean; required: boolean }[] {
+/**
+ * Legacy required-fields footer: Date, Amount, Name, Description with ✓ or !, in the language in
+ * force. With `account` (whether the import has its account: one chosen, or a new one named) the
+ * account comes first: an import needs it as much as its date and amount (task 30.30).
+ */
+export function requiredChecks(
+  m: Mapping,
+  o: ImportOptions,
+  account?: boolean,
+): { label: string; ok: boolean; required: boolean }[] {
   const amount = !!m.amount || (o.amountMode === 'debit_credit' && !!o.debitColumn && !!o.creditColumn);
   return [
+    ...(account === undefined ? [] : [{ label: t('Account'), ok: account, required: true }]),
     { label: t('Date'), ok: !!m.bookedOn, required: true },
     { label: t('Amount'), ok: amount, required: true },
     { label: payeeName(), ok: !!m.payee, required: false },
