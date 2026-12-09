@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,9 +19,9 @@ import (
 	"github.com/x2db736ac85h/finuance/backend/internal/query"
 )
 
-// TestEvalAssistant is `make eval-assistant CONNECTION=… MODEL=…`: the whole suite against a real
-// model, configured like the server (FINUANCE_AI_BASE_URL or FINUANCE_AI_CONNECTIONS_FILE). The
-// result goes to evals/assistant/results/ and docs/evals.md is rebuilt from every result there.
+// TestEvalAssistant is `make eval-assistant CONNECTION=… MODEL=… REPEAT=…`: the whole suite against
+// a real model, configured like the server (FINUANCE_AI_BASE_URL or FINUANCE_AI_CONNECTIONS_FILE).
+// The result goes to evals/assistant/results/ and docs/evals.md is rebuilt from every result there.
 func TestEvalAssistant(t *testing.T) {
 	cfg, err := config.Load(os.LookupEnv, config.ForHealthcheck)
 	if err != nil {
@@ -29,16 +30,31 @@ func TestEvalAssistant(t *testing.T) {
 	if len(cfg.AIConnections) == 0 {
 		t.Fatal("set FINUANCE_AI_BASE_URL (or FINUANCE_AI_CONNECTIONS_FILE) to the model server")
 	}
+	repeat := 1
+	if s := os.Getenv("FINUANCE_EVAL_REPEAT"); s != "" {
+		if repeat, err = strconv.Atoi(s); err != nil || repeat < 1 || repeat > 20 {
+			t.Fatalf("REPEAT=%s: a number from 1 to 20", s)
+		}
+	}
 	st, u := demoUser(t)
 	f, err := Load(questionsPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+	suite, err := CurrentSuite(filepath.Join(repoRoot, QuestionsFile), filepath.Join(repoRoot, DemoCSVFile))
+	if err != nil {
+		t.Fatal(err)
+	}
 	clock := platform.FixedClock{T: f.Today}
-	conns := assistant.NewConnections(cfg.AIConnections, cfg.AITimeout, cfg.AIIdleTimeout, clock, nil)
-	a := assistant.New(assistant.Config{Store: st, Query: query.New(st), Connections: conns, Clock: clock, MaxChats: 1000, MaxConcurrent: 1})
+	// an assistant with connections of its own: built again after a try in which the server
+	// refused tools, so that the refusal is not remembered for the rest of the run
+	fresh := func() (*assistant.Assistant, error) {
+		conns := assistant.NewConnections(cfg.AIConnections, cfg.AITimeout, cfg.AIIdleTimeout, clock, nil)
+		return assistant.New(assistant.Config{Store: st, Query: query.New(st), Connections: conns, Clock: clock, MaxChats: 100000, MaxConcurrent: 1}), nil
+	}
+	a, _ := fresh()
 	ctx := context.Background()
-	conn, model, err := conns.Resolve(ctx, os.Getenv("FINUANCE_EVAL_CONNECTION"), os.Getenv("FINUANCE_EVAL_MODEL"))
+	conn, model, err := a.Connections.Resolve(ctx, os.Getenv("FINUANCE_EVAL_CONNECTION"), os.Getenv("FINUANCE_EVAL_MODEL"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,47 +69,51 @@ func TestEvalAssistant(t *testing.T) {
 	}
 	req := assistant.Request{Connection: conn.Name, Model: model.ID, Think: Think(think), Mode: os.Getenv("FINUANCE_EVAL_MODE"),
 		Toolset: os.Getenv("FINUANCE_EVAL_TOOLSET"), TimeZone: assistant.DefaultTimeZone}
-	t.Logf("%s / %s, thinking %s, %d questions", conn.Name, model.ID, think, len(f.Questions))
-	cases, err := Run(ctx, a, u, f, req, func(c Case) {
+	temperature := 0.2 // the runner's default (Run.temperature) unless the model is tuned
+	if tu := model.Tuning; tu != nil && tu.Temperature != nil {
+		temperature = *tu.Temperature
+	}
+	t.Logf("%s / %s, thinking %s, %d questions × %d, question set %s", conn.Name, model.ID, think, len(f.Questions), repeat, suite.QuestionSet)
+	cases, err := Run(ctx, Options{Assistant: a, Fresh: fresh, Store: st, UserID: u, Request: req, Repeat: repeat, Progress: func(q Question, try int, c Try) {
 		mark := "ok  "
 		if !c.OK {
 			mark = "MISS"
 		}
-		t.Logf("%s %-24s %5.1f s  %s %s", mark, c.ID, float64(c.Ms)/1000, strings.Join(c.Tools, ","), c.Error)
-	})
+		t.Logf("%s %d/%d %-24s %5.1f s  %s %s", mark, try, repeat, q.ID, float64(c.Ms)/1000, strings.Join(c.Tools, ","), c.Error)
+	}}, f)
 	if err != nil {
 		t.Fatal(err)
 	}
-	res := Result{Connection: conn.Name, Model: model.ID, Think: think, Toolset: req.Toolset, Mode: req.Mode,
-		RanAt: time.Now().UTC(), Cases: cases}
-	dir := filepath.Join("..", "..", "..", "..", "evals", "assistant", "results")
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	res := Result{Connection: conn.Name, Model: model.ID, Think: think, Toolset: req.Toolset, Mode: req.Mode, RanAt: time.Now().UTC(),
+		Harness: suite.Harness, QuestionSet: suite.QuestionSet, Setup: suite.Setup, Commit: GitCommit(ctx, repoRoot), Repeat: repeat,
+		Temperature: &temperature, ContextTokens: model.Caps.ContextTokens, TimeoutSeconds: int(cfg.AITimeout.Seconds()),
+		IdleTimeoutSeconds: int(cfg.AIIdleTimeout.Seconds()), Cases: cases}
+	if _, err := res.Write(filepath.Join(repoRoot, ResultsDir)); err != nil {
 		t.Fatal(err)
 	}
-	name := res.FileName()
-	b, _ := json.MarshalIndent(res, "", "  ")
-	if err := os.WriteFile(filepath.Join(dir, name), append(b, '\n'), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := writeReport(dir); err != nil {
+	if err := writeReport(); err != nil {
 		t.Fatal(err)
 	}
 	s := Summarize(res)
-	t.Logf("correct %d / %d; tool %d, arguments %d, answer %d; p50 %.1f s, p95 %.1f s", s.OK, s.N, s.ToolOK, s.ArgsOK, s.AnswerOK,
-		float64(s.P50)/1000, float64(s.P95)/1000)
+	t.Logf("correct (every try) %d / %d, tries passed %d / %d, unstable %d; tool %d, arguments %d, answer %d; p50 %.1f s, p95 %.1f s",
+		s.OK, s.N, s.Passed, s.Tries, len(s.Unstable), s.ToolOK, s.ArgsOK, s.AnswerOK, float64(s.P50)/1000, float64(s.P95)/1000)
 }
 
-// writeReport rebuilds docs/evals.md from every question and receipt run in dir.
-func writeReport(dir string) error {
-	all, err := LoadResults(dir)
+// TestEvalReport is `make eval-report`: docs/evals.md rebuilt from the stored results, the
+// questions and the prices. It asks no model and, run with -short, starts no database.
+func TestEvalReport(t *testing.T) {
+	if err := writeReport(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// writeReport rebuilds docs/evals.md from every stored question and receipt run.
+func writeReport() error {
+	doc, err := BuildReport(repoRoot)
 	if err != nil {
 		return err
 	}
-	receipts, err := LoadReceiptResults(filepath.Join(dir, "receipts"))
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join("..", "..", "..", "..", "docs", "evals.md"), []byte(Report(all)+ReceiptReport(receipts)), 0o600)
+	return os.WriteFile(filepath.Join(repoRoot, ReportFile), []byte(doc), 0o600)
 }
 
 // TestEvalReceipts is `make eval-receipts CONNECTION=… MODEL=…`: every synthetic receipt against a
@@ -137,7 +157,7 @@ func TestEvalReceipts(t *testing.T) {
 		t.Fatal(err)
 	}
 	res := ReceiptResult{Connection: conn.Name, Model: model.ID, Think: think, RanAt: time.Now().UTC(), Cases: cases}
-	dir := filepath.Join("..", "..", "..", "..", "evals", "assistant", "results")
+	dir := filepath.Join(repoRoot, ResultsDir)
 	if err := os.MkdirAll(filepath.Join(dir, "receipts"), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +165,7 @@ func TestEvalReceipts(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "receipts", res.FileName()), append(b, '\n'), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeReport(dir); err != nil {
+	if err := writeReport(); err != nil {
 		t.Fatal(err)
 	}
 	ok := 0

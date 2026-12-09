@@ -451,7 +451,7 @@ chat has the sentence alone. `llm-probe` above prints the same words for a plain
 
 ## Measuring quality: `make eval-assistant`
 
-`make eval-assistant CONNECTION=… MODEL=… [THINK=…]` runs the 82 golden questions in `evals/assistant/` against a real model and rebuilds `docs/evals.md`. See `evals/assistant/README.md`.
+`make eval-assistant CONNECTION=… MODEL=… [THINK=…] [REPEAT=3]` asks the golden questions in `evals/assistant/` of a real model, each `REPEAT` times, and rebuilds `docs/evals.md`, which compares only runs made on the same question set; `make eval-report` rebuilds it from the stored results alone. See `evals/assistant/README.md` for what a run records, how "correct" is counted over repeated tries, and where a run's cost comes from.
 
 Against Vertex AI (synthetic demo data, your own Google login, no key anywhere):
 

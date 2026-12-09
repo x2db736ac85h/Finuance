@@ -29,9 +29,56 @@ var testDB *testutil.DB
 func TestMain(m *testing.M) { testutil.Main(m, &testDB) }
 
 const (
-	questionsPath = "../../../../evals/assistant/questions.json"
-	receiptsDir   = "../../../../evals/assistant/receipts"
+	repoRoot      = "../../../.."
+	questionsPath = repoRoot + "/" + QuestionsFile
+	receiptsDir   = repoRoot + "/evals/assistant/receipts"
 )
+
+// mockAssistant is an assistant whose one connection is a new mock model server, and what builds
+// another like it on the same server (Options.Fresh).
+func mockAssistant(t *testing.T, st *store.Store) (*assistant.Assistant, *llmmock.Server, func() (*assistant.Assistant, error)) {
+	t.Helper()
+	mock := llmmock.New()
+	srv := httptest.NewServer(mock)
+	t.Cleanup(srv.Close)
+	base, _ := url.Parse(srv.URL + "/v1")
+	clock := platform.FixedClock{T: time.Date(2025, 3, 20, 10, 0, 0, 0, time.UTC)}
+	fresh := func() (*assistant.Assistant, error) {
+		return assistant.New(assistant.Config{Store: st, Query: query.New(st), Clock: clock, MaxChats: 1000, MaxConcurrent: 1,
+			Connections: assistant.NewConnections([]config.AIConnection{{Name: "mock", API: llm.OpenAI, BaseURL: base, ContextTokens: 32768}},
+				10*time.Second, 0, clock, nil)}), nil
+	}
+	a, _ := fresh()
+	return a, mock, fresh
+}
+
+// pickQuestions loads a questions file and keeps the questions with these ids, in this order.
+func pickQuestions(t *testing.T, path string, ids ...string) File {
+	t.Helper()
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sel []Question
+	for _, id := range ids {
+		i := slices.IndexFunc(f.Questions, func(q Question) bool { return q.ID == id })
+		if i < 0 {
+			t.Fatalf("%s has no question %s", path, id)
+		}
+		sel = append(sel, f.Questions[i])
+	}
+	f.Questions = sel
+	return f
+}
+
+// testSuite is a suite of the tests' own, for results that are to count as current.
+var testSuite = Suite{QuestionSet: "aaaaaaaaaaaa", Setup: "v1-bbbbbbbbbbbb", Harness: HarnessVersion, Questions: 2}
+
+// onSuite marks a result as made on a suite.
+func onSuite(r Result, s Suite) Result {
+	r.Harness, r.QuestionSet, r.Setup = s.Harness, s.QuestionSet, s.Setup
+	return r
+}
 
 func TestNumbers(t *testing.T) {
 	for _, c := range []struct {
@@ -109,8 +156,9 @@ func demoUser(t *testing.T) (*store.Store, uuid.UUID) {
 	return demo.st, demo.user
 }
 
-// TestQuestionsFile checks the suite itself: enough questions in both languages, unique ids, and
-// every reference lookup resolves on the demo data.
+// TestQuestionsFile checks the suite itself: enough questions in both languages, unique ids, the
+// optional fields written as they must be (forbid, proposal, turns, userLanguage, memory), and
+// every reference lookup of every turn resolves on the demo data.
 func TestQuestionsFile(t *testing.T) {
 	st, u := demoUser(t)
 	f, err := Load(questionsPath)
@@ -120,30 +168,49 @@ func TestQuestionsFile(t *testing.T) {
 	if len(f.Questions) < 40 || !f.Today.Equal(time.Date(2025, 3, 20, 10, 0, 0, 0, time.UTC)) {
 		t.Fatalf("%d questions, today %s", len(f.Questions), f.Today)
 	}
-	tools := assistant.NewTools(query.New(st))
-	ids, langs := map[string]bool{}, map[string]int{}
+	checkQuestions(t, st, u, f)
+	langs := map[string]int{}
 	for _, q := range f.Questions {
-		if ids[q.ID] {
-			t.Errorf("duplicate id %s", q.ID)
-		}
-		ids[q.ID] = true
 		langs[q.Lang]++
-		if len(q.Expect) == 0 && q.Mention == "" {
-			t.Errorf("%s checks nothing in the answer", q.ID)
-		}
-		exp, err := Expectations(context.Background(), tools, u, q)
-		if err != nil {
-			t.Errorf("%v", err)
-			continue
-		}
-		for _, e := range exp {
-			if e.Number != nil && e.Number.V == 0 {
-				t.Errorf("%s: %s is zero; the question would pass on any answer with a 0", q.ID, e.Path)
-			}
-		}
 	}
 	if langs["pl"] < 15 || langs["en"] < 15 {
 		t.Errorf("languages = %v", langs)
+	}
+}
+
+// checkQuestions is what TestQuestionsFile asks of every question: unique ids, every turn checks
+// something in the answer (Validate), its lookups resolve, and no expected or forbidden number is
+// one that any answer has or that the same turn also wants.
+func checkQuestions(t *testing.T, st *store.Store, u uuid.UUID, f File) {
+	t.Helper()
+	if err := f.Validate(); err != nil {
+		t.Error(err)
+	}
+	tools := assistant.NewTools(query.New(st))
+	for i := range f.Questions {
+		turns := f.Questions[i].turns()
+		for k := range turns {
+			turn := &turns[k]
+			exp, err := Expectations(context.Background(), tools, u, *turn)
+			if err != nil {
+				t.Errorf("%v", err)
+				continue
+			}
+			var wanted []Cents
+			for _, e := range exp {
+				if e.Number != nil && e.Number.V == 0 {
+					t.Errorf("%s: %s is zero; the question would pass (or, forbidden, fail) on any answer with a 0", turn.ID, e.Path)
+				}
+				if e.Number != nil && !e.Forbid {
+					wanted = append(wanted, Cents{V: abs(e.Number.V), Fraction: e.Number.Fraction})
+				}
+			}
+			for _, e := range exp {
+				if e.Forbid && containsNumber(wanted, *e.Number) {
+					t.Errorf("%s: the forbidden number %s is also an expected one; no answer could pass", turn.ID, e.Path)
+				}
+			}
+		}
 	}
 }
 
@@ -162,40 +229,25 @@ func TestSetupSharedTrip(t *testing.T) {
 // one right, one wrong.
 func TestRunWithMock(t *testing.T) {
 	st, u := demoUser(t)
-	mock := llmmock.New()
-	srv := httptest.NewServer(mock)
-	defer srv.Close()
-	base, _ := url.Parse(srv.URL + "/v1")
-	clock := platform.FixedClock{T: time.Date(2025, 3, 20, 10, 0, 0, 0, time.UTC)}
-	a := assistant.New(assistant.Config{Store: st, Query: query.New(st), Clock: clock, MaxChats: 100, MaxConcurrent: 1,
-		Connections: assistant.NewConnections([]config.AIConnection{{Name: "mock", API: llm.OpenAI, BaseURL: base, ContextTokens: 32768}},
-			10*time.Second, 0, clock, nil)})
-	f, err := Load(questionsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var sel []Question
-	for _, q := range f.Questions {
-		if q.ID == "rel-last-month-en" || q.ID == "cat-top-feb-en" {
-			sel = append(sel, q)
-		}
-	}
-	f.Questions = sel
+	a, mock, _ := mockAssistant(t, st)
+	f := pickQuestions(t, questionsPath, "rel-last-month-en", "cat-top-feb-en")
 	mock.Push(
 		llmmock.Reply{Calls: []llmmock.Call{{Name: "aggregate_transactions", Arguments: `{"date_from":"2025-02-01","date_to":"2025-02-28"}`}}},
 		llmmock.Reply{Content: "Last month (2025-02-01 → 2025-02-28) you spent **5 569,62 PLN**."},
 		llmmock.Reply{Content: "Probably groceries, about 900 PLN."}, // no lookup, wrong number
 	)
-	cases, err := Run(context.Background(), a, u, f, assistant.Request{Connection: "mock", Model: "mock-tools"}, func(Case) {})
+	cases, err := Run(context.Background(), Options{Assistant: a, UserID: u, Request: assistant.Request{Connection: "mock", Model: "mock-tools"}}, f)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cases) != 2 || !cases[0].OK || cases[1].OK || cases[1].ToolOK || cases[1].AnswerOK {
+	if len(cases) != 2 || !cases[0].OK || cases[1].OK || len(cases[0].Tries) != 1 || len(cases[1].Tries) != 1 ||
+		cases[1].Tries[0].ToolOK || cases[1].Tries[0].AnswerOK {
 		t.Fatalf("cases = %+v", cases)
 	}
-	r := Result{Connection: "mock", Model: "mock-tools", Think: "auto", RanAt: clock.T, Cases: cases}
-	rep := Report([]Result{r})
-	for _, want := range []string{"| mock | mock-tools | auto | full | 1 / 2 (50 %)", "## Misses: mock-tools", "`cat-top-feb-en`: tool; arguments; answer"} {
+	r := onSuite(Result{Connection: "mock", Model: "mock-tools", Think: "auto", RanAt: time.Date(2025, 3, 20, 10, 0, 0, 0, time.UTC), Cases: cases}, testSuite)
+	rep := Report([]Result{r}, testSuite, Prices{})
+	for _, want := range []string{"| mock | mock-tools | auto | full | 1 | 1 / 2 (50 %) | 50 % | 0 |", "### Misses: mock / mock-tools · auto\n",
+		"`cat-top-feb-en`: tool; arguments; answer"} {
 		if !strings.Contains(rep, want) {
 			t.Errorf("report lacks %q:\n%s", want, rep)
 		}
@@ -206,7 +258,7 @@ func TestRunWithMock(t *testing.T) {
 }
 
 func TestRunsOfOneModelStayApart(t *testing.T) {
-	full := Result{Connection: "ollama", Model: "qwen3:4b", Think: "off"}
+	full := onSuite(Result{Connection: "ollama", Model: "qwen3:4b", Think: "off"}, testSuite)
 	compact := full
 	compact.Toolset = "compact"
 	plan := full
@@ -217,18 +269,29 @@ func TestRunsOfOneModelStayApart(t *testing.T) {
 	if compact.FileName() != "ollama__qwen3_4b__off__compact.json" || plan.FileName() != "ollama__qwen3_4b__off__plan.json" {
 		t.Errorf("compact: %s, plan: %s", compact.FileName(), plan.FileName())
 	}
-	rep := Report([]Result{full, compact})
+	// the same model id through another connection, and at another thinking level: headings of their own
+	lmstudio, thinking := full, full
+	lmstudio.Connection, thinking.Think = "lmstudio", "high"
+	rep := Report([]Result{full, compact, lmstudio, thinking}, testSuite, Prices{})
 	for _, want := range []string{"| ollama | qwen3:4b | off | full |", "| ollama | qwen3:4b | off | compact |",
-		"## Misses: qwen3:4b\n", "## Misses: qwen3:4b · compact\n"} {
+		"### Misses: ollama / qwen3:4b · off\n", "### Misses: ollama / qwen3:4b · off · compact\n",
+		"### Misses: lmstudio / qwen3:4b · off\n", "### Misses: ollama / qwen3:4b · high\n"} {
 		if !strings.Contains(rep, want) {
 			t.Errorf("report lacks %q:\n%s", want, rep)
 		}
 	}
+	labels := map[string]bool{}
+	for _, r := range []Result{full, compact, plan, lmstudio, thinking} {
+		if labels[r.Label()] {
+			t.Errorf("two runs are labelled %q", r.Label())
+		}
+		labels[r.Label()] = true
+	}
 }
 
 func TestReportWithoutRuns(t *testing.T) {
-	if !strings.Contains(Report(nil), "No runs yet") {
-		t.Error(Report(nil))
+	if rep := Report(nil, testSuite, Prices{}); !strings.Contains(rep, "No run on the current question set yet") {
+		t.Error(rep)
 	}
 }
 

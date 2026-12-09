@@ -1,13 +1,37 @@
 # Assistant evaluations
 
-82 golden questions (`questions.json`, Polish and English) on the demo year with today frozen at Thursday 2025-03-20: relative dates, merchant spelling, categories, groups, rankings and trends, comparisons, periods outside the data, items vs transactions, income and savings, the month overview and recurring payments, budgets and group summaries (Phase 15), proposals, goals and splits (Phase 20), the advice library and digests (Phase 20 PR 3; the setup publishes the starter articles), and currencies (Phase 30: the setup adds a card in dollars beside the demo year, so every question is asked next to money that must not be added to it, and four questions ask about the dollars, about each currency, and for a sum that cannot be given). Results recorded before 0.10 are on the 78 questions and the single currency of that time.
+Golden questions (`questions.json`, Polish and English; `docs/evals.md` says how many the current set has) on the demo year with today frozen at Thursday 2025-03-20: relative dates, merchant spelling, categories, groups, rankings and trends, comparisons, periods outside the data, items vs transactions, income and savings, the month overview and recurring payments, budgets and group summaries (Phase 15), proposals, goals and splits (Phase 20), the advice library and digests (Phase 20 PR 3; the setup publishes the starter articles), and currencies (Phase 30: the setup adds a card in dollars beside the demo year, so every question is asked next to money that must not be added to it, and four questions ask about the dollars, about each currency, and for a sum that cannot be given).
 
-Each question names the tools a lookup may use, the arguments it must have (date ranges especially), and reference lookups whose results the answer must contain. The harness runs the references itself through the oracle-checked tools, so no expected number is written by hand.
+Each question names the tools a lookup may use, the arguments it must have (date ranges especially), and reference lookups whose results the answer must contain. The harness runs the references itself through the oracle-checked tools, so no expected number is written by hand. The `about` text of `questions.json` describes every field.
 
 ```sh
 # a model server configured like the API (FINUANCE_AI_BASE_URL or FINUANCE_AI_CONNECTIONS_FILE); Docker for the database
-FINUANCE_AI_BASE_URL=http://localhost:1234/v1 make eval-assistant MODEL=qwen3-14b
-FINUANCE_AI_CONNECTIONS_FILE=connections.json make eval-assistant CONNECTION=lmstudio MODEL=qwen3-8b THINK=off
+FINUANCE_AI_BASE_URL=http://localhost:1234/v1 make eval-assistant MODEL=qwen3-14b REPEAT=3
+FINUANCE_AI_CONNECTIONS_FILE=connections.json make eval-assistant CONNECTION=lmstudio MODEL=qwen3-8b THINK=off REPEAT=3
+# docs/evals.md again from the stored results (no model, no Docker): after editing prices.json or the questions
+make eval-report
 ```
 
-Options: `THINK` (off, auto, low, medium, high), `MODE` (auto, tools, plan), `TOOLSET` (full, compact). Each run writes `results/<connection>__<model>__<think>.json` and rebuilds `docs/evals.md` from every result. The harness itself is tested in CI against the mock server (`internal/assistant/eval`).
+Options: `THINK` (off, auto, low, medium, high), `MODE` (auto, tools, plan), `TOOLSET` (full, compact), `REPEAT` (how often every question is asked; 1 when left out, 3 for a run that is published), `TIMEOUT` (of the whole run, `3h` when left out; a slow model asked three times needs more). The harness itself is tested in CI against the mock server (`backend/internal/assistant/eval`), and a test there fails when `docs/evals.md` is not what the stored results give.
+
+## What a run records
+
+Each run writes `results/<connection>__<model>__<think>[__<toolset>][__<mode>].json` (the toolset and the mode only when they aren't `full` and `auto`; `/`, `:` and spaces in a name become `_`) and rebuilds `docs/evals.md` from every result. A second run with the same five values replaces the file.
+
+- **Every try of every question.** The suite is asked `REPEAT` times, one whole pass after the other, each try in a new chat. A question is **correct** when every try passed; the **pass rate** is the share of all tries that passed; a question that passed some tries and failed others is **unstable** and listed by name.
+- **Per try:** the verdicts (tool, arguments, answer, proposal) and what was missing, the lookups, the mode it ended in (`tools` or `plan`) and whether the server refused tools in it, the time, the time to the first chunk (the first piece of reasoning or answer), the tokens the server reported (`inputTokens`, `outputTokens`; absent when it reported none) beside the runner's own estimate (`approxTokens`), the rounds, the lookups, the length of the reasoning in characters (never its text), and the answer.
+- **Per run:** the question set's hash, the setup's (`SetupVersion` in `suite.go` and a hash of the eval user's two statements), the harness version, the commit, the repeat count, the temperature, the context size and the two timeouts.
+
+A result stored before 2026-12 has one try a question and none of the run's record; it still loads.
+
+## What is compared with what
+
+`docs/evals.md` compares only runs made on the question set, the setup and the harness as they are now. Every other run is in its "Earlier question sets" table with its own number of questions. Changing a question, a check or the frozen day changes the question set's hash (rewording `about` or reformatting the file does not), so after such a change every model is run again before its numbers stand beside each other.
+
+When `SetupDemo` (`backend/internal/assistant/eval/demo.go`) changes what the eval user has, raise `SetupVersion`; a test fails on any change to that file until someone has decided. When the harness changes what a result means (how a try is graded or run), raise `HarnessVersion`.
+
+**A refused tools request stays with its try.** The runner remembers, for as long as its process lives, that a model refused tool definitions, and starts later questions in plan mode. A server does that on purpose; in an eval one refusal (a real one, or a server's bad moment) would put the rest of the run in plan mode without a trace. The harness therefore starts with fresh connections after a try that was refused, records the refusal on that try, and the report counts the tries per mode. A model that never takes tools is refused once per try this way; run it with `MODE=plan` to measure plan mode alone.
+
+## Cost
+
+`prices.json` holds, per model id (a glob is allowed, and a connection can narrow it), the input and output price per million tokens in US dollars, the day it was read (`asOf`) and the provider's page (`source`). A run's cost is the tokens its server reported times that price. A model without an entry, or a run whose server reported no tokens for a try that was answered, shows "–": a cost is never estimated. A try that failed before an answer reported nothing and costs nothing here, though the provider may have charged for it. Cached input, where a provider prices it differently, is not told apart. Add a price only from the provider's own page.

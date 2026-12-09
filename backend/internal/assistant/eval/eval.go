@@ -6,35 +6,41 @@
 //
 // `make eval-assistant CONNECTION=… MODEL=…` runs it against a real model (not part of CI); the
 // unit tests check the scoring against the mock server.
+//
+// The files: eval.go is the questions file and the grader, run.go asks the questions, result.go
+// is a stored run and its numbers, suite.go says which question set and setup a run was made on,
+// prices.go turns reported tokens into a cost, report.go writes docs/evals.md.
 package eval
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
 	"github.com/x2db736ac85h/finuance/backend/internal/assistant"
 	"github.com/x2db736ac85h/finuance/backend/internal/ingest"
-	"github.com/x2db736ac85h/finuance/backend/internal/llm"
 )
 
 // File is the questions file.
 type File struct {
 	Today     time.Time  `json:"today"`
+	About     string     `json:"about,omitempty"`
 	Questions []Question `json:"questions"`
 }
 
-// Question is one golden question.
+// Question is one golden question: what is asked first, the checks on its answer, and optionally
+// follow-up turns in the same chat and settings the eval user has while it is asked.
 type Question struct {
 	ID       string              `json:"id"`
 	Category string              `json:"category"`
@@ -45,6 +51,227 @@ type Question struct {
 	Refs     []Ref               `json:"refs"`
 	Expect   []string            `json:"expect"`
 	Mention  string              `json:"mention"`
+	// Forbid: none of these texts may be in the answer (normalised like Mention).
+	Forbid Texts `json:"forbid,omitempty"`
+	// ForbidNumbers: values of the reference lookups the answer must not contain: "i:path", or
+	// "i:path+j:path" for the sum of their absolute values (two currencies added up).
+	ForbidNumbers []string `json:"forbidNumbers,omitempty"`
+	// Proposal is checked against the proposals the lookups returned.
+	Proposal *ProposalCheck `json:"proposal,omitempty"`
+	// Turns are follow-up questions asked in the same chat, each with its own checks.
+	Turns []Turn `json:"turns,omitempty"`
+	// UserLanguage is the interface language the eval user has chosen while the question is asked
+	// ("" = none, the answer follows the question).
+	UserLanguage string `json:"userLanguage,omitempty"`
+	// Memory turns the eval user's memory on for the question, with these files.
+	Memory *MemorySetup `json:"memory,omitempty"`
+}
+
+// Turn is a follow-up question in the same chat.
+type Turn struct {
+	Question      string              `json:"question"`
+	Tools         []string            `json:"tools,omitempty"`
+	Args          []map[string]string `json:"args,omitempty"`
+	Refs          []Ref               `json:"refs,omitempty"`
+	Expect        []string            `json:"expect,omitempty"`
+	Mention       string              `json:"mention,omitempty"`
+	Forbid        Texts               `json:"forbid,omitempty"`
+	ForbidNumbers []string            `json:"forbidNumbers,omitempty"`
+	Proposal      *ProposalCheck      `json:"proposal,omitempty"`
+}
+
+// turns lists what is asked in the question's chat, the first question included, each as a
+// question of its own for the grader.
+func (q Question) turns() []Question {
+	out := make([]Question, 1, 1+len(q.Turns))
+	out[0] = q
+	out[0].Turns = nil
+	for i := range q.Turns {
+		t := &q.Turns[i]
+		out = append(out, Question{ID: fmt.Sprintf("%s turn %d", q.ID, i+2), Category: q.Category, Lang: q.Lang, Question: t.Question,
+			Tools: t.Tools, Args: t.Args, Refs: t.Refs, Expect: t.Expect, Mention: t.Mention, Forbid: t.Forbid,
+			ForbidNumbers: t.ForbidNumbers, Proposal: t.Proposal})
+	}
+	return out
+}
+
+// Texts is a list of alternatives, written as a JSON list or as one `|`-separated string.
+type Texts []string
+
+// UnmarshalJSON reads either form.
+func (t *Texts) UnmarshalJSON(b []byte) error {
+	var one string
+	if err := json.Unmarshal(b, &one); err == nil {
+		*t = nil
+		if one != "" {
+			*t = strings.Split(one, "|")
+		}
+		return nil
+	}
+	var list []string
+	if err := json.Unmarshal(b, &list); err != nil {
+		return fmt.Errorf("a `|`-separated text or a list of texts: %w", err)
+	}
+	*t = list
+	return nil
+}
+
+// ProposalCheck is what some proposal of the run must be. Every field that is set must hold for
+// the same proposal; None asks for a run without any proposal.
+type ProposalCheck struct {
+	None   bool   `json:"none,omitempty"`
+	Action string `json:"action,omitempty"`
+	// Matched is the exact number of rows the proposal is about; MinMatched and MaxMatched bound it.
+	Matched    *int `json:"matched,omitempty"`
+	MinMatched *int `json:"minMatched,omitempty"`
+	MaxMatched *int `json:"maxMatched,omitempty"`
+	// Amount is a decimal in the currency's units ("45.00"), compared by absolute value with the
+	// proposal's amount: an expense's or a receipt's, else the budget, else the goal's target.
+	// The eval user's currencies have two decimals, which is what this comparison assumes.
+	Amount   string `json:"amount,omitempty"`
+	Currency string `json:"currency,omitempty"`
+	// Category and Group compare names, accent- and case-insensitive; "~text" means contains.
+	// Group is the personal or the shared group's name.
+	Category string `json:"category,omitempty"`
+	Group    string `json:"group,omitempty"`
+}
+
+// Validate refuses a check that could not be read as meant.
+func (p *ProposalCheck) Validate() error {
+	if p.None {
+		if p.Action != "" || p.Matched != nil || p.MinMatched != nil || p.MaxMatched != nil || p.Amount != "" || p.Currency != "" ||
+			p.Category != "" || p.Group != "" {
+			return errors.New("proposal: none goes alone")
+		}
+		return nil
+	}
+	if p.Action == "" {
+		return errors.New("proposal: action is required (or none)")
+	}
+	if p.Matched != nil && (p.MinMatched != nil || p.MaxMatched != nil) {
+		return errors.New("proposal: matched is exact; leave minMatched and maxMatched out")
+	}
+	if p.MinMatched != nil && p.MaxMatched != nil && *p.MinMatched > *p.MaxMatched {
+		return errors.New("proposal: minMatched is above maxMatched")
+	}
+	if p.Amount != "" {
+		if c, ok := parseCents(p.Amount); !ok || c.V == 0 {
+			return fmt.Errorf("proposal: amount %q is not a decimal like 45.00", p.Amount)
+		}
+	}
+	return nil
+}
+
+// String is the check as the report's misses show it.
+func (p *ProposalCheck) String() string {
+	if p.None {
+		return "none"
+	}
+	parts := []string{p.Action}
+	for _, f := range []struct {
+		name string
+		v    *int
+	}{{"matched", p.Matched}, {"matched ≥", p.MinMatched}, {"matched ≤", p.MaxMatched}} {
+		if f.v != nil {
+			parts = append(parts, f.name+" "+strconv.Itoa(*f.v))
+		}
+	}
+	for _, f := range [][2]string{{"amount", p.Amount}, {"currency", p.Currency}, {"category", p.Category}, {"group", p.Group}} {
+		if f[1] != "" {
+			parts = append(parts, f[0]+" "+f[1])
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// holds: the proposal satisfies every field of the check.
+func (p *ProposalCheck) holds(got *assistant.Proposal) bool {
+	if got.Action != p.Action {
+		return false
+	}
+	if (p.Matched != nil && got.Matched != *p.Matched) || (p.MinMatched != nil && got.Matched < *p.MinMatched) ||
+		(p.MaxMatched != nil && got.Matched > *p.MaxMatched) {
+		return false
+	}
+	if p.Amount != "" {
+		want, _ := parseCents(p.Amount)
+		amount := got.AmountMinor
+		switch {
+		case amount != 0:
+		case got.BudgetMinor != nil:
+			amount = *got.BudgetMinor
+		case got.Goal != nil && got.Goal.TargetMinor != nil:
+			amount = *got.Goal.TargetMinor
+		}
+		if abs(amount) != abs(want.V) {
+			return false
+		}
+	}
+	currency, category := got.Currency, []string{got.CategoryName, got.ExpenseCategory}
+	if got.Goal != nil {
+		category = append(category, got.Goal.CategoryName)
+		if currency == "" {
+			currency = got.Goal.Currency
+		}
+	}
+	if p.Currency != "" && !strings.EqualFold(p.Currency, currency) {
+		return false
+	}
+	return nameMatches(p.Category, category...) && nameMatches(p.Group, got.GroupName, got.SharedGroupName)
+}
+
+// nameMatches: want is empty, or equals one of the names, or with "~" is contained in one.
+func nameMatches(want string, got ...string) bool {
+	if want == "" {
+		return true
+	}
+	for _, g := range got {
+		if g == "" {
+			continue
+		}
+		if rest, contains := strings.CutPrefix(want, "~"); contains {
+			if strings.Contains(norm(g), norm(rest)) {
+				return true
+			}
+		} else if norm(g) == norm(want) {
+			return true
+		}
+	}
+	return false
+}
+
+// MemorySetup is the eval user's memory while one question is asked (ADR 0046, 0048): written as
+// `true`, or as an object with the memory files.
+type MemorySetup struct {
+	Enabled bool         `json:"-"`
+	Files   []MemoryNote `json:"files,omitempty"`
+}
+
+// MemoryNote is one memory file.
+type MemoryNote struct {
+	Title     string `json:"title"`
+	WhenToUse string `json:"whenToUse,omitempty"`
+	Body      string `json:"body"`
+	Pinned    bool   `json:"pinned,omitempty"`
+}
+
+// UnmarshalJSON reads `true`, `false` or {"files": […]}.
+func (m *MemorySetup) UnmarshalJSON(b []byte) error {
+	var on bool
+	if err := json.Unmarshal(b, &on); err == nil {
+		*m = MemorySetup{Enabled: on}
+		return nil
+	}
+	type plain MemorySetup
+	var p plain
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&p); err != nil {
+		return fmt.Errorf("memory: true or {\"files\": […]}: %w", err)
+	}
+	*m = MemorySetup(p)
+	m.Enabled = true
+	return nil
 }
 
 // Ref is a reference lookup.
@@ -53,17 +280,112 @@ type Ref struct {
 	Args json.RawMessage `json:"args"`
 }
 
-// Load reads a questions file.
+// Load reads a questions file. A field it doesn't know is an error: a misspelt check would
+// otherwise check nothing.
 func Load(path string) (File, error) {
 	var f File
 	b, err := os.ReadFile(path) //nolint:gosec // the repository's own file
 	if err != nil {
 		return f, err
 	}
-	if err := json.Unmarshal(b, &f); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&f); err != nil {
 		return f, fmt.Errorf("%s: %w", path, err)
 	}
 	return f, nil
+}
+
+// proposalActions are the kinds of proposal a check can ask for.
+var proposalActions = []string{assistant.ActionSetCategory, assistant.ActionSetGroup, assistant.ActionCreateRule, assistant.ActionSetBudget,
+	assistant.ActionAddExpense, assistant.ActionAddToSharedGroup, assistant.ActionSplitExpense, assistant.ActionCreateGoal,
+	assistant.ActionUpdateGoal, assistant.ActionRemember, assistant.ActionAttachReceipt}
+
+// userLanguages are the interface languages a question can give the eval user.
+var userLanguages = []string{"en", "pl", "de", "fr", "uk"}
+
+// Validate checks what can be checked without the data: every turn asks something and checks
+// something, and the optional fields are written so that they mean what they say. (That the
+// reference lookups resolve is Expectations' part.)
+func (q Question) Validate() error {
+	var errs []error
+	bad := func(format string, a ...any) {
+		errs = append(errs, fmt.Errorf("%s: %s", q.ID, fmt.Sprintf(format, a...)))
+	}
+	if q.ID == "" || q.Category == "" || q.Lang == "" {
+		bad("id, category and lang are required")
+	}
+	turns := q.turns()
+	for k := range turns {
+		t := &turns[k]
+		at := ""
+		if k > 0 {
+			at = fmt.Sprintf("turn %d: ", k+1)
+		}
+		if strings.TrimSpace(t.Question) == "" {
+			bad("%sno question", at)
+		}
+		if len(t.Expect) == 0 && t.Mention == "" && len(t.Forbid) == 0 && len(t.ForbidNumbers) == 0 && t.Proposal == nil {
+			bad("%schecks nothing in the answer", at)
+		}
+		for _, f := range t.Forbid {
+			if norm(f) == "" {
+				bad("%sforbid has a text that is empty once normalised (%q)", at, f)
+			}
+			for _, m := range strings.Split(t.Mention, "|") {
+				if t.Mention != "" && norm(f) != "" && strings.Contains(norm(m), norm(f)) {
+					bad("%sforbid %q is part of mention %q: no answer could pass on it", at, f, m)
+				}
+			}
+		}
+		if (len(t.Expect) > 0 || len(t.ForbidNumbers) > 0) && len(t.Refs) == 0 {
+			bad("%sexpect and forbidNumbers need refs", at)
+		}
+		if p := t.Proposal; p != nil {
+			if err := p.Validate(); err != nil {
+				bad("%s%v", at, err)
+			} else if !p.None && !slices.Contains(proposalActions, p.Action) {
+				bad("%sproposal: no action %q", at, p.Action)
+			}
+		}
+	}
+	if q.UserLanguage != "" && !slices.Contains(userLanguages, q.UserLanguage) {
+		bad("userLanguage %q is not one of %v", q.UserLanguage, userLanguages)
+	}
+	if m := q.Memory; m != nil {
+		if !m.Enabled && len(m.Files) > 0 {
+			bad("memory is off but has files")
+		}
+		if len(m.Files) > assistant.MaxMemoryFiles {
+			bad("memory has more than %d files", assistant.MaxMemoryFiles)
+		}
+		titles := map[string]bool{}
+		for _, f := range m.Files {
+			t := strings.Join(strings.Fields(f.Title), " ")
+			if t == "" || utf8.RuneCountInString(t) > assistant.MaxMemoryTitle || utf8.RuneCountInString(f.WhenToUse) > assistant.MaxMemoryWhen ||
+				strings.TrimSpace(f.Body) == "" || utf8.RuneCountInString(f.Body) > assistant.MaxMemoryBody || titles[t] {
+				bad("memory file %q: a title of its own (at most %d characters), a body (at most %d) and whenToUse (at most %d)", f.Title,
+					assistant.MaxMemoryTitle, assistant.MaxMemoryBody, assistant.MaxMemoryWhen)
+			}
+			titles[t] = true
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// Validate checks every question and that no id is used twice.
+func (f File) Validate() error {
+	var errs []error
+	ids := map[string]bool{}
+	for i := range f.Questions {
+		q := &f.Questions[i]
+		if ids[q.ID] {
+			errs = append(errs, fmt.Errorf("duplicate id %s", q.ID))
+		}
+		ids[q.ID] = true
+		errs = append(errs, q.Validate())
+	}
+	return errors.Join(errs...)
 }
 
 // Expected is one value the answer must contain.
@@ -71,6 +393,8 @@ type Expected struct {
 	Path   string
 	Number *Cents // numbers, compared by absolute value
 	Text   string // names
+	// Forbid turns the value around: the answer must not contain it (ForbidNumbers).
+	Forbid bool
 }
 
 // Cents is an amount or count in hundredths, without a float.
@@ -118,6 +442,28 @@ func Expectations(ctx context.Context, tools *assistant.Tools, userID uuid.UUID,
 			return nil, fmt.Errorf("%s: %s picks %T", q.ID, e, v)
 		}
 		out = append(out, x)
+	}
+	for _, e := range q.ForbidNumbers {
+		sum := Cents{}
+		for _, term := range strings.Split(e, "+") {
+			idx, path, ok := strings.Cut(strings.TrimSpace(term), ":")
+			i, err := strconv.Atoi(idx)
+			if !ok || err != nil || i < 0 || i >= len(results) {
+				return nil, fmt.Errorf("%s: bad forbidden number %q", q.ID, e)
+			}
+			v, err := pick(results[i], path)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %s: %w", q.ID, e, err)
+			}
+			n, _ := v.(json.Number)
+			c, ok := parseCents(n.String())
+			if !ok {
+				return nil, fmt.Errorf("%s: %s is not a number", q.ID, term)
+			}
+			sum.V += abs(c.V)
+			sum.Fraction = sum.Fraction || c.Fraction
+		}
+		out = append(out, Expected{Path: e, Number: &sum, Forbid: true})
 	}
 	return out, nil
 }
@@ -273,20 +619,24 @@ func norm(s string) string { return ingest.Collapse(ingest.Norm(s)) }
 type Lookup struct {
 	Tool string
 	Args map[string]any
+	// Proposal is what a propose_action step returned for the person to apply (nil: none).
+	Proposal *assistant.Proposal
 }
 
 // Score is how a run did on a question.
 type Score struct {
 	ToolOK, ArgsOK, AnswerOK bool
-	Missing                  []string // expected values not found in the answer
+	Missing                  []string // expected values not found in the answer, and forbidden ones found
+	ProposalMiss             string   // the proposal check no proposal met ("" = met, or none asked)
 }
 
 // OK is the question's verdict.
-func (s Score) OK() bool { return s.ToolOK && s.ArgsOK && s.AnswerOK }
+func (s Score) OK() bool { return s.ToolOK && s.ArgsOK && s.AnswerOK && s.ProposalMiss == "" }
 
 // Grade scores a run.
 func Grade(q Question, lookups []Lookup, answer string, exp []Expected) Score {
 	s := Score{ToolOK: len(q.Tools) == 0, ArgsOK: len(q.Args) == 0, AnswerOK: true}
+	proposals, proposalOK := 0, q.Proposal == nil
 	for _, l := range lookups {
 		if slices.Contains(q.Tools, l.Tool) {
 			s.ToolOK = true
@@ -296,9 +646,28 @@ func Grade(q Question, lookups []Lookup, answer string, exp []Expected) Score {
 				s.ArgsOK = true
 			}
 		}
+		if l.Proposal != nil {
+			proposals++
+			if q.Proposal != nil && !q.Proposal.None && q.Proposal.holds(l.Proposal) {
+				proposalOK = true
+			}
+		}
+	}
+	if q.Proposal != nil && q.Proposal.None {
+		proposalOK = proposals == 0
+	}
+	if !proposalOK {
+		s.ProposalMiss = q.Proposal.String()
 	}
 	found, na := Numbers(answer), norm(answer)
 	for _, e := range exp {
+		if e.Forbid {
+			if e.Number != nil && containsNumber(found, *e.Number) {
+				s.AnswerOK = false
+				s.Missing = append(s.Missing, "forbidden "+e.Path)
+			}
+			continue
+		}
 		ok := false
 		if e.Number != nil {
 			ok = containsNumber(found, *e.Number)
@@ -320,6 +689,12 @@ func Grade(q Question, lookups []Lookup, answer string, exp []Expected) Score {
 		if !hit {
 			s.AnswerOK = false
 			s.Missing = append(s.Missing, "mention "+q.Mention)
+		}
+	}
+	for _, f := range q.Forbid {
+		if n := norm(f); n != "" && strings.Contains(na, n) {
+			s.AnswerOK = false
+			s.Missing = append(s.Missing, "forbidden text "+f)
 		}
 	}
 	return s
@@ -346,282 +721,4 @@ func argsMatch(want map[string]string, got map[string]any) bool {
 		}
 	}
 	return true
-}
-
-// Case is one question's run.
-type Case struct {
-	ID       string   `json:"id"`
-	Category string   `json:"category"`
-	Lang     string   `json:"lang"`
-	OK       bool     `json:"ok"`
-	ToolOK   bool     `json:"toolOk"`
-	ArgsOK   bool     `json:"argsOk"`
-	AnswerOK bool     `json:"answerOk"`
-	Missing  []string `json:"missing,omitempty"`
-	Tools    []string `json:"tools"`
-	Mode     string   `json:"mode,omitempty"`
-	Ms       int64    `json:"ms"`
-	Tokens   int      `json:"approxTokens"`
-	Answer   string   `json:"answer"`
-	Error    string   `json:"error,omitempty"`
-}
-
-// Run asks every question in a new chat and scores it.
-func Run(ctx context.Context, a *assistant.Assistant, userID uuid.UUID, f File, req assistant.Request, progress func(Case)) ([]Case, error) {
-	out := make([]Case, 0, len(f.Questions))
-	for i := range f.Questions {
-		q := f.Questions[i]
-		exp, err := Expectations(ctx, a.Tools, userID, q)
-		if err != nil {
-			return nil, err
-		}
-		chat, err := a.Chats.Create(ctx, userID)
-		if err != nil {
-			return nil, err
-		}
-		r := req
-		r.ChatID, r.Text = chat.ID, q.Question
-		c := Case{ID: q.ID, Category: q.Category, Lang: q.Lang, Tools: []string{}}
-		t0 := time.Now()
-		run, err := a.Runner.Prepare(ctx, userID, r)
-		if err != nil {
-			c.Error = err.Error()
-			out = append(out, c)
-			progress(c)
-			continue
-		}
-		var answer strings.Builder
-		var lookups []Lookup
-		run.Execute(ctx, func(e assistant.Event) {
-			switch d := e.Data.(type) {
-			case assistant.DeltaEvent:
-				if e.Name == "content" {
-					answer.WriteString(d.Delta)
-				}
-			case assistant.ModeEvent:
-				answer.Reset() // plan mode starts the answer again
-			case assistant.StepEvent:
-				var args map[string]any
-				_ = json.Unmarshal(d.Args, &args)
-				lookups = append(lookups, Lookup{Tool: d.Tool, Args: args})
-				c.Tools = append(c.Tools, d.Tool)
-			case assistant.DoneEvent:
-				c.Mode, c.Tokens = d.Meta.Mode, d.Meta.ApproxTokensSent
-			case assistant.ErrorEvent:
-				c.Error = d.Code + ": " + d.Message
-			}
-		})
-		c.Ms = time.Since(t0).Milliseconds()
-		c.Answer = answer.String()
-		if c.Error == "" {
-			s := Grade(q, lookups, c.Answer, exp)
-			c.OK, c.ToolOK, c.ArgsOK, c.AnswerOK, c.Missing = s.OK(), s.ToolOK, s.ArgsOK, s.AnswerOK, s.Missing
-		}
-		out = append(out, c)
-		progress(c)
-	}
-	return out, nil
-}
-
-// Result is one model's run of the suite, as stored in evals/assistant/results/.
-type Result struct {
-	Connection string    `json:"connection"`
-	Model      string    `json:"model"`
-	Think      string    `json:"think"`
-	Toolset    string    `json:"toolset,omitempty"` // "" = the default (full)
-	Mode       string    `json:"mode,omitempty"`    // "" = auto
-	RanAt      time.Time `json:"ranAt"`
-	Cases      []Case    `json:"cases"`
-}
-
-// toolset is the run's toolset as the report shows it.
-func (r Result) toolset() string {
-	if r.Toolset == "" {
-		return "full"
-	}
-	return r.Toolset
-}
-
-// Label tells runs of one model apart in the report: the model, plus the toolset and mode when they
-// aren't the defaults.
-func (r Result) Label() string {
-	l := r.Model
-	if r.Toolset != "" && r.Toolset != "full" {
-		l += " · " + r.Toolset
-	}
-	if r.Mode != "" && r.Mode != "auto" {
-		l += " · " + r.Mode
-	}
-	return l
-}
-
-// FileName is where a run's result is stored: one file per connection, model, thinking, and the
-// toolset and mode when they aren't the defaults (so those runs don't overwrite each other).
-func (r Result) FileName() string {
-	n := fmt.Sprintf("%s__%s__%s", r.Connection, r.Model, r.Think)
-	if r.Toolset != "" && r.Toolset != "full" {
-		n += "__" + r.Toolset
-	}
-	if r.Mode != "" && r.Mode != "auto" {
-		n += "__" + r.Mode
-	}
-	return strings.NewReplacer("/", "_", ":", "_", " ", "_").Replace(n) + ".json"
-}
-
-// Summary is a result's numbers.
-type Summary struct {
-	N, OK, ToolOK, ArgsOK, AnswerOK int
-	P50, P95                        int64
-	AvgTokens                       int
-	ByCategory                      map[string][2]int // ok, n
-}
-
-// Summarize counts a result.
-func Summarize(r Result) Summary {
-	s := Summary{ByCategory: map[string][2]int{}}
-	ms := make([]int64, 0, len(r.Cases))
-	tokens := 0
-	for i := range r.Cases {
-		c := &r.Cases[i]
-		s.N++
-		ms = append(ms, c.Ms)
-		tokens += c.Tokens
-		bc := s.ByCategory[c.Category]
-		bc[1]++
-		if c.OK {
-			s.OK++
-			bc[0]++
-		}
-		s.ByCategory[c.Category] = bc
-		for _, f := range []struct {
-			ok bool
-			n  *int
-		}{{c.ToolOK, &s.ToolOK}, {c.ArgsOK, &s.ArgsOK}, {c.AnswerOK, &s.AnswerOK}} {
-			if f.ok {
-				*f.n++
-			}
-		}
-	}
-	if s.N > 0 {
-		slices.Sort(ms)
-		s.P50, s.P95 = ms[(len(ms)-1)/2], ms[min(len(ms)-1, (len(ms)*95+99)/100-1)]
-		s.AvgTokens = tokens / s.N
-	}
-	return s
-}
-
-func pct(a, n int) string {
-	if n == 0 {
-		return "–"
-	}
-	return strconv.Itoa((a*1000/n+5)/10) + " %"
-}
-
-// Report renders docs/evals.md from every stored result.
-func Report(results []Result) string {
-	var b strings.Builder
-	b.WriteString("# Assistant evaluations\n\n")
-	b.WriteString("Generated by `make eval-assistant CONNECTION=… MODEL=…` (PLAN task 13.9) from `evals/assistant/results/`. ")
-	b.WriteString("The questions are `evals/assistant/questions.json`: the demo year, today frozen at 2025-03-20. A question counts as correct ")
-	b.WriteString("when a lookup used an expected tool, the arguments matched (dates especially) and the answer contains every expected number or name. ")
-	b.WriteString("Expected values come from the harness's own lookups through the oracle-checked tools.\n\n")
-	if len(results) == 0 {
-		b.WriteString("No runs yet. Run `make eval-assistant CONNECTION=… MODEL=…` against a real model.\n")
-		return b.String()
-	}
-	sort.Slice(results, func(i, j int) bool { return results[i].Label() < results[j].Label() })
-	b.WriteString("| Connection | Model | Thinking | Toolset | Correct | Tool | Arguments | Answer | p50 | p95 | ≈ tokens | Run |\n|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|\n")
-	cats := map[string]bool{}
-	for k := range results {
-		r := &results[k]
-		s := Summarize(*r)
-		for c := range s.ByCategory {
-			cats[c] = true
-		}
-		fmt.Fprintf(&b, "| %s | %s | %s | %s | %d / %d (%s) | %s | %s | %s | %.1f s | %.1f s | %d | %s |\n", r.Connection, r.Model, r.Think, r.toolset(),
-			s.OK, s.N, pct(s.OK, s.N), pct(s.ToolOK, s.N), pct(s.ArgsOK, s.N), pct(s.AnswerOK, s.N),
-			float64(s.P50)/1000, float64(s.P95)/1000, s.AvgTokens, r.RanAt.Format("2006-01-02"))
-	}
-	names := slices.Sorted(func(yield func(string) bool) {
-		for c := range cats {
-			if !yield(c) {
-				return
-			}
-		}
-	})
-	b.WriteString("\n## By category\n\n| Model |")
-	for _, c := range names {
-		b.WriteString(" " + c + " |")
-	}
-	b.WriteString("\n|---|" + strings.Repeat("---:|", len(names)) + "\n")
-	for k := range results {
-		r := &results[k]
-		s := Summarize(*r)
-		b.WriteString("| " + r.Label() + " |")
-		for _, c := range names {
-			v := s.ByCategory[c]
-			fmt.Fprintf(&b, " %d / %d |", v[0], v[1])
-		}
-		b.WriteString("\n")
-	}
-	for k := range results {
-		r := &results[k]
-		fmt.Fprintf(&b, "\n## Misses: %s\n\n", r.Label())
-		misses := 0
-		for i := range r.Cases {
-			c := &r.Cases[i]
-			if c.OK {
-				continue
-			}
-			misses++
-			why := c.Error
-			if why == "" {
-				var parts []string
-				if !c.ToolOK {
-					parts = append(parts, "tool")
-				}
-				if !c.ArgsOK {
-					parts = append(parts, "arguments")
-				}
-				if !c.AnswerOK {
-					parts = append(parts, "answer ("+strings.Join(c.Missing, ", ")+")")
-				}
-				why = strings.Join(parts, "; ")
-			}
-			fmt.Fprintf(&b, "- `%s`: %s; lookups: %s\n", c.ID, why, strings.Join(c.Tools, ", "))
-		}
-		if misses == 0 {
-			b.WriteString("None.\n")
-		}
-	}
-	return b.String()
-}
-
-// Think parses the thinking setting of an eval run.
-func Think(s string) llm.Thinking {
-	if s == "" {
-		return llm.ThinkAuto
-	}
-	return llm.Thinking(s)
-}
-
-// LoadResults reads every stored result of a directory.
-func LoadResults(dir string) ([]Result, error) {
-	paths, err := filepath.Glob(filepath.Join(dir, "*.json"))
-	if err != nil {
-		return nil, err
-	}
-	var out []Result
-	for _, p := range paths {
-		b, err := os.ReadFile(p) //nolint:gosec // the repository's results
-		if err != nil {
-			return nil, err
-		}
-		var r Result
-		if err := json.Unmarshal(b, &r); err != nil {
-			return nil, fmt.Errorf("%s: %w", p, err)
-		}
-		out = append(out, r)
-	}
-	return out, nil
 }

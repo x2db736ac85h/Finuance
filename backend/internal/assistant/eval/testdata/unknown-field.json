@@ -1,0 +1,7 @@
+{
+  "today": "2025-03-20T10:00:00Z",
+  "about": "A misspelt field: Load must refuse the file instead of checking nothing.",
+  "questions": [
+    {"id": "typo", "category": "fixtures", "lang": "en", "question": "Hello?", "mention": "hello", "forbidd": "goodbye"}
+  ]
+}
