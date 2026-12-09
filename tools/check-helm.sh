@@ -456,6 +456,11 @@ pm='select(.kind == "AppProject" and .metadata.name == "platform-manifests") | .
 allowed=$("$YQ" -N "$pm | (.clusterResourceWhitelist + .namespaceResourceWhitelist)[] | .group + \"/\" + .kind" "$projects" | grep -v '/Namespace$' | sort)
 used=$("$YQ" -N '(.apiVersion | sub("/?[^/]+$", "")) + "/" + .kind' deploy/k8s/admission/*.yaml deploy/k8s/tempo/*.yaml "$out/telemetry-homelab.yaml" | sort -u)
 [ "$allowed" = "$used" ] || { echo "check-helm: the platform-manifests project and its manifests differ:"; diff <(echo "$allowed") <(echo "$used") || true; failures=$((failures + 1)); }
+# and its destinations are monitoring and exactly the namespaces the telemetry chart reads logs in
+# (its Role and RoleBinding go there): a namespace added to logs.namespaces is added here on purpose
+dest=$("$YQ" -N "$pm | .destinations[].namespace" "$projects" | sort)
+want_dest=$({ echo monitoring; "$YQ" -N 'select(.metadata.namespace != null) | .metadata.namespace' "$out/telemetry-homelab.yaml"; } | sort -u)
+[ "$dest" = "$want_dest" ] || { echo "check-helm: the platform-manifests project's destinations and the telemetry chart's namespaces differ:"; diff <(echo "$dest") <(echo "$want_dest") || true; failures=$((failures + 1)); }
 for a in admission-policy tempo telemetry; do
   [ "$("$YQ" -N '.spec.project' "deploy/k8s/argocd/apps/$a.yaml")" = platform-manifests ] || { echo "check-helm: application $a is not in the platform-manifests project"; failures=$((failures + 1)); }
 done

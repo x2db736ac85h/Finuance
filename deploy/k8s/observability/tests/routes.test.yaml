@@ -1,0 +1,76 @@
+# Where an alert goes with two instances on one cluster (tools/check-observability.sh, walked by
+# tools/observability/alert-routes.mjs): production's release (finuance-observability, the homelab's
+# values with the example overlay's e-mail receiver) and a staging instance's
+# (finuance-lab-observability, ci/staging-values.yaml: no e-mail receiver). `receivers` is every
+# receiver the alert reaches, `mailed` whether one of them sends anything.
+cases:
+  # Production's own alerts are mailed, by production's release only.
+  - name: a page of production
+    alert: { alertname: FinuanceApiNoReadyPods, severity: page, namespace: finuance, environment: production }
+    receivers: [monitoring/finuance-observability-email/email]
+    mailed: true
+  - name: a ticket of production
+    alert: { alertname: FinuanceImportFailed, severity: ticket, namespace: finuance, environment: production }
+    receivers: [monitoring/finuance-observability-email/email]
+    mailed: true
+  - name: production's daily digest
+    alert: { alertname: FinuanceDailyDigest, severity: digest, namespace: finuance, environment: production }
+    receivers: [monitoring/finuance-observability-digest/digest]
+    mailed: true
+
+  # Staging's alerts reach the receiver that sends nothing, and no route of production's.
+  - name: a page of staging (scaled to zero, say)
+    alert: { alertname: FinuanceApiNoReadyPods, severity: page, namespace: finuance-lab, environment: staging }
+    receivers: [monitoring/finuance-lab-observability-quiet/nobody]
+    mailed: false
+  - name: a ticket of staging
+    alert: { alertname: FinuanceLatencyBurnSlow, severity: ticket, slo: latency, namespace: finuance-lab, environment: staging }
+    receivers: [monitoring/finuance-lab-observability-quiet/nobody]
+    mailed: false
+  - name: a digest of staging, were it switched on
+    alert: { alertname: FinuanceDailyDigest, severity: digest, namespace: finuance-lab, environment: staging }
+    receivers: [monitoring/finuance-lab-observability-quiet/nobody]
+    mailed: false
+
+  # The monitoring stack's own critical alerts: mailed, unless they are about staging's namespaces.
+  - name: a crash loop in staging
+    alert: { alertname: KubePodCrashLooping, severity: critical, namespace: finuance-lab, pod: finuance-api-1 }
+    receivers: ["null"]
+    mailed: false
+  - name: a crash loop of the simulator
+    alert: { alertname: KubePodCrashLooping, severity: critical, namespace: finuance-sim, pod: finuance-sim-1 }
+    receivers: ["null"]
+    mailed: false
+  - name: a crash loop in production
+    alert: { alertname: KubePodCrashLooping, severity: critical, namespace: finuance, pod: finuance-api-1 }
+    receivers: [monitoring/finuance-observability-platform/email]
+    mailed: true
+  - name: a critical alert of another namespace
+    alert: { alertname: KubePersistentVolumeFillingUp, severity: critical, namespace: monitoring }
+    receivers: [monitoring/finuance-observability-platform/email]
+    mailed: true
+  - name: a critical alert without a namespace (the machine)
+    alert: { alertname: NodeFilesystemAlmostOutOfSpace, severity: critical }
+    receivers: [monitoring/finuance-observability-platform/email]
+    mailed: true
+  - name: a warning stays on the dashboards
+    alert: { alertname: KubeDeploymentReplicasMismatch, severity: warning, namespace: finuance }
+    receivers: ["null"]
+    mailed: false
+
+  # A Finuance alert that names no environment belongs to no release: nobody is mailed. (An alert
+  # sent by hand to test the mail path names production: docs/RUNBOOK.md, "Test alert".)
+  - name: a Finuance alert without an environment
+    alert: { alertname: FinuanceTestAlert, severity: ticket, namespace: finuance }
+    receivers: ["null"]
+    mailed: false
+  - name: the test alert of the runbook
+    alert: { alertname: FinuanceTestAlert, severity: ticket, namespace: finuance, environment: production }
+    receivers: [monitoring/finuance-observability-email/email]
+    mailed: true
+
+  # The weekly sign of life is production's release's alone.
+  - name: Watchdog in its window
+    alert: { alertname: Watchdog, severity: none }
+    receivers: [monitoring/finuance-observability-heartbeat/email, "null"]
+    mailed: true

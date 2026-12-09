@@ -25,7 +25,7 @@
     "logs": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["enabled", "namespaces", "retention", "storage", "ingestion"],
+      "required": ["enabled", "namespaces", "retention", "storage", "ingestion", "limit"],
       "properties": {
         "enabled": { "type": "boolean" },
         "namespaces": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/definitions/namespace" } },
@@ -46,6 +46,17 @@
           "properties": {
             "rateMB": { "type": "number", "exclusiveMinimum": 0 },
             "burstMB": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "limit": {
+          "description": "namespaces whose lines Alloy holds to a rate, each on its own; the rest is dropped",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["namespaces", "linesPerSecond", "burstLines"],
+          "properties": {
+            "namespaces": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/namespace" } },
+            "linesPerSecond": { "type": "number", "exclusiveMinimum": 0 },
+            "burstLines": { "type": "integer", "minimum": 1 }
           }
         }
       }

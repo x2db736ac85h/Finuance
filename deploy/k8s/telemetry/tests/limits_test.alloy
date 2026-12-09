@@ -1,0 +1,22 @@
+// The test of files/limits.alloy (tools/check-observability.sh): six lines each from production, a
+// staging instance and its simulator at once, with the two lab namespaces limited to a burst of two
+// lines and next to nothing after it. loki.echo writes what would reach Loki; the check compares
+// that with limits.expected: every line of production, two of each limited namespace.
+loki.source.file "in" {
+	targets = [
+		{"__path__" = "/tests/limits/production.log", "container" = "api", "namespace" = "finuance"},
+		{"__path__" = "/tests/limits/staging.log", "container" = "api", "namespace" = "finuance-lab"},
+		{"__path__" = "/tests/limits/simulator.log", "container" = "sim", "namespace" = "finuance-sim"},
+	]
+	forward_to    = [finuance_log_limit.test.receiver]
+	tail_from_end = false
+}
+
+finuance_log_limit "test" {
+	namespaces = "finuance-lab|finuance-sim"
+	rate       = 0.0001
+	burst      = 2
+	forward_to = [loki.echo.out.receiver]
+}
+
+loki.echo "out" { }

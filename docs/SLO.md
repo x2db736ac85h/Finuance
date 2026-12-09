@@ -4,7 +4,9 @@ Two SLOs for one Finuance installation (PLAN task 17.4), measured from the api's
 rolling 30 days. The recording rules, burn-rate alerts and their tests are code:
 `deploy/k8s/observability/templates/prometheusrule.yaml` and `tests/rules.test.yaml`
 (`make helm-lint` runs `promtool check rules` and `promtool test rules`). The *Finuance · SLOs*
-dashboard shows both, the budget left and the burn rates.
+dashboard shows both, the budget left and the burn rates. A cluster with two instances (production
+and a staging instance) has the objectives, the alerts and the digest once for each:
+[Two instances on one cluster](#two-instances-on-one-cluster).
 
 | SLO | Objective | SLI | Error budget (30 days) |
 |---|---|---|---|
@@ -58,7 +60,9 @@ errors (from the api's chats and the worker's digests), PostgreSQL down or absen
 WAL archiving failing, the last backup older than 26 hours (or none reported), pods in
 CrashLoopBackOff, no api pod ready for a minute, and over 5 % of Finuance's requests failing at the
 ingress for 5 minutes (with `ingress.traefik`). Every alert goes by e-mail (Phase 17 decision): pages at once and every hour,
-tickets grouped and once a day (`alerting.email`, an `AlertmanagerConfig`).
+tickets grouped and once a day (`alerting.email`, an `AlertmanagerConfig`). Every alert carries the
+instance's `namespace` and `environment` (`production` unless the chart's `environment` says
+otherwise), and the e-mail route takes only the alerts of its own release's environment.
 
 **From an alert to its cause.** A burn-rate alert names the SLO; the *Finuance · API* dashboard
 shows which route fails or is slow. A dot on its latency panel is an exemplar: it opens the trace of
@@ -83,7 +87,7 @@ With `digest.enabled` (the homelab has it), one e-mail a day at 12:00 Central Eu
   (`digest.anomalies`). A figure with no history yet isn't judged, so the first week stays quiet.
 
 It is the `FinuanceDailyDigest` alert (severity `digest`): the `finuance-digest.rules` group keeps
-each figure over the trailing 24 hours every 10 minutes (`finuance:digest_24h{indicator, unit}`),
+each figure over the trailing 24 hours every 10 minutes (`finuance:digest_24h{indicator, unit, namespace}`),
 with its 7-day average and spread, and the alert fires for the first 15 minutes of 12:00 local time
 (the expression works out EU summer time itself, as Alertmanager's time intervals can't take a time
 zone here). Its text is built from queries when it fires and goes out through the e-mail receiver
@@ -94,6 +98,38 @@ The digest runs on the same machine as everything it reports on: a day without i
 Prometheus, Alertmanager or the mail path was down (as on 2026-11-05, when the machine lost its
 network for 9½ hours). There is deliberately no outside heartbeat (the maintainer, 2026-11-06, and
 again at the start of Phase 24 on 2026-11-20; the Backlog keeps it).
+
+## Two instances on one cluster
+
+The homelab runs production (namespace `finuance`) and a staging instance (`finuance-lab`, with its
+traffic simulator in `finuance-sim`) on one machine, with one Prometheus, one Alertmanager and one
+Grafana. Each instance has **its own release** of the observability chart, and nothing of one counts
+for the other:
+
+| What | How the two are kept apart |
+|---|---|
+| Objectives, burn rates, the digest's figures | A rule selects its release's `appNamespace`, and every series it records carries `namespace=<appNamespace>` (`finuance:slo_…{namespace="finuance-lab"}`). The dashboards' **Namespace** selector chooses the instance. |
+| Alerts | Every alert carries `namespace` and `environment` (`production`, `staging`). Production's e-mail routes take `environment="production"` only. A release of another environment without the e-mail receiver gets a route to a receiver that sends nothing: staging's alerts show in Alertmanager and on the SLO dashboard and **nobody is mailed**. |
+| At the ingress | Traefik names a router `[<entry point>-]<namespace>-<ingress>-<host>…`, so the routers of `finuance-lab` begin like the ones of `finuance`. The rules name the Ingress too (`ingress.traefik.ingressName`), and each release records its own `finuance:ingress_requests:rate5m{namespace}`, which the dashboard reads. A staging instance scaled to zero answers 503 at the ingress: that is staging's `FinuanceIngressErrors`, not production's. |
+| The monitoring stack's own alerts | Production's release mails the `critical` ones, except those about a namespace in its `quietNamespaces` (`finuance-lab`, `finuance-sim`): a crash loop in staging is on the dashboards and not in the mail. An alert about the machine itself (a disk, the node) has no such namespace and is mailed. |
+| The daily digest | Production's digest counts production's requests, errors, imports, jobs and database. Its restarts and its "alerts that fired" leave out the `quietNamespaces` and the other environment's alerts. **CPU, memory and disk are the whole machine's**, so a load test on staging shows there, and can show under "outside the usual". |
+
+A second release sets at least `appNamespace` and `environment`, switches the dashboards off (they
+are shared) and, with `ingress.traefik.enabled`, sets `ingress.traefik.podMonitor: false`, because
+the first release already scrapes Traefik. If its alerts should be mailed after all, it gets
+`alerting.email` and leaves the stack's alerts and the weekly sign of life to the first release
+(`alerting.platform.severities: []`, `alerting.heartbeat.enabled: false`), or those mails come
+twice. The chart's `ci/staging-values.yaml` is such a release;
+`tests/two-instances.test.yaml`, `tests/two-instances-digest.test.yaml` and `tests/routes.test.yaml`
+check, in both directions, that one instance's traffic, errors, restarts and alerts leave the
+other's series, alerts, digest and mail alone.
+
+The series recorded before the labels existed (up to the release that brought them) carry no
+namespace: the burn-rate panels and the digest's 7-day comparison start again from that day, and
+the digest judges nothing as unusual until it has a day of history.
+
+Logs and traces of both instances go to the same Loki and Tempo (`deploy/k8s/telemetry`); a line
+and a span carry their namespace ([observability.md](observability.md#collected-logs)).
 
 ## Error budget policy
 

@@ -1,0 +1,324 @@
+# promtool unit tests for two instances on one cluster: production (the homelab's values, namespace
+# finuance) and a staging instance next to it (ci/staging-values.yaml, namespace finuance-lab, its
+# simulator in finuance-sim), each with its own release of the chart and so its own rule file
+# (tools/check-observability.sh writes rules-production.yaml and rules-staging.yaml). Nothing of one
+# instance moves the other's recorded series or fires the other's alerts. An alert test lists every
+# alert of that name from both files, so "only staging's" also says production's stayed quiet.
+rule_files: [rules-production.yaml, rules-staging.yaml]
+evaluation_interval: 1m
+
+tests:
+  # Staging fails half its requests and is slow (the simulator's traffic, which counts there);
+  # production is fine. Each release records its own series, and only staging's alerts fire.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_total{job="finuance-api",namespace="finuance",route="POST /api/v1/transactions/query",method="POST",status_class="2xx",traffic="real"}'
+        values: '0+100x120'
+      - series: 'http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance",route="POST /api/v1/transactions/query",traffic="real",le="0.3"}'
+        values: '0+100x120'
+      - series: 'http_server_request_duration_seconds_count{job="finuance-api",namespace="finuance",route="POST /api/v1/transactions/query",traffic="real"}'
+        values: '0+100x120'
+      - series: 'http_server_requests_total{job="finuance-api",namespace="finuance-lab",route="POST /api/v1/transactions/query",method="POST",status_class="2xx",traffic="synthetic"}'
+        values: '0+50x120'
+      - series: 'http_server_requests_total{job="finuance-api",namespace="finuance-lab",route="POST /api/v1/transactions/query",method="POST",status_class="5xx",traffic="synthetic"}'
+        values: '0+50x120'
+      - series: 'http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance-lab",route="POST /api/v1/transactions/query",traffic="synthetic",le="0.3"}'
+        values: '0+10x120'
+      - series: 'http_server_request_duration_seconds_count{job="finuance-api",namespace="finuance-lab",route="POST /api/v1/transactions/query",traffic="synthetic"}'
+        values: '0+100x120'
+    promql_expr_test:
+      - expr: finuance:slo_availability:error_ratio_rate1h
+        eval_time: 60m
+        exp_samples:
+          - { labels: 'finuance:slo_availability:error_ratio_rate1h{namespace="finuance"}', value: 0 }
+          - { labels: 'finuance:slo_availability:error_ratio_rate1h{namespace="finuance-lab"}', value: 0.5 }
+      - expr: finuance:slo_latency:error_ratio_rate1h
+        eval_time: 60m
+        exp_samples:
+          - { labels: 'finuance:slo_latency:error_ratio_rate1h{namespace="finuance"}', value: 0 }
+          - { labels: 'finuance:slo_latency:error_ratio_rate1h{namespace="finuance-lab"}', value: 0.9 }
+      # every series a rule records says whose it is: ten of the objectives for each instance (two
+      # objectives, five windows), and none of any kind without one of the two namespaces
+      - expr: count by (namespace) ({__name__=~"finuance:slo_.+"})
+        eval_time: 60m
+        exp_samples:
+          - { labels: '{namespace="finuance"}', value: 10 }
+          - { labels: '{namespace="finuance-lab"}', value: 10 }
+      - expr: count({__name__=~"finuance:.+",namespace!~"finuance|finuance-lab"})
+        eval_time: 60m
+        exp_samples: []
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: FinuanceAvailabilityBurnFast
+        exp_alerts:
+          - exp_labels: { severity: page, slo: availability, namespace: finuance-lab, environment: staging }
+            exp_annotations:
+              summary: Finuance API errors burn the 30-day availability budget 14× too fast
+              description: 'More than 50% of API requests failed with 5xx in the last hour (SLO 99.5 %). RUNBOOK: "api not ready", recent deploys.'
+      - eval_time: 60m
+        alertname: FinuanceAvailabilityBurnSlow
+        exp_alerts:
+          - exp_labels: { severity: ticket, slo: availability, namespace: finuance-lab, environment: staging }
+            exp_annotations:
+              summary: Finuance API errors burn the 30-day availability budget 6× too fast
+              description: 50% of API requests failed with 5xx over 6 hours (SLO 99.5 %).
+      - eval_time: 60m
+        alertname: FinuanceLatencyBurnFast
+        exp_alerts:
+          - exp_labels: { severity: page, slo: latency, namespace: finuance-lab, environment: staging }
+            exp_annotations:
+              summary: Table and chart requests are slow (latency budget burning 14× too fast)
+              description: '90% of /transactions/query and /insights requests took over 300 ms in the last hour (SLO: 95 % under 300 ms).'
+      - eval_time: 60m
+        alertname: FinuanceLatencyBurnSlow
+        exp_alerts:
+          - exp_labels: { severity: ticket, slo: latency, namespace: finuance-lab, environment: staging }
+            exp_annotations:
+              summary: Table and chart requests are slow (latency budget burning 6× too fast)
+              description: 90% of /transactions/query and /insights requests took over 300 ms over 6 hours.
+
+  # The other way round: production fails a tenth of its requests and is slow, staging is fine.
+  # Only production's alerts fire.
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_total{job="finuance-api",namespace="finuance",route="POST /api/v1/transactions/query",method="POST",status_class="2xx",traffic="real"}'
+        values: '0+90x120'
+      - series: 'http_server_requests_total{job="finuance-api",namespace="finuance",route="POST /api/v1/transactions/query",method="POST",status_class="5xx",traffic="real"}'
+        values: '0+10x120'
+      - series: 'http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance",route="POST /api/v1/transactions/query",traffic="real",le="0.3"}'
+        values: '0+10x120'
+      - series: 'http_server_request_duration_seconds_count{job="finuance-api",namespace="finuance",route="POST /api/v1/transactions/query",traffic="real"}'
+        values: '0+100x120'
+      - series: 'http_server_requests_total{job="finuance-api",namespace="finuance-lab",route="POST /api/v1/transactions/query",method="POST",status_class="2xx",traffic="synthetic"}'
+        values: '0+100x120'
+      - series: 'http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance-lab",route="POST /api/v1/transactions/query",traffic="synthetic",le="0.3"}'
+        values: '0+100x120'
+      - series: 'http_server_request_duration_seconds_count{job="finuance-api",namespace="finuance-lab",route="POST /api/v1/transactions/query",traffic="synthetic"}'
+        values: '0+100x120'
+    promql_expr_test:
+      - expr: finuance:slo_availability:error_ratio_rate1h
+        eval_time: 60m
+        exp_samples:
+          - { labels: 'finuance:slo_availability:error_ratio_rate1h{namespace="finuance"}', value: 0.1 }
+          - { labels: 'finuance:slo_availability:error_ratio_rate1h{namespace="finuance-lab"}', value: 0 }
+      - expr: finuance:slo_latency:error_ratio_rate1h
+        eval_time: 60m
+        exp_samples:
+          - { labels: 'finuance:slo_latency:error_ratio_rate1h{namespace="finuance"}', value: 0.9 }
+          - { labels: 'finuance:slo_latency:error_ratio_rate1h{namespace="finuance-lab"}', value: 0 }
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: FinuanceAvailabilityBurnFast
+        exp_alerts:
+          - exp_labels: { severity: page, slo: availability, namespace: finuance, environment: production }
+            exp_annotations:
+              summary: Finuance API errors burn the 30-day availability budget 14× too fast
+              description: 'More than 10% of API requests failed with 5xx in the last hour (SLO 99.5 %). RUNBOOK: "api not ready", recent deploys.'
+      - eval_time: 60m
+        alertname: FinuanceAvailabilityBurnSlow
+        exp_alerts:
+          - exp_labels: { severity: ticket, slo: availability, namespace: finuance, environment: production }
+            exp_annotations:
+              summary: Finuance API errors burn the 30-day availability budget 6× too fast
+              description: 10% of API requests failed with 5xx over 6 hours (SLO 99.5 %).
+      - eval_time: 60m
+        alertname: FinuanceLatencyBurnFast
+        exp_alerts:
+          - exp_labels: { severity: page, slo: latency, namespace: finuance, environment: production }
+            exp_annotations:
+              summary: Table and chart requests are slow (latency budget burning 14× too fast)
+              description: '90% of /transactions/query and /insights requests took over 300 ms in the last hour (SLO: 95 % under 300 ms).'
+      - eval_time: 60m
+        alertname: FinuanceLatencyBurnSlow
+        exp_alerts:
+          - exp_labels: { severity: ticket, slo: latency, namespace: finuance, environment: production }
+            exp_annotations:
+              summary: Table and chart requests are slow (latency budget burning 6× too fast)
+              description: 90% of /transactions/query and /insights requests took over 300 ms over 6 hours.
+
+  # Staging is switched off after ten minutes (its pods gone, its database down, a failed import
+  # and a panic before that); the simulator's pod crash-loops in its own namespace, which no
+  # release watches. Production runs. Every alert that fires is staging's.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="finuance-api",namespace="finuance",pod="finuance-api-1"}'
+        values: '1x60'
+      - series: 'up{job="finuance-worker",namespace="finuance",pod="finuance-worker-1"}'
+        values: '1x60'
+      - series: 'up{job="finuance-api",namespace="finuance-lab",pod="finuance-api-1"}'
+        values: '1x10 0x50'
+      - series: 'up{job="finuance-worker",namespace="finuance-lab",pod="finuance-worker-1"}'
+        values: '1x60'
+      - series: 'kube_deployment_status_replicas_available{namespace="finuance",deployment="finuance-api"}'
+        values: '2x60'
+      - series: 'kube_deployment_status_replicas_available{namespace="finuance-lab",deployment="finuance-api"}'
+        values: '2x10 0x50'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="finuance",pod="finuance-worker-1",container="worker",reason="CrashLoopBackOff"}'
+        values: '0x60'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="finuance-lab",pod="finuance-worker-1",container="worker",reason="CrashLoopBackOff"}'
+        values: '0x10 1x50'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="finuance-sim",pod="finuance-sim-1",container="sim",reason="CrashLoopBackOff"}'
+        values: '1x60'
+      - series: 'cnpg_collector_up{job="finuance-db",namespace="finuance",pod="finuance-db-1"}'
+        values: '1x60'
+      - series: 'cnpg_collector_up{job="finuance-db",namespace="finuance-lab",pod="finuance-db-1"}'
+        values: '1x10 0x50'
+      - series: 'finuance_imports_total{job="finuance-worker",namespace="finuance",result="failed"}'
+        values: '0x60'
+      - series: 'finuance_imports_total{job="finuance-worker",namespace="finuance-lab",result="failed"}'
+        values: '0x30 1x30'
+      - series: 'finuance_panics_total{job="finuance-api",namespace="finuance",pod="finuance-api-1"}'
+        values: '0x60'
+      - series: 'finuance_panics_total{job="finuance-api",namespace="finuance-lab",pod="finuance-api-1"}'
+        values: '0x30 1x30'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: FinuanceTargetDown
+        exp_alerts:
+          - exp_labels: { severity: page, job: finuance-api, namespace: finuance-lab, pod: finuance-api-1, environment: staging }
+            exp_annotations:
+              summary: finuance-api pod finuance-api-1 can't be scraped
+              description: Prometheus has failed to scrape it for 5 minutes; the pod is down or its metrics port is blocked.
+      - eval_time: 45m
+        alertname: FinuanceApiAbsent
+        exp_alerts:
+          - exp_labels: { severity: page, namespace: finuance-lab, environment: staging }
+            exp_annotations:
+              summary: No Finuance api pod is up
+              description: No api target has answered for 10 minutes (or the PodMonitor is missing).
+      - eval_time: 45m
+        alertname: FinuanceApiNoReadyPods
+        exp_alerts:
+          - exp_labels: { severity: page, namespace: finuance-lab, deployment: finuance-api, environment: staging }
+            exp_annotations:
+              summary: 'No finuance-api pod is ready: requests are refused at the ingress'
+              description: kubectl -n finuance-lab get pods; curl the api's /readyz (docs/RUNBOOK.md "api not ready")
+      - eval_time: 45m
+        alertname: FinuancePodCrashLooping
+        exp_alerts:
+          - exp_labels: { severity: page, namespace: finuance-lab, pod: finuance-worker-1, container: worker, environment: staging }
+            exp_annotations:
+              summary: finuance-worker-1 (worker) is crash-looping
+              description: kubectl -n finuance-lab logs finuance-worker-1 -c worker --previous
+      - eval_time: 45m
+        alertname: FinuancePostgresDown
+        exp_alerts:
+          - exp_labels: { severity: page, job: finuance-db, namespace: finuance-lab, pod: finuance-db-1, environment: staging }
+            exp_annotations:
+              summary: PostgreSQL on finuance-db-1 is down
+              description: The instance manager reports PostgreSQL not running for 5 minutes. RUNBOOK "Postgres down".
+      - eval_time: 45m
+        alertname: FinuancePostgresAbsent
+        exp_alerts:
+          - exp_labels: { severity: page, namespace: finuance-lab, environment: staging }
+            exp_annotations:
+              summary: No PostgreSQL instance of Finuance is up
+              description: No instance has reported PostgreSQL running for 10 minutes (or the database PodMonitor is missing).
+      - eval_time: 45m
+        alertname: FinuanceImportFailed
+        exp_alerts:
+          - exp_labels: { severity: ticket, job: finuance-worker, namespace: finuance-lab, result: failed, environment: staging }
+            exp_annotations:
+              summary: An import commit failed after all its retries
+              description: 1 import(s) failed in the last hour; the user sees "Try again". Check the worker's log line "commit_import failed".
+      - eval_time: 45m
+        alertname: FinuancePanic
+        exp_alerts:
+          - exp_labels: { severity: ticket, namespace: finuance-lab, environment: staging }
+            exp_annotations:
+              summary: A request handler panicked
+              description: '1 request(s) ended in a panic in the last hour: a bug. Each is a 500 for its user. Find the log line "panic" (it has the stack and the request id) and the access line with the same request_id.'
+
+  # The other way round: production's worker can't be scraped and one of its pods crash-loops;
+  # staging runs. Only production's alerts fire.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="finuance-api",namespace="finuance",pod="finuance-api-1"}'
+        values: '1x60'
+      - series: 'up{job="finuance-worker",namespace="finuance",pod="finuance-worker-1"}'
+        values: '1x10 0x50'
+      - series: 'up{job="finuance-api",namespace="finuance-lab",pod="finuance-api-1"}'
+        values: '1x60'
+      - series: 'up{job="finuance-worker",namespace="finuance-lab",pod="finuance-worker-1"}'
+        values: '1x60'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="finuance",pod="finuance-worker-1",container="worker",reason="CrashLoopBackOff"}'
+        values: '0x10 1x50'
+      - series: 'kube_pod_container_status_waiting_reason{namespace="finuance-lab",pod="finuance-worker-1",container="worker",reason="CrashLoopBackOff"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: FinuanceTargetDown
+        exp_alerts:
+          - exp_labels: { severity: page, job: finuance-worker, namespace: finuance, pod: finuance-worker-1, environment: production }
+            exp_annotations:
+              summary: finuance-worker pod finuance-worker-1 can't be scraped
+              description: Prometheus has failed to scrape it for 5 minutes; the pod is down or its metrics port is blocked.
+      - { eval_time: 45m, alertname: FinuanceApiAbsent, exp_alerts: [] }
+      - eval_time: 45m
+        alertname: FinuancePodCrashLooping
+        exp_alerts:
+          - exp_labels: { severity: page, namespace: finuance, pod: finuance-worker-1, container: worker, environment: production }
+            exp_annotations:
+              summary: finuance-worker-1 (worker) is crash-looping
+              description: kubectl -n finuance logs finuance-worker-1 -c worker --previous
+
+  # At the ingress. Traefik names a router "[<entry point>-]<namespace>-<ingress>-<host>…", so the
+  # routers of the namespace finuance-lab begin like the ones of finuance. Staging is scaled to
+  # zero: every request to it is refused with 503, while production answers. Production's routers
+  # count for production only and staging's for staging only, with and without an entry point in
+  # the name; another application's routers count for neither. Only staging's alert fires.
+  - interval: 1m
+    input_series:
+      - series: 'traefik_router_requests_total{job="traefik",router="finuance-finuance-app-example-com@kubernetes",code="200"}'
+        values: '0+60x30'
+      - series: 'traefik_router_requests_total{job="traefik",router="websecure-finuance-finuance-app-example-com-api@kubernetes",code="200"}'
+        values: '0+60x30'
+      - series: 'traefik_router_requests_total{job="traefik",router="finuance-lab-finuance-lab-example-com@kubernetes",code="503"}'
+        values: '0+30x30'
+      - series: 'traefik_router_requests_total{job="traefik",router="websecure-finuance-lab-finuance-lab-example-com-api@kubernetes",code="503"}'
+        values: '0+30x30'
+      - series: 'traefik_router_requests_total{job="traefik",router="websecure-argocd-argocd-server-argocd-example-com@kubernetes",code="503"}'
+        values: '0+100x30'
+    promql_expr_test:
+      # requests a minute, by instance and status (the SLO dashboard's "At the ingress" row)
+      - expr: round(finuance:ingress_requests:rate5m * 60)
+        eval_time: 20m
+        exp_samples:
+          - { labels: '{namespace="finuance",code="200"}', value: 120 }
+          - { labels: '{namespace="finuance-lab",code="503"}', value: 60 }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: FinuanceIngressErrors
+        exp_alerts:
+          - exp_labels: { severity: page, namespace: finuance-lab, environment: staging }
+            exp_annotations:
+              summary: 100% of Finuance's requests fail at the ingress
+              description: 'Compare with the api''s 5xx (SLO dashboard): failures only here mean requests that never reached the api (no ready pod, timeouts).'
+
+  # The other way round: 30 % of production's requests fail at the ingress, staging answers. Only
+  # production's alert fires.
+  - interval: 1m
+    input_series:
+      - series: 'traefik_router_requests_total{job="traefik",router="finuance-finuance-app-example-com@kubernetes",code="200"}'
+        values: '0+70x30'
+      - series: 'traefik_router_requests_total{job="traefik",router="finuance-finuance-app-example-com-api@kubernetes",code="503"}'
+        values: '0+30x30'
+      - series: 'traefik_router_requests_total{job="traefik",router="finuance-lab-finuance-lab-example-com@kubernetes",code="200"}'
+        values: '0+60x30'
+      - series: 'traefik_router_requests_total{job="traefik",router="websecure-finuance-lab-finuance-lab-example-com-api@kubernetes",code="200"}'
+        values: '0+60x30'
+    promql_expr_test:
+      - expr: round(finuance:ingress_requests:rate5m * 60)
+        eval_time: 20m
+        exp_samples:
+          - { labels: '{namespace="finuance",code="200"}', value: 70 }
+          - { labels: '{namespace="finuance",code="503"}', value: 30 }
+          - { labels: '{namespace="finuance-lab",code="200"}', value: 120 }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: FinuanceIngressErrors
+        exp_alerts:
+          - exp_labels: { severity: page, namespace: finuance, environment: production }
+            exp_annotations:
+              summary: 30% of Finuance's requests fail at the ingress
+              description: 'Compare with the api''s 5xx (SLO dashboard): failures only here mean requests that never reached the api (no ready pod, timeouts).'

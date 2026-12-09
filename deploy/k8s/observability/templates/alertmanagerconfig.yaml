@@ -19,9 +19,10 @@
 {{- if not (and .to .from .smarthost) }}
 {{- fail "alerting.email needs to, from and smarthost (e.g. smtp.example.com:587)" }}
 {{- end }}
-# Every Finuance alert goes by e-mail (Phase 17 decision): pages at once and repeated hourly,
-# tickets grouped and repeated daily. The SMTP password is a Secret in the same namespace
-# (sealed in Phase 18).
+# Every Finuance alert of this release's environment goes by e-mail (Phase 17 decision): pages at
+# once and repeated hourly, tickets grouped and repeated daily. Another instance's alerts carry
+# another environment and are not taken (the Alertmanager matches a route in every namespace). The
+# SMTP password is a Secret in the same namespace (sealed in Phase 18).
 apiVersion: monitoring.coreos.com/v1alpha1
 kind: AlertmanagerConfig
 metadata:
@@ -37,6 +38,7 @@ spec:
     matchers:
       - { name: alertname, matchType: "=~", value: "Finuance.*" }
       - { name: alertname, matchType: "!=", value: FinuanceDailyDigest }
+      - { name: environment, matchType: "=", value: {{ $.Values.environment | quote }} }
     groupBy: [alertname, severity]
     groupWait: 30s
     groupInterval: 5m
@@ -54,6 +56,8 @@ spec:
 ---
 # The monitoring stack's own alerts (kube-prometheus-stack: nodes, disks, Kubernetes, Prometheus)
 # of these severities go by e-mail too, repeated every 4 hours; the warnings stay on the dashboards.
+# Not the ones about a namespace in quietNamespaces (another instance on this cluster); an alert
+# without a namespace (a node, a disk) is mailed as before.
 apiVersion: monitoring.coreos.com/v1alpha1
 kind: AlertmanagerConfig
 metadata:
@@ -69,6 +73,9 @@ spec:
     matchers:
       - { name: severity, matchType: "=~", value: {{ join "|" .severities | quote }} }
       - { name: alertname, matchType: "!~", value: "Finuance.*|Watchdog|InfoInhibitor" }
+      {{- with $.Values.quietNamespaces }}
+      - { name: namespace, matchType: "!~", value: {{ join "|" . | quote }} }
+      {{- end }}
     groupBy: [alertname, namespace]
     groupWait: 30s
     groupInterval: 5m
@@ -95,6 +102,7 @@ spec:
     receiver: digest
     matchers:
       - { name: alertname, matchType: "=", value: FinuanceDailyDigest }
+      - { name: environment, matchType: "=", value: {{ $.Values.environment | quote }} }
     groupBy: [alertname]
     groupWait: 30s
     groupInterval: 5m
@@ -154,5 +162,27 @@ spec:
     {{- include "obs.emailReceiver" $.Values.alerting.email | nindent 4 }}
 {{- end }}
 {{- end }}
+{{- else if ne $.Values.environment "production" }}
+# No e-mail receiver, and not production (a staging instance next to it): this release's alerts go
+# to a receiver that sends nothing. They show in Alertmanager and Grafana; nobody is mailed, whatever
+# the Alertmanager's own default receiver is. alerting.email.enabled sends them by e-mail instead.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: {{ $.Release.Name }}-quiet
+  labels:
+    {{- include "obs.labels" $ | nindent 4 }}
+    {{- with $.Values.alerting.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  route:
+    receiver: nobody
+    matchers:
+      - { name: alertname, matchType: "=~", value: "Finuance.*" }
+      - { name: environment, matchType: "=", value: {{ $.Values.environment | quote }} }
+    groupBy: [alertname, severity]
+  receivers:
+    - name: nobody
 {{- end }}
 {{- end }}
