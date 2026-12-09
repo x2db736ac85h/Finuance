@@ -53,16 +53,21 @@ assistant:
             matchLabels: { app.kubernetes.io/name: finuance-sim, app.kubernetes.io/component: mock }
       ports: [11434]
 
+# Traces go where production's go (the endpoint and the egress are production's values); one
+# request in ten is traced, because fifty animals never stop and the trace store has no size cap.
+otel:
+  sampleRatio: 0.1
+
 # CPU limits, which production has none of: a load test must not take the node from production.
 # Requests and memory stay production's (the chart's). At most, with the
-# autoscaler at its 4 api pods: 4 × 300m + 250m + 2 × 100m = 1.65 cores for this chart
+# autoscaler at its 4 api pods: 4 × 300m + 200m + 2 × 100m = 1.6 cores for this chart
 # (platform/limits.yaml has the whole sum and the quota that holds it).
 api:
   resources:
     limits: { cpu: 300m }
 worker:
   resources:
-    limits: { cpu: 250m }
+    limits: { cpu: 200m }
 web:
   resources:
     limits: { cpu: 100m }

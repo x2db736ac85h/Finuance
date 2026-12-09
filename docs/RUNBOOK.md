@@ -15,7 +15,7 @@ How to run Finuance on Kubernetes: the first install, deploys and rollbacks, sec
 | Sealed secrets | `finuance`, `s3`, `monitoring` | private environment repository: `homelab/secrets/`, `homelab/rustfs/`, `homelab/monitoring/` ([Secrets](#secrets)) | automated (no prune in `finuance` and `s3`) |
 | PostgreSQL cluster `finuance-db` (2 instances) | `finuance` | [`deploy/k8s/db`](../deploy/k8s/db) + `homelab/db-values.yaml` | **manual** |
 | api (2–4 pods, HPA), worker, web (2 pods), migrations Job | `finuance` | [`deploy/helm/finuance`](../deploy/helm/finuance) + `homelab/values.yaml` | automated, prune + self-heal |
-| Staging: the same again with synthetic data, its mock model, the traffic simulator ([Staging](#staging)) | `finuance-lab`, `finuance-sim` | the same charts + `homelab/…` then [`homelab-lab/…`](../deploy/environments/homelab-lab), under the nested root `finuance-lab-root` | automated, the database too |
+| Staging: the same again with synthetic data, its mock model, the traffic simulator, a backup store of its own ([Staging](#staging)) | `finuance-lab`, `finuance-sim`, `finuance-lab-s3` | the same charts + `homelab/…` then [`homelab-lab/…`](../deploy/environments/homelab-lab), under the nested root `finuance-lab-root` | automated, the database too |
 
 Traffic goes Traefik → Ingress: `/api/` → api:8080 and `/` → web:8080. NetworkPolicies deny everything else: only Traefik may reach web and api, only api, worker and the migrations Job may reach PostgreSQL, and the api reaches a model server only when the assistant is on. The namespace enforces the `restricted` Pod Security Standard.
 
@@ -741,6 +741,7 @@ All secrets are SealedSecrets in the private environment repository (ADR 0023): 
 | `finuance-db-backup` | `ACCESS_KEY_ID=… ACCESS_SECRET_KEY=… tools/seal-secrets.sh homelab backup` | new key at the store, re-seal, push the environment repository; the plugin reloads it (`cnpg.io/reload`) |
 | `ghcr-pull` (only for private images) | `tools/seal-secrets.sh homelab pull` (a `read:packages` token on stdin) | new token before it expires, re-seal, push the environment repository. The homelab's images are public (task 22.1), so it uses none |
 | Staging's `finuance-db-owner`, `finuance-db-app`, `finuance-instance-key` (`finuance-lab`; `homelab-lab/secrets/`, app `finuance-lab-secrets`) | `NAMESPACE=finuance-lab tools/seal-secrets.sh homelab-lab db`, the same with `instance-key`; values of staging's own, never production's | as production's, in `finuance-lab` |
+| Staging's `finuance-db-backup` (`finuance-lab`) and `rustfs` (`finuance-lab-s3`; `homelab-lab/rustfs/`, app `finuance-lab-store`): one key pair of staging's own store | `NAMESPACE=finuance-lab RUSTFS_NAMESPACE=finuance-lab-s3 tools/seal-secrets.sh homelab-lab backup-store` | run it again and push both files; `kubectl -n finuance-lab-s3 rollout restart deploy/rustfs`, the plugin reloads its Secret |
 | Staging's `finuance-sim-seed` (`finuance-lab` and `finuance-sim`, one value) and `finuance-sim-control` (`finuance-sim`; `homelab-lab/sim-secrets/`, app `finuance-sim-secrets`) | `tools/seal-secrets.sh homelab-lab sim` (random, never shown) | run it again and push: every animal gets a new password at the next sync's job, and the simulator signs in with it after `kubectl -n finuance-sim rollout restart deploy/finuance-sim`; their data stays |
 | Staging's `finuance-lab-ca` (`finuance-sim`): the certificate of staging's authority, no secret | `tools/seal-secrets.sh homelab-lab lab-ca <file>` ([Staging](#first-install-of-staging), step 5); a file with a private key is refused | only when the authority was made again |
 | `monitoring/finuance-alert-smtp` | `tools/seal-secrets.sh homelab smtp` (the sending account's app password on stdin), in `homelab/monitoring/` | new app password, revoke the old one, re-seal, push the environment repository |
@@ -908,15 +909,17 @@ differs from production). It runs every release and release candidate.
 
 | Piece | Where | Argo CD application |
 |---|---|---|
+| The three namespaces, labelled | cluster-wide | `finuance-lab-namespaces`, **in production's root** (wave -9: production's log collector needs them to exist; no prune) |
 | Sealed secrets | `finuance-lab`, `finuance-sim` | `finuance-lab-secrets`, `finuance-sim-secrets` (private repository: `homelab-lab/secrets/`, `homelab-lab/sim-secrets/`; no prune) |
 | Priority class, quotas, limit ranges, staging's certificate authority | cluster-wide, `finuance-lab`, `finuance-sim` | `finuance-lab-platform` |
-| PostgreSQL cluster `finuance-db` (2 instances) | `finuance-lab` | `finuance-lab-db` (**automated**, unlike production's) |
+| Backup store (RustFS, bucket `finuance-staging-backups`) with its own key | `finuance-lab-s3` | `finuance-lab-store` (with the private repository's `homelab-lab/rustfs/`; no prune) |
+| PostgreSQL cluster `finuance-db` (2 instances), WAL archive and nightly backup into that store | `finuance-lab` | `finuance-lab-db` (**automated**, unlike production's) |
 | api (2–4 pods, HPA), worker, web (2 pods), migrations and personas' jobs | `finuance-lab` | `finuance-lab` |
 | Mock model | `finuance-lab` | `finuance-lab-mock` |
 | Traffic simulator | `finuance-sim` | `finuance-sim` |
 | Recording and alert rules | `monitoring` | `finuance-lab-observability` |
 
-All of them hang under `finuance-lab-root`, an application in production's root that is its last
+All but the namespaces hang under `finuance-lab-root`, an application in production's root that is its last
 wave and left out of its health: staging can be red, asleep or half installed without holding or
 colouring `finuance-root`. Look at staging with `kubectl -n argocd get applications | grep -E 'lab|sim'`.
 
@@ -970,7 +973,9 @@ merged like any change:
 |---|---|---|
 | api, worker, web, mock, simulator | no pods; no autoscaler, no disruption budgets | production's size again |
 | Migration and personas' jobs | not run | run at the sync |
-| Database | hibernated: no pods, the volumes and their data kept | starts from its volumes |
+| Database | hibernated: no pods, the volumes and their data kept; the nightly backup suspended | starts from its volumes |
+| Recording and alert rules | none: nothing fires for pods that are meant to be gone | back; the objectives' windows fill again |
+| Backup store | its one small pod stays | the same |
 | Argo CD | every application Synced and Healthy | the same, after a few minutes |
 
 ```sh
@@ -980,16 +985,29 @@ kubectl -n finuance-lab get pvc                          # still there, asleep o
 ```
 
 Waking takes a few minutes: the database first, then the migration job, which waits for it and is
-tried again by Argo CD if it gives up. The animals and what they did are still there. Staging's
-alerts fire while it sleeps (they carry `environment="staging"` and are mailed to nobody).
+tried again by Argo CD if it gives up. The animals and what they did are still there. Awake,
+staging's alerts carry `environment="staging"` and are mailed to nobody: look at them in
+Alertmanager.
+
+**Backups** work as production's ([Backups](#backups)), in staging's own store:
+
+```sh
+kubectl -n finuance-lab get cluster finuance-db -o jsonpath='{.status.conditions[?(@.type=="ContinuousArchiving")].status}'   # True
+kubectl -n finuance-lab get scheduledbackup,backup
+kubectl -n finuance-lab-s3 get pods,pvc
+```
+
+A restore of staging is a new cluster in `finuance-lab` with `recovery` values, as in
+[Restore](#restore); the store admits that namespace's database pods only. The store's key is its
+own: `kubectl -n s3` and production's `finuance-db-backup` have nothing to do with it.
 
 **When something is off:**
 
 - **Pods are not created, and their ReplicaSet or Job shows `FailedCreate … exceeded quota`:** the
   sum of staging's limits passed its quota. `kubectl -n finuance-lab describe resourcequota
   finuance-staging` shows what is used; the quota and what the values add up to are in
-  [`platform/limits.yaml`](../deploy/environments/homelab-lab/platform/limits.yaml). A rolling update
-  near the limit only waits for an old pod to go.
+  [`platform/limits.yaml`](../deploy/environments/homelab-lab/platform/limits.yaml) (the store's with
+  its manifests). A rolling update near the limit only waits for an old pod to go.
 - **`FailedCreate` naming a policy:** the signature check refused an image. A digest in staging's
   values is not one a release signed ([Image signatures](#16-image-signatures-phase-23)).
 - **Staging's pods are evicted or stay Pending while production is fine:** that is the priority
@@ -1015,25 +1033,28 @@ reach `main`, and the simulator starts only once the authority exists and its ce
 1. **The private repository** (`homelab-lab/`): `host-values.yaml` and `sim-values.yaml` as the two
    examples in [`deploy/environments/homelab-lab`](../deploy/environments/homelab-lab) show them,
    with staging's real name and the ingress controller's Service address, and the folders `secrets/`
-   and `sim-secrets/`.
+   `sim-secrets/` and `rustfs/`.
 2. **Seal staging's own secrets** with the controller's saved certificate ([Secrets](#secrets)):
 
    ```sh
    export SEAL_CERT=<the saved certificate>
    NAMESPACE=finuance-lab tools/seal-secrets.sh homelab-lab db
    NAMESPACE=finuance-lab tools/seal-secrets.sh homelab-lab instance-key
+   NAMESPACE=finuance-lab RUSTFS_NAMESPACE=finuance-lab-s3 tools/seal-secrets.sh homelab-lab backup-store   # a new key pair: the store's and the database's
    tools/seal-secrets.sh homelab-lab sim            # the seed for both namespaces, the control token
    ```
 
    Every value is new and random; none is production's. Commit and push the private repository.
-3. **Check the two images production doesn't run** against the signature policy, as in
-   [Image signatures](#16-image-signatures-phase-23), step 3, with
+3. **Check staging's four images** against the signature policy, as in
+   [Image signatures](#16-image-signatures-phase-23), step 3: `finuance-api` and `finuance-web` at
+   the digests of `deploy/environments/homelab-lab/values.yaml`, and the two production doesn't run,
    `ghcr.io/x2db736ac85h/finuance-sim@$(yq '.image.digests.sim' deploy/environments/homelab-lab/sim-values.yaml)`
-   and `…/finuance-llmmock@$(yq '.image.digests.mock' …)`: both must be created by the dry run.
-4. **Merge** the pull request that adds or changes staging. `finuance-root` syncs
-   `finuance-lab-root`, which syncs its applications in waves: the secrets (they make the two
-   namespaces, labelled for restricted pods and the signature check), the platform, the database,
-   the instance and the mock, then the simulator and the rules. The simulator waits in
+   and `…/finuance-llmmock@$(yq '.image.digests.mock' …)`: all four must be created by the dry run.
+4. **Merge** the pull request that adds or changes staging. `finuance-root` makes the three
+   namespaces early (`finuance-lab-namespaces`, labelled for restricted pods and the signature
+   check) and, as its last step, `finuance-lab-root`, which syncs its applications in waves: the
+   secrets, the platform, the backup store with its bucket, the database, the instance and the
+   mock, then the simulator and the rules. The simulator waits in
    `ContainerCreating`.
 
    ```sh
@@ -1066,8 +1087,12 @@ reach `main`, and the simulator starts only once the authority exists and its ce
    deletes its resources with itself), and nothing creates them again.
 2. `kubectl -n argocd get applications -o name | grep -E 'finuance-(lab|sim)' | xargs kubectl -n argocd delete`
    (the applications only).
-3. `kubectl delete namespace finuance-lab finuance-sim` (the pods, the database's volumes and the
-   secrets go), `kubectl delete priorityclass finuance-staging`, and staging's rules:
+3. Delete `deploy/k8s/argocd/apps/finuance-lab-namespaces.yaml` in the same pull request and its
+   application with the others, then `kubectl delete namespace finuance-lab finuance-sim
+   finuance-lab-s3` (the pods, the database's volumes, the backups and the secrets go). Before
+   that, take `finuance-lab` and `finuance-sim` out of production's telemetry values
+   (`deploy/environments/homelab/telemetry-values.yaml`), or its sync fails on the missing
+   namespaces. Then `kubectl delete priorityclass finuance-staging`, and staging's rules:
    `kubectl -n monitoring get prometheusrule -o name | grep finuance-lab-observability | xargs kubectl -n monitoring delete`.
 
 ## The lab and the traffic simulator

@@ -5,6 +5,7 @@
   "required": ["appNamespace", "environment", "dashboards", "rules", "alerting"],
   "properties": {
     "appNamespace": { "type": "string", "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" },
+    "hibernate": { "description": "the watched instance is asleep on purpose (ADR 0057): no recording or alert rules", "type": "boolean" },
     "environment": {
       "description": "the environment label of every alert and recorded series of this release",
       "type": "string",

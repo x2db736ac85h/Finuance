@@ -140,6 +140,9 @@ spec:
       namespace: finuance-lab
     - server: https://kubernetes.default.svc
       namespace: finuance-sim
+    # staging's own backup store
+    - server: https://kubernetes.default.svc
+      namespace: finuance-lab-s3
     # staging's recording and alert rules next to the monitoring stack
     - server: https://kubernetes.default.svc
       namespace: monitoring

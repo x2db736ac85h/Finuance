@@ -31,14 +31,16 @@
 # bound to (strict scope: a sealed secret only decrypts under its own name and namespace).
 # A lab has two: NAMESPACE (default finuance-lab for `sim`) and SIM_NAMESPACE (default finuance-sim),
 # whose secrets go to <env>/sim-secrets/. A lab's other secrets are made with the cases above:
-# `NAMESPACE=finuance-lab tools/seal-secrets.sh <env> db`, the same with `instance-key`.
+# `NAMESPACE=finuance-lab tools/seal-secrets.sh <env> db`, the same with `instance-key`; a store of
+# its own with `NAMESPACE=finuance-lab RUSTFS_NAMESPACE=finuance-lab-s3 … <env> backup-store`
+# (RUSTFS_NAMESPACE, default s3, is the store's namespace: a new key pair, never another store's).
 # FINUANCE_ENV_DIR is the environment repository (default: ../finuance-env, cloned next to this one);
 # SECRETS_DIR, RUSTFS_SECRETS_DIR, SMTP_SECRETS_DIR, GRAFANA_SECRETS_DIR and SIM_SECRETS_DIR override
 # single folders (CI and the rehearsal seal into scratch folders).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage() { sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,39p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [ $# -ge 2 ] || usage
 env=$1 what=$2
 ns=${NAMESPACE:-finuance}
@@ -85,7 +87,7 @@ case $what in
     # store's own keys must be the same.
     key_id=$(password | head -c 20) key_secret=$(password)
     seal finuance-db-backup Opaque ACCESS_KEY_ID "$key_id" ACCESS_SECRET_KEY "$key_secret"
-    ns=s3 dir=${RUSTFS_SECRETS_DIR:-$env_dir/$env/rustfs}
+    ns=${RUSTFS_NAMESPACE:-s3} dir=${RUSTFS_SECRETS_DIR:-$env_dir/$env/rustfs}
     seal rustfs Opaque RUSTFS_ACCESS_KEY "$key_id" RUSTFS_SECRET_KEY "$key_secret"
     ;;
   pull)

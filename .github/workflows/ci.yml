@@ -451,6 +451,19 @@ jobs:
           mkdir -p "$d/grafana"
           GRAFANA_SECRETS_DIR="$d/grafana" tools/seal-secrets.sh homelab grafana
           unseal "$d/grafana/grafana-admin.sealed.yaml" | python3 -c 'import base64,json,sys; s=json.load(sys.stdin); assert s["metadata"]["namespace"]=="monitoring"; assert base64.b64decode(s["data"]["admin-user"])==b"admin"; assert len(base64.b64decode(s["data"]["admin-password"]))==32; print("grafana: admin login sealed for monitoring")'
+          # backup-store for a second store (staging's, ADR 0057): its own namespaces and a key pair
+          # that is not the first store's
+          mkdir -p "$d/lab-store" "$d/lab-s3"
+          NAMESPACE=finuance-lab RUSTFS_NAMESPACE=finuance-lab-s3 SECRETS_DIR="$d/lab-store" RUSTFS_SECRETS_DIR="$d/lab-s3" tools/seal-secrets.sh homelab-lab backup-store >"$d/store.out"
+          python3 - <(unseal "$d/lab-store/finuance-db-backup.sealed.yaml") <(unseal "$d/lab-s3/rustfs.sealed.yaml") <(unseal "$d/store-s3/rustfs.sealed.yaml") "$d/store.out" <<'PY'
+          import base64, json, sys
+          db, fs, first = (json.load(open(p)) for p in sys.argv[1:4])
+          assert db["metadata"]["namespace"] == "finuance-lab" and fs["metadata"]["namespace"] == "finuance-lab-s3"
+          assert db["data"]["ACCESS_KEY_ID"] == fs["data"]["RUSTFS_ACCESS_KEY"] and db["data"]["ACCESS_SECRET_KEY"] == fs["data"]["RUSTFS_SECRET_KEY"]
+          assert fs["data"]["RUSTFS_SECRET_KEY"] != first["data"]["RUSTFS_SECRET_KEY"] and fs["data"]["RUSTFS_ACCESS_KEY"] != first["data"]["RUSTFS_ACCESS_KEY"]
+          assert base64.b64decode(fs["data"]["RUSTFS_SECRET_KEY"]).decode() not in open(sys.argv[4]).read(), "a value was printed"
+          print("backup-store: a second store's key pair in finuance-lab and finuance-lab-s3, not the first store's")
+          PY
           # sim: one random seed for the lab's namespace and the simulator's, a random control token (ADR 0057)
           mkdir -p "$d/lab" "$d/sim"
           SECRETS_DIR="$d/lab" SIM_SECRETS_DIR="$d/sim" tools/seal-secrets.sh homelab-lab sim >"$d/sim.out"

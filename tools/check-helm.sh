@@ -268,29 +268,33 @@ prio=$("$YQ" -N 'select(.kind == "PriorityClass") | .metadata.name' "$hl"/platfo
   [ "$("$YQ" -N 'select(.kind == "Cluster") | .spec.priorityClassName // "none"' "$out/db-staging.yaml")" = "$prio" ] ||
   { echo "check-helm: a pod of staging's is not in the priority class $prio"; exit 1; }
 # production has no class and no CPU limit: neither arrives there by a default
-[ -z "$(grep -h 'priorityClassName' "$out/app-homelab.yaml" "$out/db-homelab.yaml")" ] || { echo "check-helm: production's pods got a priority class"; exit 1; }
+if grep -qh 'priorityClassName' "$out/app-homelab.yaml" "$out/db-homelab.yaml"; then echo "check-helm: production's pods got a priority class"; exit 1; fi
 [ "$("$YQ" -N 'select(.kind == "Deployment") | .spec.template.spec.containers[].resources.limits | has("cpu")' "${staging[@]}" | sort -u)" = true ] &&
   [ "$("$YQ" -N 'select(.kind == "Cluster") | .spec.resources.limits | has("cpu")' "$out/db-staging.yaml")" = true ] ||
   { echo "check-helm: a container of staging's has no CPU limit"; exit 1; }
-# Millicores of "<count> <cpu>" lines; the api counts at the autoscaler's maximum, and the backup
-# sidecar as if backups were on.
+# Millicores of "<count> <cpu>" lines; the api counts at the autoscaler's maximum, and each
+# database instance with its backup sidecar.
 millicores() { awk '{ v = $2; if (v ~ /m$/) sub(/m$/, "", v); else v *= 1000; s += $1 * v } END { print s + 0 }'; }
 lab_cpu=$({
   "$YQ" -N 'select(.kind == "Deployment" and .spec.replicas != null) | (.spec.replicas | tostring) + " " + .spec.template.spec.containers[].resources.limits.cpu' "$out/app-staging.yaml" "$out/sim-staging-mock.yaml"
   echo "$("$YQ" -N 'select(.kind == "HorizontalPodAutoscaler") | .spec.maxReplicas' "$out/app-staging.yaml") $("$YQ" -N 'select(.kind == "Deployment" and .metadata.name == "finuance-api") | .spec.template.spec.containers[0].resources.limits.cpu' "$out/app-staging.yaml")"
   "$YQ" -N 'select(.kind == "Cluster") | (.spec.instances | tostring) + " " + .spec.resources.limits.cpu' "$out/db-staging.yaml"
-  echo "$("$YQ" -N 'select(.kind == "Cluster") | .spec.instances' "$out/db-staging.yaml") $("$YQ" -N '.objectStore.sidecarResources.limits.cpu' "$hl/db-values.yaml")"
+  echo "$("$YQ" -N 'select(.kind == "Cluster") | .spec.instances' "$out/db-staging.yaml") $("$YQ" -N 'select(.kind == "ObjectStore") | .spec.instanceSidecarConfiguration.resources.limits.cpu' "$out/db-staging.yaml")"
 } | millicores)
+store=$hl/backup-store/rustfs.yaml
+store_cpu=$("$YQ" -N 'select(.kind == "Deployment") | "1 " + .spec.template.spec.containers[].resources.limits.cpu' "$store" | millicores)
 sim_cpu=$("$YQ" -N 'select(.kind == "Deployment") | "1 " + .spec.template.spec.containers[].resources.limits.cpu' "$out/sim-staging-simulator.yaml" | millicores)
-quota_cpu() { "$YQ" -N "select(.kind == \"ResourceQuota\" and .metadata.namespace == \"$1\") | \"1 \" + .spec.hard[\"limits.cpu\"]" "$hl/platform/limits.yaml" | millicores; }
-echo "staging's CPU limits by the values: finuance-lab ${lab_cpu}m of a quota of $(quota_cpu finuance-lab)m, finuance-sim ${sim_cpu}m of $(quota_cpu finuance-sim)m"
-[ "$lab_cpu" -gt 0 ] && [ "$sim_cpu" -gt 0 ] && [ "$lab_cpu" -le "$(quota_cpu finuance-lab)" ] && [ "$sim_cpu" -le "$(quota_cpu finuance-sim)" ] ||
-  { echo "check-helm: staging's CPU limits don't fit its quotas"; exit 1; }
-[ $((lab_cpu + sim_cpu)) -le 4000 ] || { echo "check-helm: staging's values allow it more than 4 cores ($((lab_cpu + sim_cpu))m)"; exit 1; }
-# both namespaces have a quota and a limit range (a quota on limits refuses a pod without them)
-for n in finuance-lab finuance-sim; do
+quota_cpu() { "$YQ" -N "select(.kind == \"ResourceQuota\" and .metadata.namespace == \"$1\") | \"1 \" + .spec.hard[\"limits.cpu\"]" "$hl/platform/limits.yaml" "$store" | millicores; }
+echo "staging's CPU limits by the values: finuance-lab ${lab_cpu}m of a quota of $(quota_cpu finuance-lab)m, finuance-sim ${sim_cpu}m of $(quota_cpu finuance-sim)m, finuance-lab-s3 ${store_cpu}m of $(quota_cpu finuance-lab-s3)m"
+if [ "$lab_cpu" -le 0 ] || [ "$sim_cpu" -le 0 ] || [ "$store_cpu" -le 0 ] || [ "$lab_cpu" -gt "$(quota_cpu finuance-lab)" ] ||
+  [ "$sim_cpu" -gt "$(quota_cpu finuance-sim)" ] || [ "$store_cpu" -gt "$(quota_cpu finuance-lab-s3)" ]; then
+  echo "check-helm: staging's CPU limits don't fit its quotas"; exit 1
+fi
+[ $((lab_cpu + sim_cpu + store_cpu)) -le 4000 ] || { echo "check-helm: staging's values allow it more than 4 cores ($((lab_cpu + sim_cpu + store_cpu))m)"; exit 1; }
+# every namespace has a quota and a limit range (a quota on limits refuses a pod without them)
+for n in finuance-lab finuance-sim finuance-lab-s3; do
   for k in ResourceQuota LimitRange; do
-    [ "$("$YQ" -N "select(.kind == \"$k\" and .metadata.namespace == \"$n\") | .metadata.name" "$hl"/platform/*.yaml | wc -l)" = 1 ] ||
+    [ "$("$YQ" -N "select(.kind == \"$k\" and .metadata.namespace == \"$n\") | .metadata.name" "$hl"/platform/*.yaml "$store" | wc -l)" = 1 ] ||
       { echo "check-helm: $n has not one $k"; exit 1; }
   done
 done
@@ -299,16 +303,55 @@ echo ok
 echo "== staging: every image by digest, nothing of production's, the simulator through the front door"
 # (a digest of zeros would be a placeholder left in)
 imgs=$("$YQ" -N '(select(.kind == "Deployment" or .kind == "Job") | .spec.template.spec | (.containers[], .initContainers[]?) | .image), (select(.kind == "Cluster") | .spec.imageName)' "${staging[@]}" | sort -u)
-[ "$(wc -l <<<"$imgs")" = 5 ] && ! grep -vE '@sha256:[0-9a-f]{64}$' <<<"$imgs" && ! grep -E '@sha256:0{64}$' <<<"$imgs" ||
-  { echo "check-helm: staging's five images are not all given by a real digest:"; echo "$imgs"; exit 1; }
+not_pinned=$(grep -vE '@sha256:[0-9a-f]{64}$' <<<"$imgs" || true) zeros=$(grep -E '@sha256:0{64}$' <<<"$imgs" || true)
+if [ "$(wc -l <<<"$imgs")" != 5 ] || [ -n "$not_pinned" ] || [ -n "$zeros" ]; then
+  echo "check-helm: staging's five images are not all given by a real digest:"; echo "$imgs"; exit 1
+fi
 # the same release in both files
 [ "$("$YQ" -N '.image.tag' "$hl/values.yaml")" = "$("$YQ" -N '.image.tag' "$hl/sim-values.yaml")" ] ||
   { echo "check-helm: staging's app and simulator are pinned to different releases"; exit 1; }
-# Production's namespaces, bucket, host and model server appear nowhere in staging's render: the
-# backup store's address and Secret are production's values underneath, so they must not surface
-# while staging has no key of its own (backup.enabled stays false until it has).
-if grep -nE 'namespace: (finuance|s3|finuance-restore)$|kubernetes\.io/metadata\.name: (finuance|s3)$|s3://finuance-backups|\.s3\.svc|finuance-db-backup|kind: (ObjectStore|ScheduledBackup)|barman-cloud' "${staging[@]}"; then
+# Production's namespaces, bucket, store, host and model server appear nowhere in staging's render
+# or in its own store's manifests. The store's address and bucket are production's values
+# underneath staging's, so this is what keeps staging's backups out of production's store.
+if grep -nE 'namespace: (finuance|s3|finuance-restore)$|kubernetes\.io/metadata\.name: (finuance|s3)$|values: \[.*\b(finuance|s3)\b[],]|s3://finuance-backups|value: finuance-backups$|\.s3\.svc' "${staging[@]}" "$store"; then
   echo "check-helm: staging's render names something of production's (above)"; exit 1
+fi
+# Backups like production's, into staging's own store: WAL archiving through the plugin, a nightly
+# base backup, the Secret of staging's own namespace.
+"$YQ" -e 'select(.kind == "ObjectStore") | .spec.configuration | (.destinationPath == "s3://finuance-staging-backups/" and
+  .endpointURL == "http://rustfs.finuance-lab-s3.svc:9000" and .s3Credentials.accessKeyId.name == "finuance-db-backup")' "$out/db-staging.yaml" >/dev/null &&
+  "$YQ" -e 'select(.kind == "Cluster") | .spec.plugins | any_c(.isWALArchiver == true)' "$out/db-staging.yaml" >/dev/null &&
+  [ "$("$YQ" -N 'select(.kind == "ScheduledBackup") | .spec.schedule' "$out/db-staging.yaml" | wc -l)" = 1 ] &&
+  [ "$("$YQ" -N 'select(.kind == "ScheduledBackup") | .spec.suspend' "$out/db-staging-asleep.yaml")" = true ] ||
+  { echo "check-helm: staging's database does not archive and back up into its own store, or the schedule runs while it sleeps"; exit 1; }
+# The store is production's manifest with staging's differences: the same images at the same
+# digests, the same hardening, its own namespace, bucket and callers.
+same_as_prod() { diff <("$YQ" -N "$1" deploy/k8s/rustfs/rustfs.yaml) <("$YQ" -N "$1" "$store") >/dev/null; }
+same_as_prod '.spec.template.spec.containers[]?.image' ||
+  { echo "check-helm: staging's store and production's pin different images (Renovate moves both; $store)"; exit 1; }
+same_as_prod 'select(.kind == "Deployment" or .kind == "Job") | .spec.template.spec | (.securityContext, .containers[].securityContext, .automountServiceAccountToken)' ||
+  { echo "check-helm: staging's store is no longer hardened as production's"; exit 1; }
+same_as_prod 'select(.kind != "LimitRange" and .kind != "ResourceQuota") | .kind + "/" + .metadata.name' ||
+  { echo "check-helm: staging's store has other objects than production's (besides its quota and limit range)"; exit 1; }
+[ "$("$YQ" -N '.metadata.namespace' "$store" | sort -u)" = finuance-lab-s3 ] &&
+  [ "$("$YQ" -N 'select(.kind == "Deployment" or .kind == "Job") | .spec.template.spec.priorityClassName // "none"' "$store" | sort -u)" = "$prio" ] &&
+  [ "$("$YQ" -N 'select(.kind == "Deployment" or .kind == "Job") | .spec.template.spec.containers[].resources.limits | has("cpu")' "$store" | sort -u)" = true ] ||
+  { echo "check-helm: staging's store is not in its own namespace, below production, with CPU limits"; exit 1; }
+# only staging's database pods and the bucket job reach it, and it reaches nothing
+"$YQ" -e 'select(.kind == "NetworkPolicy" and .metadata.name == "rustfs") | .spec | ((.egress | length) == 0 and (.ingress | length) == 1 and (.ingress[0].from | length) == 2 and
+  .ingress[0].from[0].namespaceSelector.matchLabels["kubernetes.io/metadata.name"] == "finuance-lab" and
+  .ingress[0].from[0].podSelector.matchExpressions[0].key == "cnpg.io/cluster" and
+  .ingress[0].from[1].podSelector.matchLabels["app.kubernetes.io/name"] == "rustfs-bucket" and (.ingress[0].from[1] | has("namespaceSelector") | not))' "$store" >/dev/null ||
+  { echo "check-helm: staging's store admits more than staging's database pods and its bucket job"; exit 1; }
+"$YQ" -e 'select(.kind == "Job") | .spec.template.spec.containers[0].env | (any_c(.name == "BUCKET" and .value == "finuance-staging-backups") and
+  any_c(.name == "AWS_ENDPOINT_URL" and .value == "http://rustfs.finuance-lab-s3.svc:9000"))' "$store" >/dev/null ||
+  { echo "check-helm: staging's bucket job does not make staging's bucket in staging's store"; exit 1; }
+validate "$store"
+# the image admission policy admits the store's two images in its namespace, as in production's
+adm=deploy/k8s/admission/image-policy.yaml
+if ! grep -qF "'finuance-lab-s3': ['rustfs/rustfs:', 'docker.io/rustfs/rustfs:', 'amazon/aws-cli:', 'docker.io/amazon/aws-cli:']" "$adm" ||
+  ! "$YQ" -e 'select(.kind == "ValidatingAdmissionPolicyBinding") | .spec.matchResources.namespaceSelector.matchExpressions[0].values | contains(["finuance-lab", "finuance-sim", "finuance-lab-s3"])' "$adm" >/dev/null; then
+  echo "check-helm: the image admission policy does not cover staging's namespaces"; exit 1
 fi
 prod_host=$("$YQ" -N '.ingress.host' deploy/environments/homelab/host-values.example.yaml)
 ! grep -qF "$prod_host" "${staging[@]}" || { echo "check-helm: staging's render names production's host"; exit 1; }
@@ -504,8 +547,8 @@ last_wave=$("$YQ" -N 'select(.kind == "Application" and .metadata.name != "finua
   [ "$("$YQ" -N '.metadata.annotations["argocd.argoproj.io/ignore-healthcheck"] + " " + .spec.source.path' "$sroot")" = "true $slab" ] ||
   { echo "check-helm: staging's root is not production's last wave (after $last_wave), left out of its health, pointing at $slab"; exit 1; }
 sp='select(.kind == "AppProject" and .metadata.name == "finuance-lab") | .spec'
-[ "$("$YQ" -N "$sp | .destinations[].namespace" "$argo/apps/projects.yaml" | sort | xargs)" = "finuance-lab finuance-sim monitoring" ] ||
-  { echo "check-helm: the finuance-lab project may deploy somewhere other than staging's two namespaces and monitoring"; exit 1; }
+[ "$("$YQ" -N "$sp | .destinations[].namespace" "$argo/apps/projects.yaml" | sort | xargs)" = "finuance-lab finuance-lab-s3 finuance-sim monitoring" ] ||
+  { echo "check-helm: the finuance-lab project may deploy somewhere other than staging's three namespaces and monitoring"; exit 1; }
 "$YQ" -N "$sp | ((.clusterResourceWhitelist + .destinations)[] | .[]), .sourceRepos[]" "$argo/apps/projects.yaml" | grep -x '\*' >/dev/null &&
   { echo "check-helm: the finuance-lab project has a wildcard"; exit 1; }
 [ "$("$YQ" -N "$sp | .clusterResourceWhitelist[] | .group + \"/\" + .kind" "$argo/apps/projects.yaml" | sort | xargs)" = "/Namespace scheduling.k8s.io/PriorityClass" ] ||
@@ -515,23 +558,23 @@ sp='select(.kind == "AppProject" and .metadata.name == "finuance-lab") | .spec'
   { echo "check-helm: a manifest in $hl/platform has no namespace (only the priority class is cluster-wide)"; exit 1; }
 [ -z "$("$YQ" -N 'select(.metadata.namespace != null and .metadata.namespace != "finuance-lab" and .metadata.namespace != "finuance-sim") | .kind + "/" + .metadata.name' "$hl"/platform/*.yaml)" ] ||
   { echo "check-helm: a manifest in $hl/platform is for another namespace than staging's two"; exit 1; }
-validate "$hl/platform/"
-[ "$(basename -a "$slab"/*.yaml | xargs)" = "finuance-lab-db.yaml finuance-lab-mock.yaml finuance-lab-observability.yaml finuance-lab-platform.yaml finuance-lab-secrets.yaml finuance-lab.yaml finuance-sim-secrets.yaml finuance-sim.yaml" ] ||
+validate "$hl/platform/" "$hl/namespaces/"
+[ "$(basename -a "$slab"/*.yaml | xargs)" = "finuance-lab-db.yaml finuance-lab-mock.yaml finuance-lab-observability.yaml finuance-lab-platform.yaml finuance-lab-secrets.yaml finuance-lab-store.yaml finuance-lab.yaml finuance-sim-secrets.yaml finuance-sim.yaml" ] ||
   { echo "check-helm: staging's applications changed; look at the checks below, then at this list"; exit 1; }
 for a in "$slab"/*.yaml; do
   "$YQ" -e '.kind == "Application" and .spec.project == "finuance-lab" and .spec.syncPolicy.automated.selfHeal == true and
-    (.spec.destination.namespace == "finuance-lab" or .spec.destination.namespace == "finuance-sim" or .spec.destination.namespace == "monitoring")' "$a" >/dev/null ||
+    (.spec.destination.namespace == "finuance-lab" or .spec.destination.namespace == "finuance-sim" or .spec.destination.namespace == "finuance-lab-s3" or .spec.destination.namespace == "monitoring")' "$a" >/dev/null ||
     { echo "check-helm: $a is not an automated application of the finuance-lab project in one of its namespaces"; exit 1; }
   # no application of staging's reads production's private overlay or its sealed secrets
-  if "$YQ" -N '(.spec.source, .spec.sources[]?) | select(. != null) | (.path, .helm.valueFiles[]?)' "$a" | grep -E '^\$env/homelab/|^homelab/'; then
+  if "$YQ" -N '(.spec.source, .spec.sources[]?) | select(. != null) | (.path, .helm.valueFiles[]?)' "$a" | grep -E '^[$]env/homelab/|^homelab/'; then
     echo "check-helm: $a reads production's private files (above)"; exit 1
   fi
 done
 # no two applications install one release name into one namespace, production's included
 dup=$("$YQ" -N 'select(.kind == "Application") | ([.spec.source, .spec.sources[]] | map(select(. != null and .helm.releaseName != null)) | .[0].helm.releaseName) + " in " + .spec.destination.namespace' "$argo"/apps/*.yaml "$slab"/*.yaml | grep -v '^ in ' | sort | uniq -d)
 [ -z "$dup" ] || { echo "check-helm: two applications install the same release: $dup"; exit 1; }
-# the switch is the last values file of the four releases it stops
-for a in finuance-lab-db finuance-lab finuance-lab-mock finuance-sim; do
+# the switch is the last values file of the four releases it stops and of the rules that watch them
+for a in finuance-lab-db finuance-lab finuance-lab-mock finuance-sim finuance-lab-observability; do
   [ "$("$YQ" -N '[.spec.source, .spec.sources[]] | map(select(. != null and .helm != null)) | .[0].helm.valueFiles | .[-1]' "$slab/$a.yaml")" = ../../environments/homelab-lab/power.yaml ] ||
     { echo "check-helm: $a does not end with staging's power.yaml (the one switch between asleep and awake)"; exit 1; }
 done
@@ -542,24 +585,51 @@ for pair in "finuance-lab:values.yaml" "finuance-lab-db:db-values.yaml"; do
   [ "$("$YQ" -N '[.spec.source, .spec.sources[]] | map(select(. != null and .helm != null)) | .[0].helm.valueFiles | .[0] + " " + .[1]' "$slab/$a.yaml")" = "../../environments/homelab/$f ../../environments/homelab-lab/$f" ] ||
     { echo "check-helm: $a does not layer staging's $f over production's"; exit 1; }
 done
-# both namespaces get their labels from git: restricted pods and the signature check; a sealed
-# secret that leaves git is not deleted by itself
-for a in finuance-lab-secrets finuance-sim-secrets; do
-  "$YQ" -e '.spec.syncPolicy | (.managedNamespaceMetadata.labels["policy.sigstore.dev/include"] == "true" and
-    .managedNamespaceMetadata.labels["pod-security.kubernetes.io/enforce"] == "restricted" and
-    .automated.prune == false and (.syncOptions | contains(["CreateNamespace=true"])))' "$slab/$a.yaml" >/dev/null ||
-    { echo "check-helm: $a does not make its namespace restricted and under the signature check, or prunes secrets"; exit 1; }
+# The namespaces and their labels are in git: restricted pods everywhere, the signature check
+# where this repository's images run (the store's namespace as production's `s3`: not under it).
+nsf=$hl/namespaces/namespaces.yaml
+[ "$("$YQ" -N 'select(.kind == "Namespace" and .metadata.labels["pod-security.kubernetes.io/enforce"] == "restricted") | .metadata.name + "=" + (.metadata.labels["policy.sigstore.dev/include"] // "no")' "$nsf" | sort | xargs)" = \
+  "finuance-lab-s3=no finuance-lab=true finuance-sim=true" ] ||
+  { echo "check-helm: staging's namespaces are not the three, restricted, with the signature check on finuance-lab and finuance-sim"; exit 1; }
+[ "$("$YQ" -N '.kind' "$nsf" | sort -u)" = Namespace ] || { echo "check-helm: $nsf holds more than namespaces (it is synced inside production's waves)"; exit 1; }
+# They exist before production's telemetry application, which writes a Role into them; made by an
+# application of production's root that holds nothing but the namespaces and never deletes one.
+nsapp=$argo/apps/finuance-lab-namespaces.yaml
+wave() { "$YQ" -N '.metadata.annotations["argocd.argoproj.io/sync-wave"] // "0"' "$1"; }
+[ "$(wave "$nsapp")" -lt "$(wave "$argo/apps/telemetry.yaml")" ] && [ "$(wave "$nsapp")" -gt "$("$YQ" -N 'select(.metadata.name == "finuance-lab") | .metadata.annotations["argocd.argoproj.io/sync-wave"]' "$argo/apps/projects.yaml")" ] &&
+  [ "$("$YQ" -N '.spec.project + " " + .spec.source.path + " " + (.spec.syncPolicy.automated.prune | tostring)' "$nsapp")" = "finuance-lab $hl/namespaces false" ] ||
+  { echo "check-helm: staging's namespaces are not made after their project and before telemetry, from $hl/namespaces, without pruning"; exit 1; }
+for n in $("$YQ" -N '.logs.namespaces[]' deploy/environments/homelab/telemetry-values.yaml); do
+  [ "$n" = finuance ] || "$YQ" -e "select(.metadata.name == \"$n\")" "$nsf" >/dev/null 2>&1 || { echo "check-helm: telemetry reads logs in $n, which no application creates before it"; exit 1; }
 done
-# Staging's rules: rendered here once the observability chart knows an environment (it refuses a
-# value it doesn't know); until then the values file is only read.
-if "$YQ" -e '.properties | has("environment")' deploy/k8s/observability/values.schema.json >/dev/null 2>&1; then
-  helm template finuance-lab-observability deploy/k8s/observability -n monitoring --kube-version "$K8S" -f "$hl/observability-values.yaml" >"$out/observability-staging.yaml"
-  validate "$out/observability-staging.yaml"
-else
-  echo "check-helm: note: the observability chart has no 'environment' value yet, so staging's rules are not rendered"
-fi
-[ "$("$YQ" -N '.appNamespace + " " + .environment + " " + (.dashboards.enabled | tostring) + " " + (.slo.includeSynthetic | tostring)' "$hl/observability-values.yaml")" = "finuance-lab staging false true" ] ||
-  { echo "check-helm: staging's observability values are not the agreed four"; exit 1; }
+if grep -l 'CreateNamespace\|managedNamespaceMetadata' "$slab"/*.yaml; then echo "check-helm: a staging application makes a namespace itself (above); they come from $nsf"; exit 1; fi
+# a sealed secret that leaves git is not deleted by itself, and the store's volume neither
+for a in finuance-lab-secrets finuance-sim-secrets finuance-lab-store; do
+  [ "$("$YQ" -N '.spec.syncPolicy.automated.prune' "$slab/$a.yaml")" = false ] || { echo "check-helm: $a prunes"; exit 1; }
+done
+# staging's own waves: secrets, then what its pods need, then the store, the database, the instance
+[ "$(for a in finuance-lab-secrets finuance-sim-secrets finuance-lab-platform finuance-lab-store finuance-lab-db finuance-lab finuance-lab-mock finuance-sim finuance-lab-observability; do wave "$slab/$a.yaml"; done | xargs)" = "-4 -4 -3 -2 -1 0 0 1 1" ] ||
+  { echo "check-helm: staging's sync waves changed (secrets, platform, store, database, instance and mock, simulator and rules)"; exit 1; }
+# Staging's rules, as Argo CD renders them: its own release beside production's, nothing mailed,
+# and none at all while it sleeps.
+obs=deploy/k8s/observability
+helm template finuance-lab-observability "$obs" -n monitoring --kube-version "$K8S" -f "$hl/observability-values.yaml" -f "$hl/power.yaml" >"$out/observability-homelab-staging.yaml"
+validate "$out/observability-homelab-staging.yaml"
+[ "$("$YQ" -N '.kind' "$out/observability-homelab-staging.yaml" | sort | xargs)" = "AlertmanagerConfig PrometheusRule" ] ||
+  { echo "check-helm: staging's observability release is not its rules and its routes (no dashboards, no PodMonitor)"; exit 1; }
+[ "$("$YQ" -N '.appNamespace + " " + .environment + " " + (.dashboards.enabled | tostring) + " " + (.slo.includeSynthetic | tostring) + " " + (.ingress.traefik.enabled | tostring) + " " + (.ingress.traefik.podMonitor | tostring) + " " + (.rules.database | tostring) + " " + (.rules.backups | tostring) + " " + (has("alerting") | tostring)' "$hl/observability-values.yaml")" = "finuance-lab staging false true true false true true false" ] ||
+  { echo "check-helm: staging's observability values are not the agreed ones"; exit 1; }
+[ "$("$YQ" -N '.ingress.traefik.ingressName' "$hl/observability-values.yaml")" = "$("$YQ" -N 'select(.kind == "Ingress") | .metadata.name' "$out/app-staging.yaml" | head -1)" ] ||
+  { echo "check-helm: staging's ingress rules watch another Ingress than the staging app's"; exit 1; }
+if grep -q 'namespace="finuance"\|environment: "production"\|environment="production"' "$out/observability-homelab-staging.yaml"; then echo "check-helm: staging's rules read or label production's series"; exit 1; fi
+[ "$("$YQ" -N 'select(.kind == "PrometheusRule") | .spec.groups[].rules[] | select(.alert != null) | .alert' "$out/observability-homelab-staging.yaml" | grep -c 'Backup\|Database\|WAL\|Replication' || true)" -ge 2 ] ||
+  { echo "check-helm: staging's rules have no database and backup alerts"; exit 1; }
+[ "$(helm template finuance-lab-observability "$obs" -n monitoring --kube-version "$K8S" -f "$hl/observability-values.yaml" -f "$hl/power.yaml" --set hibernate=true | "$YQ" -N '.kind' | sort | xargs)" = AlertmanagerConfig ] ||
+  { echo "check-helm: staging asleep still has rules (they would fire for pods that are meant to be gone)"; exit 1; }
+must_fail "hibernate is not a boolean (observability)" "/hibernate" "$obs" --set-string hibernate=yes
+# tracing: production's collector, one request in ten
+[ "$("$YQ" -N 'select(.kind == "ConfigMap") | .data.FINUANCE_OTEL_SAMPLE_RATIO | select(. != null)' "$out/app-staging.yaml")" = 0.1 ] ||
+  { echo "check-helm: staging does not trace one request in ten"; exit 1; }
 echo ok
 
 echo "== RustFS (in-cluster backup bucket)"

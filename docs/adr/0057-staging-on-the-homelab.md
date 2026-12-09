@@ -1,6 +1,6 @@
 # 0057. Staging on the homelab: production's shape beside production, below it on the node
 
-- Status: accepted (the backup store's key is open, see "Backups")
+- Status: accepted
 - Date: 2026-12-09
 
 ## Context
@@ -52,8 +52,17 @@ mode; load mode is started by hand.
 
 **Every release and release candidate**, by digest. The tag and digests are in the public values
 (`values.yaml`: api, web; `sim-values.yaml`: sim, mock), like production's: a merged change deploys,
-a revert rolls back, and the history says what ran when. Both namespaces carry the signature
-check's label from git (`managedNamespaceMetadata` on the applications that create them).
+a revert rolls back, and the history says what ran when.
+
+**The namespaces are plain manifests, created early.** `finuance-lab` and `finuance-sim` carry the
+Pod Security labels and the signature check's label in git; `finuance-lab-s3` (staging's backup
+store) is restricted and, like production's `s3`, not under the signature check, because its images
+are not ours. Production's `telemetry` application writes a Role for reading pod logs into
+staging's namespaces, and it is in production's wave 1, long before staging's root. So the three
+Namespace objects, and nothing else, are an application of production's root right after the
+projects (`finuance-lab-namespaces`, wave -9). A Namespace is healthy the moment it exists, so this
+puts none of staging's health into production's waves, and no application fails while the other
+waits. It never prunes: a namespace takes its volumes and secrets with it.
 
 **Below production on the node**, by four means, none of which touches a pod of production's:
 
@@ -63,9 +72,10 @@ check's label from git (`managedNamespaceMetadata` on the applications that crea
    memory or disk evicts staging's pods first among those over their requests. Production gets no
    class of its own: adding one would restart every pod there and roll the database for no gain.
 2. A CPU limit on every container of staging's, where production has none. By the values a load test
-   can use 4 cores (3.5 in `finuance-lab` with the autoscaler at its maximum, 0.5 for the simulator);
+   can use 4 cores (3.4 in `finuance-lab` with the autoscaler at its maximum, 0.5 for the simulator,
+   0.1 for the backup store);
    `make helm-lint` adds them up and refuses more.
-3. A ResourceQuota and a LimitRange in both namespaces, which bound the sums whatever a values file
+3. A ResourceQuota and a LimitRange in each of the three namespaces, which bound the sums whatever a values file
    says later, and give a CPU limit to the containers that name none (the two jobs, the operator's
    helpers).
 4. Staging's memory limits are production's, so its memory requests are too: about 5 Gi while awake.
@@ -74,39 +84,45 @@ check's label from git (`managedNamespaceMetadata` on the applications that crea
 values file of the four releases, leaves no pod: deployments at zero, no autoscaler (it would start
 the api again), no disruption budgets (Argo CD calls one without pods broken), no migration or
 personas' job, the database hibernated by CloudNativePG's annotation with its volumes kept, a
-scheduled backup suspended. The hibernated cluster is left out of its application's health, so every
-application stays Synced and Healthy and the nested root's waves are not held. `false` wakes it; the
+scheduled backup suspended, and no recording or alert rules for the instance (the observability
+chart got the same value: an alert about pods that are meant to be gone is noise, mailed or not).
+The backup store keeps its one small pod. The hibernated cluster is left out of its application's
+health, so every application stays Synced and Healthy and the nested root's waves are not held. `false` wakes it; the
 migration job waits for the database.
 
 **Optional values that render nothing by default.** The charts gained `priorityClassName`,
-`hibernate` and (the database) `objectStore.sidecarResources`. Production's render, the labs', the
+`hibernate` (the observability chart too) and (the database) `objectStore.sidecarResources`. Production's render, the labs', the
 restore drill's and every `ci/` case are byte for byte what they were (compared before and after).
 
 ## Backups
 
-Decided: staging's backups go to the homelab's store like production's, into a bucket and with
+Decided: staging's backups go to a store on the homelab like production's, into a bucket and with
 credentials of its own, and production's key is never read or shared.
 
-Not built, because the two halves contradict each other on the store as it is. RustFS runs with one
-key, its root key, and `tools/seal-secrets.sh backup-store` gave that same key to production's
-database. A second key can only be made by signing in with the root key, and the job that makes the
-bucket speaks S3 only; users and policies need the admin API, which means a client image the
-project does not have. So staging's backups are **off** (`backup.enabled: false`), with its own
-bucket, folder and schedule already in its values, and a check that its render names nothing of
-production's store. The ways forward, for the maintainer:
+Production's RustFS runs with one key, its root key, and `tools/seal-secrets.sh backup-store` gave
+that same key to production's database. A second key can only be made by signing in with the root
+key, and the job that makes the bucket speaks S3 only; users and policies need the admin API, which
+means a client image the project does not have. The maintainer chose (2026-12-09) **a second, small
+RustFS for staging**: namespace `finuance-lab-s3`, the same image at the same digest, a root key
+generated for it (`backup-store` with `RUSTFS_NAMESPACE`), which is also staging's database key.
+No key is shared, no new image is needed, and production's store, its manifest and its network
+policy are not touched. Staging's database archives its WAL there and takes a base backup every
+night, three days kept; the store admits staging's database pods and its bucket job only.
 
-1. **A second, small RustFS for staging** in a namespace of its own, the same pinned image, its own
-   random root key (`backup-store` with other namespaces). No key is shared and no new image is
-   needed; it costs one more pod and a few GiB on the same disk, and the manifest becomes a small
-   chart or is copied. Recommended.
-2. **A scoped user in the existing RustFS**, made by a job with an admin client. Needs a new image
-   (an approval), reads the root key inside the cluster (in the store's own namespace, by a job, not
-   by a person), and changes production's store manifest and network policy.
-3. **By hand in the store's console**, signing in with the root key: a person reads production's key.
-4. Sharing the root key with staging: refused by the decision itself.
+**The store's manifests are a kept copy** (`deploy/environments/homelab-lab/backup-store`), not a
+shared base. Production's application reads `deploy/k8s/rustfs` as a plain folder; turning that
+folder into a chart or a Kustomize base would change how production's objects are rendered, for a
+store that holds the real backups. The copy is kept honest by checks instead: `make helm-lint`
+fails when the two files pin different images, differ in hardening or in their objects, and
+Renovate reads both files, so one pull request moves both pins. The image admission policy admits
+the store's two images in the new namespace as it does in `s3`.
 
-Until one is chosen, staging's database has no backup and no WAL archive. Its data is fifty invented
-animals, made again by a job.
+It costs one more pod (25m, 128 Mi requested) and up to 5 Gi on the same disk, so it protects
+against a mistake or a lost volume, not against losing the disk, as production's.
+
+Rejected: a scoped user in production's store made by a job with an admin client (a new image, the
+root key read inside the cluster, production's store manifest changed); the same by hand in the
+console (a person reads production's key); sharing the root key.
 
 ## Consequences (positive, negative, follow-ups)
 
@@ -115,8 +131,8 @@ animals, made again by a job.
 - Production's size is written once. A change to it reaches staging in the same commit, which is
   the point, and also means a production change is first seen on both at once unless staging's
   release is bumped first.
-- The node carries two instances. Awake, staging adds about 1 core and 5 Gi of requests; under a
-  load test up to 4 cores. Memory is the scarce one: when the node is short, staging's pods are
+- The node carries two instances and two backup stores. Awake, staging adds about 1.2 cores and
+  5 Gi of requests; under a load test up to 4 cores. Memory is the scarce one: when the node is short, staging's pods are
   evicted first, and its database comes back by itself.
 - **Disk is not bounded.** The cluster's storage class does not enforce a volume's size, so a load
   test that writes without end fills the disk production is on. The quota bounds the number and the
@@ -124,8 +140,7 @@ animals, made again by a job.
 - The first install has two parts, because the simulator can only trust the authority once it
   exists: everything but the simulator first, then the authority's certificate is exported, sealed
   and merged (RUNBOOK "Staging").
-- Staging's alerts fire while it sleeps: the observability chart does not know the switch. They are
-  labelled with their environment and mailed to nobody.
+- While staging sleeps its objectives record nothing; their windows fill again after it wakes.
 - A staging bump has four digests in two files; `tools/bump-homelab-tag.sh` writes the first file's
   block. The release workflow's part (a pull request per release and candidate) is a follow-up.
 - `argocd.argoproj.io/ignore-healthcheck` is relied on twice (the nested root, the hibernated
@@ -144,6 +159,12 @@ animals, made again by a job.
   waves: a staging database that does not come up would stop production's sync.
 - **A higher PriorityClass for production** as well. It restarts every pod of production's and rolls
   its database to state what the scheduler already does for priority 0 against a negative one.
+- **Staging's store from production's manifest through Kustomize or a chart.** One source for both
+  would be tidier, and it would change how production's store is rendered and synced; see "Backups".
+- **The namespaces made by staging's own applications** (`CreateNamespace`). They would appear at
+  the root's last wave, after production's `telemetry` had already failed on them.
+- **Staging's alerts left firing while it sleeps**, unmailed. Simple, and every look at
+  Alertmanager would show a wall of expected alerts hiding a real one.
 - **Scale to zero with KEDA or a CronJob that patches replicas.** A new component, or a second
   writer that Argo CD's self-heal undoes. A value in git is one switch with a history.
 - **Deleting staging's applications to stop it.** It works, and loses the volumes or leaves them

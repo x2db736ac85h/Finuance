@@ -114,3 +114,9 @@ alerting:
     endTime: "08:00"
   # Labels the Alertmanager's alertmanagerConfigSelector matches.
   labels: {}
+
+# The watched instance is asleep on purpose (ADR 0057; the app and database charts have the same
+# value): this release renders no recording and no alert rules, so nothing fires for pods that
+# are meant to be gone. Its alert routes stay. False again: the rules come back, and the
+# objectives' windows start filling again.
+hibernate: false

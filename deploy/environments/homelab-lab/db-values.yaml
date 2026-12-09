@@ -11,21 +11,25 @@ cluster:
     # production's database has no CPU limit; staging's two instances together stay under 1.5 cores
     limits: { cpu: 750m }
 
-# Backups are OFF until staging has a key of its own (ADR 0057, "Backups"). Production's database
-# signs in to RustFS with the store's only key, its root key, so a second key cannot be made without
-# using that one, and it is never read or shared. What is written here is staging's own, so that
-# switching backups on can never archive into production's bucket or folder: another bucket, another
-# folder, and the Secret finuance-db-backup of THIS namespace (which does not exist yet).
+# Backups like production's (WAL archiving and a nightly base backup), into a store of staging's own
+# (backup-store/: a second RustFS in finuance-lab-s3 with its own root key; ADR 0057, "Backups").
+# Production's store has one key, which is also production's database key, so staging never signs
+# in there. Everything here is staging's: another store, another bucket, another folder, and the
+# Secret finuance-db-backup of THIS namespace, sealed with that store's key
+# (`tools/seal-secrets.sh homelab-lab backup-store`). `make helm-lint` refuses a render of staging
+# that names production's store.
 objectStore:
   destinationPath: s3://finuance-staging-backups/
+  endpointURL: http://rustfs.finuance-lab-s3.svc:9000
   # synthetic data, and a load test writes a lot of WAL onto the disk production also uses
   retention: 3d
-  # the plugin's sidecar in each instance pod, once backups are on
+  # the plugin's sidecar in each instance pod
   sidecarResources:
     requests: { cpu: 25m, memory: 64Mi }
     limits: { cpu: 100m, memory: 512Mi }
 backup:
-  enabled: false
+  # production's value, said again: staging's backups are on (asleep, the schedule is suspended)
+  enabled: true
   serverName: finuance-staging-db
   # not at production's minute (02:15): both databases are on one disk
   schedule: "0 45 2 * * *"

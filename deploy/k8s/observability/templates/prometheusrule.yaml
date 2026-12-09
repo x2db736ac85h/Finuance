@@ -1,4 +1,4 @@
-{{- if .Values.rules.enabled }}
+{{- if and .Values.rules.enabled (not .Values.hibernate) }}
 {{- $ns := .Values.appNamespace }}
 {{- /* One release watches one instance (values.yaml): what a rule records carries its namespace,
        and an alert its namespace and environment, so two releases on one cluster write different

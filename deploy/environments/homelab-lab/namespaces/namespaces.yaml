@@ -1,0 +1,45 @@
+# Staging's namespaces, with their labels in git (ADR 0057). An application of their own
+# (deploy/k8s/argocd/apps/finuance-lab-namespaces.yaml) creates them early in production's root,
+# because production's `telemetry` application writes a Role for reading pod logs into finuance-lab
+# and finuance-sim and fails where a namespace is missing. Only the namespaces are created there:
+# everything in them belongs to staging's own root, which production's sync never waits for.
+#
+# Never pruned or deleted by Argo CD: a namespace takes its volumes and secrets with it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: finuance-lab
+  labels:
+    app.kubernetes.io/part-of: finuance
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    # only images this repository's release signed (deploy/k8s/policy-controller, ADR 0039)
+    policy.sigstore.dev/include: "true"
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: finuance-sim
+  labels:
+    app.kubernetes.io/part-of: finuance
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    policy.sigstore.dev/include: "true"
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+---
+# Staging's own backup store (backup-store/). Like production's `s3`, restricted and not under the
+# signature check: its two images are not this repository's, and the image admission policy
+# (deploy/k8s/admission) admits exactly those two there, by digest.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: finuance-lab-s3
+  labels:
+    app.kubernetes.io/part-of: finuance
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false

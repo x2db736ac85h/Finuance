@@ -15,10 +15,13 @@ notes of their version.
   charts gained three optional values, which render nothing unless set: `priorityClassName` (app,
   database and simulator charts) puts an instance's pods in a PriorityClass; `hibernate: true`
   leaves an instance without pods (deployments at zero, no autoscaler, disruption budgets or jobs,
-  the database hibernated by CloudNativePG with its volumes kept, a scheduled backup suspended);
+  the database hibernated by CloudNativePG with its volumes kept, a scheduled backup suspended;
+  in the observability chart, no recording or alert rules for the sleeping instance);
   `objectStore.sidecarResources` (database chart) gives the backup sidecar requests and limits.
   `tools/seal-secrets.sh` makes a lab's seed and control token (`sim`) and seals an authority's
-  certificate for the simulator (`lab-ca`). An existing install changes nothing.
+  certificate for the simulator (`lab-ca`), and `backup-store` takes `RUSTFS_NAMESPACE` for a
+  second store with a key pair of its own. The image admission policy admits the backup store's
+  two images in `finuance-lab-s3` as well. An existing install changes nothing.
 
 ### Changed
 

@@ -1,0 +1,27 @@
+# Staging's three namespaces and nothing else (deploy/environments/homelab-lab/namespaces, ADR 0057).
+# Here in production's root, right after the projects and long before `telemetry` (wave 1), which
+# writes a Role into finuance-lab and finuance-sim: with the namespaces made by staging's own root
+# (wave 10) telemetry's sync would fail until they existed. A Namespace is healthy as soon as it
+# exists, so this application puts none of staging's health into production's waves; everything
+# inside the namespaces is synced by finuance-lab-root.yaml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: finuance-lab-namespaces
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-9"
+spec:
+  project: finuance-lab
+  source:
+    repoURL: git@github.com:x2db736ac85h/Finuance.git
+    targetRevision: main
+    path: deploy/environments/homelab-lab/namespaces
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: finuance-lab
+  syncPolicy:
+    automated:
+      # a namespace takes its volumes and secrets with it: removed by hand only
+      prune: false
+      selfHeal: true

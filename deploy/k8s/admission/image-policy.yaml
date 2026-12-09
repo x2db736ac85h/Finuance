@@ -42,6 +42,7 @@ spec:
           'finuance-sim': ['ghcr.io/x2db736ac85h/finuance-sim:', 'ghcr.io/x2db736ac85h/finuance-sim@'],
           'cosign-system': ['ghcr.io/sigstore/policy-controller/', 'cgr.dev/chainguard/kubectl@'],
           's3': ['rustfs/rustfs:', 'docker.io/rustfs/rustfs:', 'amazon/aws-cli:', 'docker.io/amazon/aws-cli:'],
+          'finuance-lab-s3': ['rustfs/rustfs:', 'docker.io/rustfs/rustfs:', 'amazon/aws-cli:', 'docker.io/amazon/aws-cli:'],
           'monitoring': ['quay.io/prometheus/', 'quay.io/prometheus-operator/', 'quay.io/kiwigrid/k8s-sidecar:',
                          'registry.k8s.io/kube-state-metrics/', 'docker.io/grafana/grafana:',
                          'ghcr.io/jkroepke/kube-webhook-certgen:', 'grafana/tempo:', 'docker.io/grafana/tempo:',
@@ -79,4 +80,4 @@ spec:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: In
-          values: [finuance, finuance-restore, finuance-lab, finuance-sim, s3, monitoring, cosign-system]
+          values: [finuance, finuance-restore, finuance-lab, finuance-sim, s3, finuance-lab-s3, monitoring, cosign-system]

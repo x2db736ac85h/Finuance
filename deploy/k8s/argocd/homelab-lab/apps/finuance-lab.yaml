@@ -35,8 +35,6 @@ spec:
     automated:
       prune: true
       selfHeal: true
-    syncOptions:
-      - CreateNamespace=true
     # waking up: the migration job starts beside the database and may give up before it answers
     retry:
       limit: 5

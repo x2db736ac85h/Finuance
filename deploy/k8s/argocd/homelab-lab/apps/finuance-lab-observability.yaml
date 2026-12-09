@@ -19,6 +19,8 @@ spec:
       releaseName: finuance-lab-observability
       valueFiles:
         - ../../environments/homelab-lab/observability-values.yaml
+        # asleep, staging has no rules: nothing fires for pods that are meant to be gone
+        - ../../environments/homelab-lab/power.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
