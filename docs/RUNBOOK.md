@@ -1008,6 +1008,22 @@ own: `kubectl -n s3` and production's `finuance-db-backup` have nothing to do wi
   finuance-staging` shows what is used; the quota and what the values add up to are in
   [`platform/limits.yaml`](../deploy/environments/homelab-lab/platform/limits.yaml) (the store's with
   its manifests). A rolling update near the limit only waits for an old pod to go.
+- **`CPUThrottlingHigh` for `plugin-barman-cloud` in `finuance-lab`:** expected. The backup
+  sidecar archives each WAL file with a short burst and has a CPU limit of 250m, which production's
+  has not. What matters is whether archiving keeps up, above all under an import flood:
+  `kubectl -n finuance-lab get cluster finuance-db -o jsonpath='{.status.conditions[?(@.type=="ContinuousArchiving")].status}'`
+  is `True`, and `kubectl cnpg status finuance-db -n finuance-lab` shows few WAL files waiting to
+  be archived. A count that grows is WAL kept on the disk production shares: stop the load, and
+  see the environment's README for what a larger limit costs.
+- **`KubeQuotaFullyUsed` for a namespace of staging's:** a quota is used to its last unit.
+  `finuance-sim`'s is kept a little above its one pod for that reason
+  ([`platform/limits.yaml`](../deploy/environments/homelab-lab/platform/limits.yaml)); if the
+  simulator's resources were raised, raise the quota with them.
+- **Each api pod logs "forwarded requests name only trusted proxies, no client" once:**
+  expected on staging, where the only steady client is the simulator, a pod inside the trusted pod
+  network; a browser on the tailnet is still seen by its own address (the environment's README,
+  "Whose address the api sees"). In production the same line is a finding
+  ([step 10](#10-only-the-tailnet-reaches-the-ingress-with-the-clients-real-address)).
 - **`FailedCreate` naming a policy:** the signature check refused an image. A digest in staging's
   values is not one a release signed ([Image signatures](#16-image-signatures-phase-23)).
 - **Staging's pods are evicted or stay Pending while production is fine:** that is the priority

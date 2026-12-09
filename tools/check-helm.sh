@@ -290,7 +290,7 @@ if [ "$lab_cpu" -le 0 ] || [ "$sim_cpu" -le 0 ] || [ "$store_cpu" -le 0 ] || [ "
   [ "$sim_cpu" -gt "$(quota_cpu finuance-sim)" ] || [ "$store_cpu" -gt "$(quota_cpu finuance-lab-s3)" ]; then
   echo "check-helm: staging's CPU limits don't fit its quotas"; exit 1
 fi
-[ $((lab_cpu + sim_cpu + store_cpu)) -le 4200 ] || { echo "check-helm: staging's values allow it more than 4.2 cores ($((lab_cpu + sim_cpu + store_cpu))m)"; exit 1; }
+[ $((lab_cpu + sim_cpu + store_cpu)) -le 4400 ] || { echo "check-helm: staging's values allow it more than 4.4 cores ($((lab_cpu + sim_cpu + store_cpu))m)"; exit 1; }
 # every namespace has a quota and a limit range (a quota on limits refuses a pod without them)
 for n in finuance-lab finuance-sim finuance-lab-s3; do
   for k in ResourceQuota LimitRange; do
@@ -298,6 +298,33 @@ for n in finuance-lab finuance-sim finuance-lab-s3; do
       { echo "check-helm: $n has not one $k"; exit 1; }
   done
 done
+# The backup sidecar archives WAL in bursts and was held back in nearly every period at 100m
+# (staging's first hour, 2026-12-09): it keeps a limit, above that one, and production's sidecar
+# stays without any.
+sidecar_cpu=$("$YQ" -N 'select(.kind == "ObjectStore") | "1 " + (.spec.instanceSidecarConfiguration.resources.limits.cpu // "0")' "$out/db-staging.yaml" | millicores)
+[ "$sidecar_cpu" -ge 250 ] || { echo "check-helm: staging's backup sidecar has a CPU limit of ${sidecar_cpu}m: it was starved at 100m and needs 250m or more"; exit 1; }
+[ -z "$("$YQ" -N 'select(.kind == "ObjectStore") | .spec.instanceSidecarConfiguration | select(. != null)' "$out/db-homelab.yaml")" ] ||
+  { echo "check-helm: production's backup sidecar got requests or limits"; exit 1; }
+# The simulator's quota: above its one pod in everything (a quota used to the last unit fires
+# KubeQuotaFullyUsed for ever), and too small for a second simulator in CPU or memory.
+mebibytes() { awk '{ v = $1; if (v ~ /Gi$/) { sub(/Gi$/, "", v); v *= 1024 } else if (v ~ /Mi$/) sub(/Mi$/, "", v); else v = 0; s += v } END { print s + 0 }'; }
+sim_hard() { "$YQ" -N "select(.kind == \"ResourceQuota\" and .metadata.namespace == \"finuance-sim\") | .spec.hard[\"$1\"]" "$hl/platform/limits.yaml"; }
+sim_res() { "$YQ" -N "select(.kind == \"Deployment\") | .spec.template.spec.containers[].resources.$1" "$out/sim-staging-simulator.yaml"; }
+sim_mem=$(sim_res limits.memory | mebibytes)
+sim_req_cpu=$(sim_res requests.cpu | sed 's/^/1 /' | millicores)
+sim_req_mem=$(sim_res requests.memory | mebibytes)
+sim_hard_cpu=$(quota_cpu finuance-sim)
+sim_hard_mem=$(sim_hard limits.memory | mebibytes)
+[ "$("$YQ" -N 'select(.kind == "Deployment") | .spec.replicas' "$out/sim-staging-simulator.yaml")" = 1 ] && [ "$sim_mem" -gt 0 ] && [ "$sim_req_cpu" -gt 0 ] && [ "$sim_req_mem" -gt 0 ] ||
+  { echo "check-helm: staging's simulator is not one pod with requests and limits"; exit 1; }
+if [ "$sim_cpu" -ge "$sim_hard_cpu" ] || [ "$sim_mem" -ge "$sim_hard_mem" ] || [ "$(sim_hard pods)" -le 1 ] ||
+  [ "$sim_req_cpu" -ge "$(sim_hard requests.cpu | sed 's/^/1 /' | millicores)" ] || [ "$sim_req_mem" -ge "$(sim_hard requests.memory | mebibytes)" ]; then
+  echo "check-helm: the simulator's one pod uses a bound of finuance-sim's quota to the last unit (KubeQuotaFullyUsed would fire for ever)"; exit 1
+fi
+[ $((2 * sim_cpu)) -gt "$sim_hard_cpu" ] || [ $((2 * sim_mem)) -gt "$sim_hard_mem" ] ||
+  { echo "check-helm: finuance-sim's quota admits a second simulator"; exit 1; }
+"$YQ" -e "select(.kind == \"LimitRange\" and .metadata.namespace == \"finuance-sim\") | .spec.limits[0].max | (.cpu == \"${sim_cpu}m\" and .memory == \"${sim_mem}Mi\")" "$hl/platform/limits.yaml" >/dev/null ||
+  { echo "check-helm: finuance-sim's limit range no longer holds a container to the simulator's own limits"; exit 1; }
 echo ok
 
 echo "== staging: every image by digest, nothing of production's, the simulator through the front door"
