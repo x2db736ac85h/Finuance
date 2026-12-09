@@ -211,6 +211,16 @@ test. Labels are bounded: a route is its pattern, a job its kind, and no label c
 | `finuance_llm_time_to_first_token_seconds` | `connection` | until the first piece of the answer arrives |
 | `finuance_llm_tokens_total` | `connection`, `direction` | tokens as the model servers report them (`input`, `output`) |
 
+**Request series exist from the start.** Prometheus's `rate()` and `increase()` count the steps
+between two samples of a series, so a series that first appears with the value 1 hides the request
+that made it. The api therefore creates, when it starts, the counters of every route with a method
+at zero for `status_class` `2xx`, `4xx` and `5xx` (`traffic="real"`), and the duration histogram
+of the routes the latency objective counts: 185 routes today, so 555 counter series and 7
+histograms (112 series) for each api pod, whether or not a route is ever called. A panel that
+lists routes shows the idle ones at 0. What is still created by its first request, and so misses
+it: a `1xx` or `3xx` answer, a `HEAD` request, the `unmatched` paths, synthetic traffic, the
+histogram of every other route, and anything answered before Prometheus first scrapes a new pod.
+
 The assistant's metrics come from both processes: the api answers chats and the worker writes the
 digests, so their dashboard and the alert `FinuanceAssistantModelErrors` read both jobs.
 

@@ -106,7 +106,7 @@ type Deps struct {
 // NewHandler builds the full handler: middleware chain → mux (health, /api/v1).
 func NewHandler(d Deps) (http.Handler, error) {
 	prod := d.Config.Env == config.EnvProd
-	mux := http.NewServeMux()
+	mux := &routes{mux: http.NewServeMux(), metrics: d.Metrics}
 	mux.HandleFunc("GET /healthz", healthz)
 
 	spec, err := gen.GetSpec()
@@ -175,10 +175,10 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.HandleFunc("/api/v1/", notFound)
 	mux.HandleFunc("/", notFound)
 	if d.Extra != nil {
-		d.Extra(mux)
+		d.Extra(mux.mux)
 	}
 
-	return mw.Chain(mux,
+	return mw.Chain(mux.mux,
 		mw.Recover(d.Logger, d.Metrics.Panics.Inc, func(w http.ResponseWriter, r *http.Request, err error) { WriteProblem(w, r, err, prod) }),
 		mw.AssignRequestID,
 		mw.RealIP(d.Config.TrustedProxies, func() {
@@ -194,6 +194,41 @@ func NewHandler(d Deps) (http.Handler, error) {
 			"POST /api/v1/client-events":                 maxClientEvent, "POST " + cspReportPath: maxCSPReport}),
 		mw.Route,
 	), nil
+}
+
+// routes registers on the mux and tells the metrics which routes exist, so that every route's
+// request series are there at zero before its first request (observability.Metrics.ExpectRoute).
+// Only patterns with a method are announced: the catch-alls count as "unmatched" under whatever
+// method was sent, and no objective reads them.
+type routes struct {
+	mux     *http.ServeMux
+	metrics *observability.Metrics
+}
+
+func (r *routes) Handle(pattern string, h http.Handler) {
+	r.expect(pattern)
+	r.mux.Handle(pattern, h)
+}
+
+func (r *routes) HandleFunc(pattern string, h func(http.ResponseWriter, *http.Request)) {
+	r.expect(pattern)
+	r.mux.HandleFunc(pattern, h)
+}
+
+func (r *routes) ServeHTTP(w http.ResponseWriter, req *http.Request) { r.mux.ServeHTTP(w, req) }
+
+func (r *routes) expect(pattern string) {
+	if method, _, ok := strings.Cut(pattern, " "); ok && r.metrics != nil {
+		r.metrics.ExpectRoute(pattern, method, latencySLORoute(pattern))
+	}
+}
+
+// latencySLORoute reports whether the latency objective counts a route: the table query and the
+// insight charts (docs/SLO.md; the rules select the same routes by a regular expression, `$lat` in
+// deploy/k8s/observability/templates/prometheusrule.yaml). Only these get their duration histogram
+// ahead of time: a histogram is sixteen series, and for the other routes no rule reads it.
+func latencySLORoute(pattern string) bool {
+	return pattern == "POST /api/v1/transactions/query" || strings.HasPrefix(pattern, "POST /api/v1/insights/")
 }
 
 // NewServer applies the timeouts from docs/PLAN.md task 2.4.

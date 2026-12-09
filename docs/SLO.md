@@ -40,6 +40,12 @@ and a staging instance) has the objectives, the alerts and the digest once for e
   while this availability read 100 %. Where the chart can read Traefik (`ingress.traefik`, the
   homelab), the SLO dashboard's "At the ingress" row shows both, and `FinuanceIngressErrors` and
   `FinuanceApiNoReadyPods` page on them.
+- **A pod's first request on a route counts.** The api creates the series both SLIs read at zero
+  when it starts, for real traffic (`docs/observability.md`, "Request series exist from the
+  start"). Before that a pod's first request for each route and status class was invisible to
+  `rate()` and `increase()`, a first 5xx included. Synthetic traffic's series are still created by
+  their first request, so an instance with `slo.includeSynthetic` misses that one for each route,
+  status class and pod; so does a request answered before Prometheus first scrapes a new pod.
 
 ## Alerts
 
