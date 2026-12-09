@@ -89,7 +89,10 @@ address with the token in its fragment.
 
 **On Kubernetes**: [`deploy/environments/lab`](../deploy/environments/lab) (a second release of the
 app chart with `simulation` on, its database and mock model, and `deploy/helm/finuance-sim` in a
-namespace of its own). The rehearsal runs it (`tools/rehearsal.sh lab`). The homelab doesn't.
+namespace of its own). The rehearsal runs it (`tools/rehearsal.sh lab`). The homelab's cluster runs
+one beside production as its staging instance, at production's size with fifty animals
+([`deploy/environments/homelab-lab`](../deploy/environments/homelab-lab), ADR 0057;
+[RUNBOOK](RUNBOOK.md#staging) "Staging"); the instance with real data is never a lab.
 
 ## Tuning it
 

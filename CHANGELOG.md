@@ -6,6 +6,20 @@ notes of their version.
 
 ## [Unreleased]
 
+### Added
+
+- **For operators: a staging instance beside production on one cluster** (ADR 0057,
+  `deploy/environments/homelab-lab`, RUNBOOK "Staging"). The reference environment gains a second
+  instance with synthetic data and the traffic simulator, deployed by Argo CD from production's
+  values with its own on top, under an app-of-apps that production's sync never waits for. The
+  charts gained three optional values, which render nothing unless set: `priorityClassName` (app,
+  database and simulator charts) puts an instance's pods in a PriorityClass; `hibernate: true`
+  leaves an instance without pods (deployments at zero, no autoscaler, disruption budgets or jobs,
+  the database hibernated by CloudNativePG with its volumes kept, a scheduled backup suspended);
+  `objectStore.sidecarResources` (database chart) gives the backup sidecar requests and limits.
+  `tools/seal-secrets.sh` makes a lab's seed and control token (`sim`) and seals an authority's
+  certificate for the simulator (`lab-ca`). An existing install changes nothing.
+
 ### Changed
 
 - **The assistant's evals compare like with like.** `make eval-assistant` takes `REPEAT=n` and keeps every
