@@ -3285,7 +3285,7 @@ export interface components {
             headerAt: number;
             /** @description Short summary rows left out. */
             dropped: number;
-            /** @description Rows left out because the file gives them another currency than the import's (ADR 0054), the largest group first. They are in none of the other counts. The file says it in a currency column or, for an account that already has payments, with a code or a sign of one currency beside the amount (`£`). */
+            /** @description Rows left out because the file gives them another currency than the import's (ADR 0054), the largest group first. They are in none of the other counts. The file says it in a currency column or, without one, with the code or the sign of one currency beside the amount (`£`). */
             otherCurrencies?: {
                 /** @description A currency code, or the file's own text (shortened) when it names none. */
                 currency: string;

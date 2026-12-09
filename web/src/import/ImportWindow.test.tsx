@@ -401,6 +401,51 @@ describe('import window', () => {
     expect(within(dlg).getByRole('button', { name: 'Import into a new USD account' })).toBeTruthy();
   });
 
+  it('a currency chosen against the file: nothing to import, and "Automatic" is the way back', async () => {
+    const existing = account();
+    db.accounts = [existing];
+    const base = preview();
+    cur = preview({
+      import: {
+        ...base.import,
+        accountId: existing.id,
+        options: { ...base.import.options, currencyFallback: 'USD' },
+      },
+      suggestedAccount: {},
+      currency: 'USD',
+      currencyFixed: false,
+      fileCurrency: 'GBP',
+      stats: { ...base.stats, rows: 0, newEstimate: 0, otherCurrencies: [{ currency: 'GBP', rows: 3 }] },
+      warnings: [
+        {
+          code: 'other_currencies',
+          message:
+            '3 rows in GBP were left out: this import is in USD; import the file into an account of the other currency to get them',
+        },
+      ],
+    });
+    const { user, dlg } = await openUpload();
+    const currency = within(dlg).getByRole<HTMLInputElement>('combobox', { name: 'Currency' });
+    // the choice shows and can still change; the rows it left out are said, with both ways out
+    expect(currency.value).toBe('USD · US Dollar');
+    expect(currency.disabled).toBe(false);
+    expect(dlg.querySelector('.imp-cur-note')).toBeNull();
+    expect(within(dlg).getByText(/3 rows in GBP were left out: this import is in USD/)).toBeTruthy();
+    expect(within(dlg).getByRole('button', { name: 'Import into a new GBP account' })).toBeTruthy();
+    const importBtn = within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 0 transactions' });
+    expect(importBtn.disabled).toBe(true);
+    expect(importBtn.title).toBe('No row of this file is in USD, the currency of this import');
+
+    // "Automatic" names the file's currency and clears the choice
+    await user.click(currency);
+    await user.click(within(dlg).getByRole('option', { name: 'Automatic (GBP, from the file)' }));
+    await waitFor(() => {
+      expect(patches).toHaveLength(1);
+    });
+    expect(patches[0]?.options).toMatchObject({ currencyFallback: '', encoding: 'auto' });
+    expect(patches[0]?.accountId).toBeUndefined();
+  });
+
   it('says why nothing can be imported, and offers no account for a text that is no currency', () => {
     const base = preview();
     expect(notReady(base, undefined)).toBe('Choose or create an account first');

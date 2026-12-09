@@ -241,10 +241,11 @@ func (l *Ledger) stage(ctx context.Context, userID uuid.UUID, rd *reading, acc a
 	}
 	so := rd.so
 	so.Only, so.ImportCurrency = rd.currency, ""
-	// an account with payments can't follow the file, so a row that says another currency beside
-	// its amount is left out like one that says it in a currency column. Not when a committed
-	// import is read again: its rows are payments already.
-	so.AmountSigns = acc.fixed && !acc.committed
+	// One file, one currency: a row that says another currency beside its amount is left out like
+	// one that says it in a currency column, whatever picked the import's currency (the account, the
+	// person's choice or most of the file's rows). Not when a committed import is read again: its
+	// rows are payments already.
+	so.AmountSigns = !acc.committed
 	var err error
 	rd.rows, rd.stats, err = ingest.Stage(ctx, rd.res.Table, rd.im, so)
 	return err

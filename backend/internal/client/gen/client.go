@@ -4382,7 +4382,7 @@ type ImportStats struct {
 	HeaderAt    int `json:"headerAt"`
 	NewEstimate int `json:"newEstimate"`
 
-	// OtherCurrencies Rows left out because the file gives them another currency than the import's (ADR 0054), the largest group first. They are in none of the other counts. The file says it in a currency column or, for an account that already has payments, with a code or a sign of one currency beside the amount (`£`).
+	// OtherCurrencies Rows left out because the file gives them another currency than the import's (ADR 0054), the largest group first. They are in none of the other counts. The file says it in a currency column or, without one, with the code or the sign of one currency beside the amount (`£`).
 	OtherCurrencies *[]struct {
 		// Currency A currency code, or the file's own text (shortened) when it names none.
 		Currency string `json:"currency"`

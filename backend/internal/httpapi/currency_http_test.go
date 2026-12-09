@@ -401,6 +401,19 @@ func TestImportCurrencyFromFileHTTP(t *testing.T) {
 			moved.body["stats"], obj(t, moved.body, "import")["options"])
 	}
 
+	// The rule holds for an empty account too: a known layout with a row in a second currency is
+	// not imported behind the person's back, and that row is left out of the pounds.
+	two := "Date;Payee;Amount\n2026-11-11;Shop H;-£1.00\n2026-11-12;Shop I;-£2.00\n2026-11-13;Shop J;-3.00 €\n"
+	empty := b.do("POST", "/accounts", map[string]any{"name": "Empty", "currency": "PLN"})
+	expect(t, empty, 201, "")
+	mixed := b.upload("?autoCommit=true", "two.csv", []byte(two), empty.body["id"].(string))
+	expect(t, mixed, 201, "")
+	left, _ := obj(t, mixed.body, "stats")["otherCurrencies"].([]any)
+	if mixed.body["currency"] != "GBP" || mixed.body["currencyFixed"] != false || obj(t, mixed.body, "import")["mappingSource"] != "profile" ||
+		num(obj(t, mixed.body, "stats")["rows"]) != 2 || len(left) != 1 || left[0].(map[string]any)["currency"] != "EUR" {
+		t.Fatalf("two currencies into an empty account: currency %v stats %v", mixed.body["currency"], mixed.body["stats"])
+	}
+
 	// a sign several currencies share, in an account of none of them: the preview with a warning
 	kr := "Date;Payee;Amount\n2026-12-01;Shop F;-1.00 kr\n2026-12-02;Shop G;-2.00 kr\n"
 	shared := b.upload("?autoCommit=true", "kronor.csv", []byte(kr), id)

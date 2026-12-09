@@ -84,10 +84,10 @@ type StageOptions struct {
 	Only string
 	// AmountSigns: with Only, a row without a currency cell is also left out when the code or sign
 	// beside its amount ("£ 12.00", "12,00 PLN") names another currency and can name no other. The
-	// import pipeline sets it for an account that has payments: its currency is fixed, so a
-	// statement in another one is refused instead of read as the account's. A sign several
-	// currencies share ("$", "kr") never leaves a row out; when Only is none of its meanings the
-	// row is counted in Stats.AmbiguousSigns, with or without AmountSigns.
+	// import pipeline sets it for every import but a committed one read again: a statement in
+	// another currency than the import's is refused instead of read as that currency. A sign
+	// several currencies share ("$", "kr") never leaves a row out; when Only is none of its
+	// meanings the row is counted in Stats.AmbiguousSigns, with or without AmountSigns.
 	AmountSigns bool
 	// ImportCurrency and AccountCurrency are the fallbacks of the time before an account owned
 	// its currency, used when Only is empty: the row's own cell, else these, else PLN. The frozen
