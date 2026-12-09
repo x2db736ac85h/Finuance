@@ -59,9 +59,7 @@ describe('what an import needs of its account', () => {
   it('is said as a line under the control and as a reason beside the button', () => {
     expect(accountNeedLine('choose')).toBe('Choose an account or create a new one.');
     expect(accountNeedLine('name')).toBe('Give the new account a name.');
-    expect(accountNeedLine('create')).toBe('Create this account, or pick an existing one.');
     expect(accountNeedReason('choose')).toBe('Choose or create an account first');
     expect(accountNeedReason('name')).toBe('Name the new account first');
-    expect(accountNeedReason('create')).toBe('Create the new account or pick an existing one first');
   });
 });

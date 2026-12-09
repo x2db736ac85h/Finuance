@@ -2,31 +2,28 @@
 // skip rows, date order, decimal mark, amount mode and the three switches. "Automatic" names what
 // the server worked out for this file, where the preview says it.
 
-import { useAccounts, useCreateAccount } from '../api/hooks/accounts';
+import { useAccounts } from '../api/hooks/accounts';
 import type { ImportChanges, ImportOptions, ImportPreview } from '../api/hooks/imports';
 import { t, tx } from '../i18n/core';
 import { T } from '../i18n/T';
 import { currencyOptions } from '../lib/currencies';
 
-import { Button } from '../ui/Button';
 import { ErrorText } from '../ui/ErrorText';
 import { Checkbox, Select, TextInput, type Option } from '../ui/inputs';
 import { SearchSelect } from '../ui/SearchSelect';
-import { errorToast } from '../ui/toastStore';
 import { accountNeedLine, type AccountNeed } from './account';
 import type { Effective } from './editor';
 
 /**
  * The account control as the window holds it (task 30.30). A new account is made when Import is
- * pressed (`pending`), so a window that is cancelled leaves none behind; over an account already
- * chosen it is made by its own Create button (`create`), because the file is read for the chosen
- * account until another one exists.
+ * pressed (`pending`), so a window that is cancelled leaves none behind. While it is named the
+ * import has no account (one that was chosen is taken from it, and "Pick existing" puts it back).
  */
 export type AccountField = {
   /** The account chosen, if any. */
   value: string | undefined;
-  /** list: the person's accounts; pending and create: the name of a new one. */
-  mode: 'list' | 'pending' | 'create';
+  /** list: the person's accounts; pending: the name of a new one, made when Import is pressed. */
+  mode: 'list' | 'pending';
   /** The new account's name, as proposed or typed. */
   name: string;
   /** The currency a new account was asked for ("Import into a new USD account"), for its label. */
@@ -42,8 +39,6 @@ export type AccountField = {
   onNew: () => void;
   /** "Pick existing". */
   onExisting: () => void;
-  /** The Create button made the account: the list again, with it chosen. */
-  onCreated: () => void;
 };
 
 type Props = {
@@ -126,9 +121,8 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, account, onChan
         suggested={preview.suggestedAccount}
         disabled={!!readOnly || !!lockAccount}
         locked={!!lockAccount}
-        onChange={(accountId, currency) => {
-          // a new account made for a currency: the import is read in it, for this import only
-          onChange(currency ? { accountId, options: { currencyFallback: currency } } : { accountId });
+        onChange={(accountId) => {
+          onChange({ accountId });
         }}
       />
       <CurrencyPicker
@@ -351,11 +345,9 @@ function AccountPicker({
   disabled: boolean;
   /** A stored import keeps its account: nothing is missing and no line is kept under the control. */
   locked: boolean;
-  /** currency: the one the account was made for, which the import is then read in. */
-  onChange: (id: string, currency?: string) => void;
+  onChange: (id: string) => void;
 }) {
   const accounts = useAccounts();
-  const create = useCreateAccount();
   const { value, mode, name, need } = field;
   const said = field.error !== null || need !== null || field.note !== '';
   // the line under the control: what is missing, else what Import will do; kept while it is empty,
@@ -373,21 +365,6 @@ function AccountPicker({
   );
   const described = !locked && said ? NOTE : undefined;
   if (mode !== 'list') {
-    // over a chosen account the new one is made here, in the currency it was asked for
-    const submit = () => {
-      const n = name.trim();
-      if (mode !== 'create' || !n || disabled || create.isPending) return;
-      const currency = field.currency ?? undefined;
-      create.mutate(currency ? { name: n, currency } : { name: n }, {
-        onSuccess: (a) => {
-          onChange(a.id, currency);
-          field.onCreated();
-        },
-        onError: (e) => {
-          errorToast(e);
-        },
-      });
-    };
     return (
       <div className="imp-acc-f">
         <label className="imp-acc">
@@ -406,22 +383,10 @@ function AccountPicker({
                 field.onName(e.target.value);
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  submit();
-                }
+                // the account is made by Import, not by Enter in its name
+                if (e.key === 'Enter') e.preventDefault();
               }}
             />
-            {mode === 'create' && (
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={disabled || !name.trim() || create.isPending}
-                onClick={submit}
-              >
-                {t('Create')}
-              </Button>
-            )}
             {(accounts.data?.length ?? 0) > 0 && (
               <button type="button" className="link" disabled={disabled} onClick={field.onExisting}>
                 {t('Pick existing')}

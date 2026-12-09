@@ -3386,8 +3386,11 @@ export interface components {
             }[];
         };
         ImportChanges: {
-            /** Format: uuid */
-            accountId?: string;
+            /**
+             * Format: uuid
+             * @description The account the import goes to. `null` takes the account away again (an import that is not committed yet): the file is then read as for no account, in its own currency. Left out, the account stays.
+             */
+            accountId?: string | null;
             mapping?: components["schemas"]["Mapping"];
             options?: components["schemas"]["ImportOptions"];
         };

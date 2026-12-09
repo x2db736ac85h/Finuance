@@ -236,7 +236,9 @@ func (a *api) UpdateImport(ctx context.Context, req gen.UpdateImportRequestObjec
 	if err := a.limits.reparse.Allow(identity(ctx).User.ID.String()); err != nil { // a full parse of the stored file (IMP-4)
 		return nil, err
 	}
-	p, err := a.ledger.UpdatePreview(ctx, u, req.Id, ledger.Changes{AccountID: req.Body.AccountId, Mapping: req.Body.Mapping, Options: req.Body.Options})
+	ch := ledger.Changes{Mapping: req.Body.Mapping, Options: req.Body.Options}
+	req.Body.AccountId.Apply(&ch)
+	p, err := a.ledger.UpdatePreview(ctx, u, req.Id, ch)
 	if err != nil {
 		return nil, err
 	}

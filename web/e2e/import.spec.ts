@@ -12,9 +12,8 @@ const B = 'synthetic/overlap/B_mar-may.csv';
 const win = (page: Page) => page.getByRole('dialog', { name: 'Import' });
 
 /**
- * Names a new account in the window's account picker. With no account chosen it is made when
- * Import is pressed (task 30.30: a first import opens on it, with a name made from the file's);
- * over a chosen account its own Create button makes it at once.
+ * Names a new account in the window's account picker. It is made when Import is pressed, not here
+ * (task 30.30: a first import opens on it, with a name made from the file's).
  */
 async function newAccount(page: Page, name: string) {
   const w = win(page);
@@ -24,13 +23,8 @@ async function newAccount(page: Page, name: string) {
   await expect(input.or(list)).toBeVisible();
   if (!(await input.isVisible())) await list.selectOption({ label: 'New account…' });
   await input.fill(name);
-  const create = w.getByRole('button', { name: 'Create', exact: true });
-  if (await create.isVisible()) {
-    await create.click();
-    await expect(list).toHaveValue(/[0-9a-f-]{36}/);
-  } else {
-    await expect(input).toHaveAccessibleDescription('This account is created when you import.');
-  }
+  await expect(input).toHaveAccessibleDescription('This account is created when you import.');
+  await expect(w.getByRole('button', { name: 'Create', exact: true })).toHaveCount(0);
 }
 
 /** The person's accounts through the API, as [name, currency, transactions]. */
@@ -283,18 +277,24 @@ test('a statement in two currencies: one is imported, the other is left out and 
   await expect(w.getByText('This account has transactions in USD: its currency can no longer change.')).toBeVisible();
   await expect(w.getByText('1 row in EUR was left out: this import is in USD', { exact: false })).toBeVisible();
 
-  // The row left out goes into a new account of its currency: the import is read in euro there.
-  // The file is read for the chosen account until the new one exists, so this one is made by its
-  // own Create button, and Import waits for it: the text beside the button says so.
+  // The row left out goes into a new account of its currency: the import lets go of the dollar
+  // account and is read in euro. "Pick existing" puts the dollar account back.
   await w.getByRole('button', { name: 'Import into a new EUR account' }).click();
   await expect(w.getByText('New EUR account')).toBeVisible();
-  await expect(w.getByRole('button', { name: /^Import \d+ transactions$/ })).toHaveAccessibleDescription(
-    'Create the new account or pick an existing one first',
-  );
-  await newAccount(page, 'Euro card');
   await expect(currency).toHaveValue(/^EUR · /);
   await expect(currency).toBeEnabled();
   await expect(w.getByText('2 rows in USD were left out: this import is in EUR', { exact: false })).toBeVisible();
+  await w.getByRole('button', { name: 'Pick existing' }).click();
+  await expect(w.getByRole('combobox', { name: 'Account', exact: true })).toHaveValue(/[0-9a-f-]{36}/);
+  await expect(currency).toHaveValue(/^USD · /);
+  await expect(currency).toBeDisabled();
+  await expect(w.getByText('1 row in EUR was left out: this import is in USD', { exact: false })).toBeVisible();
+  // asked for again and named: the account is made when Import is pressed, not before
+  await w.getByRole('button', { name: 'Import into a new EUR account' }).click();
+  await newAccount(page, 'Euro card');
+  await expect(currency).toHaveValue(/^EUR · /);
+  await expect(w.getByText('2 rows in USD were left out: this import is in EUR', { exact: false })).toBeVisible();
+  expect(await accountsOf(page)).toEqual([['Travel card', 'USD', 3]]);
   await w.getByRole('button', { name: 'Import 2 transactions' }).click();
   await expect(page.getByRole('status')).toContainText('Imported 2 transactions');
   expect((await accountsOf(page)).sort()).toEqual([
