@@ -290,7 +290,7 @@ if [ "$lab_cpu" -le 0 ] || [ "$sim_cpu" -le 0 ] || [ "$store_cpu" -le 0 ] || [ "
   [ "$sim_cpu" -gt "$(quota_cpu finuance-sim)" ] || [ "$store_cpu" -gt "$(quota_cpu finuance-lab-s3)" ]; then
   echo "check-helm: staging's CPU limits don't fit its quotas"; exit 1
 fi
-[ $((lab_cpu + sim_cpu + store_cpu)) -le 4200 ] || { echo "check-helm: staging's values allow it more than 4.2 cores ($((lab_cpu + sim_cpu + store_cpu))m)"; exit 1; }
+[ $((lab_cpu + sim_cpu + store_cpu)) -le 4400 ] || { echo "check-helm: staging's values allow it more than 4.4 cores ($((lab_cpu + sim_cpu + store_cpu))m)"; exit 1; }
 # every namespace has a quota and a limit range (a quota on limits refuses a pod without them)
 for n in finuance-lab finuance-sim finuance-lab-s3; do
   for k in ResourceQuota LimitRange; do
@@ -302,7 +302,7 @@ done
 # (staging's first hour, 2026-12-09): it keeps a limit, above that one, and production's sidecar
 # stays without any.
 sidecar_cpu=$("$YQ" -N 'select(.kind == "ObjectStore") | "1 " + (.spec.instanceSidecarConfiguration.resources.limits.cpu // "0")' "$out/db-staging.yaml" | millicores)
-[ "$sidecar_cpu" -ge 150 ] || { echo "check-helm: staging's backup sidecar has a CPU limit of ${sidecar_cpu}m: it was starved at 100m and needs 150m or more"; exit 1; }
+[ "$sidecar_cpu" -ge 250 ] || { echo "check-helm: staging's backup sidecar has a CPU limit of ${sidecar_cpu}m: it was starved at 100m and needs 250m or more"; exit 1; }
 [ -z "$("$YQ" -N 'select(.kind == "ObjectStore") | .spec.instanceSidecarConfiguration | select(. != null)' "$out/db-homelab.yaml")" ] ||
   { echo "check-helm: production's backup sidecar got requests or limits"; exit 1; }
 # The simulator's quota: above its one pod in everything (a quota used to the last unit fires

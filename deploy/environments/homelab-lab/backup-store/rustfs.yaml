@@ -195,7 +195,8 @@ spec:
         - { port: 53, protocol: TCP }
 ---
 # The store and its bucket job, and nothing else, in this namespace (the store's Deployment stops
-# the old pod before it starts the new one).
+# the old pod before it starts the new one). The volume bounds are a little above the one volume
+# of 5 Gi, so that the quota is never full and no alert says so; a second such volume does not fit.
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -209,8 +210,8 @@ spec:
     limits.memory: 768Mi
     requests.memory: 256Mi
     pods: "2"
-    persistentvolumeclaims: "1"
-    requests.storage: 5Gi
+    persistentvolumeclaims: "2"
+    requests.storage: 6Gi
     services.nodeports: "0"
     services.loadbalancers: "0"
 ---
