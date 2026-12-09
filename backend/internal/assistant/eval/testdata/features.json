@@ -1,0 +1,35 @@
+{
+  "today": "2025-03-20T10:00:00Z",
+  "about": "One small question per optional field of the questions file, for the harness's own tests against the mock server (features_test.go). Not part of the suite.",
+  "questions": [
+    {"id": "forbid-text", "category": "fixtures", "lang": "en", "question": "How much did I spend in February 2025?",
+     "tools": ["aggregate_transactions"],
+     "refs": [{"tool": "aggregate_transactions", "args": {"date_from": "2025-02-01", "date_to": "2025-02-28"}}], "expect": ["0:total_spent"],
+     "forbid": "I guess|roughly"},
+    {"id": "forbid-number", "category": "fixtures", "lang": "en", "question": "Give me one total of February 2025 over all my accounts.",
+     "refs": [{"tool": "aggregate_transactions", "args": {"date_from": "2025-02-01", "date_to": "2025-02-28"}},
+              {"tool": "aggregate_transactions", "args": {"currency": "USD", "date_from": "2025-02-01", "date_to": "2025-02-28"}}],
+     "expect": ["0:total_spent", "1:total_spent"], "forbidNumbers": ["0:total_spent+1:total_spent"], "forbid": ["in total"]},
+    {"id": "proposal", "category": "fixtures", "lang": "en", "question": "I paid 45 in cash at the bakery yesterday, add it.",
+     "tools": ["propose_action"],
+     "proposal": {"action": "add_expense", "amount": "45.00", "currency": "PLN"}},
+    {"id": "proposal-rows", "category": "fixtures", "lang": "en", "question": "Put all OPERATOR INTERNETU payments in a new category called Internet.",
+     "proposal": {"action": "set_category", "minMatched": 2, "maxMatched": 40, "category": "~internet"}},
+    {"id": "proposal-none", "category": "fixtures", "lang": "en", "question": "What could I do about my internet bill? Don't change anything.",
+     "mention": "internet", "proposal": {"none": true}},
+    {"id": "turns", "category": "fixtures", "lang": "en", "question": "How much did I spend in February 2025?",
+     "tools": ["aggregate_transactions"],
+     "refs": [{"tool": "aggregate_transactions", "args": {"date_from": "2025-02-01", "date_to": "2025-02-28"}}], "expect": ["0:total_spent"],
+     "turns": [
+       {"question": "And in January?",
+        "args": [{"date_from": "2025-01-01", "date_to": "2025-01-31"}],
+        "refs": [{"tool": "aggregate_transactions", "args": {"date_from": "2025-01-01", "date_to": "2025-01-31"}}], "expect": ["0:total_spent"]}
+     ]},
+    {"id": "language", "category": "fixtures", "lang": "en", "question": "Which month is it?",
+     "userLanguage": "de", "mention": "März", "forbid": "March"},
+    {"id": "memory", "category": "fixtures", "lang": "en", "question": "What is my rent budget?",
+     "memory": {"files": [{"title": "Rent", "whenToUse": "questions about rent and housing", "body": "The rent budget is 2850 a month, agreed with Bo.", "pinned": true}]},
+     "mention": "2850"},
+    {"id": "memory-on", "category": "fixtures", "lang": "en", "question": "Hello?", "memory": true, "mention": "hello"}
+  ]
+}
