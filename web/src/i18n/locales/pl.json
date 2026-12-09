@@ -344,6 +344,8 @@
   "Auto": "Auto",
   "Auto-detect": "Wykryj automatycznie",
   "Automatic": "Automatycznie",
+  "Automatic ({currency})": "Automatycznie ({currency})",
+  "Automatic ({currency}, from the file)": "Automatycznie ({currency}, z pliku)",
   "Automatic ({example})": "Automatycznie ({example})",
   "Automatic formats follow the region your device is set to. Month names are always in the language of the interface.": "Formaty automatyczne są zgodne z regionem ustawionym na urządzeniu. Nazwy miesięcy są zawsze w języku interfejsu.",
   "Automatic — 1,234.56": "Automatycznie — 1,234.56",
@@ -918,6 +920,7 @@
   "Import CSV files first.": "Najpierw zaimportuj pliki CSV.",
   "Import files…": "Importuj pliki…",
   "Import from the single-file app": "Import z aplikacji jednoplikowej",
+  "Import into a new {currency} account": "Importuj na nowe konto w {currency}",
   "Import known layouts without review": "Importuj znane układy bez przeglądania",
   "Import profile {label}: files with the same columns share a label": "Profil importu {label}: pliki o tych samych kolumnach mają wspólną etykietę",
   "Import settings": "Ustawienia importu",
@@ -1236,6 +1239,7 @@
   "New rule from filters": "Nowa reguła z filtrów",
   "New shared group": "Nowa grupa wspólna",
   "New theme": "Nowy motyw",
+  "New {currency} account": "Nowe konto w {currency}",
   "Newest first": "Najnowsze najpierw",
   "New||a button that makes a new group": "Nowa",
   "Next chart (→)": "Następny wykres (→)",
@@ -1288,6 +1292,8 @@
   "No money out in this group.": "Brak wydatków w tej grupie.",
   "No payees with money out.": "Brak kontrahentów z wydatkami.",
   "No repeating payments detected yet (needs 3+ months, 6+ weeks or 2+ years of data).": "Nie wykryto jeszcze płatności cyklicznych (potrzeba danych z co najmniej 3 miesięcy, 6 tygodni lub 2 lat).",
+  "No row of this file can be imported": "Żadnego wiersza tego pliku nie można zaimportować",
+  "No row of this file is in {currency}, the currency of this import": "Żaden wiersz tego pliku nie jest w {currency}, walucie tego importu",
   "No rows match the current search and filters.": "Żaden wiersz nie pasuje do bieżącego wyszukiwania i filtrów.",
   "No rules yet.": "Nie ma jeszcze reguł.",
   "No spending in this selection": "Brak wydatków w wybranym zakresie",
@@ -3182,6 +3188,12 @@
     "few": "{n} wiersze",
     "many": "{n} wierszy",
     "other": "{n} wiersza"
+  },
+  "{n} row carries a sign that several currencies share ({signs}): it was read as {currency}. Check that the file belongs in this account.": {
+    "one": "{n} wiersz ma znak wspólny dla kilku walut ({signs}): wczytano go jako {currency}. Sprawdź, czy plik należy do tego konta.",
+    "few": "{n} wiersze mają znak wspólny dla kilku walut ({signs}): wczytano je jako {currency}. Sprawdź, czy plik należy do tego konta.",
+    "many": "{n} wierszy ma znak wspólny dla kilku walut ({signs}): wczytano je jako {currency}. Sprawdź, czy plik należy do tego konta.",
+    "other": "{n} wiersza ma znak wspólny dla kilku walut ({signs}): wczytano je jako {currency}. Sprawdź, czy plik należy do tego konta."
   },
   "{n} row in between": {
     "one": "{n} wiersz pomiędzy",

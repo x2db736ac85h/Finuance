@@ -60,6 +60,32 @@ describe('warningText', () => {
     expect(warningText(w('mapping_incomplete'), p)).toBe('Przypisz wymagane kolumny przed importem.');
   });
 
+  it('says how many rows carry a sign several currencies share, from the preview', () => {
+    setCatalog('pl', {
+      '{n} row carries a sign that several currencies share ({signs}): it was read as {currency}. Check that the file belongs in this account.':
+        {
+          one: '{n} wiersz ma znak ({signs}), {currency}.',
+          few: '{n} wiersze mają znak ({signs}), {currency}.',
+          many: '{n} wierszy ma znak ({signs}), {currency}.',
+          other: '{n} wiersza ma znak ({signs}), {currency}.',
+        },
+    });
+    const base = preview();
+    const p = preview({
+      currency: 'EUR',
+      stats: {
+        ...base.stats,
+        ambiguousSigns: [
+          { sign: '$', rows: 3 },
+          { sign: 'kr', rows: 2 },
+        ],
+      },
+    });
+    expect(warningText(w('ambiguous_currency_sign'), p)).toBe(`5 wierszy ma znak (${fmtList(['$', 'kr'])}), EUR.`);
+    // without the numbers, the server's words
+    expect(warningText(w('ambiguous_currency_sign', 'as the server says'), base)).toBe('as the server says');
+  });
+
   it("puts the server's words below the code's sentence where the preview has no numbers for it", () => {
     setCatalog('pl', {});
     const said = 'the currency column says "Dollars", which is not a currency Finuance knows';

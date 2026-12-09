@@ -23,6 +23,13 @@ type Props = {
   lockAccount?: boolean;
   /** Nothing can change (a failed import: only Try again or Cancel). */
   readOnly?: boolean;
+  /**
+   * A currency the person asked a new account for ("Import into a new USD account"): the account
+   * control asks for the new account's name, and the import is then read in that currency.
+   */
+  createIn?: string | null;
+  /** The new account was made, or the person went back to the existing ones. */
+  onCreateEnd?: () => void;
   onChange: (ch: ImportChanges) => void;
 };
 
@@ -80,7 +87,7 @@ export function delimiterLabel(d: string): string {
   return delimiters().find((o) => o.value === d || (d === '\t' && o.value === '\\t'))?.label ?? d;
 }
 
-export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Props) {
+export function ImportBar({ preview, eff, lockAccount, readOnly, createIn, onCreateEnd, onChange }: Props) {
   const o = eff.options;
   const opt = (options: ImportOptions) => {
     onChange({ options });
@@ -94,8 +101,11 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Pro
         value={eff.accountId}
         suggested={preview.suggestedAccount}
         disabled={!!readOnly || !!lockAccount}
-        onChange={(accountId) => {
-          onChange({ accountId });
+        createIn={createIn ?? null}
+        onCreateEnd={() => onCreateEnd?.()}
+        onChange={(accountId, currency) => {
+          // a new account made for a currency: the import is read in it, for this import only
+          onChange(currency ? { accountId, options: { currencyFallback: currency } } : { accountId });
         }}
       />
       <CurrencyPicker
@@ -241,9 +251,23 @@ export function ImportBar({ preview, eff, lockAccount, readOnly, onChange }: Pro
 }
 
 /**
- * The one currency the import is read in (ADR 0054). The server proposes it (the file's currency
- * column, else the account's, else the person's main currency) and the person can choose another,
- * until the account has payments: then it is the account's and the control only shows it.
+ * What "Automatic" is called for this preview: the currency the import takes while nobody chooses
+ * one, and whether the file says it. With a currency chosen, only the file's own is known.
+ */
+export function automaticCurrency(preview: ImportPreview, chosen: string): string {
+  const file = preview.fileCurrency;
+  const auto = chosen ? file : preview.currency;
+  if (!auto) return t('Automatic');
+  return file && auto === file
+    ? t('Automatic ({currency}, from the file)', { currency: auto })
+    : t('Automatic ({currency})', { currency: auto });
+}
+
+/**
+ * The one currency the import is read in (ADR 0054). "Automatic" is the server's choice (what the
+ * file says, else the account's, else the person's main currency) and the person can choose
+ * another for this import, until the account has payments: then it is the account's, the control
+ * only shows it and a line below says why.
  */
 function CurrencyPicker({
   preview,
@@ -257,28 +281,34 @@ function CurrencyPicker({
   onChange: (code: string) => void;
 }) {
   const fixed = preview.currencyFixed;
-  const value = fixed ? preview.currency : chosen?.toUpperCase() || preview.currency;
+  const set = chosen?.toUpperCase() ?? '';
+  const options = currencyOptions({
+    value: '',
+    label: automaticCurrency(preview, set),
+    words: 'automatic default',
+  });
   return (
     <div
       className="imp-cur"
-      title={
-        fixed
-          ? t('This account has transactions in {currency}: its currency can no longer change.', {
-              currency: preview.currency,
-            })
-          : t('The currency of this file. An account without transactions takes it.')
-      }
+      title={fixed ? undefined : t('The currency of this file. An account without transactions takes it.')}
     >
       <label htmlFor="imp-currency">{t('Currency')}</label>
       <SearchSelect
         id="imp-currency"
-        value={value}
-        options={currencyOptions()}
+        value={fixed ? preview.currency : set}
+        options={options}
         label={t('Currency')}
         empty={t('No currency matches')}
         disabled={disabled || fixed}
         onChange={onChange}
       />
+      {fixed && (
+        <span className="imp-cur-note">
+          {t('This account has transactions in {currency}: its currency can no longer change.', {
+            currency: preview.currency,
+          })}
+        </span>
+      )}
     </div>
   );
 }
@@ -289,25 +319,33 @@ function AccountPicker({
   value,
   suggested,
   disabled,
+  createIn,
+  onCreateEnd,
   onChange,
 }: {
   value: string | undefined;
   suggested: ImportPreview['suggestedAccount'];
   disabled: boolean;
-  onChange: (id: string) => void;
+  /** The currency a new account was asked for; null when the person chose "New account" here. */
+  createIn: string | null;
+  onCreateEnd: () => void;
+  /** currency: the one the account was made for, which the import is then read in. */
+  onChange: (id: string, currency?: string) => void;
 }) {
   const accounts = useAccounts();
   const create = useCreateAccount();
   const [creating, setCreating] = useState(!value && !!suggested.createName);
   const [name, setName] = useState(suggested.createName ?? '');
-  if (creating && !disabled) {
+  if ((creating || createIn) && !disabled) {
     const submit = () => {
       const n = name.trim();
       if (!n) return;
-      create.mutate(n, {
+      const currency = createIn ?? undefined;
+      create.mutate(currency ? { name: n, currency } : { name: n }, {
         onSuccess: (a) => {
-          onChange(a.id);
+          onChange(a.id, currency);
           setCreating(false);
+          onCreateEnd();
         },
         onError: (e) => {
           errorToast(e);
@@ -316,7 +354,7 @@ function AccountPicker({
     };
     return (
       <label className="imp-acc">
-        {t('New account')}
+        {createIn ? t('New {currency} account', { currency: createIn }) : t('New account')}
         <span className="row2">
           <TextInput
             value={name}
@@ -342,6 +380,7 @@ function AccountPicker({
               className="link"
               onClick={() => {
                 setCreating(false);
+                onCreateEnd();
               }}
             >
               {t('Pick existing')}

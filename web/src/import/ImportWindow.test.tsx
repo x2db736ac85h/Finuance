@@ -8,7 +8,8 @@ import { IMPORT_ID, preview, stagedRow } from '../test/importFixtures';
 import { renderApp, warmUpApp } from '../test/render';
 import { account, API, db, problem, resetDb, server } from '../test/server';
 import { importFiles, resetQueue } from './queue';
-import { dateOrders, decimalMarks } from './ImportBar';
+import { automaticCurrency, dateOrders, decimalMarks } from './ImportBar';
+import { leftOutCurrency, notReady } from './ImportWindow';
 
 /** An in-memory import endpoint set around one preview. */
 let cur: ImportPreview;
@@ -258,13 +259,17 @@ describe('import window', () => {
     expect(dateOrders('dmy')[0]?.label).toBe('Automatic — day first');
   });
 
-  it("shows the file's currency and sends another one the person chooses", async () => {
-    cur = preview({ currency: 'EUR' });
+  it("starts on Automatic with the file's currency, sends another one the person chooses, and goes back", async () => {
+    cur = preview({ currency: 'EUR', fileCurrency: 'EUR' });
     const { user, dlg } = await openUpload();
     const currency = within(dlg).getByRole<HTMLInputElement>('combobox', { name: 'Currency' });
-    expect(currency.value).toBe('EUR · Euro');
+    expect(currency.value).toBe('Automatic (EUR, from the file)');
     expect(currency.disabled).toBe(false);
+    // nothing says the currency is fixed
+    expect(dlg.querySelector('.imp-cur-note')).toBeNull();
     await user.click(currency);
+    // "Automatic" is the first of the list
+    expect(within(dlg).getAllByRole('option')[0]?.textContent).toBe('Automatic (EUR, from the file)');
     await user.keyboard('usd');
     await user.click(within(dlg).getByRole('option', { name: 'USD · US Dollar' }));
     await waitFor(() => {
@@ -273,6 +278,35 @@ describe('import window', () => {
     expect(patches[0]?.options).toMatchObject({ currencyFallback: 'USD', encoding: 'auto' });
     // the choice shows at once, before the server answers with the rows read again
     expect(currency.value).toBe('USD · US Dollar');
+
+    // back to what the file says: the choice is cleared
+    await user.click(currency);
+    await user.keyboard('automatic');
+    await user.click(within(dlg).getByRole('option', { name: 'Automatic (EUR, from the file)' }));
+    await waitFor(() => {
+      expect(patches).toHaveLength(2);
+    });
+    expect(patches[1]?.options).toMatchObject({ currencyFallback: '', encoding: 'auto' });
+    expect(currency.value).toBe('Automatic (EUR, from the file)');
+  });
+
+  it('names what "Automatic" gives when the file says nothing, and when a currency is chosen', async () => {
+    // the fixture's file names no currency: the account's or the person's main one
+    const { dlg } = await openUpload();
+    expect(within(dlg).getByRole<HTMLInputElement>('combobox', { name: 'Currency' }).value).toBe('Automatic (PLN)');
+
+    expect(automaticCurrency(preview({ currency: 'GBP', fileCurrency: 'GBP' }), '')).toBe(
+      'Automatic (GBP, from the file)',
+    );
+    // an empty account of the file's second currency: the file has rows in it
+    expect(automaticCurrency(preview({ currency: 'EUR', fileCurrency: 'EUR' }), '')).toBe(
+      'Automatic (EUR, from the file)',
+    );
+    // with a currency chosen, the preview's currency is the choice: only the file's own is known
+    expect(automaticCurrency(preview({ currency: 'USD', fileCurrency: 'GBP' }), 'USD')).toBe(
+      'Automatic (GBP, from the file)',
+    );
+    expect(automaticCurrency(preview({ currency: 'USD' }), 'USD')).toBe('Automatic');
   });
 
   it('only shows the currency of an account that has transactions, and says which rows were left out', async () => {
@@ -291,10 +325,119 @@ describe('import window', () => {
     const currency = within(dlg).getByRole<HTMLInputElement>('combobox', { name: 'Currency' });
     expect(currency.value).toBe('PLN · Polish Zloty');
     expect(currency.disabled).toBe(true);
-    expect(currency.closest('.imp-cur')?.getAttribute('title')).toBe(
-      'This account has transactions in PLN: its currency can no longer change.',
-    );
+    // the reason is on the screen, under the control, not in a hover text
+    const note = within(dlg).getByText('This account has transactions in PLN: its currency can no longer change.');
+    expect(note.closest('.imp-cur')).toBe(currency.closest('.imp-cur'));
+    expect(currency.closest('.imp-cur')?.getAttribute('title')).toBeNull();
     expect(within(dlg).getByText(/2 rows in EUR were left out/)).toBeTruthy();
+  });
+
+  it('offers a new account in the currency of the rows left out, and reads the import in it', async () => {
+    const existing = account({ txCount: 3 });
+    db.accounts = [existing];
+    const base = preview();
+    cur = preview({
+      import: { ...base.import, accountId: existing.id },
+      suggestedAccount: {},
+      currency: 'PLN',
+      currencyFixed: true,
+      fileCurrency: 'USD',
+      stats: { ...base.stats, rows: 0, newEstimate: 0, otherCurrencies: [{ currency: 'USD', rows: 3 }] },
+      warnings: [
+        {
+          code: 'other_currencies',
+          message:
+            '3 rows in USD were left out: this import is in PLN; import the file into an account of the other currency to get them',
+        },
+      ],
+    });
+    let made: unknown = null;
+    server.use(
+      http.post(`${API}/accounts`, async ({ request }) => {
+        made = await request.json();
+        const a = account({ id: '00000000-0000-4000-8000-0000000000b7', name: 'Dollars', currency: 'USD' });
+        db.accounts = [...db.accounts, a];
+        return HttpResponse.json(a, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/');
+    await waitFor(() => {
+      expect(document.querySelector('.toolbar')).not.toBeNull();
+    });
+    act(() => {
+      importFiles([csv()]);
+    });
+    const dlg = await screen.findByRole('dialog', { name: 'Import' });
+    await within(dlg).findByText(/3 rows in USD were left out/);
+
+    // nothing to import, and the button says the real reason
+    const importBtn = within(dlg).getByRole<HTMLButtonElement>('button', { name: 'Import 0 transactions' });
+    expect(importBtn.disabled).toBe(true);
+    expect(importBtn.title).toBe('No row of this file is in PLN, the currency of this import');
+
+    await user.click(within(dlg).getByRole('button', { name: 'Import into a new USD account' }));
+    // the account control asks for the new account's name; the offer is taken, so it goes
+    const name = within(dlg).getByRole('textbox', { name: 'New account name' });
+    expect(within(dlg).getByText('New USD account')).toBeTruthy();
+    expect(within(dlg).queryByRole('button', { name: 'Import into a new USD account' })).toBeNull();
+    await user.type(name, 'Dollars');
+    await user.click(within(dlg).getByRole('button', { name: 'Create' }));
+    await waitFor(() => {
+      expect(patches).toHaveLength(1);
+    });
+    // the account is made in that currency, and the import is read in it
+    expect(made).toEqual({ name: 'Dollars', currency: 'USD' });
+    expect(patches[0]?.accountId).toBe('00000000-0000-4000-8000-0000000000b7');
+    expect(patches[0]?.options).toMatchObject({ currencyFallback: 'USD', encoding: 'auto' });
+    // back at the list of accounts, with the offer again for as long as the warning stands
+    await within(dlg).findByRole('button', { name: 'Import into a new USD account' });
+    expect(within(dlg).queryByRole('textbox', { name: 'New account name' })).toBeNull();
+
+    // "Pick existing" takes the offer back too
+    await user.click(within(dlg).getByRole('button', { name: 'Import into a new USD account' }));
+    await user.click(within(dlg).getByRole('button', { name: 'Pick existing' }));
+    expect(within(dlg).queryByText('New USD account')).toBeNull();
+    expect(within(dlg).getByRole('button', { name: 'Import into a new USD account' })).toBeTruthy();
+  });
+
+  it('says why nothing can be imported, and offers no account for a text that is no currency', () => {
+    const base = preview();
+    expect(notReady(base, undefined)).toBe('Choose or create an account first');
+    expect(notReady(preview({ missing: ['amount'] }), 'a1')).toBe('Map the date and amount columns first');
+    const none = preview({
+      currency: 'EUR',
+      stats: {
+        ...base.stats,
+        rows: 0,
+        otherCurrencies: [
+          { currency: 'DOLLARS', rows: 5 },
+          { currency: 'GBP', rows: 2 },
+        ],
+      },
+    });
+    expect(notReady(none, 'a1')).toBe('No row of this file is in EUR, the currency of this import');
+    expect(notReady(preview({ stats: { ...base.stats, rows: 2, errors: 2 } }), 'a1')).toBe(
+      'No row of this file can be imported',
+    );
+    // the largest group an account can be made for
+    expect(leftOutCurrency(none)).toBe('GBP');
+    expect(leftOutCurrency(base)).toBeUndefined();
+  });
+
+  it('shows the warning about a sign several currencies share with the other warnings', async () => {
+    const base = preview();
+    const said =
+      '2 rows carry a sign that several currencies share ("$"), none of them PLN: they were read as PLN; check that the file belongs in this account';
+    cur = preview({
+      stats: { ...base.stats, ambiguousSigns: [{ sign: '$', rows: 2 }] },
+      warnings: [{ code: 'ambiguous_currency_sign', message: said }],
+    });
+    const { dlg } = await openUpload();
+    const line = within(dlg).getByText(said);
+    expect(line.classList.contains('conn-err')).toBe(true);
+    // rows were read, not left out: there is no account to offer
+    expect(within(dlg).queryByRole('button', { name: /Import into a new/ })).toBeNull();
   });
 
   it('shows server validation errors and keeps the saved mapping', async () => {

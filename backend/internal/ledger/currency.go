@@ -41,6 +41,9 @@ func mainCurrency(ctx context.Context, q *db.Queries, userID uuid.UUID) (string,
 type accountCurrency struct {
 	code  string // "" while no account is chosen
 	fixed bool   // the account has payments: its currency can't change any more
+	// committed: the import being read is committed already (Reprocess), so its own rows are among
+	// the account's payments and the sign beside an amount leaves none of them out
+	committed bool
 }
 
 func currencyOf(a Account) accountCurrency {
@@ -101,6 +104,28 @@ func otherCurrenciesWarning(other []CurrencyRows, currency string) (Warning, boo
 	}
 	return Warning{Code: "other_currencies", Message: fmt.Sprintf("%s %s left out: this import is in %s; import the file into an account of the other currency to get them",
 		sentenceList(parts), verb, currency)}, true
+}
+
+// ambiguousSignsWarning is the preview's sentence about amounts with a sign that several
+// currencies share, none of them the import's: the rows are read in the import's currency, because
+// the sign can't say which other one it would be.
+func ambiguousSignsWarning(signs []SignRows, currency string) (Warning, bool) {
+	if len(signs) == 0 {
+		return Warning{}, false
+	}
+	rows := 0
+	names := make([]string, len(signs))
+	for i, s := range signs {
+		rows += s.Rows
+		names[i] = s.Sign
+	}
+	verb, they := "carry", "they were"
+	if rows == 1 {
+		verb, they = "carries", "it was"
+	}
+	return Warning{Code: "ambiguous_currency_sign", Message: fmt.Sprintf(
+		"%s %s a sign that several currencies share (%s), none of them %s: %s read as %s; check that the file belongs in this account",
+		rowsWord(rows), verb, quotedList(names), currency, they, currency)}, true
 }
 
 func rowsWord(n int) string {

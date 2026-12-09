@@ -2,6 +2,7 @@ package ledger_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -461,4 +462,177 @@ func TestGroupTotalsPerCurrency(t *testing.T) {
 	}
 	_, err = e.l.EditGroup(e.ctx, u, g.ID, "Journey 2026", -1, 90_00, "XXX")
 	isErr(t, err, ledger.ErrInvalid)
+}
+
+// payments gives the account its first payments from a statement that names no currency, so that
+// the account's currency is fixed.
+func (e *env) payments(u uuid.UUID, a ledger.Account) {
+	e.t.Helper()
+	p := e.previewOf(u, "first.csv", "Date;Payee;Amount\n2026-09-01;Kiosk X;-1.00\n2026-09-02;"+a.Name+";-2.00\n", &a.ID)
+	if p.Currency != a.Currency {
+		e.t.Fatalf("the first statement is in %s, want the account's %s", p.Currency, a.Currency)
+	}
+	if res := e.commitPreview(u, p.Import.ID); res.New != 2 {
+		e.t.Fatalf("the first statement: %+v", res)
+	}
+}
+
+// TestRememberedLayoutCarriesNoCurrency: a currency is chosen for one import (task 30.29). The
+// remembered layout neither keeps it nor, when it was saved before that rule, applies it: the next
+// file with the same columns says its own currency.
+func TestRememberedLayoutCarriesNoCurrency(t *testing.T) {
+	e := newEnv(t)
+	e.instanceCurrency("")
+	u := e.user()
+	const plain = "Date;Payee;Amount\n2026-10-01;Shop A;-10,00\n2026-10-02;Shop B;-20,00\n"
+	const sterling = "Date;Payee;Amount\n2026-11-01;Shop C;-1,00 GBP\n2026-11-02;Shop D;-2,00 GBP\n"
+
+	card := e.accountIn(u, "Travel card", "EUR")
+	p := e.previewOf(u, "plain.csv", plain, &card.ID)
+	opts := p.Options
+	opts.CurrencyFallback = "USD"
+	p, err := e.l.UpdatePreview(e.ctx, u, p.Import.ID, ledger.Changes{Options: &opts})
+	if err != nil || p.Currency != "USD" || p.FileCurrency != "" {
+		t.Fatalf("USD chosen: %s (the file says %q), %v", p.Currency, p.FileCurrency, err)
+	}
+	e.commitPreview(u, p.Import.ID)
+	if err := e.l.RememberMapping(e.ctx, u, p.Import.ID); err != nil {
+		t.Fatal(err)
+	}
+	// the choice was for that import: it is kept with the import, not with the layout
+	saved, err := e.l.GetProfile(e.ctx, u, p.Import.HeaderSignature)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept ledger.OptionsDoc
+	if err := json.Unmarshal(saved.Options, &kept); err != nil || kept.CurrencyFallback != "" || kept.Delimiter != opts.Delimiter {
+		t.Fatalf("the remembered options = %s (%v), want every setting but the currency", saved.Options, err)
+	}
+	imp, err := e.l.GetImport(e.ctx, u, p.Import.ID)
+	var own ledger.OptionsDoc
+	if err != nil || json.Unmarshal(imp.Options, &own) != nil || own.CurrencyFallback != "USD" {
+		t.Fatalf("the import's own options = %s, %v", imp.Options, err)
+	}
+
+	// the next file of that layout says its own currency
+	next := e.previewOf(u, "sterling.csv", sterling, nil)
+	if next.Import.MappingSource != "profile" || next.Currency != "GBP" || next.FileCurrency != "GBP" || next.Options.CurrencyFallback != "" {
+		t.Fatalf("the next file: source %s, currency %s (the file says %q), chosen %q; want the profile and GBP",
+			next.Import.MappingSource, next.Currency, next.FileCurrency, next.Options.CurrencyFallback)
+	}
+	// and one that says nothing takes the person's main currency, not the old choice
+	quiet := e.previewOf(u, "quiet.csv", strings.ReplaceAll(plain, "Shop", "Store"), nil)
+	if want := e.mainCurrency(u); quiet.Import.MappingSource != "profile" || quiet.Currency != want || quiet.FileCurrency != "" {
+		t.Fatalf("a file that names no currency: source %s, currency %s, want the profile and %s", quiet.Import.MappingSource, quiet.Currency, want)
+	}
+
+	// a layout remembered before the rule still holds a currency: it is not applied
+	opts.CurrencyFallback = "USD"
+	old, _ := json.Marshal(opts)
+	if err := e.l.SaveProfile(e.ctx, u, ledger.Profile{HeaderSignature: saved.HeaderSignature, Name: "old", Mapping: saved.Mapping, Options: old}); err != nil {
+		t.Fatal(err)
+	}
+	again := e.previewOf(u, "sterling2.csv", strings.ReplaceAll(sterling, "Shop", "Store"), nil)
+	if again.Import.MappingSource != "profile" || again.Currency != "GBP" || again.Options.CurrencyFallback != "" {
+		t.Fatalf("with an old profile: source %s, currency %s, chosen %q; want the profile and GBP",
+			again.Import.MappingSource, again.Currency, again.Options.CurrencyFallback)
+	}
+}
+
+// TestSignBesideAmountsIsRefused: a statement that writes its currency beside the amounts, into an
+// account whose currency is fixed (task 30.29). Its rows are left out and counted like rows with a
+// currency column, never imported as the account's currency; an empty account still takes the
+// file's currency.
+func TestSignBesideAmountsIsRefused(t *testing.T) {
+	e := newEnv(t)
+	e.instanceCurrency("")
+	u := e.user()
+	const pounds = "Date;Payee;Amount\n2026-10-03;Shop C;£12.00\n2026-10-04;Shop D;-£3.50\n2026-10-05;Shop E;-4.00 zł\n"
+
+	zloty := e.accountIn(u, "Everyday", "PLN")
+	e.payments(u, zloty)
+	p := e.previewOf(u, "pounds.csv", pounds, &zloty.ID)
+	want := ledger.CurrencyRows{Currency: "GBP", Rows: 2}
+	// (the file has a row in zloty, so it is a statement this account can take: "PLN" is what it says here)
+	if p.Currency != "PLN" || !p.CurrencyFixed || p.FileCurrency != "PLN" || p.Stats.Rows != 1 || p.Stats.NewEstimate != 1 ||
+		len(p.Stats.OtherCurrencies) != 1 || p.Stats.OtherCurrencies[0] != want {
+		t.Fatalf("pounds into a zloty account with payments: %s fixed=%v, the file says %q, %+v", p.Currency, p.CurrencyFixed, p.FileCurrency, p.Stats)
+	}
+	if got := warning(p, "other_currencies"); got != "2 rows in GBP were left out: this import is in PLN; import the file into an account of the other currency to get them" {
+		t.Errorf("warning = %q", got)
+	}
+	if len(p.SampleRows) != 1 || p.SampleRows[0].Payee != "Shop E" || p.SampleRows[0].AmountMinor == nil || *p.SampleRows[0].AmountMinor != -400 {
+		t.Errorf("the rows kept: %+v", p.SampleRows)
+	}
+	// a statement in pounds only: nothing to import, and nothing can be committed
+	only := e.previewOf(u, "only.csv", "Date;Payee;Amount\n2026-10-06;Shop F;£1.00\n2026-10-07;Shop G;£2.00\n", &zloty.ID)
+	if only.Currency != "PLN" || only.FileCurrency != "GBP" || only.Stats.Rows != 0 || len(only.Stats.OtherCurrencies) != 1 {
+		t.Fatalf("a pound statement into a zloty account: %+v", only.Stats)
+	}
+	if _, err := e.l.StartCommit(e.ctx, u, only.Import.ID, func(context.Context, pgx.Tx) error { return nil }); !errors.Is(err, platform.ErrImportNotCommitable) {
+		t.Fatalf("committing nothing: %v", err)
+	}
+
+	// an empty account, whatever its currency, takes the file's: nothing is left out for a sign
+	empty := e.accountIn(u, "New account", "PLN")
+	p, err := e.l.UpdatePreview(e.ctx, u, only.Import.ID, ledger.Changes{AccountID: &empty.ID})
+	if err != nil || p.Currency != "GBP" || p.CurrencyFixed || p.FileCurrency != "GBP" || p.Stats.Rows != 2 || len(p.Stats.OtherCurrencies) != 0 {
+		t.Fatalf("into an empty account: %s fixed=%v %+v, %v", p.Currency, p.CurrencyFixed, p.Stats, err)
+	}
+	e.commitPreview(u, p.Import.ID)
+	got, err := e.l.GetAccount(e.ctx, u, empty.ID)
+	if err != nil || got.Currency != "GBP" || got.TxCount != 2 {
+		t.Fatalf("the account after its first statement = %+v, %v", got, err)
+	}
+
+	// A committed import read again keeps its rows, also when their sign is not the account's
+	// currency (a pound statement the person chose to read in zloty): they are the account's
+	// payments already, and reading the file again must not take them away.
+	chosen := e.accountIn(u, "By choice", "PLN")
+	p = e.previewOf(u, "chosen.csv", "Date;Payee;Amount\n2026-10-08;Shop H;£1.00\n2026-10-09;Shop I;£2.00\n", &chosen.ID)
+	opts := p.Options
+	opts.CurrencyFallback = "PLN"
+	if p, err = e.l.UpdatePreview(e.ctx, u, p.Import.ID, ledger.Changes{Options: &opts}); err != nil || p.Currency != "PLN" || p.Stats.Rows != 2 {
+		t.Fatalf("zloty chosen for a pound statement: %s %+v, %v", p.Currency, p.Stats, err)
+	}
+	e.commitPreview(u, p.Import.ID)
+	if _, err := e.l.Reprocess(e.ctx, u, p.Import.ID, ledger.Changes{}, func(context.Context, pgx.Tx) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.l.CommitImport(e.ctx, u, p.Import.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = e.l.GetAccount(e.ctx, u, chosen.ID); err != nil || got.Currency != "PLN" || got.TxCount != 2 {
+		t.Fatalf("the account after reprocessing = %+v, %v", got, err)
+	}
+}
+
+// TestSharedSignWarns: "$" can be six currencies, so it can't say which one a statement is in. In
+// an account of none of them the rows are read in the account's currency and the preview warns;
+// nothing is left out. In an account of one of them the sign is that currency and says nothing.
+func TestSharedSignWarns(t *testing.T) {
+	e := newEnv(t)
+	e.instanceCurrency("")
+	u := e.user()
+	const dollars = "Date;Payee;Amount\n2026-10-03;Shop C;$12.00\n2026-10-04;Shop D;-$3.50\n2026-10-05;Shop E;-4.00\n"
+
+	zloty := e.accountIn(u, "Everyday", "PLN")
+	e.payments(u, zloty)
+	p := e.previewOf(u, "dollars.csv", dollars, &zloty.ID)
+	if p.Currency != "PLN" || !p.CurrencyFixed || p.Stats.Rows != 3 || len(p.Stats.OtherCurrencies) != 0 || warning(p, "other_currencies") != "" {
+		t.Fatalf("dollars into a zloty account: %s fixed=%v %+v", p.Currency, p.CurrencyFixed, p.Stats)
+	}
+	if len(p.Stats.AmbiguousSigns) != 1 || p.Stats.AmbiguousSigns[0] != (ledger.SignRows{Sign: "$", Rows: 2}) {
+		t.Errorf("shared signs = %+v, want $ on 2 rows", p.Stats.AmbiguousSigns)
+	}
+	if got := warning(p, "ambiguous_currency_sign"); got != `2 rows carry a sign that several currencies share ("$"), none of them PLN: they were read as PLN; check that the file belongs in this account` {
+		t.Errorf("warning = %q", got)
+	}
+
+	canadian := e.accountIn(u, "Maple", "CAD")
+	e.payments(u, canadian)
+	p = e.previewOf(u, "dollars2.csv", strings.ReplaceAll(dollars, "Shop", "Store"), &canadian.ID)
+	if p.Currency != "CAD" || p.FileCurrency != "CAD" || p.Stats.Rows != 3 || len(p.Stats.AmbiguousSigns) != 0 || len(p.Warnings) != 0 {
+		t.Fatalf("dollars into a Canadian account: %s (the file says %q) %+v %+v", p.Currency, p.FileCurrency, p.Stats, p.Warnings)
+	}
 }

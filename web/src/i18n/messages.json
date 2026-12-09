@@ -314,6 +314,8 @@
   "Auto": "Auto",
   "Auto-detect": "Auto-detect",
   "Automatic": "Automatic",
+  "Automatic ({currency})": "Automatic ({currency})",
+  "Automatic ({currency}, from the file)": "Automatic ({currency}, from the file)",
   "Automatic ({example})": "Automatic ({example})",
   "Automatic formats follow the region your device is set to. Month names are always in the language of the interface.": "Automatic formats follow the region your device is set to. Month names are always in the language of the interface.",
   "Automatic — 1,234.56": "Automatic — 1,234.56",
@@ -880,6 +882,7 @@
   "Import CSV files first.": "Import CSV files first.",
   "Import files…": "Import files…",
   "Import from the single-file app": "Import from the single-file app",
+  "Import into a new {currency} account": "Import into a new {currency} account",
   "Import known layouts without review": "Import known layouts without review",
   "Import profile {label}: files with the same columns share a label": "Import profile {label}: files with the same columns share a label",
   "Import settings": "Import settings",
@@ -1172,6 +1175,7 @@
   "New rule from filters": "New rule from filters",
   "New shared group": "New shared group",
   "New theme": "New theme",
+  "New {currency} account": "New {currency} account",
   "Newest first": "Newest first",
   "New||a button that makes a new group": "New",
   "Next chart (→)": "Next chart (→)",
@@ -1224,6 +1228,8 @@
   "No money out in this group.": "No money out in this group.",
   "No payees with money out.": "No payees with money out.",
   "No repeating payments detected yet (needs 3+ months, 6+ weeks or 2+ years of data).": "No repeating payments detected yet (needs 3+ months, 6+ weeks or 2+ years of data).",
+  "No row of this file can be imported": "No row of this file can be imported",
+  "No row of this file is in {currency}, the currency of this import": "No row of this file is in {currency}, the currency of this import",
   "No rows match the current search and filters.": "No rows match the current search and filters.",
   "No rules yet.": "No rules yet.",
   "No spending in this selection": "No spending in this selection",
@@ -2864,6 +2870,10 @@
   "{n} row": {
     "one": "{n} row",
     "other": "{n} rows"
+  },
+  "{n} row carries a sign that several currencies share ({signs}): it was read as {currency}. Check that the file belongs in this account.": {
+    "one": "{n} row carries a sign that several currencies share ({signs}): it was read as {currency}. Check that the file belongs in this account.",
+    "other": "{n} rows carry a sign that several currencies share ({signs}): they were read as {currency}. Check that the file belongs in this account."
   },
   "{n} row in between": {
     "one": "{n} row in between",

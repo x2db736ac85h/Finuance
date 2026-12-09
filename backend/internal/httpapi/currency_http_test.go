@@ -343,3 +343,76 @@ func TestBudgetCurrenciesHTTP(t *testing.T) {
 		t.Errorf("the euro view's Food budget = %v (default %v) after the dollar one went", v, def)
 	}
 }
+
+// TestImportCurrencyFromFileHTTP: the preview says what the file itself names (`fileCurrency`),
+// leaves out the rows whose amount carries another currency's sign once the account has payments,
+// and warns of a sign several currencies share (task 30.29). A currency chosen for one import is
+// not remembered with the layout, and a file the preview has something to say about is not
+// imported behind the person's back.
+func TestImportCurrencyFromFileHTTP(t *testing.T) {
+	e := newTestEnv(t, nil, true)
+	b := signedIn(t, e, testEmail(t))
+	acc := b.do("POST", "/accounts", map[string]any{"name": "Travel card", "currency": "EUR"})
+	expect(t, acc, 201, "")
+	id := acc.body["id"].(string)
+
+	// a file that names no currency, read in dollars by the person's choice
+	plain := "Date;Payee;Amount\n2026-10-01;Shop A;-10.00\n2026-10-02;Shop B;-20.00\n"
+	up := b.upload("", "plain.csv", []byte(plain), id)
+	expect(t, up, 201, "")
+	if _, has := up.body["fileCurrency"]; has || up.body["currency"] != "EUR" {
+		t.Fatalf("a file without a currency: currency %v, fileCurrency %v", up.body["currency"], up.body["fileCurrency"])
+	}
+	imp := obj(t, up.body, "import")["id"].(string)
+	opts := obj(t, obj(t, up.body, "import"), "options")
+	opts["currencyFallback"] = "USD"
+	ch := b.do("PATCH", "/imports/"+imp, map[string]any{"options": opts})
+	expect(t, ch, 200, "")
+	if ch.body["currency"] != "USD" {
+		t.Fatalf("USD chosen: %v", ch.body["currency"])
+	}
+	b.commit(imp) // remembers the layout, as the window does by default
+
+	// the same layout in pounds, into the account that is a dollar account now
+	pounds := "Date;Payee;Amount\n2026-11-01;Shop C;-£1.00\n2026-11-02;Shop D;-£2.00\n2026-11-03;Shop E;-3.00\n"
+	next := b.upload("?autoCommit=true", "pounds.csv", []byte(pounds), id)
+	expect(t, next, 201, "") // the preview, not the fast path: rows were left out
+	stats := obj(t, next.body, "stats")
+	other, _ := stats["otherCurrencies"].([]any)
+	if next.body["currency"] != "USD" || next.body["currencyFixed"] != true || next.body["fileCurrency"] != "GBP" ||
+		obj(t, next.body, "import")["mappingSource"] != "profile" || num(stats["rows"]) != 1 || len(other) != 1 {
+		t.Fatalf("pounds into a dollar account: currency %v fixed %v file %v stats %v", next.body["currency"], next.body["currencyFixed"], next.body["fileCurrency"], stats)
+	}
+	if o := other[0].(map[string]any); o["currency"] != "GBP" || num(o["rows"]) != 2 {
+		t.Errorf("left out = %v", other)
+	}
+	if !strings.Contains(next.raw, `"code":"other_currencies"`) {
+		t.Errorf("warnings = %v", next.body["warnings"])
+	}
+
+	// into a new account the same file is read in its own currency: the old choice is gone
+	fresh := b.do("POST", "/accounts", map[string]any{"name": "Pounds", "currency": "EUR"})
+	expect(t, fresh, 201, "")
+	moved := b.do("PATCH", "/imports/"+obj(t, next.body, "import")["id"].(string), map[string]any{"accountId": fresh.body["id"]})
+	expect(t, moved, 200, "")
+	if moved.body["currency"] != "GBP" || moved.body["currencyFixed"] != false || num(obj(t, moved.body, "stats")["rows"]) != 3 ||
+		obj(t, obj(t, moved.body, "import"), "options")["currencyFallback"] != "" {
+		t.Fatalf("into a new account: currency %v fixed %v stats %v options %v", moved.body["currency"], moved.body["currencyFixed"],
+			moved.body["stats"], obj(t, moved.body, "import")["options"])
+	}
+
+	// a sign several currencies share, in an account of none of them: the preview with a warning
+	kr := "Date;Payee;Amount\n2026-12-01;Shop F;-1.00 kr\n2026-12-02;Shop G;-2.00 kr\n"
+	shared := b.upload("?autoCommit=true", "kronor.csv", []byte(kr), id)
+	expect(t, shared, 201, "")
+	signs, _ := obj(t, shared.body, "stats")["ambiguousSigns"].([]any)
+	if shared.body["currency"] != "USD" || num(obj(t, shared.body, "stats")["rows"]) != 2 || len(signs) != 1 {
+		t.Fatalf("kronor into a dollar account: currency %v stats %v", shared.body["currency"], shared.body["stats"])
+	}
+	if s := signs[0].(map[string]any); s["sign"] != "kr" || num(s["rows"]) != 2 {
+		t.Errorf("shared signs = %v", signs)
+	}
+	if !strings.Contains(shared.raw, `"code":"ambiguous_currency_sign"`) || strings.Contains(shared.raw, `"otherCurrencies"`) {
+		t.Errorf("the preview = %s", shared.raw)
+	}
+}

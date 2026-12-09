@@ -82,6 +82,13 @@ type StageOptions struct {
 	// currency cell names another is left out and counted in Stats.OtherCurrencies; a row
 	// without one gets it. The import pipeline always sets it.
 	Only string
+	// AmountSigns: with Only, a row without a currency cell is also left out when the code or sign
+	// beside its amount ("£ 12.00", "12,00 PLN") names another currency and can name no other. The
+	// import pipeline sets it for an account that has payments: its currency is fixed, so a
+	// statement in another one is refused instead of read as the account's. A sign several
+	// currencies share ("$", "kr") never leaves a row out; when Only is none of its meanings the
+	// row is counted in Stats.AmbiguousSigns, with or without AmountSigns.
+	AmountSigns bool
 	// ImportCurrency and AccountCurrency are the fallbacks of the time before an account owned
 	// its currency, used when Only is empty: the row's own cell, else these, else PLN. The frozen
 	// expectations in testdata/oracle were recorded that way; nothing else leaves Only empty.
@@ -128,6 +135,9 @@ type StagedRow struct {
 	// leftOut is the row's own currency when it is not the import's (StageOptions.Only): such a
 	// row is dropped before Stage returns.
 	leftOut string
+	// sign is the sign beside this row's amount when several currencies share it and the import's
+	// currency is none of them (Stats.AmbiguousSigns).
+	sign string
 
 	// De-duplication identity (fingerprint.go); zero for errored rows.
 	Fingerprint [32]byte `json:"-"`
@@ -145,6 +155,10 @@ type Stats struct {
 	// OtherCurrencies counts the rows left out because their own currency is not StageOptions.Only,
 	// by the code the file wrote (upper case).
 	OtherCurrencies map[string]int `json:"otherCurrencies,omitempty"`
+	// AmbiguousSigns counts the staged rows whose amount carries a sign that several currencies
+	// share, none of them StageOptions.Only, by the sign as the file wrote it: read in Only all the
+	// same, and the preview warns.
+	AmbiguousSigns map[string]int `json:"ambiguousSigns,omitempty"`
 	// UnknownCurrencies are the codes among them, or among the staged rows when Only is empty,
 	// that money.Currencies does not have; the preview warns about them.
 	UnknownCurrencies []string `json:"unknownCurrencies,omitempty"`
@@ -167,7 +181,8 @@ type Stats struct {
 //     flips the result.
 //   - Currency: StageOptions.Only. A row whose currency cell names another currency is not staged
 //     at all (Stats.OtherCurrencies); it keeps no row index of its own, so the staged rows' indexes
-//     have gaps where it stood.
+//     have gaps where it stood. With StageOptions.AmountSigns the same holds for a row without a
+//     currency cell whose amount carries the code or sign of one other currency.
 //   - Raw keeps every column except the ignored ones, in order; SearchText is built from it.
 //   - Size: a cell longer than MaxCellBytes is cut to it and makes its row an error; SearchText is
 //     cut to MaxSearchTextBytes (IMP-6). Both cuts keep whole characters.
@@ -197,6 +212,7 @@ func Stage(ctx context.Context, t *Table, m Mapping, o StageOptions) ([]StagedRo
 		valid, errors int
 		unknown       map[string]bool
 		other         map[string]int
+		signs         map[string]int
 		err           error
 	}
 	parts := make([]part, workers)
@@ -209,13 +225,18 @@ func Stage(ctx context.Context, t *Table, m Mapping, o StageOptions) ([]StagedRo
 			p := &parts[w]
 			p.unknown = map[string]bool{}
 			p.other = map[string]int{}
+			p.signs = map[string]int{}
 			for i := lo; i < hi; i++ {
 				if (i-lo)%ctxCheckEvery == 0 {
 					if p.err = ctx.Err(); p.err != nil {
 						return
 					}
 				}
-				switch ok := stageRow(&rows[i], i, t, m, o, mode, mdy, decs, ignored, p.unknown); {
+				ok := stageRow(&rows[i], i, t, m, o, mode, mdy, decs, ignored, p.unknown)
+				if rows[i].sign != "" {
+					p.signs[rows[i].sign]++
+				}
+				switch {
 				case rows[i].leftOut != "":
 					p.other[rows[i].leftOut]++
 				case ok:
@@ -247,6 +268,12 @@ func Stage(ctx context.Context, t *Table, m Mapping, o StageOptions) ([]StagedRo
 			}
 			stats.OtherCurrencies[c] += n
 			stats.Rows -= n
+		}
+		for s, n := range p.signs {
+			if stats.AmbiguousSigns == nil {
+				stats.AmbiguousSigns = map[string]int{}
+			}
+			stats.AmbiguousSigns[s] += n
 		}
 	}
 	if stats.OtherCurrencies != nil { // before the occurrences are numbered: a row left out is no occurrence
@@ -285,6 +312,16 @@ func stageRow(r *StagedRow, i int, t *Table, m Mapping, o StageOptions, mode Amo
 			}
 			r.leftOut = own
 			return false
+		}
+		if own == "" { // no currency cell says: the code or sign beside the amount may
+			switch sign, codes := amountSign(cell, m); {
+			case len(codes) == 0 || slices.Contains(codes, only):
+			case len(codes) > 1:
+				r.sign = sign
+			case o.AmountSigns:
+				r.leftOut = codes[0]
+				return false
+			}
 		}
 		r.Currency = only
 	} else {
@@ -568,6 +605,23 @@ func AmountCurrencyCounts(t *Table, cols []int, expected string) []CurrencyCount
 		}
 	}
 	return c.sorted()
+}
+
+// amountSign returns the code or sign written beside a row's amount, as the file wrote it, with
+// the currencies it can mean (money.Meanings): of the amount, debit and credit columns the first
+// that names any. "" and nil when none does.
+func amountSign(cell func(int) string, m Mapping) (string, []string) {
+	for _, col := range []int{m.Amount, m.Debit, m.Credit} {
+		if col < 0 {
+			continue
+		}
+		if sign := besideAmount(cell(col)); sign != "" {
+			if codes := money.Meanings(sign); len(codes) > 0 {
+				return sign, codes
+			}
+		}
+	}
+	return "", nil
 }
 
 // besideAmount returns what an amount cell holds besides the number: the cell without digits,

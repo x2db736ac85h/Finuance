@@ -138,6 +138,19 @@ func previewDTO(p ledger.Preview, labels map[[32]byte]string) gen.ImportPreview 
 	out.Stats = gen.ImportStats{Rows: s.Rows, Errors: s.Errors, DuplicatesEstimate: s.DuplicatesEstimate, NewEstimate: s.NewEstimate,
 		DateFrom: dateDTO(s.DateFrom), DateTo: dateDTO(s.DateTo), HeaderAt: s.HeaderAt, Dropped: s.Dropped}
 	out.Currency, out.CurrencyFixed = p.Currency, p.CurrencyFixed
+	if p.FileCurrency != "" {
+		out.FileCurrency = &p.FileCurrency
+	}
+	if len(s.AmbiguousSigns) > 0 {
+		signs := make([]struct {
+			Rows int    `json:"rows"`
+			Sign string `json:"sign"`
+		}, len(s.AmbiguousSigns))
+		for i, c := range s.AmbiguousSigns {
+			signs[i].Sign, signs[i].Rows = c.Sign, c.Rows
+		}
+		out.Stats.AmbiguousSigns = &signs
+	}
 	out.DateOrder = gen.ImportPreviewDateOrder(p.DateOrder)
 	if p.DecimalMark != "" {
 		mark := gen.ImportPreviewDecimalMark(p.DecimalMark)

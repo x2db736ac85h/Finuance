@@ -75,6 +75,10 @@ type PreviewStats struct {
 	// OtherCurrencies are the rows left out because the file gives them another currency than the
 	// import's, the largest group first. They are in none of the counts above.
 	OtherCurrencies []CurrencyRows
+	// AmbiguousSigns are the rows, among Rows, whose amount carries a sign that several currencies
+	// share, none of them the import's: read in the import's currency, with a warning. The largest
+	// group first.
+	AmbiguousSigns []SignRows
 	// DateOrder ("dmy", "mdy") and DecimalMark ("comma", "dot" or "") are what the rows were read
 	// with (Preview has the same); kept with the import so that it can still say after its commit.
 	DateOrder   string
@@ -86,6 +90,12 @@ type PreviewStats struct {
 type CurrencyRows struct {
 	Currency string `json:"currency"`
 	Rows     int    `json:"rows"`
+}
+
+// SignRows counts rows by the sign written beside their amount, as the file wrote it ("$", "kr").
+type SignRows struct {
+	Sign string `json:"sign"`
+	Rows int    `json:"rows"`
 }
 
 // SuggestedAccount is the account suggestion of PLAN §4.4: an existing account whose number hint
@@ -117,6 +127,10 @@ type Preview struct {
 	// account's and the account has payments, so the import's settings can't choose another.
 	Currency      string
 	CurrencyFixed bool
+	// FileCurrency is the currency the file itself says (its currency column, else the code or sign
+	// beside its amounts), whatever the settings say: what "Automatic" gives while the currency can
+	// still be chosen. "" when the file names none.
+	FileCurrency string
 	// DateOrder ("dmy", "mdy") and DecimalMark ("comma", "dot", "" when nothing in the file says)
 	// are what the dates and amounts were read with, chosen by the person or worked out from the
 	// file: what "Automatic" means for this file.
@@ -136,6 +150,8 @@ type reading struct {
 	// account's, which has payments.
 	currency string
 	fixed    bool
+	// fileCurrency is what the file itself says (Preview.FileCurrency).
+	fileCurrency string
 	// what staging needs to run again for another account, without parsing the file again
 	im ingest.Mapping
 	so ingest.StageOptions
@@ -172,6 +188,9 @@ func (l *Ledger) read(ctx context.Context, userID uuid.UUID, content []byte, o *
 			var pm MappingDoc
 			var pOpts OptionsDoc
 			if json.Unmarshal(p.Mapping, &pm) == nil && json.Unmarshal(p.Options, &pOpts) == nil {
+				// a currency is chosen for one import, never for a layout: a profile saved before
+				// that rule may still hold one (ADR 0054, addendum of 2026-12-09)
+				pOpts.CurrencyFallback = ""
 				if again, err := l.read(ctx, userID, content, &pOpts, &pm, false, acc); err == nil {
 					again.source = "profile"
 					return again, nil
@@ -210,6 +229,10 @@ func (l *Ledger) stage(ctx context.Context, userID uuid.UUID, rd *reading, acc a
 		file = ingest.AmountCurrencyCounts(rd.res.Table, []int{rd.im.Amount, rd.im.Debit, rd.im.Credit}, acc.code)
 	}
 	rd.currency = importCurrency(acc, chosen, file)
+	rd.fileCurrency = ""
+	if len(file) > 0 {
+		rd.fileCurrency = importCurrency(accountCurrency{code: acc.code}, "", file)
+	}
 	if rd.currency == "" { // nothing says: no account yet, no choice, no currency in the file
 		var err error
 		if rd.currency, err = l.MainCurrency(ctx, userID); err != nil {
@@ -218,6 +241,10 @@ func (l *Ledger) stage(ctx context.Context, userID uuid.UUID, rd *reading, acc a
 	}
 	so := rd.so
 	so.Only, so.ImportCurrency = rd.currency, ""
+	// an account with payments can't follow the file, so a row that says another currency beside
+	// its amount is left out like one that says it in a currency column. Not when a committed
+	// import is read again: its rows are payments already.
+	so.AmountSigns = acc.fixed && !acc.committed
 	var err error
 	rd.rows, rd.stats, err = ingest.Stage(ctx, rd.res.Table, rd.im, so)
 	return err
@@ -482,6 +509,12 @@ func previewStats(rd reading) PreviewStats {
 	slices.SortFunc(s.OtherCurrencies, func(a, b CurrencyRows) int {
 		return cmp.Or(cmp.Compare(b.Rows, a.Rows), cmp.Compare(a.Currency, b.Currency))
 	})
+	for sign, n := range rd.stats.AmbiguousSigns {
+		s.AmbiguousSigns = append(s.AmbiguousSigns, SignRows{Sign: sign, Rows: n})
+	}
+	slices.SortFunc(s.AmbiguousSigns, func(a, b SignRows) int {
+		return cmp.Or(cmp.Compare(b.Rows, a.Rows), cmp.Compare(a.Sign, b.Sign))
+	})
 	return s
 }
 
@@ -514,7 +547,7 @@ func columnTypes(res *ingest.Result) []string {
 func (l *Ledger) preview(ctx context.Context, userID uuid.UUID, imp Import, rd reading, stats PreviewStats, suggested SuggestedAccount) (Preview, error) {
 	p := Preview{Import: imp, Mapping: rd.mapping, Options: rd.options, Stats: stats, Suggested: suggested,
 		Missing: Missing(rd.mapping, rd.options), Detected: MappingFromRoles(rd.res.Roles, rd.res.Table.Headers),
-		Currency: rd.currency, CurrencyFixed: rd.fixed,
+		Currency: rd.currency, CurrencyFixed: rd.fixed, FileCurrency: rd.fileCurrency,
 		DateOrder: stats.DateOrder, DecimalMark: stats.DecimalMark}
 	if imp.AccountID != nil {
 		err := l.st.WithUser(ctx, userID, func(q *db.Queries, _ pgx.Tx) error {
@@ -559,6 +592,9 @@ func (l *Ledger) preview(ctx context.Context, userID uuid.UUID, imp Import, rd r
 		}
 	}
 	if w, ok := otherCurrenciesWarning(stats.OtherCurrencies, rd.currency); ok {
+		p.Warnings = append(p.Warnings, w)
+	}
+	if w, ok := ambiguousSignsWarning(stats.AmbiguousSigns, rd.currency); ok {
 		p.Warnings = append(p.Warnings, w)
 	}
 	if len(rd.stats.UnknownCurrencies) > 0 {
@@ -674,7 +710,7 @@ func (l *Ledger) Reprocess(ctx context.Context, userID, id uuid.UUID, ch Changes
 		return Import{}, err
 	}
 	// the account has this import's payments at least, so its currency holds
-	rd, err := l.read(ctx, userID, content, &opts, &mapping, false, accountCurrency{code: a.Currency, fixed: true})
+	rd, err := l.read(ctx, userID, content, &opts, &mapping, false, accountCurrency{code: a.Currency, fixed: true, committed: true})
 	if err != nil {
 		return Import{}, err
 	}
@@ -706,13 +742,23 @@ func (l *Ledger) FailImport(ctx context.Context, userID, id uuid.UUID, message s
 }
 
 // RememberMapping saves the import's mapping and options as the profile of its file layout ("Remember
-// this mapping for files like this", on by default).
+// this mapping for files like this", on by default). The currency chosen for this import is not
+// part of a layout and is not saved: the next file with these columns says its own (ADR 0054).
 func (l *Ledger) RememberMapping(ctx context.Context, userID, id uuid.UUID) error {
 	imp, err := l.GetImport(ctx, userID, id)
 	if err != nil {
 		return err
 	}
-	return l.SaveProfile(ctx, userID, Profile{HeaderSignature: imp.HeaderSignature, Name: imp.Filename, Mapping: imp.Mapping, Options: imp.Options})
+	opts, _, err := storedDocs(imp)
+	if err != nil {
+		return err
+	}
+	opts.CurrencyFallback = ""
+	options, err := json.Marshal(opts)
+	if err != nil {
+		return err
+	}
+	return l.SaveProfile(ctx, userID, Profile{HeaderSignature: imp.HeaderSignature, Name: imp.Filename, Mapping: imp.Mapping, Options: options})
 }
 
 // LayoutLabels maps each header signature of the user's imports to its source label b1, b2, … in

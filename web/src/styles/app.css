@@ -2286,6 +2286,11 @@ body.has-qbar .toast {
 .imp-cur .combo .inp {
   width: 100%;
 }
+/* why the currency can't be chosen: as wide as the control it stands under, on as many lines as it needs */
+.imp-cur-note {
+  max-width: 13rem;
+  line-height: 1.3;
+}
 .imp-chk {
   display: flex;
   flex-direction: column;

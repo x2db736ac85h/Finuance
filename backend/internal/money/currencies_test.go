@@ -60,6 +60,28 @@ func TestZeroExponent(t *testing.T) {
 	}
 }
 
+// What a text can mean: one currency for a code or a sign of its own, several for a shared sign.
+func TestMeanings(t *testing.T) {
+	for _, c := range []struct {
+		text string
+		want []string
+	}{
+		{"EUR", []string{"EUR"}}, {" gbp ", []string{"GBP"}}, {"£", []string{"GBP"}}, {"zł", []string{"PLN"}},
+		{"US$", []string{"USD"}}, {"$", []string{"USD", "CAD", "AUD", "HKD", "SGD", "MXN"}},
+		{"kr", []string{"SEK", "NOK", "DKK"}}, {"¥", []string{"JPY", "CNY"}},
+		{"btc", nil}, {"CR", nil}, {"", nil},
+	} {
+		if got := Meanings(c.text); !slices.Equal(got, c.want) {
+			t.Errorf("Meanings(%q) = %v, want %v", c.text, got, c.want)
+		}
+	}
+	// the caller may keep what it gets
+	Meanings("$")[0] = "XXX"
+	if got := Meanings("$")[0]; got != "USD" {
+		t.Errorf("the table of signs was changed through a result: %q", got)
+	}
+}
+
 // A statement's currency cell: a code in any case, or the sign a bank writes instead.
 func TestCodeOf(t *testing.T) {
 	for _, c := range []struct{ text, expected, want string }{

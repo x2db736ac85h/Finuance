@@ -6,6 +6,10 @@ notes of their version.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The import's currency comes from the file, and a statement in another currency is refused.** A currency chosen in the import window was remembered with the columns ("Remember this mapping") and used for the next file of that layout, whatever that file said; it is now a choice for one import, and the selector's first option is "Automatic (EUR, from the file)". A statement that writes its currency beside the amounts ("£12.00", "-31,43 PLN") into an account that already has payments in another currency was imported as that account's currency; its rows are now left out and counted, like rows with a currency column. A sign several currencies share ("$", "kr") leaves nothing out and gives a warning when the account's currency is none of them. The line about rows left out offers "Import into a new … account", the reason a currency can't be chosen is on the screen, and the Import button says when no row is in the import's currency. An import already read in the wrong currency is not changed: remove it and import the file into an account of its currency. **For API clients:** `ImportPreview.fileCurrency`, `ImportStats.ambiguousSigns` and the warning code `ambiguous_currency_sign` are new; a remembered layout no longer keeps `options.currencyFallback` (ADR 0054, addendum).
+
 ## [0.10.0] - 2026-12-08
 
 Phase 30: languages, currencies, neutral sample data and the first of Google Cloud, tried as

@@ -35,6 +35,16 @@ export function warningText(w: Warning, p: ImportPreview): string {
         { list: fmtList(parts), currency: p.currency },
       );
     }
+    case 'ambiguous_currency_sign': {
+      const signs = s.ambiguousSigns ?? [];
+      if (!signs.length) break;
+      return tn(
+        signs.reduce((n, c) => n + c.rows, 0),
+        '{n} row carries a sign that several currencies share ({signs}): it was read as {currency}. Check that the file belongs in this account.',
+        '{n} rows carry a sign that several currencies share ({signs}): they were read as {currency}. Check that the file belongs in this account.',
+        { signs: fmtList(signs.map((c) => c.sign)), currency: p.currency },
+      );
+    }
     case 'unknown_currency':
       return `${t("The currency column has a value that isn't a currency Finuance knows.")}\n${w.message}`;
     case 'row_errors':

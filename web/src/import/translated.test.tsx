@@ -195,13 +195,19 @@ describe('the import window in the long language', () => {
         duplicatesEstimate: 1,
         newEstimate: 76,
         otherCurrencies: [{ currency: 'USD', rows: 2 }],
+        ambiguousSigns: [{ sign: 'kr', rows: 4 }],
       },
       sampleRows: rows,
       dateOrder: 'mdy',
       // every warning: the web app says them from the preview's numbers (task 30.16)
-      warnings: ['other_currencies', 'row_errors', 'rows_dropped', 'mapping_incomplete', 'unknown_currency'].map(
-        (code) => ({ code, message: code === 'unknown_currency' ? UNKNOWN : `the server's words for ${code}` }),
-      ),
+      warnings: [
+        'other_currencies',
+        'ambiguous_currency_sign',
+        'row_errors',
+        'rows_dropped',
+        'mapping_incomplete',
+        'unknown_currency',
+      ].map((code) => ({ code, message: code === 'unknown_currency' ? UNKNOWN : `the server's words for ${code}` })),
     };
     // the file doesn't show its decimal mark
     delete cur.decimalMark;
@@ -214,10 +220,21 @@ describe('the import window in the long language', () => {
     expect(within(dlg).getByText(/ígnóréd/)).toBeTruthy();
     expect(within(dlg).getByText(/nót máppéd/)).toBeTruthy();
     expect(within(dlg).getByText(/dúplícáté/)).toBeTruthy();
-    expect(dlg.querySelectorAll('.conn-err')).toHaveLength(5);
-    // the second line of the unknown currency's warning is the server's own
-    const data = [...DATA, 'USD', UNKNOWN];
+    expect(dlg.querySelectorAll('.conn-err')).toHaveLength(6);
+    expect(within(dlg).getByText(/4 róws cárry á sígn thát sévérál cúrréncíés sháré \(kr\)/)).toBeTruthy();
+    // the file names no currency of its own: "Automatic" says the one in force
+    expect(within(dlg).getByRole<HTMLInputElement>('combobox', { name: /Cúrréncy/ }).value).toMatch(
+      /Áútómátíc \(PLN\)/,
+    );
+    // the second line of the unknown currency's warning is the server's own; "kr" is the file's sign
+    const data = [...DATA, 'USD', UNKNOWN, 'kr'];
     expect(untranslated(dlg, data)).toEqual([]);
+
+    // the rows left out can go into a new account of their currency; back to the existing ones
+    fireEvent.click(within(dlg).getByRole('button', { name: /Impórt íntó á néw USD áccóúnt/ }));
+    expect(within(dlg).getByText(/Néw USD áccóúnt/)).toBeTruthy();
+    expect(untranslated(dlg, data)).toEqual([]);
+    fireEvent.click(within(dlg).getByRole('button', { name: /Píck éxístíng/ }));
 
     // an account chosen: the footer counts what is new and what is there already
     fireEvent.change(within(dlg).getByRole('combobox', { name: /Áccóúnt/ }), { target: { value: SAVINGS } });
@@ -233,6 +250,56 @@ describe('the import window in the long language', () => {
     // the rows with errors, one page of more
     fireEvent.click(within(dlg).getByRole('button', { name: /2 róws wíth érrórs/ }));
     await within(dlg).findByRole('button', { name: /Shów móré/ });
+    expect(untranslated(dlg, data)).toEqual([]);
+  });
+
+  it('a statement in another currency than its account: the fixed currency and why nothing is imported', async () => {
+    db.accounts = [account({ txCount: 3 })];
+    const base = preview();
+    cur = {
+      ...base,
+      import: { ...base.import, accountId: db.accounts[0]?.id ?? '' },
+      suggestedAccount: {},
+      currencyFixed: true,
+      fileCurrency: 'USD',
+      stats: { ...base.stats, rows: 0, newEstimate: 0, otherCurrencies: [{ currency: 'USD', rows: 3 }] },
+      warnings: [{ code: 'other_currencies', message: "the server's words for other_currencies" }],
+    };
+    // an account with transactions: the table is on the screen, not the empty state upload() waits for
+    renderApp('/');
+    await waitFor(() => {
+      expect(document.querySelector('.toolbar')).not.toBeNull();
+    });
+    act(() => {
+      importFiles([csv()]);
+    });
+    const dlg = await screen.findByRole('dialog', { name: /Impórt/ });
+    await within(dlg).findAllByText(/Shop 0/);
+    // the line under the currency, and the reason on the button that can't be pressed
+    expect(within(dlg).getByText(/Thís áccóúnt hás tránsáctíóns ín PLN/)).toBeTruthy();
+    expect(within(dlg).getByRole('button', { name: /Impórt 0 tránsáctíóns/ }).title).toMatch(
+      /Nó rów óf thís fílé ís ín PLN, thé cúrréncy óf thís ímpórt/,
+    );
+    const data = [...DATA, 'USD'];
+    expect(untranslated(dlg, data)).toEqual([]);
+
+    // rows that can't be read are another reason; and a file that names its currency says so
+    cur = {
+      ...base,
+      import: { ...base.import, accountId: db.accounts[0]?.id ?? '' },
+      suggestedAccount: {},
+      fileCurrency: 'PLN',
+      stats: { ...base.stats, errors: base.stats.rows },
+    };
+    fireEvent.click(within(dlg).getByRole('checkbox', { name: /Skíp súmmáry/ }));
+    await waitFor(() => {
+      expect(within(dlg).getByRole('button', { name: /Impórt 0 tránsáctíóns/ }).title).toMatch(
+        /Nó rów óf thís fílé cán bé ímpórtéd/,
+      );
+    });
+    expect(within(dlg).getByRole<HTMLInputElement>('combobox', { name: /Cúrréncy/ }).value).toMatch(
+      /Áútómátíc \(PLN, fróm thé fílé\)/,
+    );
     expect(untranslated(dlg, data)).toEqual([]);
   });
 
