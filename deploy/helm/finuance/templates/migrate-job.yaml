@@ -1,4 +1,4 @@
-{{- if .Values.migrations.enabled }}
+{{- if and .Values.migrations.enabled (not .Values.hibernate) }}
 {{- $name := include "finuance.fullname" . -}}
 # Migrations run before every install and upgrade, as the owner role. Helm runs the hook itself;
 # Argo CD runs it as a PreSync hook (it maps pre-install/pre-upgrade, and the explicit annotation
@@ -32,6 +32,9 @@ spec:
       # about a second after it starts; a new pod per attempt would lose that race every time.
       restartPolicy: OnFailure
       automountServiceAccountToken: false
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}

@@ -1,9 +1,11 @@
 # Lab environment
 
 A lab for the traffic simulator on Kubernetes (PLAN 25.9, ADR 0043): a second Finuance instance with
-synthetic data only, its mock model, and the simulator in a namespace of its own. The homelab does
-not run one (the maintainer, 2026-11-21); the CI rehearsal installs it (`tools/rehearsal.sh lab`), and
-Phase 27's cloud cluster is meant to. **Never point the simulator at an instance with real data**:
+synthetic data only, its mock model, and the simulator in a namespace of its own. The CI rehearsal
+installs it (`tools/rehearsal.sh lab`), and Phase 27's cloud cluster is meant to. The homelab's
+cluster runs a lab too, as its staging instance, but not from these values: staging has production's
+size, so it layers [`../homelab-lab`](../homelab-lab) over production's files (ADR 0057, the
+maintainer, 2026-12-09; until then the homelab ran none). **Never point the simulator at an instance with real data**:
 it refuses one whose `/meta` does not report `simulation: true`, and such an instance refuses its
 users anyway.
 

@@ -145,6 +145,16 @@ The API and jobs dashboards end with log panels (their **Logs** variable picks t
 source). `logs.enabled: false` in the chart's values switches the logs off; Alloy then still
 carries the traces.
 
+**Two instances on one cluster** (production and a staging instance, as on the homelab) write to
+the same Loki: `logs.namespaces` names every namespace that is read, and the `namespace` label
+tells them apart (`{namespace="finuance-lab"}` in the queries above; the dashboards' Namespace
+selector does it for their log panels). Loki has one ingestion limit for everything, and a push
+that goes over it is refused whole, so one instance writing too much would lose the other's lines
+too. `logs.limit` holds the namespaces it names (on the homelab staging's and its simulator's) to a
+number of lines a second each; Alloy drops what is above it and counts the dropped lines
+(`loki_process_dropped_lines_total`). Production has no such limit. A test runs the limit on sample
+lines (`deploy/k8s/telemetry/tests/limits_test.alloy`).
+
 ## Traces
 
 A request is one trace: the server span named after the route pattern, its database statements
@@ -173,6 +183,12 @@ of defence) and sends them on to Tempo (ADR 0042).
 `FINUANCE_OTEL_SAMPLE_RATIO` (the chart's `otel.sampleRatio`; default 1) is the share of requests
 that are traced. The decision is made once, at the request: a trace is kept whole or not at all,
 and a job follows the request that queued it.
+
+Two instances on one cluster send to the same Alloy and Tempo (the telemetry chart's
+`traces.senders` has an entry for each); `k8s.namespace.name` tells their traces apart
+(`{ resource.k8s.namespace.name = "finuance-lab" }` in TraceQL). Tempo keeps every span it is sent
+for its 72 hours and has no limit by size, so an instance that takes load tests sets
+`otel.sampleRatio` below 1 (0.1 keeps a tenth of the requests).
 
 ## Metrics
 

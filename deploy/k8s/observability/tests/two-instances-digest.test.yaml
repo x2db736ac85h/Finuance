@@ -1,0 +1,191 @@
+# promtool unit test for the daily digests of two instances on one cluster (the rule files of
+# two-instances.test.yaml; here staging's release has its digest on as well, so both write their
+# figures). Nine even days: production answers everything, staging fails half its requests, is
+# refused at the ingress, restarts and has no database, and the simulator's pod restarts too. Each
+# digest reports its own instance. Production's has nothing of staging in it: not its requests or
+# errors, not its restarts or the simulator's, not its alerts or the monitoring stack's alerts about
+# its namespace. The machine's CPU, memory and disk are the whole machine's in both.
+rule_files: [rules-production.yaml, rules-staging.yaml]
+evaluation_interval: 10m
+# The burn-rate alerts read what the objectives' rules recorded at the same evaluation: with ten
+# minutes between evaluations the value of the one before is too old to be read (Prometheus looks
+# back 5 minutes), so here the recording group has to run first. On a cluster the rules run every
+# 30 seconds and the order doesn't matter. (promtool evaluates the groups it isn't told about in no
+# fixed order: without this line the staging digest listed its burn-rate alerts in some runs only.)
+group_eval_order: [finuance-slo.rules, finuance-slo.alerts]
+
+tests:
+  - interval: 10m
+    input_series:
+      # production
+      - series: 'up{job="finuance-api",namespace="finuance",pod="finuance-api-1"}'
+        values: '1+0x1370'
+      - series: 'http_server_requests_total{job="finuance-api",namespace="finuance",route="POST /api/v1/transactions/query",method="POST",status_class="2xx",traffic="real"}'
+        values: '0+60x1370'
+      - series: 'http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance",route="POST /api/v1/transactions/query",traffic="real",le="0.1"}'
+        values: '0+60x1370'
+      - series: 'http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance",route="POST /api/v1/transactions/query",traffic="real",le="0.3"}'
+        values: '0+60x1370'
+      - series: 'http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance",route="POST /api/v1/transactions/query",traffic="real",le="+Inf"}'
+        values: '0+60x1370'
+      - series: 'http_server_request_duration_seconds_count{job="finuance-api",namespace="finuance",route="POST /api/v1/transactions/query",traffic="real"}'
+        values: '0+60x1370'
+      - series: 'finuance_imports_total{job="finuance-worker",namespace="finuance",result="committed"}'
+        values: '0+1x1370'
+      - series: 'cnpg_collector_up{job="finuance-db",namespace="finuance",pod="finuance-db-1"}'
+        values: '1+0x1370'
+      - series: 'cnpg_pg_database_size_bytes{job="finuance-db",namespace="finuance",datname="finuance",pod="finuance-db-1"}'
+        values: '4294967296+1048576x1370'
+      - series: 'cnpg_pg_replication_lag{job="finuance-db",namespace="finuance",pod="finuance-db-2"}'
+        values: '0+0x1370'
+      - series: 'cnpg_pg_stat_archiver_seconds_since_last_archival{job="finuance-db",namespace="finuance",pod="finuance-db-1"}'
+        values: '30+0x1370'
+      - series: 'cnpg_pg_stat_archiver_failed_count{job="finuance-db",namespace="finuance",pod="finuance-db-1"}'
+        values: '0+0x1370'
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{job="finuance-db",namespace="finuance",pod="finuance-db-1"}'
+        values: '785700+0x1370'
+      - series: 'traefik_router_requests_total{job="traefik",router="finuance-finuance-app-example-com@kubernetes",code="200"}'
+        values: '0+60x1370'
+      # staging: the simulator's traffic, half of it failing and most of it slow; no database series
+      - series: 'up{job="finuance-api",namespace="finuance-lab",pod="finuance-api-1"}'
+        values: '1+0x1370'
+      - series: 'http_server_requests_total{job="finuance-api",namespace="finuance-lab",route="POST /api/v1/transactions/query",method="POST",status_class="2xx",traffic="synthetic"}'
+        values: '0+300x1370'
+      - series: 'http_server_requests_total{job="finuance-api",namespace="finuance-lab",route="POST /api/v1/transactions/query",method="POST",status_class="5xx",traffic="synthetic"}'
+        values: '0+300x1370'
+      - series: 'http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance-lab",route="POST /api/v1/transactions/query",traffic="synthetic",le="0.1"}'
+        values: '0+60x1370'
+      - series: 'http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance-lab",route="POST /api/v1/transactions/query",traffic="synthetic",le="0.3"}'
+        values: '0+60x1370'
+      - series: 'http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance-lab",route="POST /api/v1/transactions/query",traffic="synthetic",le="+Inf"}'
+        values: '0+600x1370'
+      - series: 'http_server_request_duration_seconds_count{job="finuance-api",namespace="finuance-lab",route="POST /api/v1/transactions/query",traffic="synthetic"}'
+        values: '0+600x1370'
+      - series: 'finuance_jobs_total{job="finuance-worker",namespace="finuance-lab",kind="reclassify",result="error"}'
+        values: '0+1x1370'
+      - series: 'traefik_router_requests_total{job="traefik",router="finuance-lab-finuance-lab-example-com@kubernetes",code="503"}'
+        values: '0+6x1370'
+      # restarts: staging's api, the simulator, and an operator of the platform
+      - series: 'kube_pod_container_status_restarts_total{job="kube-state-metrics",namespace="finuance-lab",pod="finuance-api-1",container="api"}'
+        values: '0+1x1370'
+      - series: 'kube_pod_container_status_restarts_total{job="kube-state-metrics",namespace="finuance-sim",pod="finuance-sim-1",container="sim"}'
+        values: '0+2x1370'
+      - series: 'kube_pod_container_status_restarts_total{job="kube-state-metrics",namespace="cnpg-system",pod="operator",container="manager"}'
+        values: '0+1x1370'
+      # the machine
+      - series: 'node_cpu_seconds_total{job="node-exporter",cpu="0",mode="idle"}'
+        values: '0+480x1370'
+      - series: 'node_memory_MemTotal_bytes{job="node-exporter"}'
+        values: '8589934592+0x1370'
+      - series: 'node_memory_MemAvailable_bytes{job="node-exporter"}'
+        values: '4294967296+0x1370'
+      - series: 'node_filesystem_size_bytes{job="node-exporter",mountpoint="/"}'
+        values: '214748364800+0x1370'
+      - series: 'node_filesystem_avail_bytes{job="node-exporter",mountpoint="/"}'
+        values: '107374182400+0x1370'
+      # the monitoring stack's own alerts: one about the machine, one about a pod of staging
+      - series: 'ALERTS{alertname="TargetDown",alertstate="firing",severity="warning",job="kube-state-metrics"}'
+        values: '_x1300 1x11 _x58'
+      - series: 'ALERTS{alertname="KubePodCrashLooping",alertstate="firing",severity="warning",namespace="finuance-lab",pod="finuance-api-1"}'
+        values: '_x1300 1x5 _x64'
+    promql_expr_test:
+      # each release keeps its own figures
+      - expr: round(finuance:digest_24h{indicator="requests"})
+        eval_time: 227h
+        exp_samples:
+          - { labels: '{indicator="requests",unit="count",namespace="finuance"}', value: 8640 }
+          - { labels: '{indicator="requests",unit="count",namespace="finuance-lab"}', value: 86400 }
+      # production's restarts leave out staging's namespaces (quietNamespaces); staging's release
+      # names none, so its count is the whole machine's
+      - expr: round(finuance:digest_24h{indicator="restarts"})
+        eval_time: 227h
+        exp_samples:
+          - { labels: '{indicator="restarts",unit="count",namespace="finuance"}', value: 144 }
+          - { labels: '{indicator="restarts",unit="count",namespace="finuance-lab"}', value: 576 }
+      # and at the ingress each counts its own routers' errors
+      - expr: round(finuance:digest_24h{indicator="ingress_5xx"})
+        eval_time: 227h
+        exp_samples:
+          - { labels: '{indicator="ingress_5xx",unit="count",namespace="finuance"}', value: 0 }
+          - { labels: '{indicator="ingress_5xx",unit="count",namespace="finuance-lab"}', value: 864 }
+    alert_rule_test:
+      - eval_time: 227h
+        alertname: FinuanceDailyDigest
+        exp_alerts:
+          # production: a quiet day, whatever staging did. The one alert is the stack's own about
+          # the machine; the restarts are the operator's.
+          - exp_labels: { severity: digest, namespace: finuance, environment: production }
+            exp_annotations:
+              summary: "Finuance daily digest: nothing unusual, 1 alert fired"
+              digest: |
+                The 24 hours to 1970-01-10 11:00:00 +0000 UTC.
+
+                SERVICE
+                  Availability          100% of requests without a server error (SLO 99.5%)
+                  Within 300 ms         100% of table and chart requests (SLO 95%), p95 95ms
+                  Requests              8.64k, peak 0.10 requests/s (15-minute average)
+                  Server errors         0 at the api, 0 at the ingress
+
+                ACTIVITY
+                  Imports               144 committed, 0 failed
+                  Failed jobs           0
+                  Assistant runs        0
+
+                DATABASE
+                  Size                  5.33GiB (+144MiB in 24 hours)
+                  Replication lag       at most 0s
+                  WAL archiving         last archived 30s ago
+                  Last backup           8h 45m 0s ago
+
+                MACHINE
+                  CPU peak              20%
+                  Memory peak           50%
+                  Disk /                50% used
+                  Restarts              144 · cnpg-system 144
+
+                ALERTS THAT FIRED
+                  TargetDown (warning), for up to 2h 0m 0s
+
+                OUTSIDE THE USUAL (against the 7 days before: more than 3 standard deviations, or a change above 50% where the history is flat or short)
+                  nothing
+          # staging: its own figures and alerts, and the stack's alert about its pod
+          - exp_labels: { severity: digest, namespace: finuance-lab, environment: staging }
+            exp_annotations:
+              summary: "Finuance daily digest: nothing unusual, 7 alerts fired"
+              digest: |
+                The 24 hours to 1970-01-10 11:00:00 +0000 UTC.
+
+                SERVICE
+                  Availability          50% of requests without a server error (SLO 99.5%)
+                  Within 300 ms         10% of table and chart requests (SLO 95%), p95 300ms
+                  Requests              86.4k, peak 1.00 requests/s (15-minute average)
+                  Server errors         43.2k at the api, 864 at the ingress
+
+                ACTIVITY
+                  Imports               0 committed, 0 failed
+                  Failed jobs           144 · reclassify 144
+                  Assistant runs        0
+
+                DATABASE
+                  Size                  no data (no data in 24 hours)
+                  Replication lag       at most no data
+                  WAL archiving         last archived no data
+                  Last backup           none reported
+
+                MACHINE
+                  CPU peak              20%
+                  Memory peak           50%
+                  Disk /                50% used
+                  Restarts              576 · cnpg-system 144 · finuance-lab 144 · finuance-sim 288
+
+                ALERTS THAT FIRED
+                  FinuanceAvailabilityBurnSlow (ticket), for up to 1d 0h 0m 0s
+                  FinuanceBackupMetricsAbsent (ticket), for up to 1d 0h 0m 0s
+                  FinuanceJobsFailing (ticket), for up to 1d 0h 0m 0s
+                  FinuanceLatencyBurnSlow (ticket), for up to 1d 0h 0m 0s
+                  FinuancePostgresAbsent (page), for up to 1d 0h 0m 0s
+                  KubePodCrashLooping (warning), for up to 1h 0m 0s
+                  TargetDown (warning), for up to 2h 0m 0s
+
+                OUTSIDE THE USUAL (against the 7 days before: more than 3 standard deviations, or a change above 50% where the history is flat or short)
+                  nothing

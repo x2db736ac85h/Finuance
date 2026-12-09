@@ -1,0 +1,29 @@
+# Staging's mock model (deploy/helm/finuance-sim with the mock instead of the simulator), next to
+# the instance in finuance-lab: the release's images and limits (sim-values.yaml), the mock switched
+# on (mock-values.yaml), then the switch (deploy/environments/homelab-lab; ADR 0057).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: finuance-lab-mock
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: finuance-lab
+  source:
+    repoURL: git@github.com:x2db736ac85h/Finuance.git
+    targetRevision: main
+    path: deploy/helm/finuance-sim
+    helm:
+      releaseName: finuance-lab-mock
+      valueFiles:
+        - ../../environments/homelab-lab/sim-values.yaml
+        - ../../environments/homelab-lab/mock-values.yaml
+        - ../../environments/homelab-lab/power.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: finuance-lab
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

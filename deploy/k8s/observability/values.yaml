@@ -3,8 +3,25 @@
 # sidecar. The app chart's PodMonitor (podMonitor.enabled) and the database chart's
 # (cluster.podMonitor) must be on, so the series below exist.
 
+# One release of this chart watches one Finuance instance. Two instances on one cluster (production
+# and a staging instance, say) get a release each, and nothing of one counts for the other: every
+# rule selects appNamespace, and every series a rule records and every alert carries
+# namespace=<appNamespace> and environment=<environment>.
+
 # Where Finuance runs: the namespace of the app and database charts.
 appNamespace: finuance
+
+# The instance's name for people and for the alert routes: the `environment` label. The e-mail
+# routes below take only the alerts of this release's environment. A release of another environment
+# without the e-mail receiver (alerting.email.enabled: false) gets a route to a receiver that sends
+# nothing: its alerts show in Alertmanager and Grafana and nobody is mailed.
+environment: production
+
+# Namespaces of other instances on this cluster that this release keeps quiet about (a staging
+# instance and its simulator next to production): the monitoring stack's own alerts about them are
+# not mailed (alerting.platform), and the daily digest leaves their restarts and their alerts out.
+# The machine's CPU, memory and disk in the digest are the whole machine's, their load included.
+quietNamespaces: []
 
 dashboards:
   enabled: true
@@ -40,8 +57,14 @@ ingress:
     # A PodMonitor for Traefik (job "traefik"), the "At the ingress" panels' data and the
     # FinuanceIngressErrors alert. Traefik must label its metrics per router
     # (metrics.prometheus.addRoutersLabels); Finuance's routers are named
-    # "[<entry point>-]<appNamespace>-<ingress>-…@kubernetes".
+    # "[<entry point>-]<appNamespace>-<ingressName>-<host>…@kubernetes".
     enabled: false
+    # The name of the app's Ingress: the app chart's release name. It is part of the routers' names,
+    # so that the namespace "finuance" never takes the routers of a namespace "finuance-lab".
+    ingressName: finuance
+    # The PodMonitor itself. Off in the release of a second instance on the same cluster: the first
+    # one's already scrapes Traefik, and a second would scrape the same pods again.
+    podMonitor: true
     namespace: kube-system
     selector: { app.kubernetes.io/name: traefik }
     port: metrics
@@ -65,8 +88,9 @@ digest:
     minHistoryHours: 72   # history needed before the standard deviation is trusted
 
 alerting:
-  # An AlertmanagerConfig that sends every Finuance alert by e-mail (Phase 17 decision). The SMTP
-  # password comes from a Secret (sealed in Phase 18: tools/seal-secrets.sh).
+  # An AlertmanagerConfig that sends every Finuance alert of this release's environment by e-mail
+  # (Phase 17 decision). The SMTP password comes from a Secret (sealed in Phase 18:
+  # tools/seal-secrets.sh).
   email:
     enabled: false
     to: ""
@@ -76,7 +100,9 @@ alerting:
     passwordSecret: { name: finuance-alert-smtp, key: password }
     requireTLS: true
   # With the e-mail receiver on: the monitoring stack's own alerts (kube-prometheus-stack) of these
-  # severities by e-mail too (Phase 18: only Finuance's were routed). Empty: none.
+  # severities by e-mail too (Phase 18: only Finuance's were routed), except those about a namespace
+  # in quietNamespaces. Empty: none. One release per cluster mails them: a second release with the
+  # e-mail receiver sets this to [] and heartbeat.enabled to false, or those mails come twice.
   platform:
     severities: [critical]
   # A weekly sign of life: the always-firing Watchdog alert by e-mail in this window (UTC), so a
@@ -88,3 +114,9 @@ alerting:
     endTime: "08:00"
   # Labels the Alertmanager's alertmanagerConfigSelector matches.
   labels: {}
+
+# The watched instance is asleep on purpose (ADR 0057; the app and database charts have the same
+# value): this release renders no recording and no alert rules, so nothing fires for pods that
+# are meant to be gone. Its alert routes stay. False again: the rules come back, and the
+# objectives' windows start filling again.
+hibernate: false

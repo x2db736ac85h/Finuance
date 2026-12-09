@@ -14,6 +14,8 @@ data:
   {{- if $logs }}
   logs.alloy: |
     {{- .Files.Get "files/logs.alloy" | nindent 4 }}
+  limits.alloy: |
+    {{- .Files.Get "files/limits.alloy" | nindent 4 }}
   stages.alloy: |
     {{- .Files.Get "files/stages.alloy" | nindent 4 }}
   {{- end }}
@@ -45,7 +47,7 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: alloy }
       annotations:
-        checksum/config: {{ printf "%s%s%s%t" (.Files.Get "files/traces.alloy") (.Files.Get "files/logs.alloy") (.Files.Get "files/stages.alloy") $logs | sha256sum | trunc 16 }}
+        checksum/config: {{ printf "%s%s%s%s%t" (.Files.Get "files/traces.alloy") (.Files.Get "files/logs.alloy") (.Files.Get "files/limits.alloy") (.Files.Get "files/stages.alloy") $logs | sha256sum | trunc 16 }}
     spec:
       serviceAccountName: alloy
       automountServiceAccountToken: {{ $logs }}
@@ -67,6 +69,10 @@ spec:
             {{- if $logs }}
             - { name: LOKI_PUSH_URL, value: "http://loki.{{ .Release.Namespace }}.svc:3100/loki/api/v1/push" }
             - { name: LOG_NAMESPACES, value: {{ join "," .Values.logs.namespaces | quote }} }
+            # logs.limit (files/limits.alloy): the limited namespaces as a|b, empty for none
+            - { name: LOG_LIMITED_NAMESPACES, value: {{ join "|" .Values.logs.limit.namespaces | quote }} }
+            - { name: LOG_LIMIT_LINES_PER_SECOND, value: {{ .Values.logs.limit.linesPerSecond | quote }} }
+            - { name: LOG_LIMIT_BURST_LINES, value: {{ .Values.logs.limit.burstLines | quote }} }
             {{- end }}
           ports:
             - { name: otlp-http, containerPort: 4318 }

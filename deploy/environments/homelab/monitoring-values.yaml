@@ -26,9 +26,15 @@ prometheus:
     enableFeatures: [exemplar-storage]
     retention: 7d
     retentionSize: 8GB
+    # Memory, measured on 2026-12-09 with production alone: 117,000 series in memory, 1.18 GiB in
+    # use, 1.44 GiB at the week's peak, which was 94 % of the 1536Mi limit of that day. The staging
+    # instance and its simulator add about 6,000 series (production's namespace has 4,300), some
+    # 5 %: a peak near 1.5 GiB, too close to that limit. 2Gi keeps the peak under three quarters
+    # of it; the request is what it uses at rest. The 7 days of blocks take 2.9 GB of the 8 GB
+    # above, so the retention and the claim stay as they are.
     resources:
-      requests: { cpu: 100m, memory: 512Mi }
-      limits: { memory: 1536Mi }
+      requests: { cpu: 100m, memory: 1280Mi }
+      limits: { memory: 2Gi }
     storageSpec:
       volumeClaimTemplate:
         spec:
@@ -46,7 +52,9 @@ alertmanager:
       requests: { cpu: 10m, memory: 64Mi }
       limits: { memory: 256Mi }
     # Finuance's AlertmanagerConfig (deploy/k8s/observability) lives in this namespace, but its alerts
-    # carry namespace=finuance: don't restrict a config's routes to its own namespace
+    # carry namespace=finuance: don't restrict a config's routes to its own namespace. So a route
+    # matches alerts of every namespace: the chart's routes choose by the `environment` label,
+    # which keeps the staging instance's alerts (another release of the chart) out of the mail.
     alertmanagerConfigSelector:
       matchLabels: { app.kubernetes.io/part-of: finuance }
     alertmanagerConfigMatcherStrategy:

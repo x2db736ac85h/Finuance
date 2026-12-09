@@ -1,0 +1,33 @@
+# Staging's PostgreSQL cluster (deploy/k8s/db): production's values, then staging's differences,
+# then the switch (deploy/environments/homelab-lab; ADR 0057). Synced automatically, unlike
+# production's: staging holds synthetic data only and is made again rather than repaired.
+# While staging sleeps the cluster is hibernated and its health is left out of this application's
+# (the chart's annotation), so the application stays Healthy and staging's waves are not held.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: finuance-lab-db
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: finuance-lab
+  source:
+    repoURL: git@github.com:x2db736ac85h/Finuance.git
+    targetRevision: main
+    path: deploy/k8s/db
+    helm:
+      releaseName: finuance-db
+      valueFiles:
+        - ../../environments/homelab/db-values.yaml
+        - ../../environments/homelab-lab/db-values.yaml
+        - ../../environments/homelab-lab/power.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: finuance-lab
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - PruneLast=true

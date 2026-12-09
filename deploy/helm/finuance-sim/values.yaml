@@ -12,6 +12,11 @@ image:
   digests: { sim: "", mock: "" }
   pullPolicy: IfNotPresent
 imagePullSecrets: []
+# The PriorityClass of the chart's pods (the simulator and the mock). Empty: none, the cluster's
+# default. A lab that shares its node with an instance that matters more names a low class (ADR 0057).
+priorityClassName: ""
+# Asleep (ADR 0057): the simulator and the mock at zero replicas; everything else stays.
+hibernate: false
 
 simulator:
   enabled: true

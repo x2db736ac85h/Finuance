@@ -1,0 +1,32 @@
+# Staging's own backup store (deploy/environments/homelab-lab/backup-store, ADR 0057): a second,
+# small RustFS in finuance-lab-s3 with its volume, bucket job, NetworkPolicies and quota, plus its
+# SealedSecret with a root key of its own (homelab-lab/rustfs/ in the private environment
+# repository, ADR 0023). Production's store in `s3` is another application, another namespace and
+# another key. After the platform (the priority class) and before the database, so that WAL
+# archiving finds the bucket from the start.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: finuance-lab-store
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: finuance-lab
+  sources:
+    - repoURL: git@github.com:x2db736ac85h/Finuance.git
+      targetRevision: main
+      path: deploy/environments/homelab-lab/backup-store
+    - repoURL: git@github.com:x2db736ac85h/finuance-env.git
+      targetRevision: main
+      path: homelab-lab/rustfs
+      directory:
+        include: "*.sealed.yaml"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: finuance-lab-s3
+  syncPolicy:
+    automated:
+      # the volume is also protected by its own Prune=false,Delete=false annotation
+      prune: false
+      selfHeal: true

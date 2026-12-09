@@ -6,11 +6,13 @@ groups:
       # "or vector(0)": with no 5xx at all the series doesn't exist, and the ratio would be empty
       # instead of 0 (no burn rate, blank dashboards).
       - record: finuance:slo_availability:error_ratio_rate5m
+        labels: {namespace: "finuance"}
         expr: |
           (sum(rate(http_server_requests_total{job="finuance-api",namespace="finuance",route!~"GET /(healthz|readyz)|.*/assistant/.*|unmatched",traffic!="synthetic",status_class="5xx"}[5m])) or vector(0))
           /
           sum(rate(http_server_requests_total{job="finuance-api",namespace="finuance",route!~"GET /(healthz|readyz)|.*/assistant/.*|unmatched",traffic!="synthetic"}[5m]))
       - record: finuance:slo_latency:error_ratio_rate5m
+        labels: {namespace: "finuance"}
         expr: |
           1 - (
             sum(rate(http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance",route=~"POST /api/v1/(transactions/query|insights/.*)",traffic!="synthetic",le="0.3"}[5m]))
@@ -20,11 +22,13 @@ groups:
       # "or vector(0)": with no 5xx at all the series doesn't exist, and the ratio would be empty
       # instead of 0 (no burn rate, blank dashboards).
       - record: finuance:slo_availability:error_ratio_rate30m
+        labels: {namespace: "finuance"}
         expr: |
           (sum(rate(http_server_requests_total{job="finuance-api",namespace="finuance",route!~"GET /(healthz|readyz)|.*/assistant/.*|unmatched",traffic!="synthetic",status_class="5xx"}[30m])) or vector(0))
           /
           sum(rate(http_server_requests_total{job="finuance-api",namespace="finuance",route!~"GET /(healthz|readyz)|.*/assistant/.*|unmatched",traffic!="synthetic"}[30m]))
       - record: finuance:slo_latency:error_ratio_rate30m
+        labels: {namespace: "finuance"}
         expr: |
           1 - (
             sum(rate(http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance",route=~"POST /api/v1/(transactions/query|insights/.*)",traffic!="synthetic",le="0.3"}[30m]))
@@ -34,11 +38,13 @@ groups:
       # "or vector(0)": with no 5xx at all the series doesn't exist, and the ratio would be empty
       # instead of 0 (no burn rate, blank dashboards).
       - record: finuance:slo_availability:error_ratio_rate1h
+        labels: {namespace: "finuance"}
         expr: |
           (sum(rate(http_server_requests_total{job="finuance-api",namespace="finuance",route!~"GET /(healthz|readyz)|.*/assistant/.*|unmatched",traffic!="synthetic",status_class="5xx"}[1h])) or vector(0))
           /
           sum(rate(http_server_requests_total{job="finuance-api",namespace="finuance",route!~"GET /(healthz|readyz)|.*/assistant/.*|unmatched",traffic!="synthetic"}[1h]))
       - record: finuance:slo_latency:error_ratio_rate1h
+        labels: {namespace: "finuance"}
         expr: |
           1 - (
             sum(rate(http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance",route=~"POST /api/v1/(transactions/query|insights/.*)",traffic!="synthetic",le="0.3"}[1h]))
@@ -48,11 +54,13 @@ groups:
       # "or vector(0)": with no 5xx at all the series doesn't exist, and the ratio would be empty
       # instead of 0 (no burn rate, blank dashboards).
       - record: finuance:slo_availability:error_ratio_rate6h
+        labels: {namespace: "finuance"}
         expr: |
           (sum(rate(http_server_requests_total{job="finuance-api",namespace="finuance",route!~"GET /(healthz|readyz)|.*/assistant/.*|unmatched",traffic!="synthetic",status_class="5xx"}[6h])) or vector(0))
           /
           sum(rate(http_server_requests_total{job="finuance-api",namespace="finuance",route!~"GET /(healthz|readyz)|.*/assistant/.*|unmatched",traffic!="synthetic"}[6h]))
       - record: finuance:slo_latency:error_ratio_rate6h
+        labels: {namespace: "finuance"}
         expr: |
           1 - (
             sum(rate(http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance",route=~"POST /api/v1/(transactions/query|insights/.*)",traffic!="synthetic",le="0.3"}[6h]))
@@ -62,11 +70,13 @@ groups:
       # "or vector(0)": with no 5xx at all the series doesn't exist, and the ratio would be empty
       # instead of 0 (no burn rate, blank dashboards).
       - record: finuance:slo_availability:error_ratio_rate3d
+        labels: {namespace: "finuance"}
         expr: |
           (sum(rate(http_server_requests_total{job="finuance-api",namespace="finuance",route!~"GET /(healthz|readyz)|.*/assistant/.*|unmatched",traffic!="synthetic",status_class="5xx"}[3d])) or vector(0))
           /
           sum(rate(http_server_requests_total{job="finuance-api",namespace="finuance",route!~"GET /(healthz|readyz)|.*/assistant/.*|unmatched",traffic!="synthetic"}[3d]))
       - record: finuance:slo_latency:error_ratio_rate3d
+        labels: {namespace: "finuance"}
         expr: |
           1 - (
             sum(rate(http_server_request_duration_seconds_bucket{job="finuance-api",namespace="finuance",route=~"POST /api/v1/(transactions/query|insights/.*)",traffic!="synthetic",le="0.3"}[3d]))
@@ -77,10 +87,10 @@ groups:
     rules:
       - alert: FinuanceAvailabilityBurnFast
         expr: |
-          finuance:slo_availability:error_ratio_rate1h > (14.4 * 0.005)
+          finuance:slo_availability:error_ratio_rate1h{namespace="finuance"} > (14.4 * 0.005)
           and
-          finuance:slo_availability:error_ratio_rate5m > (14.4 * 0.005)
-        labels: {severity: page, slo: availability}
+          finuance:slo_availability:error_ratio_rate5m{namespace="finuance"} > (14.4 * 0.005)
+        labels: {severity: page, slo: availability, namespace: "finuance", environment: "production"}
         annotations:
           summary: >-
             Finuance API errors burn the 30-day availability budget 14× too fast
@@ -88,10 +98,10 @@ groups:
             More than {{ $value | humanizePercentage }} of API requests failed with 5xx in the last hour (SLO 99.5 %). RUNBOOK: "api not ready", recent deploys.
       - alert: FinuanceAvailabilityBurnSlow
         expr: |
-          finuance:slo_availability:error_ratio_rate6h > (6 * 0.005)
+          finuance:slo_availability:error_ratio_rate6h{namespace="finuance"} > (6 * 0.005)
           and
-          finuance:slo_availability:error_ratio_rate30m > (6 * 0.005)
-        labels: {severity: ticket, slo: availability}
+          finuance:slo_availability:error_ratio_rate30m{namespace="finuance"} > (6 * 0.005)
+        labels: {severity: ticket, slo: availability, namespace: "finuance", environment: "production"}
         annotations:
           summary: >-
             Finuance API errors burn the 30-day availability budget 6× too fast
@@ -99,10 +109,10 @@ groups:
             {{ $value | humanizePercentage }} of API requests failed with 5xx over 6 hours (SLO 99.5 %).
       - alert: FinuanceLatencyBurnFast
         expr: |
-          finuance:slo_latency:error_ratio_rate1h > (14.4 * 0.05)
+          finuance:slo_latency:error_ratio_rate1h{namespace="finuance"} > (14.4 * 0.05)
           and
-          finuance:slo_latency:error_ratio_rate5m > (14.4 * 0.05)
-        labels: {severity: page, slo: latency}
+          finuance:slo_latency:error_ratio_rate5m{namespace="finuance"} > (14.4 * 0.05)
+        labels: {severity: page, slo: latency, namespace: "finuance", environment: "production"}
         annotations:
           summary: >-
             Table and chart requests are slow (latency budget burning 14× too fast)
@@ -110,10 +120,10 @@ groups:
             {{ $value | humanizePercentage }} of /transactions/query and /insights requests took over 300 ms in the last hour (SLO: 95 % under 300 ms).
       - alert: FinuanceLatencyBurnSlow
         expr: |
-          finuance:slo_latency:error_ratio_rate6h > (6 * 0.05)
+          finuance:slo_latency:error_ratio_rate6h{namespace="finuance"} > (6 * 0.05)
           and
-          finuance:slo_latency:error_ratio_rate30m > (6 * 0.05)
-        labels: {severity: ticket, slo: latency}
+          finuance:slo_latency:error_ratio_rate30m{namespace="finuance"} > (6 * 0.05)
+        labels: {severity: ticket, slo: latency, namespace: "finuance", environment: "production"}
         annotations:
           summary: >-
             Table and chart requests are slow (latency budget burning 6× too fast)
@@ -124,7 +134,7 @@ groups:
       - alert: FinuanceTargetDown
         expr: up{job=~"finuance-(api|worker)",namespace="finuance"} == 0
         for: 5m
-        labels: {severity: page}
+        labels: {severity: page, namespace: "finuance", environment: "production"}
         annotations:
           summary: >-
             {{ $labels.job }} pod {{ $labels.pod }} can't be scraped
@@ -133,7 +143,7 @@ groups:
       - alert: FinuanceApiAbsent
         expr: absent(up{job="finuance-api",namespace="finuance"} == 1)
         for: 10m
-        labels: {severity: page}
+        labels: {severity: page, namespace: "finuance", environment: "production"}
         annotations:
           summary: >-
             No Finuance api pod is up
@@ -141,7 +151,7 @@ groups:
             No api target has answered for 10 minutes (or the PodMonitor is missing).
       - alert: FinuancePanic
         expr: sum(increase(finuance_panics_total{job="finuance-api",namespace="finuance"}[1h])) > 0
-        labels: {severity: ticket}
+        labels: {severity: ticket, namespace: "finuance", environment: "production"}
         annotations:
           summary: >-
             A request handler panicked
@@ -149,7 +159,7 @@ groups:
             {{ $value | humanize }} request(s) ended in a panic in the last hour: a bug. Each is a 500 for its user. Find the log line "panic" (it has the stack and the request id) and the access line with the same request_id.
       - alert: FinuanceImportFailed
         expr: increase(finuance_imports_total{job="finuance-worker",namespace="finuance",result="failed"}[1h]) > 0
-        labels: {severity: ticket}
+        labels: {severity: ticket, namespace: "finuance", environment: "production"}
         annotations:
           summary: >-
             An import commit failed after all its retries
@@ -162,7 +172,7 @@ groups:
           sum by (kind) (rate(finuance_jobs_total{job="finuance-worker",namespace="finuance"}[15m]))
           > 0.1
         for: 15m
-        labels: {severity: ticket}
+        labels: {severity: ticket, namespace: "finuance", environment: "production"}
         annotations:
           summary: >-
             More than 10 % of {{ $labels.kind }} jobs fail
@@ -172,7 +182,7 @@ groups:
         expr: |
           max by (job, pod) (pgxpool_acquired_conns{namespace="finuance"} / pgxpool_max_conns{namespace="finuance"}) > 0.9
         for: 10m
-        labels: {severity: ticket}
+        labels: {severity: ticket, namespace: "finuance", environment: "production"}
         annotations:
           summary: >-
             {{ $labels.pod }} uses over 90 % of its database connections
@@ -186,7 +196,7 @@ groups:
           sum by (connection) (rate(finuance_assistant_model_requests_total{job=~"finuance-(api|worker)",namespace="finuance"}[15m]))
           > 0.5
         for: 15m
-        labels: {severity: ticket}
+        labels: {severity: ticket, namespace: "finuance", environment: "production"}
         annotations:
           summary: >-
             The model server of the assistant connection {{ $labels.connection }} fails

@@ -1,0 +1,16 @@
+# Staging below production on the shared node (ADR 0057). Production's pods have no PriorityClass,
+# which is priority 0; staging's pods name this one (priorityClassName in the three charts' values),
+# so the scheduler places production first and never evicts one of its pods for staging's, and a
+# node short of memory or disk evicts staging's pods first among those over their requests.
+# Production's pods are not touched: giving them a class of their own would restart every one of
+# them, the database's instances included.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: finuance-staging
+  labels: { app.kubernetes.io/part-of: finuance }
+value: -1000
+# a staging pod that does not fit waits; it never removes another pod to make room
+preemptionPolicy: Never
+globalDefault: false
+description: Finuance's staging instance and its traffic simulator. Below every pod without a class (priority 0), production's among them.

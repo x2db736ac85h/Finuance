@@ -1,6 +1,7 @@
 // Logs (PLAN 24.6, ADR 0042): every container of the pods in the namespaces named by
 // LOG_NAMESPACES, read through the Kubernetes API (a Role in each namespace; no access to the
-// node, no root user), cleaned by the stages in stages.alloy, then Loki.
+// node, no root user), held to a rate where a namespace has one (limits.alloy), cleaned by the
+// stages in stages.alloy, then Loki.
 discovery.kubernetes "pods" {
 	role = "pod"
 
@@ -9,7 +10,8 @@ discovery.kubernetes "pods" {
 	}
 }
 
-// Three labels: the namespace, the pod and the container. Everything else is in the line.
+// Three labels: the namespace, the pod and the container. Everything else is in the line. The
+// namespace tells two instances on one cluster apart ({namespace="finuance-lab"}).
 discovery.relabel "pods" {
 	targets = discovery.kubernetes.pods.targets
 
@@ -31,6 +33,15 @@ discovery.relabel "pods" {
 
 loki.source.kubernetes "pods" {
 	targets    = discovery.relabel.pods.output
+	forward_to = [finuance_log_limit.default.receiver]
+}
+
+// The namespaces of LOG_LIMITED_NAMESPACES (a|b; empty: none) may write so many lines a second
+// each; the rest of theirs is dropped, so that they can't use up Loki's one ingestion limit.
+finuance_log_limit "default" {
+	namespaces = sys.env("LOG_LIMITED_NAMESPACES")
+	rate       = encoding.from_json(sys.env("LOG_LIMIT_LINES_PER_SECOND"))
+	burst      = encoding.from_json(sys.env("LOG_LIMIT_BURST_LINES"))
 	forward_to = [finuance_logs.default.receiver]
 }
 

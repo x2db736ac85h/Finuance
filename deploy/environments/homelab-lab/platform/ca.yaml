@@ -1,0 +1,61 @@
+# Staging's own certificate authority (ADR 0057), made by the cert-manager the cluster already has:
+# a self-signed root, and an Issuer that signs with it. Both Issuers are namespaced: they exist in
+# finuance-lab and can sign for nothing outside it. The app's Ingress asks the second one for its
+# certificate (values.yaml: the cert-manager.io/issuer annotation), which cert-manager renews.
+#
+# The root's Secret (finuance-lab-ca) holds the authority's key and never leaves the namespace.
+# Its certificate alone (the key ca.crt) is what a browser and the simulator trust: exported once,
+# imported on the machines that open staging, and sealed for finuance-sim
+# (`tools/seal-secrets.sh homelab-lab lab-ca <file>`; RUNBOOK "Staging").
+#
+# In waves, so that Argo CD never sees the second Issuer before its Secret exists (an Issuer
+# without its Secret reads as broken, which would stop the app-of-apps' own waves).
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: finuance-lab-selfsigned
+  namespace: finuance-lab
+  labels: { app.kubernetes.io/part-of: finuance }
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: finuance-lab-ca
+  namespace: finuance-lab
+  labels: { app.kubernetes.io/part-of: finuance }
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  isCA: true
+  commonName: Finuance staging CA
+  subject:
+    organizations: [Finuance staging]
+  secretName: finuance-lab-ca
+  # Ten years, renewed a year before the end with the SAME key: a machine that trusts the old
+  # certificate still trusts what the renewed one signs, so nothing has to be imported again.
+  duration: 87600h
+  renewBefore: 8760h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Never
+  issuerRef:
+    name: finuance-lab-selfsigned
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: finuance-lab-ca
+  namespace: finuance-lab
+  labels: { app.kubernetes.io/part-of: finuance }
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  ca:
+    secretName: finuance-lab-ca

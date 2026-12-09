@@ -1,0 +1,13 @@
+# Example of staging's overlay for the simulator's chart, which lives in the private environment
+# repository (finuance-env: homelab-lab/sim-values.yaml, ADR 0023). Argo CD applies it after
+# sim-values.yaml, to the simulator's release only (the mock needs none of it).
+# Placeholders: staging.homelab.example, and 10.43.0.80 for the ClusterIP of the ingress
+# controller's Service (`kubectl -n kube-system get svc traefik -o jsonpath='{.spec.clusterIP}'`).
+
+simulator:
+  # staging's address, as a browser opens it (the same name as host-values.yaml)
+  target: https://staging.homelab.example
+  # no DNS inside the cluster knows that name: it is the ingress controller's Service
+  hostAliases:
+    - ip: 10.43.0.80
+      hostnames: [staging.homelab.example]

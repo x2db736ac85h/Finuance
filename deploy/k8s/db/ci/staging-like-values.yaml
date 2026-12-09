@@ -1,0 +1,14 @@
+# Rendered by the CI helm job: a database that shares its node with a more important one
+# (ADR 0057): a priority class, a CPU limit, the backup sidecar's own requests and limits.
+# tools/check-helm.sh also renders it asleep (hibernate).
+cluster:
+  priorityClassName: staging-low
+  resources:
+    requests: { cpu: 250m, memory: 2Gi }
+    limits: { cpu: 750m, memory: 4Gi }
+objectStore:
+  destinationPath: s3://staging-backups/
+  endpointURL: http://store.backup.svc:9000
+  sidecarResources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 512Mi }

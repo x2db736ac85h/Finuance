@@ -1,5 +1,6 @@
 {{- range $component := list "api" "web" }}
 {{- with (index $.Values $component).podDisruptionBudget }}
+{{- if not $.Values.hibernate }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -12,5 +13,6 @@ spec:
   selector:
     matchLabels:
       {{- include "finuance.selector" (dict "root" $ "component" $component) | nindent 6 }}
+{{- end }}
 {{- end }}
 {{- end }}

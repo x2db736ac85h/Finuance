@@ -47,7 +47,7 @@ tests:
         values: '107374182400+0x1370'
       - series: 'kube_pod_container_status_restarts_total{job="kube-state-metrics",namespace="cnpg-system",pod="operator",container="manager"}'
         values: '0+0x1218 0+1x150'
-      - series: 'traefik_router_requests_total{job="traefik",router="websecure-finuance-web@kubernetes",code="200"}'
+      - series: 'traefik_router_requests_total{job="traefik",router="websecure-finuance-finuance-host-web@kubernetes",code="200"}'
         values: '0+60x1370'
       - series: 'ALERTS{alertname="TargetDown",alertstate="firing",severity="warning",job="kube-state-metrics"}'
         values: '_x1300 1x11 _x58'
@@ -55,7 +55,7 @@ tests:
       - eval_time: 227h
         alertname: FinuanceDailyDigest
         exp_alerts:
-          - exp_labels: { severity: digest }
+          - exp_labels: { severity: digest, namespace: finuance, environment: production }
             exp_annotations:
               summary: "Finuance daily digest: 7 figures outside their usual range, 4 alerts fired"
               digest: |

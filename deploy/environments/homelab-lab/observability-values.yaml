@@ -1,0 +1,29 @@
+# Staging's recording and alert rules (README.md, ADR 0057): deploy/k8s/observability a second
+# time, as the release `finuance-lab-observability` in the monitoring namespace, beside production's
+# `finuance-observability`. No private overlay; power.yaml comes after this file (asleep, staging
+# has no rules).
+#
+# rules.labels and alerting.labels are production's, which sets neither: this cluster's Prometheus
+# takes every PrometheusRule, and its Alertmanager every configuration that is part of finuance
+# (../homelab/monitoring-values.yaml).
+appNamespace: finuance-lab
+# every alert and figure carries it; production's routes send nothing of staging's by e-mail
+environment: staging
+dashboards:
+  # the dashboards are production's release's and choose the namespace
+  enabled: false
+slo:
+  # on a lab the objectives count the simulator's traffic: there is no other
+  includeSynthetic: true
+rules:
+  # staging has production's database and backups of its own (db-values.yaml)
+  database: true
+  backups: true
+ingress:
+  traefik:
+    enabled: true
+    # the staging app's Ingress (the app chart's release is `finuance` there too)
+    ingressName: finuance
+    # production's release already scrapes the ingress controller
+    podMonitor: false
+# No alerting.email: staging's alerts go to a receiver that sends nothing.

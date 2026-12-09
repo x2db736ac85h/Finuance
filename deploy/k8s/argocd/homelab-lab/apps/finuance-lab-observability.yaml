@@ -1,0 +1,30 @@
+# Staging's recording and alert rules (deploy/k8s/observability a second time, in the monitoring
+# namespace beside production's release `finuance-observability`; every object carries its release's
+# name). Staging's values only: no e-mail receiver, no dashboards of its own, no private overlay
+# (deploy/environments/homelab-lab/observability-values.yaml; ADR 0057).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: finuance-lab-observability
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: finuance-lab
+  source:
+    repoURL: git@github.com:x2db736ac85h/Finuance.git
+    targetRevision: main
+    path: deploy/k8s/observability
+    helm:
+      releaseName: finuance-lab-observability
+      valueFiles:
+        - ../../environments/homelab-lab/observability-values.yaml
+        # asleep, staging has no rules: nothing fires for pods that are meant to be gone
+        - ../../environments/homelab-lab/power.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

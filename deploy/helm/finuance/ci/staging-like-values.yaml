@@ -1,0 +1,26 @@
+# Rendered by the CI helm job: an instance that shares its node with a more important one
+# (ADR 0057): a priority class on every pod, CPU limits, a lab with the personas' job, the
+# certificate from a namespaced issuer. tools/check-helm.sh also renders it asleep (hibernate).
+publicOrigin: https://staging.example.com
+ingress:
+  host: staging.example.com
+  tls:
+    mode: secret
+    secretName: staging-tls
+  annotations:
+    cert-manager.io/issuer: staging-ca
+priorityClassName: staging-low
+simulation:
+  enabled: true
+  syntheticUsers:
+    count: 50
+    seedSecret: { name: finuance-sim-seed, key: seed }
+api:
+  resources:
+    limits: { cpu: 300m }
+worker:
+  resources:
+    limits: { cpu: 250m }
+web:
+  resources:
+    limits: { cpu: 100m }

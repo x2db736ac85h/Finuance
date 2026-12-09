@@ -7,6 +7,10 @@ metadata:
     {{- include "db.labels" . | nindent 4 }}
 spec:
   schedule: {{ .Values.backup.schedule | quote }}
+  {{- if .Values.hibernate }}
+  # no instance to back up while the cluster sleeps
+  suspend: true
+  {{- end }}
   immediate: {{ .Values.backup.immediate }}
   backupOwnerReference: self
   cluster:

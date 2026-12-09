@@ -18,6 +18,7 @@
         "parameters": { "type": "object", "additionalProperties": { "type": "string" } },
         "podAntiAffinityType": { "enum": ["preferred", "required"] },
         "podMonitor": { "type": "boolean" },
+        "priorityClassName": { "type": "string", "pattern": "^([a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?)?$" },
         "serviceAccountAnnotations": { "type": "object", "additionalProperties": { "type": "string" } }
       }
     },
@@ -28,9 +29,15 @@
         "endpointURL": { "type": "string", "pattern": "^$|^https?://[^/]+" },
         "auth": { "enum": ["s3", "gke"] },
         "retention": { "type": "string", "pattern": "^[1-9][0-9]*[dwm]$" },
-        "compression": { "enum": ["gzip", "bzip2", "snappy", "lz4", "zstd", "xz"] }
+        "compression": { "enum": ["gzip", "bzip2", "snappy", "lz4", "zstd", "xz"] },
+        "sidecarResources": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "requests": { "type": "object" }, "limits": { "type": "object" } }
+        }
       }
     },
+    "hibernate": { "type": "boolean" },
     "backup": {
       "type": "object",
       "required": ["enabled", "schedule"],

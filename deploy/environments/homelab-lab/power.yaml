@@ -1,0 +1,9 @@
+# Staging asleep or awake (README.md "Asleep and awake", ADR 0057): THE switch. It is the last
+# values file of the four releases that run pods (the app, the database, the mock model, the
+# simulator), and each reads this one value:
+#   true   api, worker, web, the mock and the simulator at zero replicas; no autoscaler, disruption
+#          budgets, migration or personas' job; the database hibernated by CloudNativePG (its
+#          instances stop, its volumes stay) and its scheduled backup suspended
+#   false  everything back: the database starts from its volumes, the migration job runs first
+# A merged change to this line is what does it (Argo CD, within a few minutes); nothing by hand.
+hibernate: false

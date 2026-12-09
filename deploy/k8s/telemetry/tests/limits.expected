@@ -1,0 +1,10 @@
+labels="{container=\"api\", filename=\"/tests/limits/production.log\", namespace=\"finuance\"}" entry="{\"time\":\"2026-12-09T10:00:01Z\",\"level\":\"INFO\",\"msg\":\"production line 1\"}" structured_metadata={}
+labels="{container=\"api\", filename=\"/tests/limits/production.log\", namespace=\"finuance\"}" entry="{\"time\":\"2026-12-09T10:00:02Z\",\"level\":\"INFO\",\"msg\":\"production line 2\"}" structured_metadata={}
+labels="{container=\"api\", filename=\"/tests/limits/production.log\", namespace=\"finuance\"}" entry="{\"time\":\"2026-12-09T10:00:03Z\",\"level\":\"INFO\",\"msg\":\"production line 3\"}" structured_metadata={}
+labels="{container=\"api\", filename=\"/tests/limits/production.log\", namespace=\"finuance\"}" entry="{\"time\":\"2026-12-09T10:00:04Z\",\"level\":\"INFO\",\"msg\":\"production line 4\"}" structured_metadata={}
+labels="{container=\"api\", filename=\"/tests/limits/production.log\", namespace=\"finuance\"}" entry="{\"time\":\"2026-12-09T10:00:05Z\",\"level\":\"INFO\",\"msg\":\"production line 5\"}" structured_metadata={}
+labels="{container=\"api\", filename=\"/tests/limits/production.log\", namespace=\"finuance\"}" entry="{\"time\":\"2026-12-09T10:00:06Z\",\"level\":\"INFO\",\"msg\":\"production line 6\"}" structured_metadata={}
+labels="{container=\"api\", filename=\"/tests/limits/staging.log\", namespace=\"finuance-lab\"}" entry="{\"time\":\"2026-12-09T10:00:01Z\",\"level\":\"INFO\",\"msg\":\"staging line 1\"}" structured_metadata={}
+labels="{container=\"api\", filename=\"/tests/limits/staging.log\", namespace=\"finuance-lab\"}" entry="{\"time\":\"2026-12-09T10:00:02Z\",\"level\":\"INFO\",\"msg\":\"staging line 2\"}" structured_metadata={}
+labels="{container=\"sim\", filename=\"/tests/limits/simulator.log\", namespace=\"finuance-sim\"}" entry="{\"time\":\"2026-12-09T10:00:01Z\",\"level\":\"INFO\",\"msg\":\"simulator line 1\"}" structured_metadata={}
+labels="{container=\"sim\", filename=\"/tests/limits/simulator.log\", namespace=\"finuance-sim\"}" entry="{\"time\":\"2026-12-09T10:00:02Z\",\"level\":\"INFO\",\"msg\":\"simulator line 2\"}" structured_metadata={}

@@ -3,11 +3,20 @@
 # receiver (provider and addresses) is switched on by the private overlay (ADR 0023; shape:
 # observability-values.example.yaml); its password is the SealedSecret monitoring/finuance-alert-smtp
 # (homelab/monitoring/ in the private environment repository).
+#
+# This release watches production. The staging instance on the same machine (namespace finuance-lab,
+# its simulator in finuance-sim) has a release of its own with `environment: staging`: its alerts
+# are not mailed, and here its namespaces are kept out of production's mails and digest
+# (quietNamespaces). The machine's CPU, memory and disk in the digest include staging's load.
 appNamespace: finuance
+environment: production
+quietNamespaces: [finuance-lab, finuance-sim]
 # k3s's bundled Traefik (kube-system), with router labels (host/traefik-config.yaml)
 ingress:
   traefik:
     enabled: true
+    # the app's release, and so its Ingress, is named finuance (deploy/k8s/argocd/apps/finuance.yaml)
+    ingressName: finuance
 alerting:
   email:
     enabled: false

@@ -1,0 +1,44 @@
+// A limit on the lines of some namespaces (logs.limit in the chart's values), before the stages:
+// Loki has one tenant with one ingestion limit, and when a push goes over it Loki refuses the whole
+// batch, the lines of every namespace in it. A staging instance under a load test, or its
+// simulator, could so get production's lines refused. Each namespace named here may write `rate`
+// lines a second (`burst` at once); what is above that is dropped here and never reaches Loki.
+// The other namespaces pass untouched. Used by logs.alloy and by tests/limits_test.alloy in
+// tools/check-observability.sh, which compares the result with tests/limits.expected.
+declare "finuance_log_limit" {
+	argument "forward_to" {
+		comment = "Where the lines go."
+	}
+
+	argument "namespaces" {
+		comment = "The limited namespaces as alternatives of a regular expression (a|b); empty: none."
+	}
+
+	argument "rate" {
+		comment = "Lines a second for each limited namespace."
+	}
+
+	argument "burst" {
+		comment = "Lines at once for each limited namespace."
+	}
+
+	loki.process "default" {
+		forward_to = argument.forward_to.value
+
+		// the second matcher keeps the selector valid when no namespace is limited
+		stage.match {
+			selector = string.format("{namespace=~\"%s\", namespace!=\"\"}", argument.namespaces.value)
+
+			stage.limit {
+				rate          = argument.rate.value
+				burst         = argument.burst.value
+				by_label_name = "namespace"
+				drop          = true
+			}
+		}
+	}
+
+	export "receiver" {
+		value = loki.process.default.receiver
+	}
+}

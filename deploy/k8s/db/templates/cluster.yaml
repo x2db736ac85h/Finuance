@@ -9,9 +9,20 @@ metadata:
   name: {{ $c.name }}
   labels:
     {{- include "db.labels" . | nindent 4 }}
+  {{- if .Values.hibernate }}
+  annotations:
+    # CloudNativePG's declarative hibernation: the instances stop, the volumes stay; without the
+    # annotation they start again. A hibernated cluster reads as "Suspended" to Argo CD, which
+    # would hold an app-of-apps' sync waves behind it, so its health is left out while it sleeps.
+    cnpg.io/hibernation: "on"
+    argocd.argoproj.io/ignore-healthcheck: "true"
+  {{- end }}
 spec:
   instances: {{ $c.instances }}
   imageName: {{ $c.imageName }}
+  {{- with $c.priorityClassName }}
+  priorityClassName: {{ . }}
+  {{- end }}
   primaryUpdateStrategy: unsupervised
   # No superuser secret: nothing logs in as postgres (kubectl cnpg psql uses the pod's socket).
   enableSuperuserAccess: false

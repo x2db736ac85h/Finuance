@@ -1,0 +1,25 @@
+# The same two releases with staging's e-mail receiver switched on (tools/check-observability.sh
+# adds ci/staging-mail-values.yaml: alerting.email, and alerting.platform.severities [] with
+# alerting.heartbeat.enabled false, as values.yaml asks of a second release that mails): each
+# instance's alerts go to its own release's receiver, and nothing is mailed twice.
+cases:
+  - name: a page of staging
+    alert: { alertname: FinuanceApiNoReadyPods, severity: page, namespace: finuance-lab, environment: staging }
+    receivers: [monitoring/finuance-lab-observability-email/email]
+    mailed: true
+  - name: a page of production
+    alert: { alertname: FinuanceApiNoReadyPods, severity: page, namespace: finuance, environment: production }
+    receivers: [monitoring/finuance-observability-email/email]
+    mailed: true
+  - name: a critical alert of the machine, once
+    alert: { alertname: NodeFilesystemAlmostOutOfSpace, severity: critical }
+    receivers: [monitoring/finuance-observability-platform/email]
+    mailed: true
+  - name: a crash loop in staging is still not mailed
+    alert: { alertname: KubePodCrashLooping, severity: critical, namespace: finuance-lab }
+    receivers: ["null"]
+    mailed: false
+  - name: Watchdog, once
+    alert: { alertname: Watchdog, severity: none }
+    receivers: [monitoring/finuance-observability-heartbeat/email, "null"]
+    mailed: true

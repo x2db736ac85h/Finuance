@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 const out =
   process.env.DASHBOARDS_OUT ??
   join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'deploy', 'k8s', 'observability', 'files', 'dashboards');
+// One instance per namespace: the app's own series carry it from their pods, and what an instance's
+// release of the chart records (the burn rates, the ingress) and every alert of it carry it too.
 const NS = 'namespace="$namespace"';
 const API = `job="finuance-api",${NS}`;
 const WORKER = `job="finuance-worker",${NS}`;
@@ -347,27 +349,27 @@ const dashboards = {
       stat('Latency budget left', `1 - ((1 - (${lat30})) / 0.05)`, { unit: 'percentunit', decimals: 1, thresholds: [[null, 'red'], [0.25, 'orange'], [0.5, 'green']] }),
       row('Burn rates (1 = the budget lasts exactly 30 days)'),
       ts('Availability burn rate', [
-        ['finuance:slo_availability:error_ratio_rate1h{} / 0.005', '1 h'],
-        ['finuance:slo_availability:error_ratio_rate6h{} / 0.005', '6 h'],
-        ['finuance:slo_availability:error_ratio_rate3d{} / 0.005', '3 d'],
+        [`finuance:slo_availability:error_ratio_rate1h{${NS}} / 0.005`, '1 h'],
+        [`finuance:slo_availability:error_ratio_rate6h{${NS}} / 0.005`, '6 h'],
+        [`finuance:slo_availability:error_ratio_rate3d{${NS}} / 0.005`, '3 d'],
       ], { desc: 'Pages above 14.4 (1 h and 5 m), tickets above 6 (6 h and 30 m).' }),
       ts('Latency burn rate', [
-        ['finuance:slo_latency:error_ratio_rate1h{} / 0.05', '1 h'],
-        ['finuance:slo_latency:error_ratio_rate6h{} / 0.05', '6 h'],
-        ['finuance:slo_latency:error_ratio_rate3d{} / 0.05', '3 d'],
+        [`finuance:slo_latency:error_ratio_rate1h{${NS}} / 0.05`, '1 h'],
+        [`finuance:slo_latency:error_ratio_rate6h{${NS}} / 0.05`, '6 h'],
+        [`finuance:slo_latency:error_ratio_rate3d{${NS}} / 0.05`, '3 d'],
       ], { desc: 'Pages above 14.4 (1 h and 5 m), tickets above 6 (6 h and 30 m).' }),
       ts('Latency of the SLO routes', [
         [q95('http_server_request_duration_seconds', lat, ['route']), 'p95 {{route}}'],
       ], { unit: 's', w: 24 }),
       row('At the ingress (Traefik; ingress.traefik in the chart)'),
       ts('Requests at the ingress by status', [
-        ['sum by (code) (rate(traefik_router_requests_total{job="traefik",router=~"([a-z0-9]+-)?$namespace-.+"}[5m]))', '{{code}}'],
-      ], { unit: 'reqps', stack: true, desc: 'What users get, including requests the ingress refused before they reached the api (e.g. 503 when no api pod was ready). The SLOs above are measured at the api.' }),
+        [`sum by (code) (finuance:ingress_requests:rate5m{${NS}})`, '{{code}}'],
+      ], { unit: 'reqps', stack: true, desc: 'What users get, including requests the ingress refused before they reached the api (e.g. 503 when no api pod was ready). The SLOs above are measured at the api. From the recording rule of the instance\'s own release of the chart, which names its routers.' }),
       ts('Failed at the ingress vs at the api', [
-        [ratio('sum(rate(traefik_router_requests_total{job="traefik",router=~"([a-z0-9]+-)?$namespace-.+",code=~"5.."}[5m]))', 'sum(rate(traefik_router_requests_total{job="traefik",router=~"([a-z0-9]+-)?$namespace-.+"}[5m]))'), 'ingress 5xx'],
+        [ratio(`sum(finuance:ingress_requests:rate5m{${NS},code=~"5.."})`, `sum(finuance:ingress_requests:rate5m{${NS}})`), 'ingress 5xx'],
         [ratio(`sum(rate(http_server_requests_total{${avail},status_class="5xx"}[5m]))`, `sum(rate(http_server_requests_total{${avail}}[5m]))`), 'api 5xx (SLO routes)'],
       ], { unit: 'percentunit', min: 0, softMax: 0.1, desc: 'A gap between the two lines is requests that never reached the api. FinuanceIngressErrors pages above 5 %.' }),
-      table('Firing Finuance alerts', 'ALERTS{alertname=~"Finuance.*",alertstate="firing"}', { h: 6 }),
+      table('Firing Finuance alerts', `ALERTS{alertname=~"Finuance.*",${NS},alertstate="firing"}`, { h: 6 }),
     ];
   }, { tags: ['slo'] }),
 };

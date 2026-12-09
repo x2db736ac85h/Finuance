@@ -1,0 +1,44 @@
+# Staging's database (README.md, ADR 0057): the database chart in finuance-lab, applied by the Argo CD
+# application deploy/k8s/argocd/homelab-lab/apps/finuance-lab-db.yaml AFTER ../homelab/db-values.yaml.
+# Production's values are the base: two instances, 10 Gi each on local-path, production's requests,
+# memory limit and PostgreSQL parameters, the PodMonitor and the network policy. This file is the
+# whole difference; power.yaml comes after it.
+
+cluster:
+  # below production (platform/priority.yaml)
+  priorityClassName: finuance-staging
+  resources:
+    # production's database has no CPU limit; staging's two instances together stay under 1.5 cores
+    limits: { cpu: 750m }
+
+# Backups like production's (WAL archiving and a nightly base backup), into a store of staging's own
+# (backup-store/: a second RustFS in finuance-lab-s3 with its own root key; ADR 0057, "Backups").
+# Production's store has one key, which is also production's database key, so staging never signs
+# in there. Everything here is staging's: another store, another bucket, another folder, and the
+# Secret finuance-db-backup of THIS namespace, sealed with that store's key
+# (`tools/seal-secrets.sh homelab-lab backup-store`). `make helm-lint` refuses a render of staging
+# that names production's store.
+objectStore:
+  destinationPath: s3://finuance-staging-backups/
+  endpointURL: http://rustfs.finuance-lab-s3.svc:9000
+  # synthetic data, and a load test writes a lot of WAL onto the disk production also uses
+  retention: 3d
+  # the plugin's sidecar in each instance pod
+  sidecarResources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { cpu: 100m, memory: 512Mi }
+backup:
+  # production's value, said again: staging's backups are on (asleep, the schedule is suspended)
+  enabled: true
+  serverName: finuance-staging-db
+  # not at production's minute (02:15): both databases are on one disk
+  schedule: "0 45 2 * * *"
+
+networkPolicy:
+  # production's three and the job that makes the simulator's personas
+  clients:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: finuance
+        matchExpressions:
+          - { key: app.kubernetes.io/component, operator: In, values: [api, worker, migrate, animals] }

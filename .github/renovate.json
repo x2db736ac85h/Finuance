@@ -19,7 +19,7 @@
   },
   "kubernetes": {
     "description": "The raw manifests with images; deploy/k8s/db and deploy/k8s/observability are Helm charts",
-    "managerFilePatterns": ["/^deploy/k8s/(rehearsal|rustfs|tempo)/.+\\.yaml$/"]
+    "managerFilePatterns": ["/^deploy/k8s/(rehearsal|rustfs|tempo)/.+\\.yaml$/", "/^deploy/environments/homelab-lab/backup-store/.+\\.yaml$/"]
   },
   "customManagers": [
     {
