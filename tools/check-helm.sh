@@ -290,7 +290,7 @@ if [ "$lab_cpu" -le 0 ] || [ "$sim_cpu" -le 0 ] || [ "$store_cpu" -le 0 ] || [ "
   [ "$sim_cpu" -gt "$(quota_cpu finuance-sim)" ] || [ "$store_cpu" -gt "$(quota_cpu finuance-lab-s3)" ]; then
   echo "check-helm: staging's CPU limits don't fit its quotas"; exit 1
 fi
-[ $((lab_cpu + sim_cpu + store_cpu)) -le 4000 ] || { echo "check-helm: staging's values allow it more than 4 cores ($((lab_cpu + sim_cpu + store_cpu))m)"; exit 1; }
+[ $((lab_cpu + sim_cpu + store_cpu)) -le 4200 ] || { echo "check-helm: staging's values allow it more than 4.2 cores ($((lab_cpu + sim_cpu + store_cpu))m)"; exit 1; }
 # every namespace has a quota and a limit range (a quota on limits refuses a pod without them)
 for n in finuance-lab finuance-sim finuance-lab-s3; do
   for k in ResourceQuota LimitRange; do

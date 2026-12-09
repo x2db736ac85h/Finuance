@@ -72,9 +72,9 @@ waits. It never prunes: a namespace takes its volumes and secrets with it.
    memory or disk evicts staging's pods first among those over their requests. Production gets no
    class of its own: adding one would restart every pod there and roll the database for no gain.
 2. A CPU limit on every container of staging's, where production has none. By the values a load test
-   can use 4 cores (3.4 in `finuance-lab` with the autoscaler at its maximum, 0.5 for the simulator,
+   can use 4.1 cores (3.5 in `finuance-lab` with the autoscaler at its maximum, 0.5 for the simulator,
    0.1 for the backup store);
-   `make helm-lint` adds them up and refuses more.
+   `make helm-lint` adds them up and refuses more than 4.2 (the maintainer, 2026-12-09: the worker and the mock keep the limits first proposed rather than be trimmed to fit 4).
 3. A ResourceQuota and a LimitRange in each of the three namespaces, which bound the sums whatever a values file
    says later, and give a CPU limit to the containers that name none (the two jobs, the operator's
    helpers).
@@ -132,7 +132,7 @@ console (a person reads production's key); sharing the root key.
   the point, and also means a production change is first seen on both at once unless staging's
   release is bumped first.
 - The node carries two instances and two backup stores. Awake, staging adds about 1.2 cores and
-  5 Gi of requests; under a load test up to 4 cores. Memory is the scarce one: when the node is short, staging's pods are
+  5 Gi of requests; under a load test up to 4.1 cores. Memory is the scarce one: when the node is short, staging's pods are
   evicted first, and its database comes back by itself.
 - **Disk is not bounded.** The cluster's storage class does not enforce a volume's size, so a load
   test that writes without end fills the disk production is on. The quota bounds the number and the

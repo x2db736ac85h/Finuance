@@ -65,8 +65,8 @@ they did are still there, and the rules come back. More in the [RUNBOOK](../../.
 
 - **Priority**: every pod of staging's is in the class `finuance-staging`, below a pod without a
   class. The scheduler places production first, and a node short of memory evicts staging first.
-- **CPU**: every container has a limit; by the values a load test can use 4 cores (3.4 in
-  `finuance-lab`, 0.5 the simulator, 0.1 the store), and `make helm-lint` refuses more. A quota in
+- **CPU**: every container has a limit; by the values a load test can use 4.1 cores (3.5 in
+  `finuance-lab`, 0.5 the simulator, 0.1 the store), and `make helm-lint` refuses more than 4.2. A quota in
   each namespace holds the sum whatever the values say.
 - **Memory**: staging's containers have production's memory limits; the quota bounds their sum.
 - **Disk is not bounded**: the cluster's storage does not enforce a volume's size. A load test that

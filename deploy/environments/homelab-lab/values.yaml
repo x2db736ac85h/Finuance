@@ -60,14 +60,14 @@ otel:
 
 # CPU limits, which production has none of: a load test must not take the node from production.
 # Requests and memory stay production's (the chart's). At most, with the
-# autoscaler at its 4 api pods: 4 × 300m + 200m + 2 × 100m = 1.6 cores for this chart
+# autoscaler at its 4 api pods: 4 × 300m + 250m + 2 × 100m = 1.65 cores for this chart
 # (platform/limits.yaml has the whole sum and the quota that holds it).
 api:
   resources:
     limits: { cpu: 300m }
 worker:
   resources:
-    limits: { cpu: 200m }
+    limits: { cpu: 250m }
 web:
   resources:
     limits: { cpu: 100m }
