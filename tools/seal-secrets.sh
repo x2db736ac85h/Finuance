@@ -17,18 +17,28 @@
 #                                                       the alert mail account's app password on stdin
 #   tools/seal-secrets.sh <env> grafana                 grafana-admin (monitoring, <env>/monitoring/): user admin,
 #                                                       a random password
+#   tools/seal-secrets.sh <env> sim                     a lab's traffic simulator: one random seed sealed twice as
+#                                                       finuance-sim-seed (the lab's namespace and the simulator's:
+#                                                       both derive the personas' passwords from it), and a random
+#                                                       finuance-sim-control (the page's token; simulator's namespace)
+#   tools/seal-secrets.sh <env> lab-ca <file>           finuance-lab-ca (simulator's namespace): the certificate of
+#                                                       the authority that signed the lab's own, from a PEM file
+#                                                       (a certificate is no secret; a file with a key is refused)
 #
 # kubeseal fetches the controller's public certificate from the cluster (kube-system /
 # sealed-secrets-controller); set SEAL_CERT=<file> to seal offline with a saved certificate
 # (kubeseal --fetch-cert > cert.pem). NAMESPACE (default finuance) is the namespace the secrets are
 # bound to (strict scope: a sealed secret only decrypts under its own name and namespace).
+# A lab has two: NAMESPACE (default finuance-lab for `sim`) and SIM_NAMESPACE (default finuance-sim),
+# whose secrets go to <env>/sim-secrets/. A lab's other secrets are made with the cases above:
+# `NAMESPACE=finuance-lab tools/seal-secrets.sh <env> db`, the same with `instance-key`.
 # FINUANCE_ENV_DIR is the environment repository (default: ../finuance-env, cloned next to this one);
-# SECRETS_DIR, RUSTFS_SECRETS_DIR, SMTP_SECRETS_DIR and GRAFANA_SECRETS_DIR override single folders
-# (CI and the rehearsal seal into scratch folders).
+# SECRETS_DIR, RUSTFS_SECRETS_DIR, SMTP_SECRETS_DIR, GRAFANA_SECRETS_DIR and SIM_SECRETS_DIR override
+# single folders (CI and the rehearsal seal into scratch folders).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-usage() { sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 [ $# -ge 2 ] || usage
 env=$1 what=$2
 ns=${NAMESPACE:-finuance}
@@ -52,7 +62,7 @@ seal() {
     printf '  labels:\n    app.kubernetes.io/part-of: finuance\n'
     # CloudNativePG reloads a secret it uses (a role's password, the store's keys) on change only
     # when the secret carries this label.
-    [ "$what" = assistant ] || [ "$what" = instance-key ] || [ "$what" = pull ] || [ "$what" = smtp ] || [ "$what" = grafana ] || [ "$name" = rustfs ] || printf '    cnpg.io/reload: "true"\n'
+    [ "$what" = assistant ] || [ "$what" = instance-key ] || [ "$what" = pull ] || [ "$what" = smtp ] || [ "$what" = grafana ] || [ "$what" = sim ] || [ "$what" = lab-ca ] || [ "$name" = rustfs ] || printf '    cnpg.io/reload: "true"\n'
     printf 'data:\n'
     while [ $# -gt 0 ]; do printf '  %s: %s\n' "$1" "$(b64 "$2")"; shift 2; done
   } | kubeseal "${seal_args[@]}" >"$out.tmp"
@@ -104,6 +114,28 @@ case $what in
     # needed (docs/RUNBOOK.md "Monitoring"); a new run replaces it.
     ns=${NAMESPACE:-monitoring} dir=${GRAFANA_SECRETS_DIR:-$env_dir/$env/monitoring}
     seal grafana-admin Opaque admin-user admin admin-password "$(password)"
+    ;;
+  sim)
+    # The seed must be the same in both namespaces: the lab's job makes each persona's password
+    # from it, and the simulator signs in with the password it derives the same way. 64 characters
+    # (the simulator wants at least 32 bytes), generated here and never shown; a new run gives
+    # every persona a new password. The control token opens the simulator's page and API.
+    seed="$(password)$(password)"
+    ns=${NAMESPACE:-finuance-lab}
+    seal finuance-sim-seed Opaque seed "$seed"
+    ns=${SIM_NAMESPACE:-finuance-sim} dir=${SIM_SECRETS_DIR:-$env_dir/$env/sim-secrets}
+    seal finuance-sim-seed Opaque seed "$seed"
+    seal finuance-sim-control Opaque token "$(password)$(password)"
+    ;;
+  lab-ca)
+    # The certificate (never the key) of the authority that signed the lab's certificate, for the
+    # simulator to trust: a private authority's root is in no system store. Sealed like the rest,
+    # so that the simulator's namespace gets everything from one folder of one kind of file.
+    [ $# -eq 3 ] && [ -f "$3" ] || { echo "seal-secrets: give the PEM file with the authority's certificate" >&2; exit 2; }
+    if grep -q 'PRIVATE KEY' "$3"; then echo "seal-secrets: $3 holds a private key; give the certificate alone" >&2; exit 2; fi
+    [ "$(grep -c '^-----BEGIN CERTIFICATE-----' "$3")" -eq 1 ] || { echo "seal-secrets: $3 is not one PEM certificate" >&2; exit 2; }
+    ns=${SIM_NAMESPACE:-finuance-sim} dir=${SIM_SECRETS_DIR:-$env_dir/$env/sim-secrets}
+    seal finuance-lab-ca Opaque ca.crt "$(cat "$3")"
     ;;
   assistant)
     [ $# -eq 3 ] && [ -f "$3" ] || { echo "seal-secrets: give the KEY=value file (e.g. OPENAI_API_KEY=…)" >&2; exit 2; }
