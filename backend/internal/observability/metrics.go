@@ -70,6 +70,26 @@ func NewMetrics() *Metrics {
 // checks describes them).
 func (m *Metrics) Collectors() []prometheus.Collector { return m.collectors }
 
+// seededClasses are the status classes ExpectRoute creates at zero. The availability SLI divides
+// 5xx by every request (docs/SLO.md), and nearly every answer is a 2xx, 4xx or 5xx. A 1xx or 3xx
+// answer is rare enough that its series is still created by its first request.
+var seededClasses = []string{"2xx", "4xx", "5xx"}
+
+// ExpectRoute creates the request counters of a route at zero, and its duration histogram when
+// latency is set, for real traffic. Prometheus's rate() and increase() only see a counter move
+// between two samples: a series that first appears with the value 1 hides the request that made
+// it, so a starting pod's first 5xx on a route would not reach the availability SLO. With the
+// series there from the start, the first request is a step from 0 to 1. Synthetic traffic gets no
+// series ahead of time: an instance without a simulator would carry them for nothing.
+func (m *Metrics) ExpectRoute(route, method string, latency bool) {
+	for _, class := range seededClasses {
+		m.HTTPRequests.WithLabelValues(route, method, class, TrafficReal)
+	}
+	if latency {
+		m.HTTPDuration.WithLabelValues(route, TrafficReal)
+	}
+}
+
 // StatusClass maps 204 → "2xx", 404 → "4xx".
 func StatusClass(status int) string {
 	switch {
