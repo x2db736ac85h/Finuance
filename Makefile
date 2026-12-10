@@ -442,6 +442,7 @@ test-compose-install: ## The Docker install of deploy/docker/README.md end to en
 helm-lint: ## Lint, render and validate the Helm charts, Argo CD manifests, dashboards and alert rules; the staging bump script's tests (needs helm, kubeconform, node, Docker, network)
 	@tools/check-helm.sh
 	@tools/bump-staging-tag-test.sh
+	@tools/staging-bump-pr-test.sh
 	@tools/check-observability.sh
 
 .PHONY: check-terraform

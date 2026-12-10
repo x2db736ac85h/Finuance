@@ -48,14 +48,19 @@ The release workflow proposes that change itself: after every release and releas
 `staging-bump` job opens a pull request **chore(deploy): staging to vX.Y.Z** (branch
 `deploy/homelab-lab-vX.Y.Z`) with the tag and the four digests that run pushed and signed, in these
 two files and nowhere else. It is separate from production's pull request (final releases only,
-merged on the maintainer's OK) and is merged as soon as its checks are green. By hand it is one
-command, which writes both blocks or neither:
+merged on the maintainer's OK). It is opened with the repository secret `STAGING_BUMP_TOKEN`, so its
+CI starts by itself; without that secret it is still opened, with the workflow's own token, and
+says "CI was not started: close and reopen". Older staging bumps that are still open are closed by
+the new one, with a comment (their branches stay); a release older than the one staging runs gets
+its pull request like any other. RUNBOOK "Staging" has the token and the steps. By hand the bump
+is one command, which writes both blocks or neither:
 
 ```sh
 tools/bump-staging-tag.sh <version> sha256:<api> sha256:<web> sha256:<sim> sha256:<mock>
 ```
 
-`make helm-lint` runs that script's tests and fails when the two files name different releases.
+`make helm-lint` runs that script's tests and the tests of the workflow's step
+(`tools/staging-bump-pr.sh`), and fails when the two files name different releases.
 
 ## Asleep and awake
 

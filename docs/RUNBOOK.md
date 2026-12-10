@@ -676,6 +676,7 @@ Each setting, where it is set, and the call that shows it (PLAN task 22.1; `R=re
 | Only the actions in use, pinned to a full commit SHA | Settings → Actions → General | `gh api $R/actions/permissions` (`allowed_actions`, `sha_pinning_required`) | ❌ all actions, no SHA rule |
 | Head branches deleted on merge | Settings → General | `gh api $R --jq .delete_branch_on_merge` | ❌ |
 | Merged branches deleted | — | `gh api "$R/branches?per_page=100" --jq length` | ✅ 50 deleted on 2026-11-19 |
+| `STAGING_BUMP_TOKEN` secret: a fine-grained token for this repository alone, Contents and Pull requests read and write, so that the staging bump's CI starts ([Staging](#staging)) | Settings → Secrets → Actions | `gh api $R/actions/secrets --jq '.secrets[].name'` | ❌ (the bump falls back to the workflow's token until it exists) |
 | `FINUANCE_ENV_PATTERNS` secret for `check-env-details` | Settings → Secrets → Actions | `gh api $R/actions/secrets --jq '.secrets[].name'` | ❌ |
 | Renovate app installed | GitHub Marketplace → Renovate | its "Dependency Dashboard" issue | ❌ |
 | Packages `finuance-api` and `finuance-web` public | the package's settings | an anonymous pull: `curl -s "https://ghcr.io/token?scope=repository:x2db736ac85h/finuance-api:pull"` gives a token that reads `https://ghcr.io/v2/x2db736ac85h/finuance-api/manifests/latest` | ✅ (2026-11-18) |
@@ -965,11 +966,32 @@ it. The page's live strip reads the cluster's Prometheus; Grafana's links open t
 `deploy/homelab-lab-vX.Y.Z`): `image.tag` and the four digests that run pushed and signed, `api`
 and `web` in `deploy/environments/homelab-lab/values.yaml`, `sim` and `mock` in `sim-values.yaml`
 beside it, and no other file. It is not production's pull request (step 1 of [Deploy](#deploy)),
-which a final release opens as well and which waits for the maintainer. Like that one it is opened
-with the workflow token: close and reopen it to run the checks, and merge it when they are green.
-Merged, it deploys: the migration job first, then the pods, then the personas' job. Reverting the
-pull request rolls back (a migration is not undone by that: [Failed migration](#failed-migration)).
-An older staging pull request that is still open when a newer one arrives is closed, not merged.
+which a final release opens as well and which waits for the maintainer. Its CI starts by itself,
+because it is opened with the secret `STAGING_BUMP_TOKEN` (below). Merged, it deploys: the
+migration job first, then the pods, then the personas' job. Reverting the pull request rolls back
+(a migration is not undone by that: [Failed migration](#failed-migration)). Older staging bumps
+that are still open are closed by the new one, with a comment that names it; their branches stay.
+A release older than the one staging runs gets its pull request too: close it if it is not wanted.
+
+*The token.* `STAGING_BUMP_TOKEN` is a fine-grained personal access token that the maintainer
+makes and enters themselves (it is never pasted into a chat, a file or an issue):
+
+1. GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens →
+   Generate new token. Resource owner: the repository's owner. Repository access: *Only select
+   repositories*, this repository alone. Repository permissions: **Contents: Read and write**,
+   **Pull requests: Read and write** (Metadata: Read-only is added by GitHub); nothing else, and
+   no account permissions. Expiration: 90 days is a good length; note the date.
+2. The repository → Settings → Secrets and variables → Actions → New repository secret, name
+   `STAGING_BUMP_TOKEN`, the token as its value. Check with
+   `gh api $R/actions/secrets --jq '.secrets[].name'`.
+3. To renew: make a new token the same way, replace the secret's value, delete the old token.
+   To withdraw it: delete the token or the secret.
+
+Without the secret, or once it has expired, the release does not fail: the job
+`staging-bump-fallback` opens the same pull request with the workflow's own token, and its body
+and the run's summary say **CI was not started: close and reopen** with the reason. Close and
+reopen it then, as for production's (step 2 of [Deploy](#deploy)). What the token can do if it
+leaks is in ADR 0057's addendum.
 
 By hand (the workflow's job failed, or an older release is wanted back), with the digests from the
 release's notes, on a branch; it writes both files or neither:

@@ -20,7 +20,7 @@ a=sha256:$(hex a) w=sha256:$(hex b) s=sha256:$(hex c) m=sha256:$(hex d)
 sum() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 sha256sum); }
 repo_before=$(sum deploy)
 
-fresh() { rm -rf "$tmp/env"; cp -r "$src" "$tmp/env"; }
+fresh() { rm -rf "$tmp/env"; cp -R "$src" "$tmp/env"; }
 bump() { tools/bump-staging-tag.sh "$@" "$tmp/env"; }
 changed_lines() { diff "$src/$1" "$tmp/env/$1" | grep -c '^[<>]' || true; }
 
