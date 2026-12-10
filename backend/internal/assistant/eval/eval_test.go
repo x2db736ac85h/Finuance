@@ -156,25 +156,72 @@ func demoUser(t *testing.T) (*store.Store, uuid.UUID) {
 	return demo.st, demo.user
 }
 
-// TestQuestionsFile checks the suite itself: enough questions in both languages, unique ids, the
-// optional fields written as they must be (forbid, proposal, turns, userLanguage, memory), and
-// every reference lookup of every turn resolves on the demo data.
+// TestQuestionsFile checks the suite itself: enough questions in every language and in every area
+// the plan names, unique ids, the optional fields written as they must be (forbid, proposal,
+// turns, userLanguage, memory), and every reference lookup of every turn resolves on the demo data.
 func TestQuestionsFile(t *testing.T) {
 	st, u := demoUser(t)
 	f, err := Load(questionsPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(f.Questions) < 40 || !f.Today.Equal(time.Date(2025, 3, 20, 10, 0, 0, 0, time.UTC)) {
+	if len(f.Questions) < 120 || !f.Today.Equal(time.Date(2025, 3, 20, 10, 0, 0, 0, time.UTC)) {
 		t.Fatalf("%d questions, today %s", len(f.Questions), f.Today)
 	}
 	checkQuestions(t, st, u, f)
-	langs := map[string]int{}
+	langs, categories, checks, groupings := map[string]int{}, map[string]int{}, map[string]int{}, map[string]bool{}
 	for _, q := range f.Questions {
 		langs[q.Lang]++
+		categories[q.Category]++
+		if q.UserLanguage != "" {
+			checks["userLanguage"]++
+		}
+		if q.Memory != nil {
+			checks["memory"]++
+		}
+		if len(q.Turns) > 0 {
+			checks["turns"]++
+		}
+		seen := map[string]bool{}
+		for _, turn := range q.turns() {
+			seen["forbid"] = seen["forbid"] || len(turn.Forbid) > 0
+			seen["forbidNumbers"] = seen["forbidNumbers"] || len(turn.ForbidNumbers) > 0
+			if p := turn.Proposal; p != nil {
+				seen["proposal none"] = seen["proposal none"] || p.None
+				seen["proposal content"] = seen["proposal content"] || p.Matched != nil || p.Amount != "" || p.Group != "" || p.Category != ""
+			}
+			for _, alt := range turn.Args {
+				groupings[alt["group_by"]] = true
+			}
+		}
+		for c := range seen {
+			checks[c]++
+		}
 	}
-	if langs["pl"] < 15 || langs["en"] < 15 {
-		t.Errorf("languages = %v", langs)
+	for lang, atLeast := range map[string]int{"en": 65, "pl": 38, "de": 5, "fr": 5, "uk": 5} {
+		if langs[lang] < atLeast {
+			t.Errorf("%d questions in %s, want at least %d", langs[lang], lang, atLeast)
+		}
+	}
+	for category, atLeast := range map[string]int{"relative dates": 11, "out of range": 4, "merchants": 9, "categories": 7, "groups": 5,
+		"rankings and trends": 9, "comparisons": 3, "items vs transactions": 2, "income and savings": 3, "overview and recurring": 4,
+		"budgets and groups": 4, "action proposals": 19, "goals": 7, "advice": 3, "digests": 2, "proposals": 2,
+		"currencies": 10, "languages": 5, "refusals": 7, "notes": 3, "follow-ups": 4, "memory": 4} {
+		if categories[category] < atLeast {
+			t.Errorf("%d questions on %s, want at least %d", categories[category], category, atLeast)
+		}
+	}
+	for check, atLeast := range map[string]int{"forbid": 14, "forbidNumbers": 6, "proposal content": 9, "proposal none": 7, "turns": 5,
+		"userLanguage": 5, "memory": 4} {
+		if checks[check] < atLeast {
+			t.Errorf("%d questions with %s, want at least %d", checks[check], check, atLeast)
+		}
+	}
+	// every grouping of aggregate_transactions is asked for by some question ("none" is the default)
+	for _, by := range []string{"category", "payee", "month", "week", "day", "weekday", "type", "group", "account"} {
+		if !groupings[by] {
+			t.Errorf("no question lists group_by %s among its arguments", by)
+		}
 	}
 }
 

@@ -34,6 +34,14 @@ notes of their version.
   models are run again. A cost appears only from `evals/assistant/prices.json` and reported tokens.
   `make eval-report` rebuilds the report without a model. Questions can forbid a text or a number,
   check a proposal, ask follow-ups in one chat, and give the eval user a language or a memory.
+- **The assistant's eval suite has 127 questions (it had 82).** New: questions in German, French and
+  Ukrainian and the rule that a language chosen in the settings wins; a budget and a goal in a second
+  currency and sums across currencies as forbidden values; proposals checked by their rows, amount,
+  currency, category and group, with "it is done" forbidden; refusals (a change no tool makes, another
+  person's data, instructions planted in a payment's note or description); notes, follow-up questions,
+  memory files and every grouping of the aggregate tool. The eval user's data gained notes, one typed
+  payment and one budget (setup version 2); no earlier total changed. No model has been run on the new
+  set yet: `docs/evals.md` lists every stored run under the earlier sets until they are.
 - **For operators: the monitoring keeps two instances on one cluster apart.** One release of the
   observability chart (`deploy/k8s/observability`) watches one instance, and a second instance (a
   staging instance next to production) gets a release of its own. Every series a rule records
