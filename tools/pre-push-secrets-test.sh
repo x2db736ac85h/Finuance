@@ -33,7 +33,7 @@ seen="$tmp/seen"
 cat >"$tmp/scanner" <<EOF
 #!/bin/sh
 for a in "\$@"; do
-  case "\$a" in --log-opts=*) o="\${a#--log-opts=}"; echo "\$(git rev-list \$o | wc -l) \$o" >>"$seen" ;; esac
+  case "\$a" in --config) echo "\$0 \$@" >>"$seen.cfg" ;; --log-opts=*) o="\${a#--log-opts=}"; echo "\$(git rev-list \$o | wc -l) \$o" >>"$seen" ;; esac
 done
 [ ! -e "$tmp/find" ]
 EOF
@@ -89,6 +89,30 @@ g worktree add -q -b old "$tmp/wt" main
 before="$(calls)"
 (cd "$tmp/wt" && g push -q origin old 2>"$tmp/err") || fail "a worktree without the script was refused: $(cat "$tmp/err")"
 [ "$(calls)" = "$((before + 1))" ] || fail "a worktree without the script was not scanned"
+# ... and with the main checkout's gitleaks and config when the worktree has neither (backend/bin is
+# per checkout, and an older branch may have no config): no PRE_PUSH_GITLEAKS here, so the script
+# has to find the binary itself
+(cd "$tmp/wt" && g rm -q .github/gitleaks.toml && g commit -qm "before the config")
+mkdir -p backend/bin
+cp "$tmp/scanner" backend/bin/gitleaks
+rm -f "$seen.cfg"
+before="$(calls)"
+(cd "$tmp/wt" && env -u PRE_PUSH_GITLEAKS git -c user.name=t -c user.email=t@example.test push -q origin old 2>"$tmp/err") ||
+  fail "a worktree without gitleaks and config was refused: $(cat "$tmp/err")"
+[ "$(calls)" = "$((before + 1))" ] || fail "a worktree without gitleaks of its own was not scanned with the main checkout's"
+grep -F "$tmp/work/backend/bin/gitleaks" "$seen.cfg" >/dev/null 2>&1 || fail "the scanner run was not the main checkout's: $(cat "$seen.cfg" 2>/dev/null)"
+grep -F -- "--config $tmp/work/.github/gitleaks.toml" "$seen.cfg" >/dev/null 2>&1 || fail "the config used was not the main checkout's: $(cat "$seen.cfg" 2>/dev/null)"
+# a worktree with a gitleaks of its own uses that one, and its own config
+g worktree add -q -b own "$tmp/wt2" main
+mkdir -p "$tmp/wt2/backend/bin"
+cp "$tmp/scanner" "$tmp/wt2/backend/bin/gitleaks"
+(cd "$tmp/wt2" && echo x >own-file && g add own-file && g commit -qm own)
+rm -f "$seen.cfg"
+(cd "$tmp/wt2" && env -u PRE_PUSH_GITLEAKS git -c user.name=t -c user.email=t@example.test push -q origin own 2>"$tmp/err") ||
+  fail "a worktree with its own gitleaks was refused: $(cat "$tmp/err")"
+grep -F "$tmp/wt2/backend/bin/gitleaks git --config $tmp/wt2/.github/gitleaks.toml" "$seen.cfg" >/dev/null 2>&1 || fail "a worktree's own gitleaks and config were not used: $(cat "$seen.cfg" 2>/dev/null)"
+g worktree remove --force "$tmp/wt2"
+rm -rf backend
 # ... and with no copy in either checkout, the hook refuses and says what to do
 g worktree remove --force "$tmp/wt"
 g checkout -q old

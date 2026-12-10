@@ -90,7 +90,7 @@ The rest of batch E (needs the maintainer's Google Cloud project with billing an
 - [ ] 30.22 Vertex AI's first real run and its evals: a connection with the maintainer's login, `llm-probe`, one run of `make eval-assistant` on a Gemini model and a Claude id (the four currency questions of 30.8 with it), `docs/evals.md` rebuilt, the "not yet run against Google" notes out of the README, the changelog and `docs/assistant.md`. With it, from the follow-ups: the project's id and number into `FINUANCE_ENV_PATTERNS`, and request labels for cost attribution checked.
 - [ ] 30.24 The Cloud Run trial's real run: draft pull request 232 brought up to `main` (it was 74 commits behind on 2026-12-07), tried by the maintainer and the agent in a fresh project, ADR 0056, `docs/cloud-run.md`, the button in the README.
 - [ ] 30.25 A lasting install on Cloud Run (only if 30.24 goes well; otherwise a Backlog item with what was learned).
-- [ ] 30.27 Small things found on 2026-12-07 and 08: the pre-push hook falls back to the main checkout's gitleaks in a copy of an older branch.
+- [x] 30.27 The pre-push hook, run from a copy of an older branch, scans with the main checkout's gitleaks and config when the copy has none of its own (this pull request): found on 2026-12-07 and 08, when such a push was refused as "gitleaks is missing". Proof: two new cases in `tools/pre-push-secrets-test.sh`, which fail on the old script.
 - [ ] 30.28 Close: every check, `v0.10.1`, the gate (Vertex AI answering, the Cloud Run trial opened from the README).
 
 `v0.10.2`, follow-ups (the maintainer, 2026-12-08: after 0.10.1; each is in the follow-ups below with its detail, and the list is read again with the maintainer when it starts)
