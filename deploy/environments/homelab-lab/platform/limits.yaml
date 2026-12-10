@@ -3,12 +3,12 @@
 # none: the migration's and the personas' jobs, CloudNativePG's helpers), and the quotas bound the
 # sum, whatever a values file or a hand says later.
 #
-# By the values a load test can use 4.4 cores at most, which is the check's ceiling (the
-# maintainer, 2026-12-09: raised from 4.2 for the backup sidecar): 3.8 in finuance-lab with the autoscaler at its 4 api pods, 0.5 for the
+# By the values a load test can use 4.9 cores at most, which is the check's ceiling (the
+# maintainer, 2026-12-09: raised from 4.2 to 4.4 for the backup sidecar, and to 4.9 on 2026-12-10 when a bulk import outran it): 4.3 in finuance-lab with the autoscaler at its 4 api pods, 0.5 for the
 # simulator, 0.1 for staging's backup store, whose quota is with its manifests
 # (../backup-store/rustfs.yaml); tools/check-helm.sh adds them up and refuses more, so a limit
 # raised from here is taken from another one. The quota of finuance-lab is 0.7 cores above its
-# 3.6: a rolling update starts the new pod before it stops the old one, and the two jobs run
+# 4.3: a rolling update starts the new pod before it stops the old one, and the two jobs run
 # beside the pods.
 apiVersion: v1
 kind: ResourceQuota
@@ -18,9 +18,9 @@ metadata:
   labels: { app.kubernetes.io/part-of: finuance }
 spec:
   hard:
-    # api 4 × 300m, worker 250m, web 2 × 100m, database 2 × (750m + its backup sidecar's 250m),
-    # mock 150m = 3800m
-    limits.cpu: 4500m
+    # api 4 × 300m, worker 250m, web 2 × 100m, database 2 × (750m + its backup sidecar's 500m),
+    # mock 150m = 4300m
+    limits.cpu: 5000m
     requests.cpu: 1500m
     # database 2 × (4 Gi + 512 Mi), api 4 × 512 Mi, worker 512 Mi, web 2 × 128 Mi, mock 128 Mi:
     # just under 12 Gi

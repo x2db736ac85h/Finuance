@@ -65,15 +65,15 @@ they did are still there, and the rules come back. More in the [RUNBOOK](../../.
 
 - **Priority**: every pod of staging's is in the class `finuance-staging`, below a pod without a
   class. The scheduler places production first, and a node short of memory evicts staging first.
-- **CPU**: every container has a limit; by the values a load test can use 4.4 cores (3.8 in
-  `finuance-lab`, 0.5 the simulator, 0.1 the store), and `make helm-lint` refuses more than 4.4:
+- **CPU**: every container has a limit; by the values a load test can use 4.9 cores (4.3 in
+  `finuance-lab`, 0.5 the simulator, 0.1 the store), and `make helm-lint` refuses more than 4.9:
   a limit raised from here is taken from another one. A quota in each namespace holds the sum
   whatever the values say. The simulator's quota is a little above its one pod (600m and 640 Mi
   for a pod of 500m and 512 Mi), so that it is never full and no alert says so; a second
   simulator still does not fit.
 - **The database's backup sidecar is the one container the limit is known to hold back**: it
-  archives each WAL file with a short process of about a second of CPU, and at its 250m that
-  takes several seconds. `CPUThrottlingHigh` (info) for `plugin-barman-cloud` in `finuance-lab`
+  archives each WAL file with a short process of about a second of CPU, and at its 500m that
+  takes a few seconds (at 250m a bulk import wrote WAL twice as fast as it was archived). `CPUThrottlingHigh` (info) for `plugin-barman-cloud` in `finuance-lab`
   is therefore expected and says nothing about production. Under an import flood, watch that
   archiving keeps up ([RUNBOOK](../../../docs/RUNBOOK.md#staging)); if it does not, the sidecar
   needs more and another container less, or a higher ceiling, which is the maintainer's to give.
