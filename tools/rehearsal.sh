@@ -205,7 +205,8 @@ telemetry() {
   kubectl label namespace monitoring --overwrite pod-security.kubernetes.io/enforce=restricted pod-security.kubernetes.io/enforce-version=latest
   "$YQ" '(select(.kind == "PersistentVolumeClaim") | .spec.storageClassName) = "standard"' deploy/k8s/tempo/tempo.yaml | kubectl apply -f -
   # Alloy's Role goes into every namespace whose logs it reads, so each exists first, as on the
-  # homelab: the staging instance's two are filled by the lab stage, which labels them
+  # homelab: the staging instance's two are filled by the lab stage, which labels them; the backup
+  # store's (s3) is there since the stand-ins, and staging's store's stays empty here
   local ns
   for ns in $("$YQ" '.logs.namespaces[]' deploy/environments/homelab/telemetry-values.yaml); do
     kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f -

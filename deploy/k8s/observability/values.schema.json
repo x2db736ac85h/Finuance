@@ -43,6 +43,17 @@
         "kubernetes": { "type": "boolean" }
       }
     },
+    "backups": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "storeNamespace": {
+          "description": "the namespace of this instance's backup store on the cluster; empty: no alerts about a store",
+          "type": "string",
+          "pattern": "^$|^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+        }
+      }
+    },
     "ingress": {
       "type": "object",
       "additionalProperties": false,

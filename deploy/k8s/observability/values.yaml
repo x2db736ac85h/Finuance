@@ -49,6 +49,15 @@ rules:
   # Pods in CrashLoopBackOff (needs kube-state-metrics).
   kubernetes: true
 
+# The backup store when it runs on this cluster (deploy/k8s/rustfs: RustFS in a namespace of its
+# own). Two alerts watch its containers there, with rules.backups and rules.kubernetes on: memory
+# near the limit, and memory read back from the disk at a high rate (on 2026-12-07 a store at its
+# limit kept the machine's one disk busy for 38 minutes; docs/RUNBOOK.md "The backup store"). Each
+# instance names its own store's namespace. Empty when the backups go to a store outside the
+# cluster: no such alerts.
+backups:
+  storeNamespace: s3
+
 # The ingress in front of Finuance, measured where users connect: a request the ingress refuses
 # (e.g. 503 when no api pod is ready) never reaches the api's own metrics, so the SLO panels and
 # rules (measured at the api) can't see it (Phase 18 load test).

@@ -63,7 +63,9 @@ The short window makes an alert stop soon after the problem does. Other alerts i
 targets down or absent, a request handler that panicked (`FinuancePanic`), import commits failing
 after their retries, job kinds failing over 10 %, the connection pool over 90 %, assistant model
 errors (from the api's chats and the worker's digests), PostgreSQL down or absent, replication lag,
-WAL archiving failing, the last backup older than 26 hours (or none reported), pods in
+WAL archiving failing, the last backup older than 26 hours (or none reported), the backup store
+inside the cluster near its memory limit or reading its memory back from the disk (two tickets,
+`backups.storeNamespace`; RUNBOOK "The backup store"), pods in
 CrashLoopBackOff, no api pod ready for a minute, and over 5 % of Finuance's requests failing at the
 ingress for 5 minutes (with `ingress.traefik`). Every alert goes by e-mail (Phase 17 decision): pages at once and every hour,
 tickets grouped and once a day (`alerting.email`, an `AlertmanagerConfig`). Every alert carries the

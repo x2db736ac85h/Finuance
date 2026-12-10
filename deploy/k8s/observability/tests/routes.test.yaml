@@ -13,6 +13,11 @@ cases:
     alert: { alertname: FinuanceImportFailed, severity: ticket, namespace: finuance, environment: production }
     receivers: [monitoring/finuance-observability-email/email]
     mailed: true
+  # a ticket like any other: by e-mail, grouped, repeated daily; it wakes nobody
+  - name: production's backup store near its memory limit
+    alert: { alertname: FinuanceBackupStoreMemoryHigh, severity: ticket, namespace: finuance, environment: production, pod: rustfs-1, container: rustfs }
+    receivers: [monitoring/finuance-observability-email/email]
+    mailed: true
   - name: production's daily digest
     alert: { alertname: FinuanceDailyDigest, severity: digest, namespace: finuance, environment: production }
     receivers: [monitoring/finuance-observability-digest/digest]
@@ -25,6 +30,10 @@ cases:
     mailed: false
   - name: a ticket of staging
     alert: { alertname: FinuanceLatencyBurnSlow, severity: ticket, slo: latency, namespace: finuance-lab, environment: staging }
+    receivers: [monitoring/finuance-lab-observability-quiet/nobody]
+    mailed: false
+  - name: staging's backup store reading its memory back from the disk
+    alert: { alertname: FinuanceBackupStoreThrashing, severity: ticket, namespace: finuance-lab, environment: staging, pod: rustfs-2, container: rustfs }
     receivers: [monitoring/finuance-lab-observability-quiet/nobody]
     mailed: false
   - name: a digest of staging, were it switched on
