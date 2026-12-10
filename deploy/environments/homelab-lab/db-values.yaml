@@ -9,9 +9,7 @@ cluster:
   priorityClassName: finuance-staging
   resources:
     # production's database has no CPU limit; staging's two instances together stay under 1.5 cores
-    # TEMPORARY (2026-12-10, the maintainer's choice): 2 cores each for one ramp of task 30.35,
-    # which showed 750m to be staging's ceiling; back to 750m right after it
-    limits: { cpu: 2000m }
+    limits: { cpu: 750m }
 
 # Backups like production's (WAL archiving and a nightly base backup), into a store of staging's own
 # (backup-store/: a second RustFS in finuance-lab-s3 with its own root key; ADR 0057, "Backups").
