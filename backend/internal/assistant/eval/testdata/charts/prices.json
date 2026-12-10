@@ -1,0 +1,9 @@
+{
+  "about": "Made-up prices for the charts' tests. No provider charges these, and the models do not exist.",
+  "models": [
+    {"model": "aster-large", "inputPerMTok": "4", "outputPerMTok": "20", "asOf": "2026-01-02", "source": "https://prices.example.test/aster"},
+    {"model": "aster-small", "inputPerMTok": "0.30", "outputPerMTok": "1.20", "asOf": "2026-01-02", "source": "https://prices.example.test/aster"},
+    {"model": "borealis-*", "inputPerMTok": "1.25", "outputPerMTok": "6", "asOf": "2026-01-02", "source": "https://prices.example.test/borealis"},
+    {"model": "cumulus-mini", "inputPerMTok": "0.05", "outputPerMTok": "0.20", "asOf": "2026-01-02", "source": "https://prices.example.test/cumulus"}
+  ]
+}

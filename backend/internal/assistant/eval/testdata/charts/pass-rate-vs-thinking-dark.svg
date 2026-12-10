@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t d" width="880" height="604" viewBox="0 0 880 604">
+<title id="t">Pass rate against the thinking level</title>
+<desc id="d">A chart with a column for each thinking level and a numbered point for each run. Up: the per cent of tries that passed. A line joins the runs of one model at the levels off, low, medium and high; auto, the server&#39;s own choice, stands apart.</desc>
+<rect x="0" y="0" width="880" height="604" fill="#0d1117"/>
+<text x="24" y="30" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#efefef" font-weight="600">Pass rate against the thinking level</text>
+<text x="24" y="50" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#a6a6a6">A point is a run, by its number in the key. A line joins the runs of one model from off to high.</text>
+<text x="24" y="70" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#a6a6a6">Tries that passed</text>
+<line x1="72" y1="404" x2="848" y2="404" stroke="#262c36" stroke-width="1" stroke-linecap="round"/>
+<text x="64" y="408" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#a6a6a6" text-anchor="end">20 %</text>
+<line x1="72" y1="324" x2="848" y2="324" stroke="#262c36" stroke-width="1" stroke-linecap="round"/>
+<text x="64" y="328" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#a6a6a6" text-anchor="end">40 %</text>
+<line x1="72" y1="244" x2="848" y2="244" stroke="#262c36" stroke-width="1" stroke-linecap="round"/>
+<text x="64" y="248" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#a6a6a6" text-anchor="end">60 %</text>
+<line x1="72" y1="164" x2="848" y2="164" stroke="#262c36" stroke-width="1" stroke-linecap="round"/>
+<text x="64" y="168" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#a6a6a6" text-anchor="end">80 %</text>
+<line x1="72" y1="84" x2="848" y2="84" stroke="#262c36" stroke-width="1" stroke-linecap="round"/>
+<text x="64" y="88" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#a6a6a6" text-anchor="end">100 %</text>
+<line x1="72" y1="404" x2="848" y2="404" stroke="#4a515c" stroke-width="1" stroke-linecap="round"/>
+<text x="460" y="446" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#a6a6a6" text-anchor="middle">Thinking level</text>
+<text x="149.6" y="422" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#a6a6a6" text-anchor="middle">off</text>
+<text x="304.8" y="422" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#a6a6a6" text-anchor="middle">low</text>
+<text x="460" y="422" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#a6a6a6" text-anchor="middle">medium</text>
+<text x="615.2" y="422" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#a6a6a6" text-anchor="middle">high</text>
+<text x="770.4" y="422" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#a6a6a6" text-anchor="middle">auto</text>
+<line x1="692.8" y1="84" x2="692.8" y2="404" stroke="#4a515c" stroke-width="1" stroke-linecap="round"/>
+<line x1="149.6" y1="95.9" x2="304.8" y2="99.9" stroke="#4a9bf0" stroke-width="2" stroke-linecap="round"/>
+<line x1="149.6" y1="135.7" x2="460" y2="123.8" stroke="#4a9bf0" stroke-width="2" stroke-linecap="round"/>
+<line x1="304.8" y1="99.9" x2="615.2" y2="90" stroke="#4a9bf0" stroke-width="2" stroke-linecap="round"/>
+<line x1="149.6" y1="203.4" x2="615.2" y2="169.6" stroke="#4a9bf0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="615.2" cy="90" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="304.8" cy="99.9" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="149.6" cy="95.9" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="460" cy="123.8" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="149.6" cy="135.7" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="615.2" cy="169.6" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="149.6" cy="203.4" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="770.4" cy="113.9" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="770.4" cy="233.3" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="770.4" cy="209.4" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="149.6" cy="239.2" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="149.6" cy="388.5" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<text x="629.5" y="94" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">1</text>
+<text x="314.9" y="91.9" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">2</text>
+<text x="159.7" y="87.9" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">3</text>
+<text x="474.3" y="127.8" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">4</text>
+<text x="159.7" y="127.7" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">5</text>
+<text x="629.5" y="173.6" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">6</text>
+<text x="159.7" y="195.4" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">7</text>
+<text x="784.7" y="117.9" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">8</text>
+<text x="784.7" y="237.3" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">9</text>
+<text x="788" y="213.4" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">10</text>
+<text x="167.2" y="243.2" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">11</text>
+<text x="167.2" y="392.5" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">12</text>
+<text x="46" y="482" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">1</text>
+<text x="54" y="482" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">cloud-a / aster-large · high</text>
+<text x="46" y="502" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">2</text>
+<text x="54" y="502" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">cloud-a / aster-large · low</text>
+<text x="46" y="522" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">3</text>
+<text x="54" y="522" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">cloud-a / aster-large · off</text>
+<text x="46" y="542" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">4</text>
+<text x="54" y="542" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">cloud-a / aster-small · medium</text>
+<text x="46" y="562" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">5</text>
+<text x="54" y="562" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">cloud-a / aster-small · off</text>
+<text x="46" y="582" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">6</text>
+<text x="54" y="582" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">cloud-b / borealis-lite · high</text>
+<text x="462" y="482" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">7</text>
+<text x="470" y="482" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">cloud-b / borealis-lite · off</text>
+<text x="462" y="502" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">8</text>
+<text x="470" y="502" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">cloud-b / borealis-pro · auto</text>
+<text x="462" y="522" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">9</text>
+<text x="470" y="522" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">cloud-b / cumulus-mini · auto</text>
+<text x="462" y="542" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">10</text>
+<text x="470" y="542" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">local / dune:7b · auto</text>
+<text x="462" y="562" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">11</text>
+<text x="470" y="562" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">local / dune:7b · off</text>
+<text x="462" y="582" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">12</text>
+<text x="470" y="582" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">local / ember:4b-instruct-q4_K_M · off</text>
+</svg>

@@ -8,7 +8,9 @@ The current question set is `d99dd785ca11` (127 questions), on the setup `v2-11a
 
 ## Runs on the current question set
 
-No run on the current question set yet. Run `make eval-assistant CONNECTION=… MODEL=… REPEAT=3` against a real model.
+No run on the current question set yet. Run `make eval-assistant CONNECTION=… MODEL=… REPEAT=3` against a real model. The charts of this section are drawn from the first run on.
+
+<!-- Hand-written recommendation: write evals/assistant/recommendation.md and run `make eval-report`; it appears here as "Which model for which install". -->
 
 ## Earlier question sets
 

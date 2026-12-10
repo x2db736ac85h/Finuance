@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -20,26 +21,85 @@ const (
 	ReportFile    = "docs/evals.md"
 )
 
+// RecommendationFile is the one hand-written part of the report: which model suits which
+// install. When the file exists, its text is put into the report under a heading of its own;
+// nothing in it is generated, and nothing is generated in its place.
+const RecommendationFile = "evals/assistant/recommendation.md"
+
+// recommendationMark is where that text goes. Without the file the mark stays in the report as
+// a comment, which a rendered page doesn't show.
+const recommendationMark = "<!-- Hand-written recommendation: write " + RecommendationFile + " and run `make eval-report`; it appears here as \"Which model for which install\". -->\n"
+
 // BuildReport is docs/evals.md as the repository's stored results, questions and prices give it
-// (`make eval-report`). It asks no model and needs no database.
-func BuildReport(root string) (string, error) {
+// (`make eval-report`), with the charts it shows. It asks no model and needs no database.
+func BuildReport(root string) (string, []Chart, error) {
 	cur, err := CurrentSuite(filepath.Join(root, QuestionsFile), filepath.Join(root, DemoCSVFile))
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	results, err := LoadResults(filepath.Join(root, ResultsDir))
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	receipts, err := LoadReceiptResults(filepath.Join(root, ResultsDir, "receipts"))
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	prices, err := LoadPrices(filepath.Join(root, PricesFile))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return "", err
+		return "", nil, err
 	}
-	return Report(results, cur, prices) + ReceiptReport(receipts), nil
+	doc := Report(results, cur, prices) + ReceiptReport(receipts)
+	advice, err := os.ReadFile(filepath.Join(root, RecommendationFile)) //nolint:gosec // the repository's own file
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", nil, err
+	}
+	if text := strings.TrimSpace(string(advice)); text != "" {
+		doc = strings.Replace(doc, recommendationMark, "## Which model for which install\n\n"+text+"\n", 1)
+	}
+	return doc, Charts(results, cur, prices), nil
+}
+
+// WriteReport writes docs/evals.md and its charts as BuildReport gives them, and removes a chart
+// that is no longer one of them (the chart of costs when the last price is gone).
+func WriteReport(root string) error {
+	doc, charts, err := BuildReport(root)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(root, ChartsDir)
+	old, err := filepath.Glob(filepath.Join(dir, "*.svg"))
+	if err != nil {
+		return err
+	}
+	for _, p := range old {
+		if err := os.Remove(p); err != nil {
+			return err
+		}
+	}
+	if len(charts) > 0 {
+		if err := os.MkdirAll(dir, 0o750); err != nil {
+			return err
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(root, ReportFile)), 0o750); err != nil {
+		return err
+	}
+	for name, content := range ChartFiles(charts) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			return err
+		}
+	}
+	return os.WriteFile(filepath.Join(root, ReportFile), []byte(doc), 0o600)
+}
+
+// ChartFiles is the charts as the files of ChartsDir: the name and the content of each.
+func ChartFiles(charts []Chart) map[string]string {
+	files := map[string]string{}
+	for _, c := range charts {
+		files[c.Name+"-light.svg"], files[c.Name+"-dark.svg"] = c.Light, c.Dark
+	}
+	return files
 }
 
 // num writes a count with thousands groups ("12,345").
@@ -152,28 +212,16 @@ func Report(results []Result, cur Suite, prices Prices) string {
 	fmt.Fprintf(&b, "The current question set is `%s` (%d questions), on the setup `%s`, graded by harness %d. ", cur.QuestionSet, cur.Questions, cur.Setup, cur.Harness)
 	b.WriteString("Runs made on anything else are under [Earlier question sets](#earlier-question-sets), each with its own number of questions; their percentages do not compare with the ones here or with each other.\n\n")
 
-	results = slices.Clone(results)
-	sort.SliceStable(results, func(i, j int) bool {
-		if a, z := results[i].Label(), results[j].Label(); a != z {
-			return a < z
-		}
-		return results[i].RanAt.Before(results[j].RanAt)
-	})
-	var now, earlier []*Result
-	for k := range results {
-		if r := &results[k]; r.Suite().Same(cur) {
-			now = append(now, r)
-		} else {
-			earlier = append(earlier, r)
-		}
-	}
+	now, earlier := split(results, cur)
 
 	b.WriteString("## Runs on the current question set\n\n")
 	if len(now) == 0 {
-		b.WriteString("No run on the current question set yet. Run `make eval-assistant CONNECTION=… MODEL=… REPEAT=3` against a real model.\n")
+		b.WriteString("No run on the current question set yet. Run `make eval-assistant CONNECTION=… MODEL=… REPEAT=3` against a real model. ")
+		b.WriteString("The charts of this section are drawn from the first run on.\n")
 	} else {
 		current(&b, now, prices)
 	}
+	b.WriteString("\n" + recommendationMark)
 
 	b.WriteString("\n## Earlier question sets\n\n")
 	if len(earlier) == 0 {
@@ -194,6 +242,46 @@ func Report(results []Result, cur Suite, prices Prices) string {
 		misses(&b, r)
 	}
 	return b.String()
+}
+
+// split sorts the results and parts them: the runs made on cur, which compare, and the others.
+// The caller's slice stays as it was.
+func split(results []Result, cur Suite) (now, earlier []*Result) {
+	results = slices.Clone(results)
+	sort.SliceStable(results, func(i, j int) bool {
+		if a, z := results[i].Label(), results[j].Label(); a != z {
+			return a < z
+		}
+		return results[i].RanAt.Before(results[j].RanAt)
+	})
+	for k := range results {
+		if r := &results[k]; r.Suite().Same(cur) {
+			now = append(now, r)
+		} else {
+			earlier = append(earlier, r)
+		}
+	}
+	return now, earlier
+}
+
+// Charts draws the report's charts: of the runs made on cur, as its main table has them.
+func Charts(results []Result, cur Suite, prices Prices) []Chart {
+	now, _ := split(results, cur)
+	sums := make([]Summary, len(now))
+	for k, r := range now {
+		sums[k] = Summarize(*r)
+	}
+	return charts(now, sums, prices)
+}
+
+// picture embeds a chart: the dark file for a reader whose system asks for dark, the light one
+// for everyone else and for a viewer that knows no <picture>.
+func picture(b *strings.Builder, c Chart) {
+	fmt.Fprintf(b, "\n#### %s\n\n<picture>\n  <source media=\"(prefers-color-scheme: dark)\" srcset=\"evals/%s-dark.svg\">\n  <img alt=\"%s\" src=\"evals/%s-light.svg\">\n</picture>\n",
+		c.Title, c.Name, esc(c.Alt), c.Name)
+	if c.Note != "" {
+		b.WriteString("\n" + c.Note)
+	}
 }
 
 func recorded(s string) string {
@@ -238,6 +326,26 @@ func current(b *strings.Builder, runs []*Result, prices Prices) {
 			r.Connection, r.Model, r.Think, r.toolset(), tries, s.OK, s.N, pct(s.OK, s.N), pct(s.Passed, s.Tries), len(s.Unstable),
 			pct(s.ToolOK, s.Tries), pct(s.ArgsOK, s.Tries), pct(s.AnswerOK, s.Tries), secs(s.P50), secs(s.P95), first, reported, s.AvgTokens,
 			total, each, r.RanAt.Format("2006-01-02"))
+	}
+
+	b.WriteString("\n### Charts\n\n")
+	b.WriteString("A run has the same number in every chart and in this table, which holds what the charts are drawn from. ")
+	b.WriteString("Correct is the share of questions that passed every try, the pass rate the share of tries; the time is the median of one try; ")
+	b.WriteString("the cost is the run's cost per try times 100, and \"–\" where the run has none.\n\n")
+	b.WriteString("| # | Run | Thinking | Correct | Pass rate | Median time | Cost of 100 questions |\n|---:|---|---|---:|---:|---:|---:|\n")
+	drawn := charts(runs, sums, prices)
+	for _, r := range chartRuns(runs, sums, prices) {
+		c := "–"
+		if r.hasCost {
+			c = usd(r.cost)
+		}
+		fmt.Fprintf(b, "| %d | %s | %s | %s | %s | %s | %s |\n", r.n, r.label, r.think, pct(r.sum.OK, r.sum.N), pct(r.sum.Passed, r.sum.Tries), secs(r.ms), c)
+	}
+	for _, c := range drawn {
+		picture(b, c)
+	}
+	if !slices.ContainsFunc(drawn, func(c Chart) bool { return c.Name == "correct-vs-cost" }) {
+		b.WriteString("\nNo run has a cost (a price in `evals/assistant/prices.json` and tokens reported by the server), so there is no chart of correct answers against cost.\n")
 	}
 
 	b.WriteString("\n### How they were run\n\n")

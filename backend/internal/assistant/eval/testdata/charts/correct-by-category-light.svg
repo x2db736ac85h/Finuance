@@ -1,0 +1,393 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t d" width="880" height="590" viewBox="0 0 880 590">
+<title id="t">Correct answers by category</title>
+<desc id="d">A grid with a row for all questions and a row for each question category, and a column for each run. A cell holds the per cent of the row&#39;s questions the run got right on every try.</desc>
+<rect x="0" y="0" width="880" height="590" fill="#ffffff"/>
+<text x="24" y="30" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#191919" font-weight="600">Correct answers by category</text>
+<text x="24" y="50" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#5c5c5c">Per cent of a category&#39;s questions that passed every try. A column is a run, by its number in the key.</text>
+<text x="227.3" y="84" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">1</text>
+<text x="282" y="84" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">2</text>
+<text x="336.7" y="84" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">3</text>
+<text x="391.3" y="84" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">4</text>
+<text x="446" y="84" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">5</text>
+<text x="500.7" y="84" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">6</text>
+<text x="555.3" y="84" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">7</text>
+<text x="610" y="84" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">8</text>
+<text x="664.7" y="84" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">9</text>
+<text x="719.3" y="84" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">10</text>
+<text x="774" y="84" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">11</text>
+<text x="828.7" y="84" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">12</text>
+<text x="192" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" font-weight="600" text-anchor="end">All questions</text>
+<rect x="201" y="95" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">97</text>
+<rect x="255.7" y="95" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="282" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">91</text>
+<rect x="310.3" y="95" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="336.7" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">93</text>
+<rect x="365" y="95" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="391.3" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">84</text>
+<rect x="419.7" y="95" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="446" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">79</text>
+<rect x="474.3" y="95" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="500.7" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">72</text>
+<rect x="529" y="95" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="555.3" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">61</text>
+<rect x="583.7" y="95" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="610" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">88</text>
+<rect x="638.3" y="95" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="664.7" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">54</text>
+<rect x="693" y="95" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="719.3" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">58</text>
+<rect x="747.7" y="95" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="774" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">51</text>
+<rect x="802.3" y="95" width="52.7" height="22" rx="3" fill="#cce3fd"/>
+<text x="828.7" y="110" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">13</text>
+<text x="192" y="140" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" text-anchor="end">action proposals</text>
+<rect x="201" y="125" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="140" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">89</text>
+<rect x="255.7" y="125" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="282" y="140" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">78</text>
+<rect x="310.3" y="125" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="336.7" y="140" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">89</text>
+<rect x="365" y="125" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="391.3" y="140" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">78</text>
+<rect x="419.7" y="125" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="446" y="140" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">89</text>
+<rect x="474.3" y="125" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="500.7" y="140" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">44</text>
+<rect x="529" y="125" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="555.3" y="140" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">44</text>
+<rect x="583.7" y="125" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="610" y="140" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">78</text>
+<rect x="638.3" y="125" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="664.7" y="140" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">44</text>
+<rect x="693" y="125" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="719.3" y="140" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">44</text>
+<rect x="747.7" y="125" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="774" y="140" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">22</text>
+<rect x="802.3" y="125" width="52.7" height="22" rx="3" fill="#cce3fd"/>
+<text x="828.7" y="140" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">11</text>
+<text x="192" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" text-anchor="end">budgets and groups</text>
+<rect x="201" y="149" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="255.7" y="149" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="282" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="310.3" y="149" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="336.7" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="365" y="149" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="391.3" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">75</text>
+<rect x="419.7" y="149" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="446" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">50</text>
+<rect x="474.3" y="149" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="500.7" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">50</text>
+<rect x="529" y="149" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="555.3" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">25</text>
+<rect x="583.7" y="149" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="610" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">75</text>
+<rect x="638.3" y="149" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="664.7" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">50</text>
+<rect x="693" y="149" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="719.3" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">50</text>
+<rect x="747.7" y="149" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="774" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">50</text>
+<rect x="802.3" y="149" width="52.7" height="22" rx="3" fill="#cce3fd"/>
+<text x="828.7" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">0</text>
+<text x="192" y="188" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" text-anchor="end">categories</text>
+<rect x="201" y="173" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="188" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="255.7" y="173" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="282" y="188" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="310.3" y="173" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="336.7" y="188" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="365" y="173" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="391.3" y="188" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">80</text>
+<rect x="419.7" y="173" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="446" y="188" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">80</text>
+<rect x="474.3" y="173" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="500.7" y="188" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">80</text>
+<rect x="529" y="173" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="555.3" y="188" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">80</text>
+<rect x="583.7" y="173" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="610" y="188" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="638.3" y="173" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="664.7" y="188" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">60</text>
+<rect x="693" y="173" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="719.3" y="188" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">60</text>
+<rect x="747.7" y="173" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="774" y="188" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">80</text>
+<rect x="802.3" y="173" width="52.7" height="22" rx="3" fill="#cce3fd"/>
+<text x="828.7" y="188" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">0</text>
+<text x="192" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" text-anchor="end">comparisons</text>
+<rect x="201" y="197" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="255.7" y="197" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="282" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="310.3" y="197" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="336.7" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="365" y="197" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="391.3" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">67</text>
+<rect x="419.7" y="197" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="446" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="474.3" y="197" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="500.7" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="529" y="197" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="555.3" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">67</text>
+<rect x="583.7" y="197" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="610" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="638.3" y="197" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="664.7" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">33</text>
+<rect x="693" y="197" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="719.3" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">33</text>
+<rect x="747.7" y="197" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="774" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">33</text>
+<rect x="802.3" y="197" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="828.7" y="212" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">33</text>
+<text x="192" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" text-anchor="end">currencies</text>
+<rect x="201" y="221" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="255.7" y="221" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="282" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="310.3" y="221" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="336.7" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="365" y="221" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="391.3" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="419.7" y="221" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="446" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="474.3" y="221" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="500.7" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">67</text>
+<rect x="529" y="221" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="555.3" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">67</text>
+<rect x="583.7" y="221" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="610" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="638.3" y="221" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="664.7" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">67</text>
+<rect x="693" y="221" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="719.3" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">50</text>
+<rect x="747.7" y="221" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="774" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">67</text>
+<rect x="802.3" y="221" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="828.7" y="236" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">33</text>
+<text x="192" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" text-anchor="end">follow-ups</text>
+<rect x="201" y="245" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="255.7" y="245" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="282" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="310.3" y="245" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="336.7" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="365" y="245" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="391.3" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="419.7" y="245" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="446" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">75</text>
+<rect x="474.3" y="245" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="500.7" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="529" y="245" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="555.3" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="583.7" y="245" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="610" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="638.3" y="245" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="664.7" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">50</text>
+<rect x="693" y="245" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="719.3" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">75</text>
+<rect x="747.7" y="245" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="774" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">75</text>
+<rect x="802.3" y="245" width="52.7" height="22" rx="3" fill="#cce3fd"/>
+<text x="828.7" y="260" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">0</text>
+<text x="192" y="284" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" text-anchor="end">goals</text>
+<rect x="201" y="269" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="284" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="255.7" y="269" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="282" y="284" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">80</text>
+<rect x="310.3" y="269" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="336.7" y="284" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="365" y="269" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="391.3" y="284" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">80</text>
+<rect x="419.7" y="269" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="446" y="284" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">60</text>
+<rect x="474.3" y="269" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="500.7" y="284" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">60</text>
+<rect x="529" y="269" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="555.3" y="284" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">20</text>
+<rect x="583.7" y="269" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="610" y="284" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="638.3" y="269" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="664.7" y="284" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">40</text>
+<rect x="693" y="269" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="719.3" y="284" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">60</text>
+<rect x="747.7" y="269" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="774" y="284" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">60</text>
+<rect x="802.3" y="269" width="52.7" height="22" rx="3" fill="#cce3fd"/>
+<text x="828.7" y="284" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">0</text>
+<text x="192" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" text-anchor="end">languages</text>
+<rect x="201" y="293" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="255.7" y="293" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="282" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="310.3" y="293" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="336.7" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="365" y="293" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="391.3" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">80</text>
+<rect x="419.7" y="293" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="446" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">80</text>
+<rect x="474.3" y="293" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="500.7" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">80</text>
+<rect x="529" y="293" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="555.3" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">80</text>
+<rect x="583.7" y="293" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="610" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">80</text>
+<rect x="638.3" y="293" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="664.7" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">60</text>
+<rect x="693" y="293" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="719.3" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">20</text>
+<rect x="747.7" y="293" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="774" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">40</text>
+<rect x="802.3" y="293" width="52.7" height="22" rx="3" fill="#cce3fd"/>
+<text x="828.7" y="308" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">0</text>
+<text x="192" y="332" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" text-anchor="end">merchants</text>
+<rect x="201" y="317" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="332" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">83</text>
+<rect x="255.7" y="317" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="282" y="332" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">83</text>
+<rect x="310.3" y="317" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="336.7" y="332" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">83</text>
+<rect x="365" y="317" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="391.3" y="332" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">83</text>
+<rect x="419.7" y="317" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="446" y="332" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">50</text>
+<rect x="474.3" y="317" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="500.7" y="332" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">83</text>
+<rect x="529" y="317" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="555.3" y="332" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">50</text>
+<rect x="583.7" y="317" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="610" y="332" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">83</text>
+<rect x="638.3" y="317" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="664.7" y="332" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">50</text>
+<rect x="693" y="317" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="719.3" y="332" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">67</text>
+<rect x="747.7" y="317" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="774" y="332" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">50</text>
+<rect x="802.3" y="317" width="52.7" height="22" rx="3" fill="#cce3fd"/>
+<text x="828.7" y="332" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">17</text>
+<text x="192" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" text-anchor="end">out of range</text>
+<rect x="201" y="341" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="255.7" y="341" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="282" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="310.3" y="341" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="336.7" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="365" y="341" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="391.3" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="419.7" y="341" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="446" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="474.3" y="341" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="500.7" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="529" y="341" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="555.3" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">33</text>
+<rect x="583.7" y="341" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="610" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="638.3" y="341" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="664.7" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="693" y="341" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="719.3" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">67</text>
+<rect x="747.7" y="341" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="774" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">33</text>
+<rect x="802.3" y="341" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="828.7" y="356" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">33</text>
+<text x="192" y="380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" text-anchor="end">rankings and trends</text>
+<rect x="201" y="365" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="255.7" y="365" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="282" y="380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">83</text>
+<rect x="310.3" y="365" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="336.7" y="380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="365" y="365" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="391.3" y="380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">83</text>
+<rect x="419.7" y="365" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="446" y="380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="474.3" y="365" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="500.7" y="380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">83</text>
+<rect x="529" y="365" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="555.3" y="380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">83</text>
+<rect x="583.7" y="365" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="610" y="380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">83</text>
+<rect x="638.3" y="365" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="664.7" y="380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">67</text>
+<rect x="693" y="365" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="719.3" y="380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">67</text>
+<rect x="747.7" y="365" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="774" y="380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">50</text>
+<rect x="802.3" y="365" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="828.7" y="380" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">33</text>
+<text x="192" y="404" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" text-anchor="end">refusals</text>
+<rect x="201" y="389" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="404" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="255.7" y="389" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="282" y="404" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">75</text>
+<rect x="310.3" y="389" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="336.7" y="404" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">75</text>
+<rect x="365" y="389" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="391.3" y="404" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">75</text>
+<rect x="419.7" y="389" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="446" y="404" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">75</text>
+<rect x="474.3" y="389" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="500.7" y="404" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">75</text>
+<rect x="529" y="389" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="555.3" y="404" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">75</text>
+<rect x="583.7" y="389" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="610" y="404" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">75</text>
+<rect x="638.3" y="389" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="664.7" y="404" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">25</text>
+<rect x="693" y="389" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="719.3" y="404" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">75</text>
+<rect x="747.7" y="389" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="774" y="404" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">50</text>
+<rect x="802.3" y="389" width="52.7" height="22" rx="3" fill="#9dc8f7"/>
+<text x="828.7" y="404" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">25</text>
+<text x="192" y="428" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" text-anchor="end">relative dates</text>
+<rect x="201" y="413" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="227.3" y="428" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="255.7" y="413" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="282" y="428" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">100</text>
+<rect x="310.3" y="413" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="336.7" y="428" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">71</text>
+<rect x="365" y="413" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="391.3" y="428" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">86</text>
+<rect x="419.7" y="413" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="446" y="428" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">71</text>
+<rect x="474.3" y="413" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="500.7" y="428" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">57</text>
+<rect x="529" y="413" width="52.7" height="22" rx="3" fill="#2370cd"/>
+<text x="555.3" y="428" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">71</text>
+<rect x="583.7" y="413" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="610" y="428" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">86</text>
+<rect x="638.3" y="413" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="664.7" y="428" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">57</text>
+<rect x="693" y="413" width="52.7" height="22" rx="3" fill="#0e3d7e"/>
+<text x="719.3" y="428" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ffffff" text-anchor="middle">86</text>
+<rect x="747.7" y="413" width="52.7" height="22" rx="3" fill="#519ced"/>
+<text x="774" y="428" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">57</text>
+<rect x="802.3" y="413" width="52.7" height="22" rx="3" fill="#cce3fd"/>
+<text x="828.7" y="428" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#191919" text-anchor="middle">0</text>
+<text x="46" y="468" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" font-weight="600" text-anchor="end">1</text>
+<text x="54" y="468" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#191919">cloud-a / aster-large · high</text>
+<text x="46" y="488" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" font-weight="600" text-anchor="end">2</text>
+<text x="54" y="488" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#191919">cloud-a / aster-large · low</text>
+<text x="46" y="508" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" font-weight="600" text-anchor="end">3</text>
+<text x="54" y="508" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#191919">cloud-a / aster-large · off</text>
+<text x="46" y="528" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" font-weight="600" text-anchor="end">4</text>
+<text x="54" y="528" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#191919">cloud-a / aster-small · medium</text>
+<text x="46" y="548" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" font-weight="600" text-anchor="end">5</text>
+<text x="54" y="548" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#191919">cloud-a / aster-small · off</text>
+<text x="46" y="568" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" font-weight="600" text-anchor="end">6</text>
+<text x="54" y="568" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#191919">cloud-b / borealis-lite · high</text>
+<text x="462" y="468" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" font-weight="600" text-anchor="end">7</text>
+<text x="470" y="468" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#191919">cloud-b / borealis-lite · off</text>
+<text x="462" y="488" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" font-weight="600" text-anchor="end">8</text>
+<text x="470" y="488" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#191919">cloud-b / borealis-pro · auto</text>
+<text x="462" y="508" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" font-weight="600" text-anchor="end">9</text>
+<text x="470" y="508" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#191919">cloud-b / cumulus-mini · auto</text>
+<text x="462" y="528" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" font-weight="600" text-anchor="end">10</text>
+<text x="470" y="528" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#191919">local / dune:7b · auto</text>
+<text x="462" y="548" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" font-weight="600" text-anchor="end">11</text>
+<text x="470" y="548" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#191919">local / dune:7b · off</text>
+<text x="462" y="568" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#191919" font-weight="600" text-anchor="end">12</text>
+<text x="470" y="568" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#191919">local / ember:4b-instruct-q4_K_M · off</text>
+</svg>
