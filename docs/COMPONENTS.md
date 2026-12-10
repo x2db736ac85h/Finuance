@@ -213,7 +213,7 @@ flowchart LR
 | `nightly.yml` | Daily | Fuzzing, 60 s per target |
 | `weekly.yml` | Mondays | ZAP baseline and API scan, k6 smoke against the SLO thresholds (on a lab, with synthetic users), the demo-mode E2E |
 | `k8s-rehearsal.yml` | Mondays, deploy pushes | The whole deployment on kind: operators, secrets, database with backup, the app, NetworkPolicy probes, no way out of the cluster for the app's pods, signatures at admission, ingress limits, the chart's Gateway route (Traefik as the implementation), streaming through the ingress and the route, logs and traces through Alloy, pod kills under load, restore, the lab with the simulator for five minutes, admission per namespace. `tools/rehearsal.sh target` runs the checks that apply to a cluster it didn't make (the Google Cloud lab) |
-| `release.yml` | Version tags, after the maintainer approves the `release` environment | Four images built, scanned, signed, with an SBOM and build provenance; release notes from the changelog, the bump pull request (final releases) |
+| `release.yml` | Version tags, after the maintainer approves the `release` environment | Four images built, scanned, signed, with an SBOM and build provenance; release notes from the changelog, production's bump pull request (final releases) and staging's (every release and candidate) |
 | `codeql.yml`, `scorecard.yml` | Pull requests (CodeQL), pushes to `main`, weekly | Code scanning (Go, TypeScript, the workflows, Python); OpenSSF Scorecard |
 | `daily-scan.yml` | Daily | Trivy on the four released images: opens an issue on a new finding and closes it when fixed. The third-party images the Docker install pins (Caddy, PostgreSQL) are scanned and reported in the run's summary without failing it (ADR 0052 addendum) |
 
@@ -252,5 +252,5 @@ Namespaces on the reference cluster: `finuance` (web, api, worker, database), `f
 | `make sim-up`, `tools/check-lab.sh`, `tools/lab-follow.sh` | The lab on one machine; a check of its actions, Prometheus and Loki from outside; a systemd timer (every three hours) and a git hook that rebuild a running lab from `main` when it moved, in a copy of its own (`make sim-follow`, `sim-unfollow`) |
 | `tools/observe.sh` | The administration tools' port-forwards in one command |
 | `tools/zap-scan.sh`, `openvas-scan.sh` | Dynamic scans |
-| `tools/seal-secrets.sh`, `bump-homelab-tag.sh`, `publish-public.sh` | Secrets, the deploy bump, the alternative way to publish |
+| `tools/seal-secrets.sh`, `bump-homelab-tag.sh`, `bump-staging-tag.sh`, `publish-public.sh` | Secrets, the deploy bump (production's, staging's), the alternative way to publish |
 | `tools/loadtest/` (k6), `finuance-sim`, `evals/assistant/` | Load tests against the SLO thresholds; every feature all day on a lab (`tools/loadtest/README.md` says which is for what); assistant quality per model |

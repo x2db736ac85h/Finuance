@@ -6,7 +6,7 @@
 
 image:
   # The release, as in values.yaml: both images by digest (the namespaces are under the signature
-  # check). A bump of staging writes this block with values.yaml's: the tag, `sim` and `mock`
+  # check). A bump of staging (tools/bump-staging-tag.sh) writes this block with values.yaml's: the tag, `sim` and `mock`
   # (ghcr.io/x2db736ac85h/finuance-sim and finuance-llmmock; the release's notes list both under
   # "For a lab").
   tag: "0.10.0"

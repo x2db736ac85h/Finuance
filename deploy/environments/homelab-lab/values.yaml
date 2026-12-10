@@ -10,8 +10,8 @@ image:
   # The release staging runs: every release and release candidate (vX.Y.Z and vX.Y.Z-rc.N), with
   # the digests that release pushed and signed (the release's notes list them). Both namespaces
   # are under the signature check, so the digests are required; a revert of the bump rolls back.
-  # Same shape as production's block: `tools/bump-homelab-tag.sh <version> <api> <web> <this file>`
-  # edits it.
+  # Written by release.yml's staging-bump pull request with sim-values.yaml's block, all four
+  # digests at once: `tools/bump-staging-tag.sh <version> <api> <web> <sim> <mock>`.
   tag: "0.10.0"
   digests:
     api: "sha256:05058d522fabea16d0a524f08c9ead8b284bd5dc77067dea887e9ae5c2982444"

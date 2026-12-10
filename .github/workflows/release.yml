@@ -23,6 +23,11 @@
 # rolls back. Needs "Allow GitHub Actions to create and approve pull requests" in the repository's
 # Actions settings. A pull request opened with GITHUB_TOKEN doesn't start CI by itself; the
 # description says so (close and reopen it, or push to its branch, to run the checks).
+#
+# Staging (ADR 0057, task 30.36): every release AND every release candidate also opens a second
+# pull request, of its own, that moves staging (deploy/environments/homelab-lab) to that version:
+# the tag and the four digests this run pushed and signed. It touches staging's two values files
+# only and never production's, so it can be merged without waiting for production's.
 name: release
 
 on:
@@ -62,6 +67,8 @@ jobs:
       prerelease: ${{ steps.v.outputs.prerelease }}
       api_digest: ${{ steps.build.outputs.api_digest }} # what gitops-bump writes (PLAN 23.1)
       web_digest: ${{ steps.build.outputs.web_digest }}
+      sim_digest: ${{ steps.build.outputs.sim_digest }} # with the two above, what staging-bump writes
+      mock_digest: ${{ steps.build.outputs.mock_digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -137,7 +144,7 @@ jobs:
           sim="$(jq -r '."containerimage.digest"' sim.json)" mock="$(jq -r '."containerimage.digest"' mock.json)"
           { echo "API_DIGEST=$api"; echo "WEB_DIGEST=$web"; echo "API=$REGISTRY/finuance-api@$api"; echo "WEB=$REGISTRY/finuance-web@$web"; } >> "$GITHUB_ENV"
           { echo "SIM_DIGEST=$sim"; echo "MOCK_DIGEST=$mock"; echo "SIM=$REGISTRY/finuance-sim@$sim"; echo "MOCK=$REGISTRY/finuance-llmmock@$mock"; } >> "$GITHUB_ENV"
-          { echo "api_digest=$api"; echo "web_digest=$web"; } >> "$GITHUB_OUTPUT"
+          { echo "api_digest=$api"; echo "web_digest=$web"; echo "sim_digest=$sim"; echo "mock_digest=$mock"; } >> "$GITHUB_OUTPUT"
 
       # The images are public; Trivy reads them from the registry, without the Docker socket.
       - name: Trivy (HIGH/CRITICAL fail the release)
@@ -334,3 +341,62 @@ jobs:
             echo "Opened by release.yml with the workflow token, so CI doesn't start on its own: close and reopen the pull request to run it."
           } > body.md
           gh pr create --base main --head "$branch" --title "chore(deploy): homelab to v$V" --body-file body.md
+
+  # Staging follows every release and release candidate (ADR 0057): a pull request of its own,
+  # beside production's, with the tag and the four digests the release job pushed and signed.
+  staging-bump:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the bump branch
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: # zizmor: ignore[artipacked] this job pushes the bump branch with the checkout's credentials
+          ref: main
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - name: Pull request moving staging to this release's tag and four digests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          V: ${{ needs.release.outputs.version }}
+          API_DIGEST: ${{ needs.release.outputs.api_digest }}
+          WEB_DIGEST: ${{ needs.release.outputs.web_digest }}
+          SIM_DIGEST: ${{ needs.release.outputs.sim_digest }}
+          MOCK_DIGEST: ${{ needs.release.outputs.mock_digest }}
+        run: |
+          set -euo pipefail
+          go install "github.com/mikefarah/yq/v4@${YQ_VERSION}"
+          YQ="$(go env GOPATH)/bin/yq"
+          export YQ
+          # all four or nothing: the script refuses a missing or malformed digest and writes neither file
+          tools/bump-staging-tag.sh "$V" "$API_DIGEST" "$WEB_DIGEST" "$SIM_DIGEST" "$MOCK_DIGEST"
+          if git diff --quiet; then echo "staging already runs $V"; exit 0; fi
+          # staging's two values files and nothing else, whatever the script did
+          changed="$(git status --porcelain | cut -c4- | sort | xargs)"
+          want="deploy/environments/homelab-lab/sim-values.yaml deploy/environments/homelab-lab/values.yaml"
+          [ "$changed" = "$want" ] || { echo "::error::the staging bump changed other files than staging's two: $changed"; exit 1; }
+          branch="deploy/homelab-lab-v$V"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "chore(deploy): staging to v$V"
+          git push -u origin "$branch"
+          {
+            echo "Moves **staging** (the \`homelab-lab\` environment: \`finuance-lab\` and \`finuance-sim\`) to **v$V** by digest: Argo CD syncs \`main\` once this is merged (migrations run first). Production is not touched: its pull request is a separate one, for final releases only."
+            echo
+            echo "- api: \`$API_DIGEST\`"
+            echo "- web: \`$WEB_DIGEST\`"
+            echo "- sim: \`$SIM_DIGEST\`"
+            echo "- mock: \`$MOCK_DIGEST\`"
+            echo
+            echo "- Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/v$V"
+            echo "- Rollback: revert this pull request (docs/RUNBOOK.md \"Staging\"; a migration is not rolled back)."
+            echo "- An older pull request \"chore(deploy): staging to …\" that is still open is superseded by this one: close it."
+            echo
+            echo "Opened by release.yml with the workflow token, so CI doesn't start on its own: close and reopen the pull request to run it."
+          } > body.md
+          gh pr create --base main --head "$branch" --title "chore(deploy): staging to v$V" --body-file body.md

@@ -21,7 +21,10 @@ notes of their version.
   `tools/seal-secrets.sh` makes a lab's seed and control token (`sim`) and seals an authority's
   certificate for the simulator (`lab-ca`), and `backup-store` takes `RUSTFS_NAMESPACE` for a
   second store with a key pair of its own. The image admission policy admits the backup store's
-  two images in `finuance-lab-s3` as well. An existing install changes nothing.
+  two images in `finuance-lab-s3` as well. An existing install changes nothing. Staging follows
+  every release and release candidate: the release workflow opens a pull request of its own
+  ("chore(deploy): staging to vX.Y.Z") with the tag and the four digests it pushed and signed
+  (`tools/bump-staging-tag.sh`), beside production's, which stays for final releases.
 - **For operators: the backup store inside the cluster is watched.** The observability chart gains
   two alerts about the store's containers (`backups.storeNamespace`, default `s3`; with
   `rules.backups` and `rules.kubernetes`): `FinuanceBackupStoreMemoryHigh` when a working set stays

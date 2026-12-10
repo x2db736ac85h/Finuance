@@ -147,8 +147,8 @@ console (a person reads production's key); sharing the root key.
   exists: everything but the simulator first, then the authority's certificate is exported, sealed
   and merged (RUNBOOK "Staging").
 - While staging sleeps its objectives record nothing; their windows fill again after it wakes.
-- A staging bump has four digests in two files; `tools/bump-homelab-tag.sh` writes the first file's
-  block. The release workflow's part (a pull request per release and candidate) is a follow-up.
+- A staging bump has four digests in two files; `tools/bump-staging-tag.sh` writes both or
+  neither. The release workflow opens the pull request (the addendum of 2026-12-10).
 - `argocd.argoproj.io/ignore-healthcheck` is relied on twice (the nested root, the hibernated
   cluster). If the cluster's Argo CD did not honour it, the root would show staging's state and a
   hibernated database would read Suspended; neither stops production's sync, because of the wave.
@@ -181,3 +181,29 @@ console (a person reads production's key); sharing the root key.
   limit by client address: not what a browser meets (ADR 0043).
 - **Digests in the private repository.** The public values already hold production's; a public
   record of what ran is worth more than hiding a digest anyone can read from the registry.
+
+
+## Addendum, 2026-12-10: the release workflow moves staging (task 30.36)
+
+The maintainer's decision of 2026-12-09: staging follows every release and every release candidate
+by itself; production's bump stays a pull request that waits for the maintainer.
+
+- `release.yml` has a second bump job, `staging-bump`, without the "final releases only" condition
+  of `gitops-bump`. After the release job it opens **chore(deploy): staging to vX.Y.Z** from the
+  branch `deploy/homelab-lab-vX.Y.Z`: the tag and the four digests in `values.yaml` and
+  `sim-values.yaml` of `deploy/environments/homelab-lab`, nothing else (the job checks that before
+  it commits). A final release therefore opens two pull requests, which share no file.
+- The four digests are the release job's own outputs: what `docker buildx` reported for the four
+  pushes of that run, the same values the job then scanned, signed and verified. Nothing is read
+  back from the registry by tag, so staging cannot get an image the run did not sign.
+- `tools/bump-staging-tag.sh` takes all four and writes both files or neither; a missing or
+  malformed digest stops the job before a branch exists. `make helm-lint` runs its tests and keeps
+  the check that both files name one release.
+- The job has `gitops-bump`'s permissions and token (contents and pull requests, the workflow
+  token); nothing new. Its pull request is therefore opened without CI, like production's: close
+  and reopen it to run the checks, then merge it when green (it touches `deploy/`, and is the one
+  such change the maintainer agreed in advance to have merged without asking).
+- Not decided here: a pull request is opened for whatever was released last, also when that is
+  older than what staging runs (a patch release on an older line). The pull request says which
+  version it is; closing it unmerged is the answer then. An older staging pull request still open
+  when a newer one arrives is closed, not merged after it.
