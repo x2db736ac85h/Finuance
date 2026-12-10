@@ -4,7 +4,9 @@
 # not a random password or token. A git pre-push hook runs the same pinned gitleaks with CI's config on
 # the commits being pushed (those no remote has yet), and refuses the push when it finds one. The hook
 # lives in the clone's shared hooks directory, so it covers every worktree of the clone; a worktree on a
-# branch older than this script is scanned with the main checkout's copy.
+# branch older than this script is scanned with the main checkout's copy, and with the main checkout's
+# gitleaks and config where the worktree has none of its own (backend/bin is per checkout and ignored,
+# and an older branch may have neither the config nor gitleaks in its tools/bin-tools.sh).
 #
 #   tools/pre-push-secrets.sh install   write .git/hooks/pre-push (refuses to replace another hook)
 #   tools/pre-push-secrets.sh remove    take it away again (only its own)
@@ -18,6 +20,8 @@
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
+# the checkout this script is in: the same as $root, or the main checkout when the hook fell back to it
+self="$(cd "$(dirname "$0")/.." && pwd)"
 common="$(git rev-parse --path-format=absolute --git-common-dir)"
 hook="$common/hooks/pre-push"
 mark='# installed by tools/pre-push-secrets.sh'
@@ -31,11 +35,24 @@ scanner() {
     echo "$PRE_PUSH_GITLEAKS"
     return
   fi
-  local bin="$root/backend/bin/gitleaks"
-  # the pinned, checksummed binary of CI's guardrails job (installed once, like make check's)
-  [ -x "$bin" ] || (cd "$root" && tools/bin-tools.sh gitleaks >/dev/null 2>&1) || true
+  # the pinned, checksummed binary of CI's guardrails job (installed once, like make check's): this
+  # checkout's, else the one of the checkout the script is in, installed there if it is in neither
+  # (that checkout's tools/bin-tools.sh knows the pin; an older branch's may not know gitleaks at all)
+  local bin
+  for bin in "$root/backend/bin/gitleaks" "$self/backend/bin/gitleaks"; do
+    if [ -x "$bin" ]; then
+      echo "$bin"
+      return
+    fi
+  done
+  (cd "$self" && tools/bin-tools.sh gitleaks >/dev/null 2>&1) || true
   [ -x "$bin" ] || return 1
   echo "$bin"
+}
+
+# CI's config: this checkout's, else the one beside the script (a branch older than the config)
+config() {
+  if [ -f "$root/.github/gitleaks.toml" ]; then echo "$root/.github/gitleaks.toml"; else echo "$self/.github/gitleaks.toml"; fi
 }
 
 case "${1:-}" in
@@ -96,8 +113,14 @@ hook)
     say "because a scan that can't run is not a pass. Install it, or run make check-secrets elsewhere and push with --no-verify."
     exit 1
   fi
+  cfg="$(config)"
+  if [ ! -f "$cfg" ]; then
+    say "no .github/gitleaks.toml in this checkout or beside the script: the push is refused,"
+    say "because a scan that can't run is not a pass. Merge main, or run make check-secrets elsewhere and push with --no-verify."
+    exit 1
+  fi
   for range in "${ranges[@]}"; do
-    if ! "$gl" git --config "$root/.github/gitleaks.toml" --no-banner --redact --verbose --log-level warn --log-opts="$range" "$root" >&2; then
+    if ! "$gl" git --config "$cfg" --no-banner --redact --verbose --log-level warn --log-opts="$range" "$root" >&2; then
       say "gitleaks found what looks like a secret in the commits being pushed (above, redacted): the push is refused."
       say "Remove it from those commits (and change it, if it was real). If it is not a secret, allowlist it in .github/gitleaks.toml."
       exit 1
