@@ -25,7 +25,7 @@ Finuance is a Go API and worker, PostgreSQL and a React app. I built it to repla
 - **Answers come from your data, not from guesses.** The assistant looks things up with read-only SQL tools in a read-only transaction, so every number in an answer comes from a query. The panel shows what it looked up and exactly what was sent to the model.
 - **Nothing changes behind your back.** Every change is a proposal. In *manual* mode you click Apply. In *auto* mode most changes apply themselves; shared expenses, removals and large batches still wait for a click. Either way, all the changes from one question can be undone together, or reapplied.
 - **Memory and ready-made prompts.** Up to ten memory notes, the right ones picked for each question. A gallery of prompts with blanks to fill in. Receipts read from photos and PDFs.
-- **Measured.** 78 eval questions on a frozen demo year: Claude Haiku 5.5 gets 76 of them right, Sonnet 5.5 and Opus 5.5 got all of the earlier 72, and the best 4B local model 83 % ([results](docs/evals.md)). Prompts and answers are never logged, and a canary test checks every log line and trace to make sure.
+- **Measured.** 127 eval questions on a frozen demo year, in five languages. On the earlier, smaller sets Claude Haiku 5.5 got 76 of 78 right, Sonnet 5.5 and Opus 5.5 all 72, and the best 4B local model 83 %; no model has been run on the current set yet ([results](docs/evals.md)). Prompts and answers are never logged, and a canary test checks every log line and trace to make sure.
 
 **Security first**
 
@@ -147,7 +147,7 @@ Open http://localhost:8000, sign up and press **Load demo data**. `make up` make
 | Reasoning | Per model family: adaptive thinking with an effort level for current Claude models, a token budget for older ones, `reasoning_effort` for OpenAI-style models, the `/no_think` switch for Qwen3 |
 | Vision | Receipts from photos, on models that read images |
 | Retrieval | None on purpose: no embeddings and no vector store. The model gets a short description of the data and asks for exact figures through tools, so every number in an answer comes from a query |
-| Evals | `make eval-assistant` and `make eval-receipts`: 78 questions on a frozen demo year, scored for the tool chosen, its arguments and the answer, with latency and tokens. Claude Sonnet 5.5 and Opus 5.5 answered all 72 of the earlier set, Haiku 5.5 answers 76 of 78; the best 4B local model 83 % ([results](docs/evals.md)) |
+| Evals | `make eval-assistant` and `make eval-receipts`: 127 questions on a frozen demo year, scored for the tool chosen, its arguments, the answer and what a proposal contains, with latency and tokens. On the earlier sets Claude Sonnet 5.5 and Opus 5.5 answered all 72, Haiku 5.5 76 of 78 and the best 4B local model 83 %; the current set has no run yet ([results](docs/evals.md)) |
 | Guard rails | Per-user consent that names the provider and location, masking of long digit runs and e-mail addresses for cloud runs, a daily token budget per connection, cloud requests only over https to public addresses, prompts and answers never logged (a canary test checks logs and traces) |
 | Observability | Model request duration, time to first token and reported tokens as metrics; a span per model request following the OpenTelemetry GenAI conventions |
 | Tests without a model | `llmmock`, a mock model server that speaks both formats, has a Vertex AI mode with expiring tokens, and refuses what the real APIs refuse |

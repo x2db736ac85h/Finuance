@@ -4,7 +4,7 @@ Generated from `evals/assistant/results/` by `make eval-assistant CONNECTION=…
 
 A run asks every question `REPEAT` times. **Correct** counts the questions that passed every try; **Pass rate** is the share of all tries that passed; a question that passed some tries and failed others is **unstable** and is not correct. Tool, Arguments and Answer are shares of tries. Times are per try, the first chunk being the first piece of reasoning or answer to arrive. Tokens in / out are what the model server reported, per try; ≈ tokens is the runner's own estimate of what it sent. Cost is the reported tokens times the price in `evals/assistant/prices.json`; it is "–" for a model without a price there or a run without reported tokens, never an estimate.
 
-The current question set is `ed47f9dc9c7e` (82 questions), on the setup `v1-11a7741c1640`, graded by harness 2. Runs made on anything else are under [Earlier question sets](#earlier-question-sets), each with its own number of questions; their percentages do not compare with the ones here or with each other.
+The current question set is `d99dd785ca11` (127 questions), on the setup `v2-11a7741c1640`, graded by harness 2. Runs made on anything else are under [Earlier question sets](#earlier-question-sets), each with its own number of questions; their percentages do not compare with the ones here or with each other.
 
 ## Runs on the current question set
 
