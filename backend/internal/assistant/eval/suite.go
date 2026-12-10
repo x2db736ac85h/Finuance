@@ -15,7 +15,7 @@ import (
 // GitCommit is the commit of the repository at root, with "+dirty" when its files differ from
 // that commit; "" when git or a repository isn't there. A run records it so that its numbers can
 // be traced to the code that made them. What the runs themselves write (the stored results and
-// docs/evals.md) doesn't count as a difference: the second run of an evening is as clean as the first.
+// docs/evals.md with its charts) doesn't count as a difference: the second run of an evening is as clean as the first.
 func GitCommit(ctx context.Context, root string) string {
 	out, err := exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "--short=12", "HEAD").Output() //nolint:gosec // fixed arguments, the repository's own path
 	if err != nil {
@@ -23,7 +23,7 @@ func GitCommit(ctx context.Context, root string) string {
 	}
 	commit := strings.TrimSpace(string(out))
 	st, err := exec.CommandContext(ctx, "git", "-C", root, "status", "--porcelain", "--", ".", //nolint:gosec // as above
-		":(exclude,top)"+ResultsDir, ":(exclude,top)"+ReportFile).Output()
+		":(exclude,top)"+ResultsDir, ":(exclude,top)"+ReportFile, ":(exclude,top)"+ChartsDir).Output()
 	if err == nil && len(bytes.TrimSpace(st)) > 0 {
 		commit += "+dirty"
 	}

@@ -107,14 +107,8 @@ func TestEvalReport(t *testing.T) {
 	}
 }
 
-// writeReport rebuilds docs/evals.md from every stored question and receipt run.
-func writeReport() error {
-	doc, err := BuildReport(repoRoot)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(repoRoot, ReportFile), []byte(doc), 0o600)
-}
+// writeReport rebuilds docs/evals.md and its charts from every stored question and receipt run.
+func writeReport() error { return WriteReport(repoRoot) }
 
 // TestEvalReceipts is `make eval-receipts CONNECTION=… MODEL=…`: every synthetic receipt against a
 // real model that reads images (PLAN 20.8). The result goes to evals/assistant/results/receipts/.

@@ -52,8 +52,9 @@ func TestGitCommit(t *testing.T) {
 	}
 	write(ResultsDir+"/mock__m__auto.json", "{}\n")
 	write(ReportFile, "new\n")
+	write(ChartsDir+"/correct-vs-time-light.svg", "<svg/>\n")
 	if c := GitCommit(ctx, dir); c != clean {
-		t.Errorf("after a run wrote its result and the report: %q, want %q", c, clean)
+		t.Errorf("after a run wrote its result, the report and a chart: %q, want %q", c, clean)
 	}
 	write("code.go", "package y\n")
 	if c := GitCommit(ctx, dir); c != clean+"+dirty" {
@@ -408,7 +409,7 @@ func TestSetupVersionIsReviewed(t *testing.T) {
 // TestReportIsCurrent: docs/evals.md is what the stored results, the questions and the prices
 // give. After a change to any of them, or to the report's code, run `make eval-report`.
 func TestReportIsCurrent(t *testing.T) {
-	want, err := BuildReport(repoRoot)
+	want, charts, err := BuildReport(repoRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -419,7 +420,33 @@ func TestReportIsCurrent(t *testing.T) {
 	if string(got) != want {
 		t.Errorf("%s is not what the stored results give: run `make eval-report` and commit it", ReportFile)
 	}
-	if again, _ := BuildReport(repoRoot); again != want {
+	if again, _, _ := BuildReport(repoRoot); again != want {
 		t.Error("two builds of the report differ")
 	}
+	if stale := staleCharts(t, repoRoot, charts); len(stale) > 0 {
+		t.Errorf("%s is not what the stored results give (%s): run `make eval-report` and commit it", ChartsDir, strings.Join(stale, ", "))
+	}
+}
+
+// staleCharts lists the chart files of a repository that are missing, different or left over.
+func staleCharts(t *testing.T, root string, charts []Chart) []string {
+	t.Helper()
+	want := ChartFiles(charts)
+	var stale []string
+	have, err := filepath.Glob(filepath.Join(root, ChartsDir, "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range have {
+		if _, ok := want[filepath.Base(p)]; !ok {
+			stale = append(stale, filepath.Base(p)+" is left over")
+		}
+	}
+	for name, content := range want {
+		if b, err := os.ReadFile(filepath.Join(root, ChartsDir, name)); err != nil || string(b) != content { //nolint:gosec // the repository's own files
+			stale = append(stale, name)
+		}
+	}
+	slices.Sort(stale)
+	return stale
 }
