@@ -23,6 +23,12 @@
 # rolls back. Needs "Allow GitHub Actions to create and approve pull requests" in the repository's
 # Actions settings. A pull request opened with GITHUB_TOKEN doesn't start CI by itself; the
 # description says so (close and reopen it, or push to its branch, to run the checks).
+#
+# Staging (ADR 0057, task 30.36): every release AND every release candidate also opens a second
+# pull request, of its own, that moves staging (deploy/environments/homelab-lab) to that version:
+# the tag and the four digests this run pushed and signed. It touches staging's two values files
+# only and never production's, so it can be merged without waiting for production's. With the
+# secret STAGING_BUMP_TOKEN its CI starts by itself; without it, as above (the jobs' comments).
 name: release
 
 on:
@@ -62,6 +68,8 @@ jobs:
       prerelease: ${{ steps.v.outputs.prerelease }}
       api_digest: ${{ steps.build.outputs.api_digest }} # what gitops-bump writes (PLAN 23.1)
       web_digest: ${{ steps.build.outputs.web_digest }}
+      sim_digest: ${{ steps.build.outputs.sim_digest }} # with the two above, what staging-bump writes
+      mock_digest: ${{ steps.build.outputs.mock_digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -137,7 +145,7 @@ jobs:
           sim="$(jq -r '."containerimage.digest"' sim.json)" mock="$(jq -r '."containerimage.digest"' mock.json)"
           { echo "API_DIGEST=$api"; echo "WEB_DIGEST=$web"; echo "API=$REGISTRY/finuance-api@$api"; echo "WEB=$REGISTRY/finuance-web@$web"; } >> "$GITHUB_ENV"
           { echo "SIM_DIGEST=$sim"; echo "MOCK_DIGEST=$mock"; echo "SIM=$REGISTRY/finuance-sim@$sim"; echo "MOCK=$REGISTRY/finuance-llmmock@$mock"; } >> "$GITHUB_ENV"
-          { echo "api_digest=$api"; echo "web_digest=$web"; } >> "$GITHUB_OUTPUT"
+          { echo "api_digest=$api"; echo "web_digest=$web"; echo "sim_digest=$sim"; echo "mock_digest=$mock"; } >> "$GITHUB_OUTPUT"
 
       # The images are public; Trivy reads them from the registry, without the Docker socket.
       - name: Trivy (HIGH/CRITICAL fail the release)
@@ -334,3 +342,96 @@ jobs:
             echo "Opened by release.yml with the workflow token, so CI doesn't start on its own: close and reopen the pull request to run it."
           } > body.md
           gh pr create --base main --head "$branch" --title "chore(deploy): homelab to v$V" --body-file body.md
+
+  # Staging follows every release and release candidate (ADR 0057 and its addendum): a pull request
+  # of its own, beside production's, with the tag and the four digests the release job pushed and
+  # signed (tools/staging-bump-pr.sh; it also closes the staging bumps this one supersedes).
+  #
+  # It is opened with STAGING_BUMP_TOKEN, a fine-grained token of the maintainer's for this one
+  # repository (Contents and Pull requests: read and write, nothing else), because a pull request
+  # opened with the workflow's own token starts no CI. The secret is read in this job only, by the
+  # one step that pushes and calls GitHub; the job's own token can only read, and the checkout
+  # keeps no credentials. This workflow runs for a pushed version tag and nothing else, so no pull
+  # request, from a fork or not, runs code that could read the secret.
+  #
+  # Without the secret (not set, expired, revoked) the release does not fail: this job does
+  # nothing and staging-bump-fallback opens the same pull request with the workflow's token, as
+  # gitops-bump does, and says in its body and in the summary that CI was not started.
+  staging-bump:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      fallback: ${{ steps.bump.outputs.fallback }}
+      why: ${{ steps.bump.outputs.why }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - name: Pull request moving staging to this release's tag and four digests (with the bump's own token)
+        id: bump
+        env:
+          STAGING_BUMP_TOKEN: ${{ secrets.STAGING_BUMP_TOKEN }}
+          V: ${{ needs.release.outputs.version }}
+          API_DIGEST: ${{ needs.release.outputs.api_digest }}
+          WEB_DIGEST: ${{ needs.release.outputs.web_digest }}
+          SIM_DIGEST: ${{ needs.release.outputs.sim_digest }}
+          MOCK_DIGEST: ${{ needs.release.outputs.mock_digest }}
+        run: |
+          set -euo pipefail
+          why=""
+          if [ -z "$STAGING_BUMP_TOKEN" ]; then
+            why="The secret STAGING_BUMP_TOKEN is not set."
+          elif ! GH_TOKEN="$STAGING_BUMP_TOKEN" gh api "repos/$GITHUB_REPOSITORY" --jq .full_name >/dev/null 2>&1; then
+            why="GitHub refused the secret STAGING_BUMP_TOKEN (expired, revoked, or not for this repository)."
+          fi
+          if [ -n "$why" ]; then
+            { echo "fallback=true"; echo "why=$why"; } >> "$GITHUB_OUTPUT"
+            echo "::warning::$why The staging pull request is opened with the workflow's token instead: CI will not start by itself."
+            exit 0
+          fi
+          go install "github.com/mikefarah/yq/v4@${YQ_VERSION}"
+          YQ="$(go env GOPATH)/bin/yq"
+          export YQ
+          GH_TOKEN="$STAGING_BUMP_TOKEN" CI_STARTS=true tools/staging-bump-pr.sh
+
+  # The same pull request with the workflow's token, only when staging-bump had no usable secret.
+  staging-bump-fallback:
+    needs: [release, staging-bump]
+    if: needs.staging-bump.outputs.fallback == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the bump branch
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false # the script gives git the token for its one push
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+      - name: Pull request moving staging to this release's tag and four digests (CI not started)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WHY_NO_CI: ${{ needs.staging-bump.outputs.why }}
+          V: ${{ needs.release.outputs.version }}
+          API_DIGEST: ${{ needs.release.outputs.api_digest }}
+          WEB_DIGEST: ${{ needs.release.outputs.web_digest }}
+          SIM_DIGEST: ${{ needs.release.outputs.sim_digest }}
+          MOCK_DIGEST: ${{ needs.release.outputs.mock_digest }}
+        run: |
+          set -euo pipefail
+          go install "github.com/mikefarah/yq/v4@${YQ_VERSION}"
+          YQ="$(go env GOPATH)/bin/yq"
+          export YQ
+          CI_STARTS=false tools/staging-bump-pr.sh

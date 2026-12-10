@@ -42,8 +42,25 @@ replicas, requests or PostgreSQL parameters reaches staging in the same commit, 
 Every release and release candidate. `image.tag` and `image.digests` in `values.yaml` (`api`, `web`)
 and in `sim-values.yaml` (`sim`, `mock`) name it; `finuance-lab` and `finuance-sim` are under the image signature
 check, so the digests are required, and the release's notes list all four. A merged change of those
-lines deploys; reverting it rolls back. `tools/bump-homelab-tag.sh <version> <api> <web>
-deploy/environments/homelab-lab/values.yaml` writes the first block.
+lines deploys; reverting it rolls back.
+
+The release workflow proposes that change itself: after every release and release candidate its
+`staging-bump` job opens a pull request **chore(deploy): staging to vX.Y.Z** (branch
+`deploy/homelab-lab-vX.Y.Z`) with the tag and the four digests that run pushed and signed, in these
+two files and nowhere else. It is separate from production's pull request (final releases only,
+merged on the maintainer's OK). It is opened with the repository secret `STAGING_BUMP_TOKEN`, so its
+CI starts by itself; without that secret it is still opened, with the workflow's own token, and
+says "CI was not started: close and reopen". Older staging bumps that are still open are closed by
+the new one, with a comment (their branches stay); a release older than the one staging runs gets
+its pull request like any other. RUNBOOK "Staging" has the token and the steps. By hand the bump
+is one command, which writes both blocks or neither:
+
+```sh
+tools/bump-staging-tag.sh <version> sha256:<api> sha256:<web> sha256:<sim> sha256:<mock>
+```
+
+`make helm-lint` runs that script's tests and the tests of the workflow's step
+(`tools/staging-bump-pr.sh`), and fails when the two files name different releases.
 
 ## Asleep and awake
 

@@ -147,8 +147,8 @@ console (a person reads production's key); sharing the root key.
   exists: everything but the simulator first, then the authority's certificate is exported, sealed
   and merged (RUNBOOK "Staging").
 - While staging sleeps its objectives record nothing; their windows fill again after it wakes.
-- A staging bump has four digests in two files; `tools/bump-homelab-tag.sh` writes the first file's
-  block. The release workflow's part (a pull request per release and candidate) is a follow-up.
+- A staging bump has four digests in two files; `tools/bump-staging-tag.sh` writes both or
+  neither. The release workflow opens the pull request (the addendum of 2026-12-10).
 - `argocd.argoproj.io/ignore-healthcheck` is relied on twice (the nested root, the hibernated
   cluster). If the cluster's Argo CD did not honour it, the root would show staging's state and a
   hibernated database would read Suspended; neither stops production's sync, because of the wave.
@@ -181,3 +181,68 @@ console (a person reads production's key); sharing the root key.
   limit by client address: not what a browser meets (ADR 0043).
 - **Digests in the private repository.** The public values already hold production's; a public
   record of what ran is worth more than hiding a digest anyone can read from the registry.
+
+
+## Addendum, 2026-12-10: the release workflow moves staging (task 30.36)
+
+The maintainer's decision of 2026-12-09: staging follows every release and every release candidate
+by itself; production's bump stays a pull request that waits for the maintainer.
+
+- `release.yml` has a second bump job, `staging-bump`, without the "final releases only" condition
+  of `gitops-bump`. After the release job it opens **chore(deploy): staging to vX.Y.Z** from the
+  branch `deploy/homelab-lab-vX.Y.Z`: the tag and the four digests in `values.yaml` and
+  `sim-values.yaml` of `deploy/environments/homelab-lab`, nothing else (the job checks that before
+  it commits). A final release therefore opens two pull requests, which share no file.
+- The four digests are the release job's own outputs: what `docker buildx` reported for the four
+  pushes of that run, the same values the job then scanned, signed and verified. Nothing is read
+  back from the registry by tag, so staging cannot get an image the run did not sign.
+- `tools/bump-staging-tag.sh` takes all four and writes both files or neither; a missing or
+  malformed digest stops the job before a branch exists. `make helm-lint` runs its tests and keeps
+  the check that both files name one release.
+- **A token of its own, so that CI starts** (the maintainer, 2026-12-10). GitHub starts no
+  workflow for a pull request opened with the workflow's token, and a pull request that is merged
+  when green needs its checks without a person closing and reopening it. `staging-bump` therefore
+  pushes and opens with the repository secret `STAGING_BUMP_TOKEN`: a fine-grained personal access
+  token of the maintainer's, for this repository only, with Contents and Pull requests read and
+  write (Metadata read comes with them) and nothing else. The maintainer creates it and enters it
+  in the repository's Actions secrets; it is in no file and no conversation.
+  - Where it is used: one step of one job. The job's own token is read-only, the checkout keeps
+    no credentials, git gets the token from the environment through a credential helper for the
+    one push (no URL, no command line, no git config), and it is never printed. The release job
+    and `gitops-bump` never see it.
+  - Who can reach it: `release.yml` runs for a pushed version tag only, never for a pull request,
+    so no pull request (from a fork or not) runs code that can read it, and GitHub gives fork
+    pull requests no secrets in any case. A repository secret is readable by any workflow run
+    from a branch of this repository, that is, by whoever can push here: the maintainer and the
+    agent working for them.
+  - What a leaked or misused token can do: push branches and tags, open, comment on and close
+    pull requests in this one repository, as the maintainer. It cannot change workflows' secrets
+    or settings, reach another repository, or publish packages. It cannot change `main`: the
+    ruleset requires a pull request with every CI job green, and merging stays a separate act.
+    It can push a `v*` tag, which starts this workflow; the `release` environment's required
+    reviewer stops that run before anything is signed or pushed (RUNBOOK's settings table: the
+    tag ruleset and the reviewer, `OPS-5`, are what bound this). An expiry of 90 days is
+    suggested; revoking it costs nothing but the next bump's CI start.
+  - Without it nothing fails: when the secret is not set, or GitHub refuses it (expired,
+    revoked), `staging-bump` does nothing and `staging-bump-fallback` opens the same pull
+    request with the workflow's token (contents and pull requests, as `gitops-bump`), with "CI
+    was not started: close and reopen" and the reason in its body and in the run's summary. A
+    token that is valid but lacks a permission fails the job at the push or at the pull request;
+    the release itself is already published by then.
+  - Considered: a GitHub App (short-lived tokens, not tied to a person; it needs an app, its
+    private key as a secret and a new third-party action or hand-written token exchange, which
+    is more than one pull request per release is worth today); a dedicated `staging-bump`
+    environment holding the secret, limited to `v*` tags (narrower than a repository secret, and
+    a small change to make later).
+- **Superseded bumps are closed by the new one** (the maintainer, 2026-12-10): after opening its
+  pull request the job closes every other open pull request of this repository whose head branch
+  is exactly `deploy/homelab-lab-vX.Y.Z` or `…-rc.N`, with a comment naming the new one. Their
+  branches are kept (nothing else deletes branches in this flow). Production's
+  `deploy/homelab-vX.Y.Z`, a fork's branch of the same name and anything that only looks alike
+  are not touched; `tools/staging-bump-pr-test.sh` holds the list. A pull request that cannot be
+  closed is a warning, not a failed bump.
+- **Backwards is allowed:** a release older than what staging runs (a patch on an older line)
+  opens its pull request like any other, and closes the open newer one's; whether to merge it is
+  decided when it arrives.
+- Who merges the staging pull request is the merging rule in `CLAUDE.md` and
+  `docs/PROGRESS.md`, not this document.

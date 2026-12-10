@@ -611,7 +611,7 @@ Then repeat the pod test from step 2 (router blocked, DNS and internet working),
 
 ## Deploy
 
-1. A `vX.Y.Z` tag runs `release.yml`: images, scans, signatures, the GitHub release, then a pull request **chore(deploy): homelab to vX.Y.Z** that changes `image.tag` and `image.digests` (the digests the release pushed and signed; the cluster runs those) in `deploy/environments/homelab/values.yaml`. Release candidates (`-rc.N`) get no pull request; to try one on the cluster, run `tools/bump-homelab-tag.sh X.Y.Z-rc.N sha256:<api> sha256:<web>` with the digests from the release's notes on a branch and open the pull request yourself.
+1. A `vX.Y.Z` tag runs `release.yml`: images, scans, signatures, the GitHub release, then a pull request **chore(deploy): homelab to vX.Y.Z** that changes `image.tag` and `image.digests` (the digests the release pushed and signed; the cluster runs those) in `deploy/environments/homelab/values.yaml`. Release candidates (`-rc.N`) get no pull request for production (staging gets one for every release and candidate: [Staging](#staging)); to try one on production's instance, run `tools/bump-homelab-tag.sh X.Y.Z-rc.N sha256:<api> sha256:<web>` with the digests from the release's notes on a branch and open the pull request yourself.
    Tag a commit whose message has no `[skip ci]` (nor `[ci skip]`, `[no ci]`, …) **anywhere, the body included**: GitHub skips every push-triggered workflow for such a commit, the tag push included, and the release never starts (it happened with the first `v0.2.0-rc.1` tag, and a commit body that only mentioned the marker skipped the gate's CI run). Check with `git log -1 --format=%B | grep -iE '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]'` before pushing.
 2. The pull request is opened with the workflow token, so CI doesn't start on its own. Close and reopen it to run the checks. The pull request then also lists a run started by `github-actions[bot]` that "failed" within a minute with "a workflow file issue": that is GitHub refusing to run workflows for the token's own event, not a failing check; the run from the reopen is the one that counts (and the one the `main` ruleset requires).
 3. Merge it. Argo CD syncs `main` (within its polling interval, or press *Refresh*):
@@ -676,6 +676,7 @@ Each setting, where it is set, and the call that shows it (PLAN task 22.1; `R=re
 | Only the actions in use, pinned to a full commit SHA | Settings → Actions → General | `gh api $R/actions/permissions` (`allowed_actions`, `sha_pinning_required`) | ❌ all actions, no SHA rule |
 | Head branches deleted on merge | Settings → General | `gh api $R --jq .delete_branch_on_merge` | ❌ |
 | Merged branches deleted | — | `gh api "$R/branches?per_page=100" --jq length` | ✅ 50 deleted on 2026-11-19 |
+| `STAGING_BUMP_TOKEN` secret: a fine-grained token for this repository alone, Contents and Pull requests read and write, so that the staging bump's CI starts ([Staging](#staging)) | Settings → Secrets → Actions | `gh api $R/actions/secrets --jq '.secrets[].name'` | ❌ (the bump falls back to the workflow's token until it exists) |
 | `FINUANCE_ENV_PATTERNS` secret for `check-env-details` | Settings → Secrets → Actions | `gh api $R/actions/secrets --jq '.secrets[].name'` | ❌ |
 | Renovate app installed | GitHub Marketplace → Renovate | its "Dependency Dashboard" issue | ❌ |
 | Packages `finuance-api` and `finuance-web` public | the package's settings | an anonymous pull: `curl -s "https://ghcr.io/token?scope=repository:x2db736ac85h/finuance-api:pull"` gives a token that reads `https://ghcr.io/v2/x2db736ac85h/finuance-api/manifests/latest` | ✅ (2026-11-18) |
@@ -960,12 +961,44 @@ It starts in realistic mode with fifty animals. Load mode is started from the pa
 it. The page's live strip reads the cluster's Prometheus; Grafana's links open the forward of
 [Local ports](#local-ports).
 
-**A new release on staging.** Change `image.tag` and the four digests (the release's notes list
-them): `api` and `web` in `deploy/environments/homelab-lab/values.yaml`
-(`tools/bump-homelab-tag.sh <version> <api digest> <web digest> deploy/environments/homelab-lab/values.yaml`),
-`sim` and `mock` in `sim-values.yaml` beside it. Merged, it deploys: the migration job first, then
-the pods, then the personas' job. Reverting the pull request rolls back (a migration is not undone
-by that: [Failed migration](#failed-migration)).
+**A new release on staging.** Every release and release candidate opens a pull request
+**chore(deploy): staging to vX.Y.Z** by itself (`release.yml`, job `staging-bump`, branch
+`deploy/homelab-lab-vX.Y.Z`): `image.tag` and the four digests that run pushed and signed, `api`
+and `web` in `deploy/environments/homelab-lab/values.yaml`, `sim` and `mock` in `sim-values.yaml`
+beside it, and no other file. It is not production's pull request (step 1 of [Deploy](#deploy)),
+which a final release opens as well and which waits for the maintainer. Its CI starts by itself,
+because it is opened with the secret `STAGING_BUMP_TOKEN` (below). Merged, it deploys: the
+migration job first, then the pods, then the personas' job. Reverting the pull request rolls back
+(a migration is not undone by that: [Failed migration](#failed-migration)). Older staging bumps
+that are still open are closed by the new one, with a comment that names it; their branches stay.
+A release older than the one staging runs gets its pull request too: close it if it is not wanted.
+
+*The token.* `STAGING_BUMP_TOKEN` is a fine-grained personal access token that the maintainer
+makes and enters themselves (it is never pasted into a chat, a file or an issue):
+
+1. GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens →
+   Generate new token. Resource owner: the repository's owner. Repository access: *Only select
+   repositories*, this repository alone. Repository permissions: **Contents: Read and write**,
+   **Pull requests: Read and write** (Metadata: Read-only is added by GitHub); nothing else, and
+   no account permissions. Expiration: 90 days is a good length; note the date.
+2. The repository → Settings → Secrets and variables → Actions → New repository secret, name
+   `STAGING_BUMP_TOKEN`, the token as its value. Check with
+   `gh api $R/actions/secrets --jq '.secrets[].name'`.
+3. To renew: make a new token the same way, replace the secret's value, delete the old token.
+   To withdraw it: delete the token or the secret.
+
+Without the secret, or once it has expired, the release does not fail: the job
+`staging-bump-fallback` opens the same pull request with the workflow's own token, and its body
+and the run's summary say **CI was not started: close and reopen** with the reason. Close and
+reopen it then, as for production's (step 2 of [Deploy](#deploy)). What the token can do if it
+leaks is in ADR 0057's addendum.
+
+By hand (the workflow's job failed, or an older release is wanted back), with the digests from the
+release's notes, on a branch; it writes both files or neither:
+
+```sh
+tools/bump-staging-tag.sh X.Y.Z-rc.N sha256:<api> sha256:<web> sha256:<sim> sha256:<mock>
+```
 
 **Asleep and awake.** One value, `hibernate` in
 [`deploy/environments/homelab-lab/power.yaml`](../deploy/environments/homelab-lab/power.yaml),

@@ -42,7 +42,9 @@ It began as a rebuild of a single-file app, which was retired in Phase 28 (its f
   to the pull request, the changelog and the ADR. Remove a follow-up when it is done.
 - Merging: a green pull request that touches nothing under `deploy/` is merged without asking and reported. Ask the
   maintainer first for anything under `deploy/`, release tags and the `gitops-bump` pull request, Renovate's pull
-  requests, and a change that settles a high-stakes design, security or interface decision. Merge commits only, no force pushes.
+  requests, and a change that settles a high-stakes design, security or interface decision. One exception (the maintainer,
+  2026-12-10): the release workflow's staging bump pull request (staging's tag and four digests in
+  `deploy/environments/homelab-lab/`, nothing else) is merged once CI is green, and reported. Merge commits only, no force pushes.
 - Release candidates only for a migration, a deployment change, or a batch the maintainer wants to try on the homelab.
 - New architectural decision → ADR in `docs/adr/` (template `0000-template.md`).
 
