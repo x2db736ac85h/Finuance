@@ -89,6 +89,22 @@ type Querier interface {
 	CountCategoryUse(ctx context.Context, arg CountCategoryUseParams) (int64, error)
 	// Valid staged rows whose (fingerprint, occurrence) the account already has: the preview's
 	// "duplicates" estimate before the commit.
+	//
+	// The shape is deliberate; TestCountDuplicateEstimatePlan fails without either half of it. Until
+	// autoanalyze passes after a person's first import, the statistics put the person's (and the
+	// account's) rows at one, and every index that starts with user_id or account_id then looks as
+	// good as transactions_dedupe to the planner and a little smaller: written plainly, this statement
+	// read all the person's transactions once per staged row, with the fingerprint as a join filter
+	// (1,500 staged rows against 20,000 transactions: 7.5 s, and the statement timeout on a busy
+	// machine). So:
+	// 1. the person and the account reach transactions through scalar subqueries, which hide their
+	//    values from the planner: it then counts on an average person and account (many rows), and
+	//    only the index that also takes the fingerprint looks like one row;
+	// 2. the staged rows are a MATERIALIZED CTE, planned on their own: joined directly, the planner
+	//    equates the two user_id filters through the row-level security policy's and sees the value
+	//    again.
+	// Both user_id filters stay; the one on transactions is also what keeps the policy's own
+	// comparison, whose value the planner can see, out of the index choice.
 	CountDuplicateEstimate(ctx context.Context, arg CountDuplicateEstimateParams) (int64, error)
 	// How many staged rows step 1 of the commit may insert; the caller generates that many ids.
 	CountEligibleImportRows(ctx context.Context, arg CountEligibleImportRowsParams) (int64, error)

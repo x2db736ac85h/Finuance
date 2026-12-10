@@ -22,10 +22,30 @@ LIMIT @max_rows OFFSET @skip_rows;
 -- name: CountDuplicateEstimate :one
 -- Valid staged rows whose (fingerprint, occurrence) the account already has: the preview's
 -- "duplicates" estimate before the commit.
-SELECT count(*) FROM import_rows ir
-WHERE ir.user_id = @user_id AND ir.import_id = @import_id AND ir.parse_error IS NULL
-  AND EXISTS (SELECT 1 FROM transactions t WHERE t.user_id = @user_id AND t.account_id = @account_id
-              AND t.fingerprint = ir.fingerprint AND t.occurrence = ir.occurrence);
+--
+-- The shape is deliberate; TestCountDuplicateEstimatePlan fails without either half of it. Until
+-- autoanalyze passes after a person's first import, the statistics put the person's (and the
+-- account's) rows at one, and every index that starts with user_id or account_id then looks as
+-- good as transactions_dedupe to the planner and a little smaller: written plainly, this statement
+-- read all the person's transactions once per staged row, with the fingerprint as a join filter
+-- (1,500 staged rows against 20,000 transactions: 7.5 s, and the statement timeout on a busy
+-- machine). So:
+-- 1. the person and the account reach transactions through scalar subqueries, which hide their
+--    values from the planner: it then counts on an average person and account (many rows), and
+--    only the index that also takes the fingerprint looks like one row;
+-- 2. the staged rows are a MATERIALIZED CTE, planned on their own: joined directly, the planner
+--    equates the two user_id filters through the row-level security policy's and sees the value
+--    again.
+-- Both user_id filters stay; the one on transactions is also what keeps the policy's own
+-- comparison, whose value the planner can see, out of the index choice.
+WITH staged AS MATERIALIZED (
+  SELECT ir.fingerprint, ir.occurrence FROM import_rows ir
+  WHERE ir.user_id = @user_id AND ir.import_id = @import_id AND ir.parse_error IS NULL
+)
+SELECT count(*) FROM staged s
+WHERE EXISTS (SELECT 1 FROM transactions t
+              WHERE t.user_id = (SELECT @user_id::uuid) AND t.account_id = (SELECT @account_id::uuid)
+                AND t.fingerprint = s.fingerprint AND t.occurrence = s.occurrence);
 
 -- name: CountImportRows :one
 SELECT count(*) AS rows, count(*) FILTER (WHERE parse_error IS NOT NULL) AS errors,

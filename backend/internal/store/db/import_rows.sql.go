@@ -13,22 +13,43 @@ import (
 )
 
 const countDuplicateEstimate = `-- name: CountDuplicateEstimate :one
-SELECT count(*) FROM import_rows ir
-WHERE ir.user_id = $1 AND ir.import_id = $2 AND ir.parse_error IS NULL
-  AND EXISTS (SELECT 1 FROM transactions t WHERE t.user_id = $1 AND t.account_id = $3
-              AND t.fingerprint = ir.fingerprint AND t.occurrence = ir.occurrence)
+WITH staged AS MATERIALIZED (
+  SELECT ir.fingerprint, ir.occurrence FROM import_rows ir
+  WHERE ir.user_id = $1 AND ir.import_id = $3 AND ir.parse_error IS NULL
+)
+SELECT count(*) FROM staged s
+WHERE EXISTS (SELECT 1 FROM transactions t
+              WHERE t.user_id = (SELECT $1::uuid) AND t.account_id = (SELECT $2::uuid)
+                AND t.fingerprint = s.fingerprint AND t.occurrence = s.occurrence)
 `
 
 type CountDuplicateEstimateParams struct {
 	UserID    uuid.UUID
-	ImportID  uuid.UUID
 	AccountID uuid.UUID
+	ImportID  uuid.UUID
 }
 
 // Valid staged rows whose (fingerprint, occurrence) the account already has: the preview's
 // "duplicates" estimate before the commit.
+//
+// The shape is deliberate; TestCountDuplicateEstimatePlan fails without either half of it. Until
+// autoanalyze passes after a person's first import, the statistics put the person's (and the
+// account's) rows at one, and every index that starts with user_id or account_id then looks as
+// good as transactions_dedupe to the planner and a little smaller: written plainly, this statement
+// read all the person's transactions once per staged row, with the fingerprint as a join filter
+// (1,500 staged rows against 20,000 transactions: 7.5 s, and the statement timeout on a busy
+// machine). So:
+//  1. the person and the account reach transactions through scalar subqueries, which hide their
+//     values from the planner: it then counts on an average person and account (many rows), and
+//     only the index that also takes the fingerprint looks like one row;
+//  2. the staged rows are a MATERIALIZED CTE, planned on their own: joined directly, the planner
+//     equates the two user_id filters through the row-level security policy's and sees the value
+//     again.
+//
+// Both user_id filters stay; the one on transactions is also what keeps the policy's own
+// comparison, whose value the planner can see, out of the index choice.
 func (q *Queries) CountDuplicateEstimate(ctx context.Context, arg CountDuplicateEstimateParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countDuplicateEstimate, arg.UserID, arg.ImportID, arg.AccountID)
+	row := q.db.QueryRow(ctx, countDuplicateEstimate, arg.UserID, arg.AccountID, arg.ImportID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
