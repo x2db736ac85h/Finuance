@@ -380,7 +380,7 @@ func TestQuestionSetHash(t *testing.T) {
 		t.Error("a broken file has a hash")
 	}
 	cur, err := CurrentSuite(questionsPath, filepath.Join(repoRoot, DemoCSVFile))
-	if err != nil || cur.Questions < 40 || cur.Harness != HarnessVersion || !strings.HasPrefix(cur.Setup, "v1-") || !cur.Same(cur) {
+	if err != nil || cur.Questions < 120 || cur.Harness != HarnessVersion || !strings.HasPrefix(cur.Setup, "v2-") || !cur.Same(cur) {
 		t.Errorf("the current suite = %+v (%v)", cur, err)
 	}
 	if SetupHash([]byte("a")) == SetupHash([]byte("b")) {
@@ -389,7 +389,7 @@ func TestQuestionSetHash(t *testing.T) {
 }
 
 // demoGoHash is the content of demo.go as it was when SetupVersion was last looked at.
-const demoGoHash = "f5bed0ba8abe32f86de725ce48f414c1805f98586f5ae9268f6f14b983dd403d"
+const demoGoHash = "e2953277cf41861750638b4d004f902dcb73a95192f08b1048879b22762ce5db"
 
 // TestSetupVersionIsReviewed fails when demo.go changes. Then decide: if the change gives the
 // eval user other data (an account, a group, a row, a goal, a setting), raise SetupVersion, so

@@ -32,10 +32,13 @@ func GitCommit(ctx context.Context, root string) string {
 
 // SetupVersion names what SetupDemo gives the eval user beyond the two statements, whose content
 // is hashed on its own: the groups, the cash account, the shared trip and its member, the goal,
-// the published advice. Raise it by hand when a change to SetupDemo (or to something it calls)
+// the published advice, the notes, the typed payment and the budget in the second currency. Raise it by hand when a change to SetupDemo (or to something it calls)
 // changes the data a question is asked on; results recorded before then leave the report's main
 // tables. TestSetupVersionIsReviewed fails whenever demo.go changes, so the question is asked.
-const SetupVersion = 1
+//
+// 2 (task 30.32): notes on six rows of the demo year, one typed payment on the travel card in
+// January 2025 and the card's budget for restaurants. No total of an earlier question changed.
+const SetupVersion = 2
 
 // Suite is what a run's numbers are about: two runs compare only when they agree on all of it.
 type Suite struct {
