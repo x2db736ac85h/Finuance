@@ -19,8 +19,8 @@ var testDB *testutil.DB
 func TestMain(m *testing.M) { testutil.Main(m, &testDB) }
 
 func TestExpectedVersion(t *testing.T) {
-	if v := store.ExpectedVersion(); v != 46 {
-		t.Errorf("ExpectedVersion = %d, want 46 (00046_dependency_statistics.sql)", v)
+	if v := store.ExpectedVersion(); v != 45 {
+		t.Errorf("ExpectedVersion = %d, want 45 (00045_neutral_defaults.sql)", v)
 	}
 }
 
