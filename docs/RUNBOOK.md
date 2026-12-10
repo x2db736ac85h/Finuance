@@ -1009,7 +1009,7 @@ own: `kubectl -n s3` and production's `finuance-db-backup` have nothing to do wi
   [`platform/limits.yaml`](../deploy/environments/homelab-lab/platform/limits.yaml) (the store's with
   its manifests). A rolling update near the limit only waits for an old pod to go.
 - **`CPUThrottlingHigh` for `plugin-barman-cloud` in `finuance-lab`:** expected. The backup
-  sidecar archives each WAL file with a short burst and has a CPU limit of 250m, which production's
+  sidecar archives each WAL file with a short burst and has a CPU limit of 500m, which production's
   has not. What matters is whether archiving keeps up, above all under an import flood:
   `kubectl -n finuance-lab get cluster finuance-db -o jsonpath='{.status.conditions[?(@.type=="ContinuousArchiving")].status}'`
   is `True`, and `kubectl cnpg status finuance-db -n finuance-lab` shows few WAL files waiting to
