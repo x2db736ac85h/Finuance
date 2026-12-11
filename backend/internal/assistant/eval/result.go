@@ -215,6 +215,9 @@ type Summary struct {
 	AvgTokens                 int
 	Reported                  int
 	InputTokens, OutputTokens int64
+	// ReportedMs is the time of the tries for which the server reported tokens: with OutputTokens
+	// it gives the output tokens a second (speed).
+	ReportedMs int64
 	// Answered counts the tries that ended with an answer (no error).
 	Answered int
 	// Modes counts the tries by the mode they ended in; Fallbacks those in which tools were refused.
@@ -252,6 +255,7 @@ func Summarize(r Result) Summary {
 				s.Reported++
 				s.InputTokens += int64(t.InputTokens)
 				s.OutputTokens += int64(t.OutputTokens)
+				s.ReportedMs += t.Ms
 			}
 			if t.Error == "" {
 				s.Answered++
