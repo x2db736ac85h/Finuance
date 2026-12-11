@@ -3,7 +3,8 @@
   "models": [
     {"model": "claude-haiku-5-5", "connection": "anthropic", "inputPerMTok": "0.10", "outputPerMTok": "0.50", "asOf": "2026-12-11", "source": "https://platform.claude.com/docs/en/about-claude/pricing"},
     {"model": "claude-sonnet-5-5", "connection": "anthropic", "inputPerMTok": "2.00", "outputPerMTok": "10.00", "asOf": "2026-12-11", "source": "https://platform.claude.com/docs/en/about-claude/pricing"},
-    {"model": "claude-opus-5-5", "connection": "anthropic", "inputPerMTok": "4.00", "outputPerMTok": "20.00", "asOf": "2026-12-11", "source": "https://platform.claude.com/docs/en/about-claude/pricing"}
+    {"model": "claude-opus-5-5", "connection": "anthropic", "inputPerMTok": "4.00", "outputPerMTok": "20.00", "asOf": "2026-12-11", "source": "https://platform.claude.com/docs/en/about-claude/pricing"},
+    {"model": "models/gemini-3.5-flash-lite", "connection": "aistudio", "inputPerMTok": "0.30", "outputPerMTok": "2.50", "asOf": "2026-12-11", "source": "https://aistudio.google.com/docs/pricing"}
   ],
   "examples": [
     {"model": "example-model-*", "connection": "example-connection", "inputPerMTok": "0.00", "outputPerMTok": "0.00", "asOf": "2026-01-01", "source": "https://example.com/pricing"}
