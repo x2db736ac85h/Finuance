@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -532,4 +535,84 @@ func TestRefusedToolsStayWithTheirTry(t *testing.T) {
 			t.Errorf("without: fallbacks %v, %d refused requests, modes %s", fallbacks, refused, modes(&s))
 		}
 	}
+}
+
+// TestRateLimitedTryIsAskedAgain: a try the provider refused with its rate limit (429) says
+// nothing about the model. With RateLimitWaits the harness waits and asks again, and keeps only
+// the try that was answered; when the provider refuses after the last wait the run ends; without
+// waits the refused try is kept as an error, as before.
+func TestRateLimitedTryIsAskedAgain(t *testing.T) {
+	st, u := demoUser(t)
+	f := pickQuestions(t, questionsPath, "rel-last-month-en", "cat-top-feb-en")
+	req := assistant.Request{Connection: "mock", Model: "mock-tools"}
+	limit := llmmock.Reply{Status: http.StatusTooManyRequests, Body: `{"error":{"message":"quota exceeded"}}`}
+	waits := []time.Duration{time.Second, 2 * time.Second}
+	sleeper := func(slept *[]time.Duration) func(context.Context, time.Duration) error {
+		return func(_ context.Context, d time.Duration) error { *slept = append(*slept, d); return nil }
+	}
+
+	t.Run("asked again after a wait", func(t *testing.T) {
+		a, mock, fresh := mockAssistant(t, st)
+		mock.Push(limit, limit) // the first question is refused twice, then the mock answers
+		var slept []time.Duration
+		var waited []string
+		cases, err := Run(context.Background(), Options{Assistant: a, Fresh: fresh, UserID: u, Request: req,
+			RateLimitWaits: waits, Sleep: sleeper(&slept),
+			Waiting: func(q Question, _ time.Duration) { waited = append(waited, q.ID) }}, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(slept, waits) || !slices.Equal(waited, []string{"rel-last-month-en", "rel-last-month-en"}) {
+			t.Errorf("slept %v, waited for %v", slept, waited)
+		}
+		for _, c := range cases {
+			if len(c.Tries) != 1 || c.Tries[0].Error != "" {
+				t.Errorf("%s: %d tries, error %q; want the one answered try", c.ID, len(c.Tries), c.Tries[0].Error)
+			}
+		}
+	})
+
+	t.Run("the run ends when the limit holds", func(t *testing.T) {
+		a, mock, fresh := mockAssistant(t, st)
+		mock.Push(limit, limit, limit)
+		var slept []time.Duration
+		_, err := Run(context.Background(), Options{Assistant: a, Fresh: fresh, UserID: u, Request: req,
+			RateLimitWaits: waits, Sleep: sleeper(&slept)}, f)
+		if !errors.Is(err, ErrRateLimited) || !slices.Equal(slept, waits) {
+			t.Errorf("err %v, slept %v; want ErrRateLimited after both waits", err, slept)
+		}
+	})
+
+	t.Run("without waits the refused try is kept", func(t *testing.T) {
+		a, mock, fresh := mockAssistant(t, st)
+		mock.Push(limit)
+		var slept []time.Duration
+		cases, err := Run(context.Background(), Options{Assistant: a, Fresh: fresh, UserID: u, Request: req, Sleep: sleeper(&slept)}, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cases[0].Tries[0].Error; !strings.HasPrefix(got, "rate_limited: ") || len(slept) != 0 {
+			t.Errorf("first try's error %q, slept %v", got, slept)
+		}
+		if got := cases[1].Tries[0].Error; got != "" {
+			t.Errorf("second question: error %q", got)
+		}
+	})
+
+	t.Run("a pace between the starts of tries", func(t *testing.T) {
+		a, _, fresh := mockAssistant(t, st)
+		var slept []time.Duration
+		if _, err := Run(context.Background(), Options{Assistant: a, Fresh: fresh, UserID: u, Request: req, Repeat: 2,
+			Pace: time.Hour, Sleep: sleeper(&slept)}, f); err != nil {
+			t.Fatal(err)
+		}
+		if len(slept) != 3 { // four tries, a wait before each but the first
+			t.Fatalf("slept %v; want three waits", slept)
+		}
+		for _, d := range slept {
+			if d <= 59*time.Minute || d > time.Hour {
+				t.Errorf("waited %s; want the rest of the hour since the try before started", d)
+			}
+		}
+	})
 }

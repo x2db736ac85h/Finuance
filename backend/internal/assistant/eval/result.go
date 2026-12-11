@@ -52,6 +52,10 @@ type Try struct {
 	Answer         string    `json:"answer"`
 	Error          string    `json:"error,omitempty"`
 	Turns          []TurnTry `json:"turns,omitempty"`
+
+	// rateLimited: the provider refused a request of this try with its rate limit, so the try
+	// says nothing about the model (Options.RateLimitWaits). Not stored.
+	rateLimited bool
 }
 
 // TurnTry is one turn of a try of a question with follow-ups.

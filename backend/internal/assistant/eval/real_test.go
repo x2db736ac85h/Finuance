@@ -36,6 +36,12 @@ func TestEvalAssistant(t *testing.T) {
 			t.Fatalf("REPEAT=%s: a number from 1 to 20", s)
 		}
 	}
+	var pace time.Duration
+	if s := os.Getenv("FINUANCE_EVAL_PACE"); s != "" {
+		if pace, err = time.ParseDuration(s); err != nil || pace < 0 || pace > 10*time.Minute {
+			t.Fatalf("PACE=%s: a duration from 0 to 10m, like 20s", s)
+		}
+	}
 	st, u := demoUser(t)
 	f, err := Load(questionsPath)
 	if err != nil {
@@ -74,7 +80,13 @@ func TestEvalAssistant(t *testing.T) {
 		temperature = *tu.Temperature
 	}
 	t.Logf("%s / %s, thinking %s, %d questions × %d, question set %s", conn.Name, model.ID, think, len(f.Questions), repeat, suite.QuestionSet)
-	cases, err := Run(ctx, Options{Assistant: a, Fresh: fresh, Store: st, UserID: u, Request: req, Repeat: repeat, Progress: func(q Question, try int, c Try) {
+	// a question the provider refused with its rate limit is asked again after a wait, five times
+	// at most (about 17 minutes in all): long enough for a limit by the minute, not for one by the day
+	waits := []time.Duration{30 * time.Second, time.Minute, 2 * time.Minute, 5 * time.Minute, 10 * time.Minute}
+	waiting := func(q Question, wait time.Duration) {
+		t.Logf("WAIT     %-24s the provider's rate limit: asking again in %s", q.ID, wait)
+	}
+	cases, err := Run(ctx, Options{Assistant: a, Fresh: fresh, Store: st, UserID: u, Request: req, Repeat: repeat, Pace: pace, RateLimitWaits: waits, Waiting: waiting, Progress: func(q Question, try int, c Try) {
 		mark := "ok  "
 		if !c.OK {
 			mark = "MISS"
