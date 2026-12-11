@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -283,5 +284,17 @@ func TestSetControls(t *testing.T) {
 	}
 	if _, err := s.SetControls(ctx, "nowhere", ControlsInput{Enabled: true}); !errors.Is(err, platform.ErrNotFound) {
 		t.Errorf("unknown connection: %v", err)
+	}
+}
+
+// TestErrorEventKeepsTheStatusToItself: the model server's HTTP status is for the code that runs
+// the assistant (the eval harness tells a busy server by it); the browser's event never has it.
+func TestErrorEventKeepsTheStatusToItself(t *testing.T) {
+	b, err := json.Marshal(ErrorEvent{TurnError: TurnError{Code: "upstream", Message: "m"}, ProviderStatus: 503})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(b); strings.Contains(got, "503") || strings.Contains(strings.ToLower(got), "status") {
+		t.Errorf("the event as sent: %s", got)
 	}
 }

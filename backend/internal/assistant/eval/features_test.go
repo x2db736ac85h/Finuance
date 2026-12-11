@@ -537,11 +537,11 @@ func TestRefusedToolsStayWithTheirTry(t *testing.T) {
 	}
 }
 
-// TestRateLimitedTryIsAskedAgain: a try the provider refused with its rate limit (429) says
-// nothing about the model. With RateLimitWaits the harness waits and asks again, and keeps only
+// TestRefusedTryIsAskedAgain: a try the provider turned away, with its rate limit (429) or as too
+// busy (503, 529), says nothing about the model. With BusyWaits the harness waits and asks again, and keeps only
 // the try that was answered; when the provider refuses after the last wait the run ends; without
 // waits the refused try is kept as an error, as before.
-func TestRateLimitedTryIsAskedAgain(t *testing.T) {
+func TestRefusedTryIsAskedAgain(t *testing.T) {
 	st, u := demoUser(t)
 	f := pickQuestions(t, questionsPath, "rel-last-month-en", "cat-top-feb-en")
 	req := assistant.Request{Connection: "mock", Model: "mock-tools"}
@@ -553,11 +553,12 @@ func TestRateLimitedTryIsAskedAgain(t *testing.T) {
 
 	t.Run("asked again after a wait", func(t *testing.T) {
 		a, mock, fresh := mockAssistant(t, st)
-		mock.Push(limit, limit) // the first question is refused twice, then the mock answers
+		busy := llmmock.Reply{Status: http.StatusServiceUnavailable, Body: `{"error":{"message":"high demand"}}`}
+		mock.Push(limit, busy) // the first question is turned away twice, then the mock answers
 		var slept []time.Duration
 		var waited []string
 		cases, err := Run(context.Background(), Options{Assistant: a, Fresh: fresh, UserID: u, Request: req,
-			RateLimitWaits: waits, Sleep: sleeper(&slept),
+			BusyWaits: waits, Sleep: sleeper(&slept),
 			Waiting: func(q Question, _ time.Duration) { waited = append(waited, q.ID) }}, f)
 		if err != nil {
 			t.Fatal(err)
@@ -577,9 +578,23 @@ func TestRateLimitedTryIsAskedAgain(t *testing.T) {
 		mock.Push(limit, limit, limit)
 		var slept []time.Duration
 		_, err := Run(context.Background(), Options{Assistant: a, Fresh: fresh, UserID: u, Request: req,
-			RateLimitWaits: waits, Sleep: sleeper(&slept)}, f)
-		if !errors.Is(err, ErrRateLimited) || !slices.Equal(slept, waits) {
-			t.Errorf("err %v, slept %v; want ErrRateLimited after both waits", err, slept)
+			BusyWaits: waits, Sleep: sleeper(&slept)}, f)
+		if !errors.Is(err, ErrProviderBusy) || !slices.Equal(slept, waits) {
+			t.Errorf("err %v, slept %v; want ErrProviderBusy after both waits", err, slept)
+		}
+	})
+
+	t.Run("another error is a try", func(t *testing.T) {
+		a, mock, fresh := mockAssistant(t, st)
+		mock.Push(llmmock.Reply{Status: http.StatusUnauthorized, Body: `{"error":{"message":"bad key"}}`})
+		var slept []time.Duration
+		cases, err := Run(context.Background(), Options{Assistant: a, Fresh: fresh, UserID: u, Request: req,
+			BusyWaits: waits, Sleep: sleeper(&slept)}, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := cases[0].Tries[0].Error; !strings.HasPrefix(got, "auth: ") || len(slept) != 0 {
+			t.Errorf("first try's error %q, slept %v; want the failed try kept and no wait", got, slept)
 		}
 	})
 

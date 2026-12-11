@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -40,20 +41,27 @@ type Options struct {
 	// allows only so many requests a minute. It changes when a question is asked, not what is
 	// measured: a try's time is its own.
 	Pace time.Duration
-	// RateLimitWaits says how long the harness waits before it asks a question again after the
-	// provider refused it with its rate limit (429), one wait per refusal in a row. A refused
-	// try measured nothing about the model, so it is not kept. When the provider still refuses
-	// after the last wait (a quota for the day, say), the run ends with ErrRateLimited instead
-	// of recording questions nobody answered. Empty: a refused try is kept as an error.
-	RateLimitWaits []time.Duration
+	// BusyWaits says how long the harness waits before it asks a question again after the provider
+	// turned it away: its rate limit (429) or a server too busy to answer (503, Anthropic's 529),
+	// one wait per refusal in a row. Such a try measured nothing about the model, so it is not
+	// kept. When the provider still turns the question away after the last wait (a quota for the
+	// day, say), the run ends with ErrProviderBusy instead of recording questions nobody
+	// answered. Empty: such a try is kept as an error.
+	BusyWaits []time.Duration
 	// Waiting is told before every such wait.
 	Waiting func(q Question, wait time.Duration)
 	// Sleep waits (nil: the clock). Tests replace it.
 	Sleep func(ctx context.Context, d time.Duration) error
 }
 
-// ErrRateLimited ends a run whose provider kept refusing a question after every wait.
-var ErrRateLimited = errors.New("the provider's rate limit held after every wait")
+// ErrProviderBusy ends a run whose provider kept turning a question away after every wait.
+var ErrProviderBusy = errors.New("the provider turned the question away after every wait (its rate limit, or too busy)")
+
+// busy says whether an error is the provider turning a request away for its own reasons, which
+// says nothing about the model: its rate limit, or a server that is overloaded.
+func busy(code string, status int) bool {
+	return code == string(llm.KindRateLimited) || status == http.StatusServiceUnavailable || status == 529
+}
 
 // sleep waits d or until ctx ends.
 func (o Options) sleep(ctx context.Context, d time.Duration) error {
@@ -100,13 +108,13 @@ func Run(ctx context.Context, o Options, f File) ([]Case, error) {
 				if t, err = o.try(ctx, a, q); err != nil {
 					return nil, fmt.Errorf("%s: %w", q.ID, err)
 				}
-				if !t.rateLimited || len(o.RateLimitWaits) == 0 {
+				if !t.busy || len(o.BusyWaits) == 0 {
 					break
 				}
-				if refused == len(o.RateLimitWaits) {
-					return nil, fmt.Errorf("%s (pass %d): %w", q.ID, pass, ErrRateLimited)
+				if refused == len(o.BusyWaits) {
+					return nil, fmt.Errorf("%s (pass %d): %w", q.ID, pass, ErrProviderBusy)
 				}
-				wait := o.RateLimitWaits[refused]
+				wait := o.BusyWaits[refused]
 				if o.Waiting != nil {
 					o.Waiting(q, wait)
 				}
@@ -155,7 +163,10 @@ func (o Options) try(ctx context.Context, a *assistant.Assistant, q Question) (t
 	for k := range turns {
 		r := o.ask(ctx, a, chat.ID, turns[k].Question)
 		tt := TurnTry{Tools: r.tools, Ms: r.ms, Answer: r.answer, Error: r.err}
-		t.rateLimited = t.rateLimited || r.code == string(llm.KindRateLimited)
+		t.busy = t.busy || busy(r.code, r.status)
+		if r.provider != "" {
+			t.providerWords = r.provider
+		}
 		if r.err == "" {
 			s := Grade(turns[k], r.lookups, r.answer, exps[k])
 			tt.OK, tt.ToolOK, tt.ArgsOK, tt.AnswerOK, tt.Missing, tt.ProposalMiss = s.OK(), s.ToolOK, s.ArgsOK, s.AnswerOK, s.Missing, s.ProposalMiss
@@ -204,6 +215,8 @@ type asked struct {
 	meta      *assistant.Meta
 	err       string
 	code      string // the error's code alone ("rate_limited")
+	status    int    // the HTTP status the provider answered the failed request with, 0 for none
+	provider  string // the provider's own words for the error, when Request.ProviderWords asked for them
 	ms        int64
 	firstMs   int64 // until the first piece of reasoning or answer arrived; 0 when none did
 	reasoning int   // characters of reasoning that were streamed
@@ -246,7 +259,7 @@ func (o Options) ask(ctx context.Context, a *assistant.Assistant, chatID uuid.UU
 			m := d.Meta
 			r.meta = &m
 		case assistant.ErrorEvent:
-			r.err, r.code = d.Code+": "+d.Message, d.Code
+			r.err, r.code, r.status, r.provider = d.Code+": "+d.Message, d.Code, d.ProviderStatus, d.ProviderMessage
 		}
 	})
 	r.answer = answer.String()

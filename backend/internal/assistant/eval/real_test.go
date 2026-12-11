@@ -74,24 +74,29 @@ func TestEvalAssistant(t *testing.T) {
 		think = "auto"
 	}
 	req := assistant.Request{Connection: conn.Name, Model: model.ID, Think: Think(think), Mode: os.Getenv("FINUANCE_EVAL_MODE"),
-		Toolset: os.Getenv("FINUANCE_EVAL_TOOLSET"), TimeZone: assistant.DefaultTimeZone}
+		Toolset: os.Getenv("FINUANCE_EVAL_TOOLSET"), TimeZone: assistant.DefaultTimeZone,
+		ProviderWords: true} // an error's own words go to this run's log, never to the stored result
 	temperature := 0.2 // the runner's default (Run.temperature) unless the model is tuned
 	if tu := model.Tuning; tu != nil && tu.Temperature != nil {
 		temperature = *tu.Temperature
 	}
 	t.Logf("%s / %s, thinking %s, %d questions × %d, question set %s", conn.Name, model.ID, think, len(f.Questions), repeat, suite.QuestionSet)
-	// a question the provider refused with its rate limit is asked again after a wait, five times
-	// at most (about 17 minutes in all): long enough for a limit by the minute, not for one by the day
+	// a question the provider turned away (its rate limit, or too busy) is asked again after a wait,
+	// five times at most (about 18 minutes in all): long enough for a limit by the minute or a
+	// spike in demand, not for a limit by the day
 	waits := []time.Duration{30 * time.Second, time.Minute, 2 * time.Minute, 5 * time.Minute, 10 * time.Minute}
 	waiting := func(q Question, wait time.Duration) {
-		t.Logf("WAIT     %-24s the provider's rate limit: asking again in %s", q.ID, wait)
+		t.Logf("WAIT     %-24s the provider turned it away: asking again in %s", q.ID, wait)
 	}
-	cases, err := Run(ctx, Options{Assistant: a, Fresh: fresh, Store: st, UserID: u, Request: req, Repeat: repeat, Pace: pace, RateLimitWaits: waits, Waiting: waiting, Progress: func(q Question, try int, c Try) {
+	cases, err := Run(ctx, Options{Assistant: a, Fresh: fresh, Store: st, UserID: u, Request: req, Repeat: repeat, Pace: pace, BusyWaits: waits, Waiting: waiting, Progress: func(q Question, try int, c Try) {
 		mark := "ok  "
 		if !c.OK {
 			mark = "MISS"
 		}
 		t.Logf("%s %d/%d %-24s %5.1f s  %s %s", mark, try, repeat, q.ID, float64(c.Ms)/1000, strings.Join(c.Tools, ","), c.Error)
+		if c.providerWords != "" {
+			t.Logf("         the provider: %s", c.providerWords)
+		}
 	}}, f)
 	if err != nil {
 		t.Fatal(err)

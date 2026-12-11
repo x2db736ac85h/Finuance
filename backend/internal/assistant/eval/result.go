@@ -53,9 +53,12 @@ type Try struct {
 	Error          string    `json:"error,omitempty"`
 	Turns          []TurnTry `json:"turns,omitempty"`
 
-	// rateLimited: the provider refused a request of this try with its rate limit, so the try
-	// says nothing about the model (Options.RateLimitWaits). Not stored.
-	rateLimited bool
+	// busy: the provider turned a request of this try away (its rate limit, or too busy), so the
+	// try says nothing about the model (Options.BusyWaits). Not stored.
+	busy bool
+	// providerWords: what the provider itself said about this try's error, for the run's own log
+	// (Request.ProviderWords). Not stored: it can name the provider's account or project.
+	providerWords string
 }
 
 // TurnTry is one turn of a try of a question with follow-ups.
