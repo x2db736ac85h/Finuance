@@ -661,25 +661,25 @@ with the alternative below.
 ### Checking the settings
 
 Each setting, where it is set, and the call that shows it (PLAN task 22.1; `R=repos/x2db736ac85h/Finuance`,
-`gh` signed in as the maintainer). The last column is what the API showed on 2026-11-19.
+`gh` signed in as the maintainer). The last column is what the API showed on 2026-12-11.
 
-| Setting | Where | Check | 2026-11-19 |
+| Setting | Where | Check | 2026-12-11 |
 |---|---|---|---|
-| Ruleset on `main`: pull request, every CI job required, no force push, no deletion | Settings → Rules | `gh api $R/rulesets` and `gh api $R/rulesets/<id>` | ✅ nine required jobs; add `workflows (actionlint, zizmor)` and `dependency review (vulnerabilities, licences)` |
-| Ruleset on `v*` tags: created by the maintainer only, no deletion (register `OPS-5`) | Settings → Rules | `gh api $R/rulesets` (a `tag` ruleset) | ❌ |
-| `release` environment with the maintainer as required reviewer (`OPS-5`) | Settings → Environments | `gh api $R/environments/release --jq .protection_rules` | ⚠️ exists (the first release run created it), no reviewer yet |
+| Ruleset on `main`: pull request, every CI job required, no force push, no deletion | Settings → Rules | `gh api $R/rulesets` and `gh api $R/rulesets/<id>` | ✅ fourteen required jobs, `workflows (actionlint, zizmor)`, `dependency review (vulnerabilities, licences)` and CodeQL's four among them |
+| Ruleset on `v*` tags: created by the maintainer only, no deletion (register `OPS-5`) | Settings → Rules | `gh api $R/rulesets` (a `tag` ruleset) | ✅ `release tags`: creation, update and deletion restricted, one bypass actor |
+| `release` environment with the maintainer as required reviewer (`OPS-5`) | Settings → Environments | `gh api $R/environments/release --jq .protection_rules` | ✅ the maintainer is the required reviewer, with a branch policy |
 | Secret scanning with push protection | Settings → Advanced Security | `gh api $R --jq .security_and_analysis` | ✅ |
 | Private vulnerability reporting | Settings → Advanced Security | `gh api $R/private-vulnerability-reporting` | ✅ |
 | Dependabot alerts (the dependency graph is on) | Settings → Advanced Security | `gh api $R/vulnerability-alerts -i` (`204`) | ✅ |
 | Read-only default token; Actions may open pull requests (for `gitops-bump`) | Settings → Actions → General | `gh api $R/actions/permissions/workflow` | ✅ |
 | Approval for workflows from outside contributors | Settings → Actions → General | `gh api $R/actions/permissions/fork-pr-contributor-approval` | ✅ all outside contributors |
-| Only the actions in use, pinned to a full commit SHA | Settings → Actions → General | `gh api $R/actions/permissions` (`allowed_actions`, `sha_pinning_required`) | ❌ all actions, no SHA rule |
-| Head branches deleted on merge | Settings → General | `gh api $R --jq .delete_branch_on_merge` | ❌ |
-| Merged branches deleted | — | `gh api "$R/branches?per_page=100" --jq length` | ✅ 50 deleted on 2026-11-19 |
+| Only the actions in use, pinned to a full commit SHA | Settings → Actions → General | `gh api $R/actions/permissions` (`allowed_actions`, `sha_pinning_required`) | ✅ selected actions, SHA pinning required |
+| Head branches deleted on merge | Settings → General | `gh api $R --jq .delete_branch_on_merge` | ✅ |
+| Merged branches deleted | — | `gh api "$R/branches?per_page=100" --jq length` | ✅ 6 branches left (50 deleted on 2026-11-19) |
 | `STAGING_BUMP_TOKEN` secret: a fine-grained token for this repository alone, Contents and Pull requests read and write, so that the staging bump's CI starts ([Staging](#staging)) | Settings → Secrets → Actions | `gh api $R/actions/secrets --jq '.secrets[].name'` | ❌ (the bump falls back to the workflow's token until it exists) |
-| `FINUANCE_ENV_PATTERNS` secret for `check-env-details` | Settings → Secrets → Actions | `gh api $R/actions/secrets --jq '.secrets[].name'` | ❌ |
-| Renovate app installed | GitHub Marketplace → Renovate | its "Dependency Dashboard" issue | ❌ |
-| Packages `finuance-api` and `finuance-web` public | the package's settings | an anonymous pull: `curl -s "https://ghcr.io/token?scope=repository:x2db736ac85h/finuance-api:pull"` gives a token that reads `https://ghcr.io/v2/x2db736ac85h/finuance-api/manifests/latest` | ✅ (2026-11-18) |
+| `FINUANCE_ENV_PATTERNS` secret for `check-env-details` | Settings → Secrets → Actions | `gh api $R/actions/secrets --jq '.secrets[].name'` | ✅ (since 2026-11-19) |
+| Renovate app installed | GitHub Marketplace → Renovate | its "Dependency Dashboard" issue | ✅ (issue 47) |
+| Packages `finuance-api` and `finuance-web` public | the package's settings | an anonymous pull: `curl -s "https://ghcr.io/token?scope=repository:x2db736ac85h/finuance-api:pull"` gives a token that reads `https://ghcr.io/v2/x2db736ac85h/finuance-api/manifests/latest` | ✅ (`finuance-sim` and `finuance-llmmock` answer the same way) |
 
 ### Alternative: a new repository without the old history
 
