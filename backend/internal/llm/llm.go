@@ -136,9 +136,17 @@ type Result struct {
 type Model struct {
 	ID            string `json:"id"`
 	ContextTokens int    `json:"contextTokens,omitempty"` // 0 = unknown
-	Embedding     bool   `json:"-"`
-	ToolUse       *bool  `json:"-"` // what the server says, when it says it
-	Vision        *bool  `json:"-"` // likewise: whether it reads images
+	// MaxContextTokens is the most the model can take, when the server says it for a model it has
+	// not loaded (LM Studio). It is a ceiling, not the size the model will run with: LM Studio loads
+	// a model on demand with its own default, which no endpoint reports, so ContextTokens stays 0.
+	MaxContextTokens int   `json:"-"`
+	Embedding        bool  `json:"-"`
+	ToolUse          *bool `json:"-"` // what the server says, when it says it
+	Vision           *bool `json:"-"` // likewise: whether it reads images
+	// Reasoning is the server's own list of the model's reasoning settings (LM Studio's
+	// capabilities.reasoning.allowed_options: "off", "on", "low", "medium", "high", …); nil when the
+	// server doesn't say.
+	Reasoning []string `json:"-"`
 }
 
 // Client is one connection to a model server.

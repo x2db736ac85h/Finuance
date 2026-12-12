@@ -3,6 +3,7 @@ package llm
 import (
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -28,6 +29,11 @@ type Caps struct {
 	Reasoning     Reasoning `json:"reasoning"`
 	ContextTokens int       `json:"contextTokens"`
 	Vision        bool      `json:"vision"` // reads images (receipts, Phase 20)
+	// ReasoningOptions are the settings the server itself lists for an effort model (LM Studio:
+	// "off", "on", "low", …). With them, a level is sent only when it is listed, and "off" is sent
+	// as reasoning_effort "none"; without them (a provider's model known by its id) the level is
+	// sent as low / medium / high.
+	ReasoningOptions []string `json:"reasoningOptions,omitempty"`
 }
 
 // CapsOverride is the admin's correction for the models matching Pattern (a path.Match glob on
@@ -65,8 +71,13 @@ func DetectCaps(api API, m Model, defaultContext int, overrides []CapsOverride) 
 	if m.ToolUse != nil {
 		c.Tools = *m.ToolUse
 	}
-	if m.ContextTokens > 0 {
+	switch {
+	case m.ContextTokens > 0:
 		c.ContextTokens = m.ContextTokens
+	case m.MaxContextTokens > 0 && c.ContextTokens > m.MaxContextTokens:
+		// a model the server has not loaded: its size once loaded is unknown, so the default stands,
+		// but never more than the model can take
+		c.ContextTokens = m.MaxContextTokens
 	}
 	id := m.ID
 	if m.Vision != nil {
@@ -87,6 +98,12 @@ func DetectCaps(api API, m Model, defaultContext int, overrides []CapsOverride) 
 	case effortRe.MatchString(id):
 		c.Reasoning = ReasonEffort
 	}
+	// the server's own list of settings beats a guess from the id, except Qwen 3's /no_think, which
+	// is known to work; a list with one entry leaves nothing to choose
+	if api == OpenAI && len(m.Reasoning) > 1 && (c.Reasoning == ReasonNone || c.Reasoning == ReasonEffort) {
+		c.Reasoning = ReasonEffort
+		c.ReasoningOptions = slices.Clone(m.Reasoning)
+	}
 	for _, o := range overrides {
 		if ok, _ := path.Match(strings.ToLower(o.Pattern), strings.ToLower(id)); !ok {
 			continue
@@ -103,6 +120,9 @@ func DetectCaps(api API, m Model, defaultContext int, overrides []CapsOverride) 
 		if o.Vision != nil {
 			c.Vision = *o.Vision
 		}
+	}
+	if c.Reasoning != ReasonEffort {
+		c.ReasoningOptions = nil
 	}
 	return c
 }
