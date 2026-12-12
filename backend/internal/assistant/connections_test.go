@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/url"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -87,7 +88,7 @@ func TestStatusFiltersAndCaches(t *testing.T) {
 		{ID: "gemma-3-12b", Caps: llm.Caps{Tools: false, Reasoning: llm.ReasonNone, ContextTokens: 32768, Vision: true}},
 		{ID: "qwen3-14b", Caps: llm.Caps{Tools: true, Reasoning: llm.ReasonSwitch, ContextTokens: 8192}},
 	}
-	if !st[0].Reachable || st[0].DefaultModel != "qwen3-14b" || len(st[0].Models) != 2 || st[0].Models[0] != want[0] || st[0].Models[1] != want[1] {
+	if !st[0].Reachable || st[0].DefaultModel != "qwen3-14b" || !reflect.DeepEqual(st[0].Models, want) {
 		t.Errorf("lm = %+v", st[0])
 	}
 	if st[1].Reachable || st[1].Err.Kind != llm.KindUnreachable || st[1].DefaultModel != "llama3.1:8b" {

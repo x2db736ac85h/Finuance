@@ -162,16 +162,41 @@ func (o *openAIClient) body(req Request) ([]byte, error) {
 		r.ToolChoice = "auto"
 	}
 	if req.Caps.Reasoning == ReasonEffort {
-		switch req.Thinking {
-		case ThinkOff, ThinkLow:
-			r.ReasoningEffort = "low"
-		case ThinkMedium:
-			r.ReasoningEffort = "medium"
-		case ThinkHigh:
-			r.ReasoningEffort = "high"
-		}
+		r.ReasoningEffort = reasoningEffort(req.Thinking, req.Caps.ReasoningOptions)
 	}
 	return json.Marshal(r)
+}
+
+// reasoningEffort is the reasoning_effort for a thinking level; "" sends none and leaves the
+// model's default.
+//
+// Without the server's list (a provider's model known by its id) "off" is "low": OpenAI's o-series,
+// gpt-oss and others answer 400 to "none", and low is the least they take.
+//
+// With the server's list (LM Studio's allowed_options) a level is sent only when the model lists
+// it, and "off" goes as "none", the word LM Studio's /v1/chat/completions takes for its "off"
+// (it refuses "off" and "on" there: none, minimal, low, medium, high, xhigh). A level the model
+// doesn't list is not replaced by another one: a model that is only on or off thinks at any level
+// by its default, and stops for "off".
+func reasoningEffort(th Thinking, options []string) string {
+	if len(options) == 0 {
+		switch th {
+		case ThinkOff, ThinkLow:
+			return "low"
+		case ThinkMedium:
+			return "medium"
+		case ThinkHigh:
+			return "high"
+		}
+		return ""
+	}
+	if th == ThinkAuto || th == "" || !slices.Contains(options, string(th)) {
+		return ""
+	}
+	if th == ThinkOff {
+		return "none"
+	}
+	return string(th)
 }
 
 // Chat streams one completion.
@@ -491,10 +516,14 @@ func (o *openAIClient) lmStudioDetails(ctx context.Context, models []Model) bool
 				continue
 			}
 			models[i].Embedding = d.Type == "embeddings"
+			// Only a loaded model has a context size. A model that is not loaded is loaded on
+			// demand with LM Studio's default for it (8,192 was seen for a model whose maximum is
+			// 1,048,576), which no endpoint reports: planning with the maximum would never trim a
+			// conversation the server then refuses. The maximum is kept as a ceiling only.
 			if d.LoadedContext > 0 {
 				models[i].ContextTokens = d.LoadedContext
 			} else if d.MaxContextLength > 0 {
-				models[i].ContextTokens = d.MaxContextLength
+				models[i].MaxContextTokens = d.MaxContextLength
 			}
 			// only a positive report counts: LM Studio also offers tools to models without native
 			// support (it describes them in the prompt), so a missing tool_use doesn't mean plan mode
@@ -508,7 +537,49 @@ func (o *openAIClient) lmStudioDetails(ctx context.Context, models []Model) bool
 			models[i].Vision = &v
 		}
 	}
+	o.lmStudioV1(ctx, root, models)
 	return true
+}
+
+// lmStudioV1 adds what only LM Studio's newer list (/api/v1/models, 0.4 and later) says: each
+// model's reasoning settings, and the context size of a loaded instance when the older list gave
+// none. An older server answers 404 and the list stays as it is.
+func (o *openAIClient) lmStudioV1(ctx context.Context, root string, models []Model) {
+	var j struct {
+		Models []struct {
+			Key          string `json:"key"`
+			Capabilities struct {
+				Reasoning struct {
+					AllowedOptions []string `json:"allowed_options"`
+				} `json:"reasoning"`
+			} `json:"capabilities"`
+			LoadedInstances []struct {
+				Config struct {
+					ContextLength int `json:"context_length"`
+				} `json:"config"`
+			} `json:"loaded_instances"`
+		} `json:"models"`
+	}
+	if o.native(ctx, http.MethodGet, root+"/api/v1/models", nil, &j) != nil {
+		return
+	}
+	for _, d := range j.Models {
+		for i := range models {
+			if models[i].ID != d.Key {
+				continue
+			}
+			models[i].Reasoning = d.Capabilities.Reasoning.AllowedOptions
+			if models[i].ContextTokens > 0 {
+				continue
+			}
+			// several instances of one model: a request may reach any of them, so the smallest counts
+			for _, li := range d.LoadedInstances {
+				if n := li.Config.ContextLength; n > 0 && (models[i].ContextTokens == 0 || n < models[i].ContextTokens) {
+					models[i].ContextTokens = n
+				}
+			}
+		}
+	}
 }
 
 func callID() string {
