@@ -2,7 +2,7 @@
 
 Generated from `evals/assistant/results/` by `make eval-assistant CONNECTION=… MODEL=…` (a new run) or `make eval-report` (the stored runs again). The questions are `evals/assistant/questions.json`: the demo year, today frozen at 2025-03-20. A try of a question passes when a lookup used an expected tool, the arguments matched (dates especially), the answer contains every expected number or name and nothing it must not, and a proposal, where one is asked for, is the right one; a question with follow-ups passes when every turn does. Expected values come from the harness's own lookups through the oracle-checked tools.
 
-A run asks every question `REPEAT` times. **Correct** counts the questions that passed every try; **Pass rate** is the share of all tries that passed; a question that passed some tries and failed others is **unstable** and is not correct. Tool, Arguments and Answer are shares of tries. Times are per try, the first chunk being the first piece of reasoning or answer to arrive. Tokens in / out are what the model server reported, per try; ≈ tokens is the runner's own estimate of what it sent. Output tokens / s is the reported output divided by the whole time of those tries: the speed a person waiting sees, with the reading of the prompt, every round and the lookups in it, so it is lower than the speed a model generates at. Cost is the reported tokens times the price in `evals/assistant/prices.json`; it is "–" for a model without a price there or a run without reported tokens, never an estimate.
+A run asks every question `REPEAT` times. **Correct** counts the questions that passed every try; **Pass rate** is the share of all tries that passed; a question that passed some tries and failed others is **unstable** and is not correct. Tool, Arguments and Answer are shares of tries. Times are per try, the first chunk being the first piece of reasoning or answer to arrive. Tokens in / out are what the model server reported, per try; ≈ tokens is the runner's own estimate of what it sent. Output tokens / s is the reported output divided by the whole time of those tries: the speed a person waiting sees, with the reading of the prompt, every round and the lookups in it, so it is lower than the speed a model generates at. Cost is the reported tokens times the price in `evals/assistant/prices.json`; it is "–" for a model without a price there or a run without reported tokens, never an estimate. Tokens in count the whole prompt; where a provider's prompt cache stored or served a part of it (Anthropic), that part is priced at the cache's own prices.
 
 The current question set is `d99dd785ca11` (127 questions), on the setup `v2-11a7741c1640`, graded by harness 2. Runs made on anything else are under [Earlier question sets](#earlier-question-sets), each with its own number of questions; their percentages do not compare with the ones here or with each other.
 
@@ -136,8 +136,15 @@ US dollars per million tokens, as read from the provider's page on the day given
 | Model | Connection | Input | Output | As of | Source |
 |---|---|---:|---:|---|---|
 | `models/gemini-3.5-flash-lite` | aistudio | $0.30 | $2.50 | 2026-12-11 | <https://aistudio.google.com/docs/pricing> |
-| `claude-haiku-5-5` | anthropic | $0.10 | $0.50 | 2026-12-11 | <https://platform.claude.com/docs/en/about-claude/pricing> |
-| `claude-sonnet-5-5` | anthropic | $2.00 | $10.00 | 2026-12-11 | <https://platform.claude.com/docs/en/about-claude/pricing> |
+| `claude-haiku-5-5` | anthropic | $0.10 | $0.50 | 2026-12-12 | <https://platform.claude.com/docs/en/about-claude/pricing> |
+| `claude-sonnet-5-5` | anthropic | $2.00 | $10.00 | 2026-12-12 | <https://platform.claude.com/docs/en/about-claude/pricing> |
+
+Input that a provider's prompt cache stored (written) or served (read), for the runs whose server reported it; the rest of the input is at the price above.
+
+| Model | Connection | Cache write | Cache read |
+|---|---|---:|---:|
+| `claude-haiku-5-5` | anthropic | $0.125 | $0.01 |
+| `claude-sonnet-5-5` | anthropic | $2.50 | $0.10 |
 
 ### Misses: aistudio / models/gemini-3.5-flash-lite · auto
 
