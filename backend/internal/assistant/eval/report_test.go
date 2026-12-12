@@ -87,6 +87,23 @@ func TestStoredResultsStillLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Two of them were run again on a later question set, which replaced their files (a run's file
+	// is named by its connection, model and thinking level): the files as they were are kept here.
+	kept, err := LoadResults(filepath.Join("testdata", "before-repeats"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kept) != 2 {
+		t.Fatalf("%d results kept from before repeats, want 2", len(kept))
+	}
+	for _, k := range kept {
+		i := slices.IndexFunc(results, func(r Result) bool { return r.FileName() == k.FileName() })
+		if i < 0 {
+			results = append(results, k)
+		} else {
+			results[i] = k
+		}
+	}
 	// the Correct column of docs/evals.md as it was before this harness
 	old := map[string][2]int{
 		"anthropic__claude-haiku-5-5__auto.json": {76, 78}, "anthropic__claude-opus-5-5__auto.json": {72, 72},
