@@ -43,15 +43,19 @@ type Try struct {
 	FirstChunkMs int64 `json:"firstChunkMs,omitempty"`
 	// Tokens is the runner's estimate of what it sent; InputTokens and OutputTokens are what the
 	// server reported (0: it reported nothing).
-	Tokens         int       `json:"approxTokens"`
-	InputTokens    int       `json:"inputTokens,omitempty"`
-	OutputTokens   int       `json:"outputTokens,omitempty"`
-	Rounds         int       `json:"rounds,omitempty"`  // requests to the model
-	Lookups        int       `json:"lookups,omitempty"` // tool calls that ran
-	ReasoningChars int       `json:"reasoningChars,omitempty"`
-	Answer         string    `json:"answer"`
-	Error          string    `json:"error,omitempty"`
-	Turns          []TurnTry `json:"turns,omitempty"`
+	Tokens       int `json:"approxTokens"`
+	InputTokens  int `json:"inputTokens,omitempty"`
+	OutputTokens int `json:"outputTokens,omitempty"`
+	// CacheWriteTokens and CacheReadTokens are the parts of InputTokens that the provider's prompt
+	// cache stored and served (absent: none, or a run from before the assistant used the cache).
+	CacheWriteTokens int       `json:"cacheWriteTokens,omitempty"`
+	CacheReadTokens  int       `json:"cacheReadTokens,omitempty"`
+	Rounds           int       `json:"rounds,omitempty"`  // requests to the model
+	Lookups          int       `json:"lookups,omitempty"` // tool calls that ran
+	ReasoningChars   int       `json:"reasoningChars,omitempty"`
+	Answer           string    `json:"answer"`
+	Error            string    `json:"error,omitempty"`
+	Turns            []TurnTry `json:"turns,omitempty"`
 
 	// busy: the provider turned a request of this try away (its rate limit, or too busy), so the
 	// try says nothing about the model (Options.BusyWaits). Not stored.
@@ -215,6 +219,9 @@ type Summary struct {
 	AvgTokens                 int
 	Reported                  int
 	InputTokens, OutputTokens int64
+	// CacheWriteTokens and CacheReadTokens are the parts of InputTokens written to and read from
+	// the provider's prompt cache.
+	CacheWriteTokens, CacheReadTokens int64
 	// ReportedMs is the time of the tries for which the server reported tokens: with OutputTokens
 	// it gives the output tokens a second (speed).
 	ReportedMs int64
@@ -255,6 +262,8 @@ func Summarize(r Result) Summary {
 				s.Reported++
 				s.InputTokens += int64(t.InputTokens)
 				s.OutputTokens += int64(t.OutputTokens)
+				s.CacheWriteTokens += int64(t.CacheWriteTokens)
+				s.CacheReadTokens += int64(t.CacheReadTokens)
 				s.ReportedMs += t.Ms
 			}
 			if t.Error == "" {

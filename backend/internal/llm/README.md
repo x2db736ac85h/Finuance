@@ -9,6 +9,9 @@ wire formats only: no prompts, tools or storage.
     (assembled by index) or printed as `<tool_call>{…}</tool_call>` text (`split.go`).
   - `anthropic.go` — Messages, as served by Anthropic and LM Studio. Thinking blocks are kept in
     `Result.Replay` and sent back with the next request, as the API requires.
+    A Claude model's request with tools marks the tools and the system prompt for Anthropic's
+    prompt cache (`cache_control`; never for another model on this format), and `Usage.Input` is the
+    whole prompt: `input_tokens` plus what was written to the cache and read from it.
 - `http.go` — transport: total and idle timeouts, SSE reading, TLS 1.2 or newer, no redirect to
   another host, and a dial-time guard: a local connection reaches private addresses only, a cloud
   one (`AllowRemote`) public addresses only and only over https.

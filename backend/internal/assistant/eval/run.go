@@ -193,6 +193,8 @@ func (o Options) try(ctx context.Context, a *assistant.Assistant, q Question) (t
 			t.Tokens += m.ApproxTokensSent
 			t.InputTokens += m.InputTokens
 			t.OutputTokens += m.OutputTokens
+			t.CacheWriteTokens += m.CacheWriteTokens
+			t.CacheReadTokens += m.CacheReadTokens
 			t.Rounds += m.Rounds
 			t.Lookups += m.Lookups
 		}

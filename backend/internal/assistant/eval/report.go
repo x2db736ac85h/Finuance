@@ -128,14 +128,15 @@ func speed(s *Summary) string {
 }
 
 // cost is a run's cost in millionths of a dollar: the reported tokens times the model's price.
-// There is none without a price, and none unless every try that got an answer has the server's
-// own token counts; a part of the run is not priced as if it were the whole.
+// There is none without a price, none unless every try that got an answer has the server's own
+// token counts (a part of the run is not priced as if it were the whole), and none for a run that
+// used the provider's prompt cache when the price has no cache prices.
 func cost(r *Result, s *Summary, prices Prices) (int64, bool) {
 	p, ok := prices.For(r.Connection, r.Model)
 	if !ok || s.Reported == 0 || s.Reported < s.Answered {
 		return 0, false
 	}
-	return p.Cost(s.InputTokens, s.OutputTokens), true
+	return p.Cost(Tokens{Input: s.InputTokens, Output: s.OutputTokens, CacheWrite: s.CacheWriteTokens, CacheRead: s.CacheReadTokens})
 }
 
 // modes is how the tries ran: "tools 82", "tools 80, plan 2 (2 refused)".
@@ -224,7 +225,8 @@ func Report(results []Result, cur Suite, prices Prices) string {
 	b.WriteString("Tokens in / out are what the model server reported, per try; ≈ tokens is the runner's own estimate of what it sent. ")
 	b.WriteString("Output tokens / s is the reported output divided by the whole time of those tries: the speed a person waiting sees, ")
 	b.WriteString("with the reading of the prompt, every round and the lookups in it, so it is lower than the speed a model generates at. ")
-	b.WriteString("Cost is the reported tokens times the price in `evals/assistant/prices.json`; it is \"–\" for a model without a price there or a run without reported tokens, never an estimate.\n\n")
+	b.WriteString("Cost is the reported tokens times the price in `evals/assistant/prices.json`; it is \"–\" for a model without a price there or a run without reported tokens, never an estimate. ")
+	b.WriteString("Tokens in count the whole prompt; where a provider's prompt cache stored or served a part of it (Anthropic), that part is priced at the cache's own prices.\n\n")
 	fmt.Fprintf(&b, "The current question set is `%s` (%d questions), on the setup `%s`, graded by harness %d. ", cur.QuestionSet, cur.Questions, cur.Setup, cur.Harness)
 	b.WriteString("Runs made on anything else are under [Earlier question sets](#earlier-question-sets), each with its own number of questions; their percentages do not compare with the ones here or with each other.\n\n")
 
@@ -415,6 +417,7 @@ func current(b *strings.Builder, runs []*Result, prices Prices) {
 	if len(priced) > 0 {
 		b.WriteString("\n### Prices\n\nUS dollars per million tokens, as read from the provider's page on the day given.\n\n")
 		b.WriteString("| Model | Connection | Input | Output | As of | Source |\n|---|---|---:|---:|---|---|\n")
+		var cache strings.Builder
 		for _, key := range slices.Sorted(func(yield func(string) bool) {
 			for k := range priced {
 				if !yield(k) {
@@ -428,6 +431,13 @@ func current(b *strings.Builder, runs []*Result, prices Prices) {
 				conn = "any"
 			}
 			fmt.Fprintf(b, "| `%s` | %s | $%s | $%s | %s | <%s> |\n", p.Model, conn, p.Input, p.Output, p.AsOf, p.Source)
+			if p.cache {
+				fmt.Fprintf(&cache, "| `%s` | %s | $%s | $%s |\n", p.Model, conn, p.CacheWrite, p.CacheRead)
+			}
+		}
+		if cache.Len() > 0 {
+			b.WriteString("\nInput that a provider's prompt cache stored (written) or served (read), for the runs whose server reported it; the rest of the input is at the price above.\n\n")
+			b.WriteString("| Model | Connection | Cache write | Cache read |\n|---|---|---:|---:|\n" + cache.String())
 		}
 	}
 

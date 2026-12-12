@@ -40,6 +40,17 @@ notes of their version.
 
 ### Changed
 
+- **A question to a Claude model costs less: the tools and the system prompt are read from Anthropic's prompt cache.**
+  Every round of a question sent the list of tools and the system prompt again, about 8,000 tokens
+  each time, at the full input price. They are now marked for Anthropic's five-minute cache
+  (`cache_control`, on Anthropic's API and for Claude on Vertex AI): written once, at a quarter more
+  than the input price, and read by the question's later rounds and by a next question within five
+  minutes at a tenth of it (a twentieth on Sonnet 5.5 and Opus 5.5). A question the model answers
+  without a lookup, with nothing in the cache, costs that quarter more. The token counts shown and
+  both daily budgets still count every token of the prompt, cached or not. Other providers and local
+  models get the request they always got. What the provider keeps for this is in
+  `docs/assistant.md`, under Anthropic. In the evals, `prices.json` takes a model's two cache prices
+  and a run's cost uses them; the stored runs keep their numbers.
 - **The assistant's evals compare like with like.** `make eval-assistant` takes `REPEAT=n` and keeps every
   try of every question: a question is correct when every try passed, and one that passed only
   sometimes is listed as unstable. A result records the question set, the setup and the commit it was

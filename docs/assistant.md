@@ -241,6 +241,17 @@ Both are a model maker's own service: one company gets the data, under one set o
 - **Zero data retention** is granted per organisation by Anthropic's sales team, and is not
   available for the Covered Models.
 - **Where it is processed** is not something this connection chooses.
+- **Prompt cache** (since 0.10.1, checked on 2026-12-12): with a Claude model the tools and the
+  system prompt of a question are marked for Anthropic's five-minute prompt cache, so that the
+  rounds of a question and a next question soon after are not charged for them in full again (see
+  [Limits and retention](#limits-and-retention) for how the tokens count). Anthropic's prompt caching page says it keeps no
+  raw text for this: a hash and an in-memory representation of the marked part, for the cache's
+  lifetime (five minutes from its last use), never shared with another organisation and, on its
+  own API, not with another workspace either. Only a request that starts with exactly the same
+  text can read an entry, and an entry gives nothing back: it changes the price and the speed. For
+  two people on one instance that is the list of tools, which is the same for everyone; a system
+  prompt names a person's own categories and payees and matches nobody else's. The same markers go
+  to Claude on Vertex AI, where Google's terms and prices apply.
 
 **OpenAI** (`api.openai.com`), checked on 2026-11-26:
 
@@ -428,7 +439,7 @@ consent. Not tried against Google yet (the tests use the mock); the eval is the 
 
 A connection can have a **daily token budget** for everyone together (Administration → Assistant → Models; ADR 0045): `422 limit_reached` with the limit `connectionTokensPerDay` once it is used up, until the next UTC day.
 
-Each user can only have one answer in progress at a time (`409 run_in_progress`). A run's tokens are what the model server reported, or the length of what was sent and written / 4 where it reports none; a run that started under the budget finishes even if it goes over. The worker writes digests one at a time, so on a small GPU a question asked while a digest is written waits for the digest's current model request. Chats are deleted 48 hours after their last message unless the user picks 1–7 days or *forever* in the assistant settings. An hourly worker job applies the setting, and expired chats are never shown even before it runs. Chats are part of *Download my data* and are deleted with the account.
+Each user can only have one answer in progress at a time (`409 run_in_progress`). A run's tokens are what the model server reported, or the length of what was sent and written / 4 where it reports none. With a Claude model the tools and the system prompt are read from Anthropic's prompt cache after a question's first request (they are marked only in tools mode, where every round sends them again); a token read from the cache or written to it counts as one token here, in a person's budget and in a connection's, although the provider charges a fraction of the input price for a read and a quarter more for a write. So the budgets measure the work asked for, as before, and no longer follow the bill exactly; a run that started under the budget finishes even if it goes over. The worker writes digests one at a time, so on a small GPU a question asked while a digest is written waits for the digest's current model request. Chats are deleted 48 hours after their last message unless the user picks 1–7 days or *forever* in the assistant settings. An hourly worker job applies the setting, and expired chats are never shown even before it runs. Chats are part of *Download my data* and are deleted with the account.
 
 ## Checking a model: `finuance admin llm-probe`
 

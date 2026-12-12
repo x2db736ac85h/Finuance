@@ -24,10 +24,17 @@ type Price struct {
 	Connection string `json:"connection,omitempty"`
 	Input      string `json:"inputPerMTok"`  // a decimal, "3.00"
 	Output     string `json:"outputPerMTok"` // a decimal, "15.00"
-	AsOf       string `json:"asOf"`          // yyyy-mm-dd: the day the price was read
-	Source     string `json:"source"`        // the provider's page it was read from
+	// CacheWrite and CacheRead are the prices of input written to the provider's prompt cache and
+	// read from it (Anthropic: the five-minute cache, the only one the assistant uses). Both or
+	// neither: a model without them has no cost for a run that used the cache.
+	CacheWrite string `json:"cacheWritePerMTok,omitempty"`
+	CacheRead  string `json:"cacheReadPerMTok,omitempty"`
+	AsOf       string `json:"asOf"`   // yyyy-mm-dd: the day the price was read
+	Source     string `json:"source"` // the provider's page it was read from
 
-	in, out int64 // millionths of a dollar per million tokens
+	in, out               int64 // millionths of a dollar per million tokens
+	cacheWrite, cacheRead int64
+	cache                 bool // the two cache prices are there
 }
 
 // Prices is evals/assistant/prices.json.
@@ -80,6 +87,14 @@ func LoadPrices(file string) (Prices, error) {
 		if !okIn || !okOut {
 			errs = append(errs, errors.New("inputPerMTok and outputPerMTok are decimals like \"3.00\""))
 		}
+		if m.CacheWrite != "" || m.CacheRead != "" {
+			var okW, okR bool
+			m.cacheWrite, okW = parseMicro(m.CacheWrite)
+			m.cacheRead, okR = parseMicro(m.CacheRead)
+			if m.cache = okW && okR; !m.cache {
+				errs = append(errs, errors.New("cacheWritePerMTok and cacheReadPerMTok are decimals like \"3.75\", both or neither"))
+			}
+		}
 		if _, err := time.Parse("2006-01-02", m.AsOf); err != nil {
 			errs = append(errs, errors.New("asOf is a day, yyyy-mm-dd"))
 		}
@@ -110,9 +125,23 @@ func (p Prices) For(connection, model string) (Price, bool) {
 	return Price{}, false
 }
 
-// Cost is the price of the tokens in millionths of a dollar, rounded to the nearest.
-func (p Price) Cost(input, output int64) int64 {
-	return (input*p.in + output*p.out + 500_000) / 1_000_000
+// Tokens are the tokens a server reported for a run or a try. Input is every token of the prompt:
+// CacheWrite and CacheRead are the parts of it that the provider's prompt cache stored and served,
+// which cost more and less than the rest.
+type Tokens struct {
+	Input, Output, CacheWrite, CacheRead int64
+}
+
+// Cost is the price of the tokens in millionths of a dollar, rounded to the nearest: the input
+// outside the cache at the input price, what was written to the cache and read from it at the
+// cache's prices, the output at its own. There is none (false) for tokens that used the cache at
+// a price that has no cache prices: they are not priced as plain input, which they were not.
+func (p Price) Cost(t Tokens) (int64, bool) {
+	cached := t.CacheWrite + t.CacheRead
+	if cached > 0 && !p.cache {
+		return 0, false
+	}
+	return ((t.Input-cached)*p.in + t.CacheWrite*p.cacheWrite + t.CacheRead*p.cacheRead + t.Output*p.out + 500_000) / 1_000_000, true
 }
 
 // usd writes millionths of a dollar: cents from one dollar up, four places below it.
