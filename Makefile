@@ -408,9 +408,9 @@ llmmock: ## Mock model server on :11434 for local UI work (OpenAI and Anthropic 
 	cd backend && go run ./cmd/llmmock -addr :11434
 
 .PHONY: eval-assistant
-eval-assistant: ## Assistant evals against a real model: CONNECTION= MODEL= THINK= REPEAT= (Docker for the DB; docs/evals.md)
+eval-assistant: ## Assistant evals against a real model: CONNECTION= MODEL= THINK= REPEAT= PACE= (Docker for the DB; docs/evals.md)
 	cd backend && FINUANCE_EVAL_CONNECTION=$(CONNECTION) FINUANCE_EVAL_MODEL=$(MODEL) FINUANCE_EVAL_THINK=$(THINK) \
-	  FINUANCE_EVAL_MODE=$(MODE) FINUANCE_EVAL_TOOLSET=$(TOOLSET) FINUANCE_EVAL_REPEAT=$(REPEAT) \
+	  FINUANCE_EVAL_MODE=$(MODE) FINUANCE_EVAL_TOOLSET=$(TOOLSET) FINUANCE_EVAL_REPEAT=$(REPEAT) FINUANCE_EVAL_PACE=$(PACE) \
 	  go test -tags eval -run TestEvalAssistant -count=1 -timeout $(or $(TIMEOUT),3h) -v ./internal/assistant/eval
 
 .PHONY: eval-report

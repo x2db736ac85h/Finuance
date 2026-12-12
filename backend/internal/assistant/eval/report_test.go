@@ -87,6 +87,23 @@ func TestStoredResultsStillLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Two of them were run again on a later question set, which replaced their files (a run's file
+	// is named by its connection, model and thinking level): the files as they were are kept here.
+	kept, err := LoadResults(filepath.Join("testdata", "before-repeats"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kept) != 2 {
+		t.Fatalf("%d results kept from before repeats, want 2", len(kept))
+	}
+	for _, k := range kept {
+		i := slices.IndexFunc(results, func(r Result) bool { return r.FileName() == k.FileName() })
+		if i < 0 {
+			results = append(results, k)
+		} else {
+			results[i] = k
+		}
+	}
 	// the Correct column of docs/evals.md as it was before this harness
 	old := map[string][2]int{
 		"anthropic__claude-haiku-5-5__auto.json": {76, 78}, "anthropic__claude-opus-5-5__auto.json": {72, 72},
@@ -201,12 +218,12 @@ func TestReportKeepsQuestionSetsApart(t *testing.T) {
 	}
 	for _, want := range []string{
 		"The current question set is `aaaaaaaaaaaa` (2 questions), on the setup `v1-bbbbbbbbbbbb`, graded by harness 2.",
-		// tries, correct (every try), pass rate, unstable, …, first chunk, tokens per try, ≈ tokens, cost, per try
-		"| cheap | test-small-1 | off | full | 2 | 1 / 2 (50 %) | 75 % | 1 | 100 % | 100 % | 75 % | 2.0 s | 2.0 s | 0.4 s | 1,000,000 / 100,000 | 3000 | $0.5600 | $0.1400 | 2026-12-09 |",
-		"| big | test-large | off | full | 2 | 1 / 2 (50 %) | 50 % | 0 | 100 % | 100 % | 50 % | 2.0 s | 2.0 s | 0.4 s | 1,000,000 / 500,000 | 3000 | $21.50 | $10.75 | 2026-12-09 |",
-		"| local | test-large | off | full | 2 | 2 / 2 (100 %) | 100 % | 0 | 100 % | 100 % | 100 % | 2.0 s | 2.0 s | 0.4 s | – | 3000 | – | – | 2026-12-09 |",
-		"| part | test-large | off | full | 2 | 2 / 2 (100 %) | 100 % | 0 | 100 % | 100 % | 100 % | 2.0 s | 2.0 s | 0.4 s | 1,000 / 100 | 3000 | – | – | 2026-12-09 |",
-		"| other | unpriced-model | off | full | 2 | 2 / 2 (100 %) | 100 % | 0 | 100 % | 100 % | 100 % | 2.0 s | 2.0 s | 0.4 s | 1,000 / 100 | 3000 | – | – | 2026-12-09 |",
+		// tries, correct (every try), pass rate, unstable, …, first chunk, tokens per try, output tokens a second, ≈ tokens, cost, per try
+		"| cheap | test-small-1 | off | full | 2 | 1 / 2 (50 %) | 75 % | 1 | 100 % | 100 % | 75 % | 2.0 s | 2.0 s | 0.4 s | 1,000,000 / 100,000 | 50,000 | 3000 | $0.5600 | $0.1400 | 2026-12-09 |",
+		"| big | test-large | off | full | 2 | 1 / 2 (50 %) | 50 % | 0 | 100 % | 100 % | 50 % | 2.0 s | 2.0 s | 0.4 s | 1,000,000 / 500,000 | 250,000 | 3000 | $21.50 | $10.75 | 2026-12-09 |",
+		"| local | test-large | off | full | 2 | 2 / 2 (100 %) | 100 % | 0 | 100 % | 100 % | 100 % | 2.0 s | 2.0 s | 0.4 s | – | – | 3000 | – | – | 2026-12-09 |",
+		"| part | test-large | off | full | 2 | 2 / 2 (100 %) | 100 % | 0 | 100 % | 100 % | 100 % | 2.0 s | 2.0 s | 0.4 s | 1,000 / 100 | 50 | 3000 | – | – | 2026-12-09 |",
+		"| other | unpriced-model | off | full | 2 | 2 / 2 (100 %) | 100 % | 0 | 100 % | 100 % | 100 % | 2.0 s | 2.0 s | 0.4 s | 1,000 / 100 | 50 | 3000 | – | – | 2026-12-09 |",
 		"| cheap / test-small-1 · off | tools 4 | 0.2 | 32,768 | 120 s | 60 s | `0123456789ab` |",
 		"| big / test-large · off | tools 2 | 0.2 |",
 		"- cheap / test-small-1 · off: `q2 1/2`\n",
@@ -256,6 +273,30 @@ func TestReportKeepsQuestionSetsApart(t *testing.T) {
 	if rep := Report([]Result{legacy}, testSuite, prices); !strings.Contains(rep, "No run on the current question set yet") ||
 		!strings.Contains(rep, "| ollama | legacy-model |") {
 		t.Errorf("only an earlier run:\n%s", rep)
+	}
+}
+
+// TestSpeed: output tokens a second come from the tries whose server reported tokens alone, with
+// one decimal below ten, and are "–" without them.
+func TestSpeed(t *testing.T) {
+	slow := tries(2, true, 1000, 7) // 14 tokens in 4 s
+	unreported := tries(1, true, 0, 0)
+	unreported[0].Ms = 60_000 // a try without tokens adds no time
+	for _, c := range []struct {
+		name string
+		ts   []Try
+		want string
+	}{
+		{"one decimal below ten", slow, "3.5"},
+		{"a try without tokens is left out", append(slices.Clone(slow), unreported...), "3.5"},
+		{"rounded from ten on", tries(3, true, 1000, 25), "13"}, // 12.5
+		{"thousands", tries(1, true, 1000, 2_500_000), "1,250,000"},
+		{"nothing reported", tries(2, true, 0, 0), "–"},
+	} {
+		s := Summarize(Result{Cases: cases(c.ts)})
+		if got := speed(&s); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
 	}
 }
 

@@ -128,6 +128,10 @@ type ErrorEvent struct {
 	// in the stored chat or a log, and only when the run's Request.ProviderWords says the asker may
 	// see them.
 	ProviderMessage string `json:"providerMessage,omitempty"`
+	// ProviderStatus is the HTTP status the model server answered with (0: it gave none). It is
+	// not sent to the browser: the eval harness tells a busy server (429, 503, 529) from a
+	// model's own failure by it.
+	ProviderStatus int `json:"-"`
 }
 
 // RunnerConfig wires a Runner.
@@ -669,8 +673,11 @@ func (run *Run) fail(ctx context.Context, emit func(Event), span trace.Span, cod
 	}
 	ev := ErrorEvent{TurnError: te, MessageSeq: seq}
 	var le *llm.Error
-	if run.req.ProviderWords && errors.As(err, &le) {
-		ev.ProviderMessage = le.Message
+	if errors.As(err, &le) {
+		ev.ProviderStatus = le.Status
+		if run.req.ProviderWords {
+			ev.ProviderMessage = le.Message
+		}
 	}
 	emit(Event{"error", ev})
 	span.SetStatus(codes.Error, code)
