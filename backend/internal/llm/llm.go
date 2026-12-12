@@ -112,10 +112,14 @@ type Delta struct {
 	Reasoning string
 }
 
-// Usage counts tokens when the server reports them (0 otherwise).
+// Usage counts tokens when the server reports them (0 otherwise). Input is every token of the
+// prompt, whatever it cost: CacheWrite and CacheRead are the parts of it that a provider's prompt
+// cache stored and served (Anthropic; 0 elsewhere), not tokens on top of it.
 type Usage struct {
-	Input  int `json:"input"`
-	Output int `json:"output"`
+	Input      int `json:"input"`
+	Output     int `json:"output"`
+	CacheWrite int `json:"cacheWrite,omitempty"`
+	CacheRead  int `json:"cacheRead,omitempty"`
 }
 
 // Result is a finished model call.

@@ -155,6 +155,10 @@ type Meta struct {
 	AccountIDs       []uuid.UUID `json:"accountIds,omitempty"`
 	InputTokens      int         `json:"inputTokens,omitempty"` // as the server reported them
 	OutputTokens     int         `json:"outputTokens,omitempty"`
+	// What the provider's prompt cache stored and served of InputTokens (Anthropic; they are parts
+	// of it, not tokens on top). Kept with the turn for the evals' cost; the API does not show them.
+	CacheWriteTokens int `json:"cacheWriteTokens,omitempty"`
+	CacheReadTokens  int `json:"cacheReadTokens,omitempty"`
 }
 
 // TurnError is why a turn failed: an llm error kind (or "internal") and a message for the user.

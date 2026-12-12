@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -150,6 +151,12 @@ func TestRecordedStreams(t *testing.T) {
 			stop: "tool_use", usage: Usage{Input: 2045, Output: 89}, replay: true},
 		{name: "Anthropic non-streaming", api: Anthropic, file: "anthropic-nonstream.json", contentType: "application/json",
 			content: "You spent 97 014,46 PLN.", stop: "end_turn", usage: Usage{Input: 100, Output: 12}},
+		// with the prompt cache input_tokens is only what followed the last marker: the prompt is
+		// that plus what was written to the cache and what was read from it
+		{name: "Anthropic: a prompt partly read from the cache", api: Anthropic, file: "anthropic-cache.sse",
+			content: "You spent 12,50 EUR.", stop: "end_turn", usage: Usage{Input: 8629, Output: 31, CacheWrite: 3170, CacheRead: 5000}},
+		{name: "Anthropic non-streaming: a prompt written to the cache", api: Anthropic, file: "anthropic-cache-nonstream.json", contentType: "application/json",
+			content: "You spent 12,50 EUR.", stop: "end_turn", usage: Usage{Input: 8200, Output: 12, CacheWrite: 8170}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -313,7 +320,11 @@ func TestAnthropicRequestBody(t *testing.T) {
 	}
 	b := (*bodies)[0]
 	th := b["thinking"].(map[string]any)
-	if b["system"] != "SYS" || th["budget_tokens"] != float64(4096) || b["max_tokens"] != float64(4096+4096) {
+	// the system prompt of a Claude model with tools is one text block, the end of a cached prefix
+	// (it was the string "SYS" before the prompt cache; TestAnthropicPromptCacheMarkers has the rule)
+	sys, _ := b["system"].([]any)
+	if len(sys) != 1 || sys[0].(map[string]any)["type"] != "text" || sys[0].(map[string]any)["text"] != "SYS" ||
+		th["budget_tokens"] != float64(4096) || b["max_tokens"] != float64(4096+4096) {
 		t.Errorf("body = %v", b)
 	}
 	if _, ok := b["temperature"]; ok {
@@ -619,5 +630,122 @@ func TestErrorType(t *testing.T) {
 	refused := statusError(400, []byte(`{"type":"error","error":{"type":"invalid_request_error","message":"messages.3.content.0: Invalid `+"`signature`"+` in `+"`thinking`"+` block. The block is bound to a different conversation."}}`))
 	if !ThinkingBlockRefused(refused) || ThinkingBlockRefused(statusError(400, []byte(`{"error":{"message":"thinking.type.disabled is not supported for this model."}}`))) {
 		t.Error("ThinkingBlockRefused must tell a refused block from another thinking error")
+	}
+}
+
+// TestAnthropicPromptCacheMarkers: a Claude model's tool loop marks two prefixes for the provider's
+// prompt cache, the tools (on the last one) and the tools with the system prompt (on its block),
+// on Anthropic's API and on Vertex AI alike. Nothing else is marked, and no marker goes to a model
+// that is not Claude's on the same wire format (LM Studio's /v1/messages) or with a request that
+// has no tools (plan mode), which keep the system prompt as the string it always was.
+func TestAnthropicPromptCacheMarkers(t *testing.T) {
+	tools := []Tool{{Name: "a", Parameters: json.RawMessage(`{"type":"object"}`)}, {Name: "b", Parameters: json.RawMessage(`{"type":"object"}`)}}
+	msgs := []Message{{Role: RoleUser, Content: "Q"}, {Role: RoleAssistant, ToolCalls: []ToolCall{{ID: "t1", Name: "a", Arguments: `{}`}}},
+		{Role: RoleTool, ToolCallID: "t1", Content: "r1"}}
+	ephemeral := map[string]any{"type": "ephemeral"}
+	for _, c := range []struct {
+		name   string
+		model  string
+		vertex bool
+		tools  []Tool
+		system string
+		marked bool
+	}{
+		{name: "a current Claude model with tools", model: "claude-haiku-5-5", tools: tools, system: "SYS", marked: true},
+		{name: "an older Claude model with tools", model: "claude-sonnet-4-5", tools: tools, system: "SYS", marked: true},
+		{name: "Claude on Vertex AI", model: "claude-sonnet-5-5", vertex: true, tools: tools, system: "SYS", marked: true},
+		{name: "Claude without a system prompt", model: "claude-haiku-5-5", tools: tools, marked: true},
+		{name: "Claude without tools (plan mode)", model: "claude-haiku-5-5", system: "SYS"},
+		{name: "another model on the Messages API", model: "qwen3-8b", tools: tools, system: "SYS"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var raw []byte
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				raw, _ = io.ReadAll(r.Body)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, `{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`)
+			}))
+			defer srv.Close()
+			cl := New(Config{API: Anthropic, BaseURL: srv.URL, Vertex: c.vertex, Timeout: 5 * time.Second, IdleTimeout: 2 * time.Second})
+			if _, err := cl.Chat(context.Background(), Request{Model: c.model, System: c.system, Tools: c.tools, Messages: msgs}, nil); err != nil {
+				t.Fatal(err)
+			}
+			var b struct {
+				System   any              `json:"system"`
+				Tools    []map[string]any `json:"tools"`
+				Messages json.RawMessage  `json:"messages"`
+			}
+			if err := json.Unmarshal(raw, &b); err != nil {
+				t.Fatal(err)
+			}
+			markers := strings.Count(string(raw), `"cache_control"`)
+			if strings.Contains(string(b.Messages), "cache_control") {
+				t.Errorf("a marker inside the messages: %s", b.Messages)
+			}
+			if !c.marked {
+				if markers != 0 {
+					t.Errorf("%d markers sent: %s", markers, raw)
+				}
+				if c.system != "" && b.System != c.system {
+					t.Errorf("system = %v, want the string", b.System)
+				}
+				return
+			}
+			want := 1
+			if diff := cmp.Diff(ephemeral, b.Tools[len(b.Tools)-1]["cache_control"]); diff != "" {
+				t.Errorf("the last tool's marker (-want +got):\n%s", diff)
+			}
+			if _, ok := b.Tools[0]["cache_control"]; ok {
+				t.Error("the first tool is marked: only the last ends the prefix")
+			}
+			if c.system == "" {
+				if b.System != nil {
+					t.Errorf("system = %v, want none", b.System)
+				}
+			} else {
+				want = 2
+				if diff := cmp.Diff([]any{map[string]any{"type": "text", "text": c.system, "cache_control": ephemeral}}, b.System); diff != "" {
+					t.Errorf("system (-want +got):\n%s", diff)
+				}
+			}
+			if markers != want {
+				t.Errorf("%d markers, want %d: %s", markers, want, raw)
+			}
+		})
+	}
+}
+
+// TestAnthropicCachedPrefixIsStable: what the cache keys on, the tools and the system prompt as
+// they are written, is byte for byte the same in two rounds of a question, whatever the messages
+// after them are. A value written differently from one request to the next (a map's order, a
+// marker that moves) would make every request a cache write.
+func TestAnthropicCachedPrefixIsStable(t *testing.T) {
+	a := &anthropicClient{}
+	req := Request{Model: "claude-haiku-5-5", System: "SYS", Caps: Caps{Reasoning: ReasonAdaptive},
+		Tools: []Tool{{Name: "a", Description: "d", Parameters: json.RawMessage(`{"type":"object","properties":{"z":{},"a":{}}}`)},
+			{Name: "b", Parameters: json.RawMessage(`{"type":"object"}`)}},
+		Messages: []Message{{Role: RoleUser, Content: "Q"}}}
+	prefix := func(r Request) string {
+		body, err := a.body(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b struct {
+			Tools  json.RawMessage `json:"tools"`
+			System json.RawMessage `json:"system"`
+		}
+		if err := json.Unmarshal(body, &b); err != nil {
+			t.Fatal(err)
+		}
+		return string(b.Tools) + "\x00" + string(b.System)
+	}
+	first := prefix(req)
+	req.Messages = append(req.Messages, Message{Role: RoleAssistant, ToolCalls: []ToolCall{{ID: "t1", Name: "a", Arguments: `{}`}}},
+		Message{Role: RoleTool, ToolCallID: "t1", Content: "r1"})
+	if second := prefix(req); second != first {
+		t.Errorf("the prefix changed between two rounds:\n%s\n%s", first, second)
+	}
+	if strings.Count(first, "cache_control") != 2 {
+		t.Errorf("prefix = %s", first)
 	}
 }
