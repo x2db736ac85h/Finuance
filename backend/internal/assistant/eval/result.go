@@ -52,6 +52,13 @@ type Try struct {
 	Answer         string    `json:"answer"`
 	Error          string    `json:"error,omitempty"`
 	Turns          []TurnTry `json:"turns,omitempty"`
+
+	// busy: the provider turned a request of this try away (its rate limit, or too busy), so the
+	// try says nothing about the model (Options.BusyWaits). Not stored.
+	busy bool
+	// providerWords: what the provider itself said about this try's error, for the run's own log
+	// (Request.ProviderWords). Not stored: it can name the provider's account or project.
+	providerWords string
 }
 
 // TurnTry is one turn of a try of a question with follow-ups.
@@ -208,6 +215,9 @@ type Summary struct {
 	AvgTokens                 int
 	Reported                  int
 	InputTokens, OutputTokens int64
+	// ReportedMs is the time of the tries for which the server reported tokens: with OutputTokens
+	// it gives the output tokens a second (speed).
+	ReportedMs int64
 	// Answered counts the tries that ended with an answer (no error).
 	Answered int
 	// Modes counts the tries by the mode they ended in; Fallbacks those in which tools were refused.
@@ -245,6 +255,7 @@ func Summarize(r Result) Summary {
 				s.Reported++
 				s.InputTokens += int64(t.InputTokens)
 				s.OutputTokens += int64(t.OutputTokens)
+				s.ReportedMs += t.Ms
 			}
 			if t.Error == "" {
 				s.Answered++

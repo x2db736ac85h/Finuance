@@ -113,6 +113,20 @@ func num(n int64) string {
 
 func secs(ms int64) string { return fmt.Sprintf("%.1f s", float64(ms)/1000) }
 
+// speed is the output tokens a second over the tries whose server reported tokens: what was
+// written divided by the whole time of those tries, so the reading of the prompt, every round and
+// the lookups are in it. It is the speed a person waiting sees, not the model's generation speed
+// alone. "–" for a run without reported tokens.
+func speed(s *Summary) string {
+	if s.Reported == 0 || s.ReportedMs <= 0 {
+		return "–"
+	}
+	if tenths := s.OutputTokens * 10_000 / s.ReportedMs; tenths < 100 {
+		return fmt.Sprintf("%d.%d", tenths/10, tenths%10)
+	}
+	return num((s.OutputTokens*1000 + s.ReportedMs/2) / s.ReportedMs)
+}
+
 // cost is a run's cost in millionths of a dollar: the reported tokens times the model's price.
 // There is none without a price, and none unless every try that got an answer has the server's
 // own token counts; a part of the run is not priced as if it were the whole.
@@ -208,6 +222,8 @@ func Report(results []Result, cur Suite, prices Prices) string {
 	b.WriteString("a question that passed some tries and failed others is **unstable** and is not correct. Tool, Arguments and Answer are shares of tries. ")
 	b.WriteString("Times are per try, the first chunk being the first piece of reasoning or answer to arrive. ")
 	b.WriteString("Tokens in / out are what the model server reported, per try; ≈ tokens is the runner's own estimate of what it sent. ")
+	b.WriteString("Output tokens / s is the reported output divided by the whole time of those tries: the speed a person waiting sees, ")
+	b.WriteString("with the reading of the prompt, every round and the lookups in it, so it is lower than the speed a model generates at. ")
 	b.WriteString("Cost is the reported tokens times the price in `evals/assistant/prices.json`; it is \"–\" for a model without a price there or a run without reported tokens, never an estimate.\n\n")
 	fmt.Fprintf(&b, "The current question set is `%s` (%d questions), on the setup `%s`, graded by harness %d. ", cur.QuestionSet, cur.Questions, cur.Setup, cur.Harness)
 	b.WriteString("Runs made on anything else are under [Earlier question sets](#earlier-question-sets), each with its own number of questions; their percentages do not compare with the ones here or with each other.\n\n")
@@ -301,8 +317,8 @@ func current(b *strings.Builder, runs []*Result, prices Prices) {
 			cats[c] = true
 		}
 	}
-	b.WriteString("| Connection | Model | Thinking | Toolset | Tries | Correct | Pass rate | Unstable | Tool | Arguments | Answer | p50 | p95 | First chunk p50 | Tokens in / out | ≈ tokens | Cost | Cost per try | Run |\n")
-	b.WriteString("|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|\n")
+	b.WriteString("| Connection | Model | Thinking | Toolset | Tries | Correct | Pass rate | Unstable | Tool | Arguments | Answer | p50 | p95 | First chunk p50 | Tokens in / out | Output tokens / s | ≈ tokens | Cost | Cost per try | Run |\n")
+	b.WriteString("|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|\n")
 	priced := map[string]Price{}
 	for k, r := range runs {
 		s := &sums[k]
@@ -322,9 +338,9 @@ func current(b *strings.Builder, runs []*Result, prices Prices) {
 		if s.N > 0 {
 			tries = s.Tries / s.N
 		}
-		fmt.Fprintf(b, "| %s | %s | %s | %s | %d | %d / %d (%s) | %s | %d | %s | %s | %s | %s | %s | %s | %s | %d | %s | %s | %s |\n",
+		fmt.Fprintf(b, "| %s | %s | %s | %s | %d | %d / %d (%s) | %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %d | %s | %s | %s |\n",
 			r.Connection, r.Model, r.Think, r.toolset(), tries, s.OK, s.N, pct(s.OK, s.N), pct(s.Passed, s.Tries), len(s.Unstable),
-			pct(s.ToolOK, s.Tries), pct(s.ArgsOK, s.Tries), pct(s.AnswerOK, s.Tries), secs(s.P50), secs(s.P95), first, reported, s.AvgTokens,
+			pct(s.ToolOK, s.Tries), pct(s.ArgsOK, s.Tries), pct(s.AnswerOK, s.Tries), secs(s.P50), secs(s.P95), first, reported, speed(s), s.AvgTokens,
 			total, each, r.RanAt.Format("2006-01-02"))
 	}
 
