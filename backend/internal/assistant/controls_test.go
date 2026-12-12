@@ -287,6 +287,36 @@ func TestSetControls(t *testing.T) {
 	}
 }
 
+// TestRereadAfterAModelIsLoaded: LM Studio says a context size only for a loaded model. A model
+// that is not loaded is planned with the connection's default, never with its maximum; after a
+// question to it (which made the server load it) the list is read again, inside the cache's
+// minute, and its real size is used. A question to a model already loaded reads nothing again.
+func TestRereadAfterAModelIsLoaded(t *testing.T) {
+	clock := &fakeClock{t: time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)}
+	lm := &fakeManager{fakeServer: &fakeServer{models: []llm.Model{{ID: "lab/big", MaxContextTokens: 1048576}}}, server: llm.ServerLMStudio}
+	cs := newManagedConnections(clock, map[string]llm.Client{"lm": lm}, conn("lm", "http://10.0.0.4:1234/v1", nil))
+	ctx := context.Background()
+
+	c, m, err := cs.Resolve(ctx, "lm", "lab/big")
+	if err != nil || m.Caps.ContextTokens != 8192 || m.Loaded == nil || *m.Loaded {
+		t.Fatalf("a model not loaded: %+v %v (want the connection's 8192, not its maximum)", m, err)
+	}
+	// the question loaded it, with the size its owner set
+	lm.mu.Lock()
+	lm.models, lm.loaded = []llm.Model{{ID: "lab/big", ContextTokens: 16384}}, []string{"lab/big"}
+	lm.mu.Unlock()
+	cs.Reread(c, m)
+	_, m, err = cs.Resolve(ctx, "lm", "lab/big")
+	if err != nil || m.Caps.ContextTokens != 16384 || m.Loaded == nil || !*m.Loaded {
+		t.Errorf("after the question that loaded it: %+v %v (want 16384, read again)", m, err)
+	}
+	before := lm.calls.Load()
+	cs.Reread(c, m)
+	if _, _, err := cs.Resolve(ctx, "lm", "lab/big"); err != nil || lm.calls.Load() != before {
+		t.Errorf("a loaded model: the list was read again (%d → %d) %v", before, lm.calls.Load(), err)
+	}
+}
+
 // TestErrorEventKeepsTheStatusToItself: the model server's HTTP status is for the code that runs
 // the assistant (the eval harness tells a busy server by it); the browser's event never has it.
 func TestErrorEventKeepsTheStatusToItself(t *testing.T) {

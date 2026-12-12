@@ -499,6 +499,8 @@ func (run *Run) Execute(ctx context.Context, emit func(Event)) {
 	r, req := run.r, run.req
 	// afterwards the model stays loaded for the connection's idle time (Ollama)
 	defer r.cfg.Connections.KeepWarm(ctx, run.conn, run.model.ID)
+	// a model loaded by this question has a context size only now: the next one reads it
+	defer r.cfg.Connections.Reread(run.conn, run.model)
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	r.mu.Lock()
