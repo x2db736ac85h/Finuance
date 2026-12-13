@@ -529,9 +529,13 @@ func TestChartsThinkingLevels(t *testing.T) {
 		t.Fatalf("levels %v, %d joined", levels, joined)
 	}
 	doc := thinking(themes[0], rs).String()
-	// aster-large off–low–high (2 lines), aster-small off–medium, borealis-lite off–high; dune's off and auto are not joined
+	// aster-large off–low–high (2 lines), aster-small off–medium, borealis-lite off–high
 	if n := strings.Count(doc, `stroke-width="2" stroke-linecap`); n != 4 {
 		t.Errorf("%d joining lines, want 4", n)
+	}
+	// dune's off and auto are tied by a dashed line, the only run at auto
+	if n := strings.Count(doc, `stroke-dasharray`); n != 1 {
+		t.Errorf("%d dashed lines, want 1", n)
 	}
 	if n := strings.Count(doc, "<circle "); n != 13 {
 		t.Errorf("%d points, want 13", n)

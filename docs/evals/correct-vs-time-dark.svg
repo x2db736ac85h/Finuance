@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t d" width="880" height="624" viewBox="0 0 880 624">
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t d" width="880" height="644" viewBox="0 0 880 644">
 <title id="t">Correct against the median time of a question</title>
 <desc id="d">A scatter chart with a numbered point for each run. Up: the per cent of questions that passed every try. Across: median time of one try of a question, on a logarithmic axis: each step is about twice the one before.</desc>
-<rect x="0" y="0" width="880" height="624" fill="#0d1117"/>
+<rect x="0" y="0" width="880" height="644" fill="#0d1117"/>
 <text x="24" y="30" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#efefef" font-weight="600">Correct against the median time of a question</text>
 <text x="24" y="50" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#a6a6a6">A point is a run, by its number in the key. Higher and further left is better.</text>
 <text x="24" y="70" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#a6a6a6">Questions correct on every try</text>
@@ -42,7 +42,9 @@
 <circle cx="621.6" cy="250.9" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
 <circle cx="620.1" cy="273" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
 <circle cx="565.3" cy="150.1" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
-<circle cx="568.2" cy="134.4" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="572.6" cy="131.2" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="810.5" cy="282.4" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
+<circle cx="807.5" cy="172.2" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
 <circle cx="582" cy="329.7" r="5" fill="#4a9bf0" stroke="#0d1117" stroke-width="2"/>
 <text x="181.3" y="128.9" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">1</text>
 <text x="323.1" y="132.1" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">2</text>
@@ -55,8 +57,10 @@
 <text x="635.9" y="254.9" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">9</text>
 <text x="637.7" y="277" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">10</text>
 <text x="582.9" y="154.1" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">11</text>
-<text x="585.8" y="138.4" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">12</text>
-<text x="599.6" y="333.7" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">13</text>
+<text x="590.2" y="135.2" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">12</text>
+<text x="828.1" y="286.4" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">13</text>
+<text x="825.1" y="176.2" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">14</text>
+<text x="599.6" y="333.7" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#efefef" font-weight="600" text-anchor="middle">15</text>
 <text x="46" y="482" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">1</text>
 <text x="54" y="482" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">aistudio / models/gemini-3.5-flash-lite · auto</text>
 <text x="46" y="502" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">2</text>
@@ -71,16 +75,20 @@
 <text x="54" y="582" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">anthropic / claude-sonnet-5-5 · off</text>
 <text x="46" y="602" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">7</text>
 <text x="54" y="602" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">lmstudio / google/gemma-4-26b-a4b-qat · auto</text>
-<text x="462" y="482" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">8</text>
-<text x="470" y="482" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">lmstudio / google/gemma-4-26b-a4b-qat · off</text>
-<text x="462" y="502" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">9</text>
-<text x="470" y="502" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">lmstudio / google/gemma-4-e4b · auto</text>
-<text x="462" y="522" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">10</text>
-<text x="470" y="522" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">lmstudio / google/gemma-4-e4b · off</text>
-<text x="462" y="542" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">11</text>
-<text x="470" y="542" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">lmstudio / qwen4-35b-a3b · auto</text>
-<text x="462" y="562" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">12</text>
-<text x="470" y="562" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">lmstudio / qwen4-35b-a3b · off</text>
-<text x="462" y="582" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">13</text>
-<text x="470" y="582" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">ollama / qwen3:4b-instruct-2507-q4_K_M · off</text>
+<text x="46" y="622" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">8</text>
+<text x="54" y="622" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">lmstudio / google/gemma-4-26b-a4b-qat · off</text>
+<text x="462" y="482" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">9</text>
+<text x="470" y="482" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">lmstudio / google/gemma-4-e4b · auto</text>
+<text x="462" y="502" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">10</text>
+<text x="470" y="502" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">lmstudio / google/gemma-4-e4b · off</text>
+<text x="462" y="522" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">11</text>
+<text x="470" y="522" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">lmstudio / qwen4-35b-a3b · auto</text>
+<text x="462" y="542" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">12</text>
+<text x="470" y="542" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">lmstudio / qwen4-35b-a3b · off</text>
+<text x="462" y="562" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">13</text>
+<text x="470" y="562" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">lmstudio / thinkingmachines/inkling-2-mini · auto</text>
+<text x="462" y="582" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">14</text>
+<text x="470" y="582" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">lmstudio / thinkingmachines/inkling-2-mini · off</text>
+<text x="462" y="602" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" fill="#efefef" font-weight="600" text-anchor="end">15</text>
+<text x="470" y="602" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12" fill="#efefef">ollama / qwen3:4b-instruct-2507-q4_K_M · off</text>
 </svg>

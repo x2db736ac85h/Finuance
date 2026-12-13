@@ -164,6 +164,12 @@ func (s *svg) line(x0, y0, x1, y1 float64, stroke string, width float64) {
 		`" stroke-width="` + px(width) + `" stroke-linecap="round"/>` + "\n")
 }
 
+// dashed is a line of short dashes: a tie between two points that are not steps of one scale.
+func (s *svg) dashed(x0, y0, x1, y1 float64, stroke string, width float64) {
+	s.b.WriteString(`<line x1="` + px(x0) + `" y1="` + px(y0) + `" x2="` + px(x1) + `" y2="` + px(y1) + `" stroke="` + esc(stroke) +
+		`" stroke-width="` + px(width) + `" stroke-dasharray="5 4" stroke-linecap="round"/>` + "\n")
+}
+
 // circle draws a marker with a ring in the surface's colour, so that two that touch stay apart.
 func (s *svg) circle(x, y, r float64, fill, ring string) {
 	s.b.WriteString(`<circle cx="` + px(x) + `" cy="` + px(y) + `" r="` + px(r) + `" fill="` + esc(fill) + `" stroke="` + esc(ring) + `" stroke-width="2"/>` + "\n")

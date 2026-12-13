@@ -403,8 +403,8 @@ func scatter(th theme, runs []chartRun, title, xTitle string, unit func(float64)
 }
 
 // thinkLevels orders the thinking levels of the runs: off, low, medium and high are steps of one
-// scale; "auto" (the server's own choice) and any other value stand after them and are never
-// joined to a line. joined is how many of the levels are on the scale.
+// scale; "auto" (the server's own choice) and any other value stand after them: "auto" is tied to
+// the model's run on the scale by a dashed line, any other value stands alone. joined is how many of the levels are on the scale.
 func thinkLevels(runs []chartRun) (levels []string, joined int) {
 	seen := map[string]bool{}
 	for _, r := range runs {
@@ -430,8 +430,8 @@ func thinkLevels(runs []chartRun) (levels []string, joined int) {
 }
 
 // thinking is the fourth chart: the share of tries that passed at each thinking level. The runs
-// of one model at several levels of the scale are joined by a line; a model run at one level is
-// a point.
+// of one model at several levels of the scale are joined by a line, its run at "auto" by a dashed
+// one; a model run at one level is a point.
 func thinking(th theme, runs []chartRun) *svg {
 	levels, joined := thinkLevels(runs)
 	ys := make([]float64, len(runs))
@@ -444,8 +444,8 @@ func thinking(th theme, runs []chartRun) *svg {
 	at := func(level string) float64 { return p.x0 + band*(float64(slices.Index(levels, level))+0.5) }
 	keyTop := p.y1 + 64
 	s := open(th, keyTop+keyHeight(len(runs)), "Pass rate against the thinking level",
-		"A point is a run, by its number in the key. A line joins the runs of one model from off to high.",
-		"A chart with a column for each thinking level and a numbered point for each run. Up: the per cent of tries that passed. A line joins the runs of one model at the levels off, low, medium and high; auto, the server's own choice, stands apart.")
+		"A point is a run, by its number in the key. A line joins the runs of one model; dashed to auto.",
+		"A chart with a column for each thinking level and a numbered point for each run. Up: the per cent of tries that passed. A line joins the runs of one model at the levels off, low, medium and high; a dashed line ties a model's run at auto, the server's own choice, to them.")
 	axes(s, th, y, "Tries that passed", "Thinking level")
 	for i, l := range levels {
 		f := font{size: 11, anchor: "middle", fill: th.ink2}
@@ -470,7 +470,14 @@ func thinking(th theme, runs []chartRun) *svg {
 			last[r.series] = k + 1
 		}
 	}
+	// A model's run at "auto" is tied to its run at the highest level of the scale it has (most
+	// often "off") by a dashed line: the same model, but not a step along the scale.
 	for k, r := range runs {
+		if prev := last[r.series]; r.think == "auto" && prev > 0 {
+			j := segment{at(runs[prev-1].think), y.at(runs[prev-1].pass), at(r.think), y.at(r.pass)}
+			s.dashed(j.x0, j.y0, j.x1, j.y1, th.mark, 1.5)
+			joins = append(joins, j)
+		}
 		pts[k] = point{at(r.think), y.at(r.pass), r.n}
 	}
 	points(s, th, pts, joins)

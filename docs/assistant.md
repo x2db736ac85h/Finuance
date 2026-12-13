@@ -464,6 +464,26 @@ failed answer has an (i) with its code, request id and time, and for an administ
 Administration also *Model server said* and the server's words, at the moment it fails; a reloaded
 chat has the sentence alone. `llm-probe` above prints the same words for a plain request.
 
+### Model notes (Phase 30): the 127 questions
+
+Fifteen runs on 2026-12-11 to 13, tools mode; "correct" means every try of a question passed (three tries, AI Studio's one). The full tables, the charts and the reasoning are in `docs/evals.md`, "Which model for which install".
+
+| Model | Where | Thinking | Correct | Median answer |
+|---|---|---|---:|---:|
+| `claude-sonnet-5-5` | Anthropic | off | 94 % | 3.2 s |
+| `claude-haiku-5-5` | Anthropic | off | 91 % | 2.9 s |
+| `gemini-3.5-flash-lite` | AI Studio | off, auto | 89–90 % | 1.7 s |
+| `qwen4-35b-a3b` | LM Studio, 16,384 tokens | off | 88 % | 20 s |
+| `gemma-4-26b-a4b-qat` | LM Studio, 16,384 tokens | off | 79 % | 24 s |
+| `inkling-2-mini` | LM Studio, 16,384 tokens | its default | 78 % | 84 s |
+| `gemma-4-e4b` | LM Studio, 16,384 tokens | off, auto | 53–58 % | 27 s |
+| `qwen3:4b-instruct-2507` | Ollama, a 4 GB card | off | 39 % | 21 s |
+
+- **Leave thinking off:** it improved no model worth running.
+- **Load a local model with at least 16,384 tokens of context:** the prompt and the tool descriptions take about 6,000, and at 8,192 some questions fail as too long.
+- **Weak everywhere:** answering in the language chosen in the settings when the question is in another, and refusals.
+- The earlier notes below were measured on smaller question sets and are not comparable.
+
 ## Measuring quality: `make eval-assistant`
 
 `make eval-assistant CONNECTION=… MODEL=… [THINK=…] [REPEAT=3]` asks the golden questions in `evals/assistant/` of a real model, each `REPEAT` times, and rebuilds `docs/evals.md`, which compares only runs made on the same question set; `make eval-report` rebuilds it from the stored results alone. See `evals/assistant/README.md` for what a run records, how "correct" is counted over repeated tries, and where a run's cost comes from.
