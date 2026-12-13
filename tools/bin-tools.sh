@@ -29,7 +29,7 @@ SHELLCHECK_VERSION=0.12.0
 # The Google Cloud lab's Terraform (deploy/terraform, PLAN Phase 27). Its checksums are the ones of
 # releases.hashicorp.com's SHA256SUMS file for the version.
 # renovate: datasource=github-releases depName=hashicorp/terraform
-TERRAFORM_VERSION=1.17.2
+TERRAFORM_VERSION=1.17.3
 
 os="$(uname -s | tr '[:upper:]' '[:lower:]')"
 arch="$(uname -m)"
