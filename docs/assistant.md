@@ -473,13 +473,13 @@ Fifteen runs on 2026-12-11 to 13, tools mode; "correct" means every try of a que
 | `claude-sonnet-5-5` | Anthropic | off | 94 % | 3.2 s |
 | `claude-haiku-5-5` | Anthropic | off | 91 % | 2.9 s |
 | `gemini-3.5-flash-lite` | AI Studio | off, auto | 89–90 % | 1.7 s |
-| `qwen4-35b-a3b` | LM Studio, 16,384 tokens | off | 88 % | 20 s |
-| `gemma-4-26b-a4b-qat` | LM Studio, 16,384 tokens | off | 79 % | 24 s |
+| `qwen4-35b-a3b` | LM Studio, 16,384 tokens | its default | 88–90 % | 20 s |
+| `gemma-4-26b-a4b-qat` | LM Studio, 16,384 tokens | its default | 74–79 % | 24 s |
 | `inkling-2-mini` | LM Studio, 16,384 tokens | its default | 78 % | 84 s |
-| `gemma-4-e4b` | LM Studio, 16,384 tokens | off, auto | 53–58 % | 27 s |
+| `gemma-4-e4b` | LM Studio, 16,384 tokens | its default | 53–58 % | 27 s |
 | `qwen3:4b-instruct-2507` | Ollama, a 4 GB card | off | 39 % | 21 s |
 
-- **Leave thinking off:** it improved no model worth running.
+- **Thinking:** it changed nothing for Haiku or Flash-Lite. On LM Studio the "off" and "auto" runs were the same setting (made before the reasoning fix of 2026-12-12), so a local model with thinking really off is not measured yet.
 - **Load a local model with at least 16,384 tokens of context:** the prompt and the tool descriptions take about 6,000, and at 8,192 some questions fail as too long.
 - **Weak everywhere:** answering in the language chosen in the settings when the question is in another, and refusals.
 - The earlier notes below were measured on smaller question sets and are not comparable.
