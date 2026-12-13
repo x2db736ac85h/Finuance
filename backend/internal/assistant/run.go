@@ -499,6 +499,8 @@ func (run *Run) Execute(ctx context.Context, emit func(Event)) {
 	r, req := run.r, run.req
 	// afterwards the model stays loaded for the connection's idle time (Ollama)
 	defer r.cfg.Connections.KeepWarm(ctx, run.conn, run.model.ID)
+	// a model loaded by this question has a context size only now: the next one reads it
+	defer r.cfg.Connections.Reread(run.conn, run.model)
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	r.mu.Lock()
@@ -628,6 +630,7 @@ func (run *Run) meta(t *turn, mode string, fallback, stopped bool, t0 time.Time)
 	if t != nil {
 		m.ApproxTokensSent, m.Lookups, m.Rounds = t.sent, len(t.steps), t.rounds
 		m.InputTokens, m.OutputTokens = t.usage.Input, t.usage.Output
+		m.CacheWriteTokens, m.CacheReadTokens = t.usage.CacheWrite, t.usage.CacheRead
 	}
 	return m
 }
@@ -833,10 +836,17 @@ func (run *Run) complete(ctx context.Context, emit func(Event), t *turn, req llm
 		span.SetAttributes(attribute.Int("gen_ai.usage.input_tokens", res.Usage.Input), attribute.Int("gen_ai.usage.output_tokens", res.Usage.Output))
 		m.LLMTokens.WithLabelValues(run.conn.Name, "input").Add(float64(res.Usage.Input))
 		m.LLMTokens.WithLabelValues(run.conn.Name, "output").Add(float64(res.Usage.Output))
+		// the parts of the input a prompt cache stored and served (they are in input_tokens above)
+		if res.Usage.CacheWrite+res.Usage.CacheRead > 0 {
+			span.SetAttributes(attribute.Int("gen_ai.usage.cache_creation.input_tokens", res.Usage.CacheWrite),
+				attribute.Int("gen_ai.usage.cache_read.input_tokens", res.Usage.CacheRead))
+		}
 	}
 	run.r.cfg.Metrics.Upstream.WithLabelValues(run.conn.Name, result, observability.Traffic(ctx)).Inc()
 	t.usage.Input += res.Usage.Input
 	t.usage.Output += res.Usage.Output
+	t.usage.CacheWrite += res.Usage.CacheWrite
+	t.usage.CacheRead += res.Usage.CacheRead
 	return res, err
 }
 

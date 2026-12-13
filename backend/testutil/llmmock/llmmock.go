@@ -53,8 +53,9 @@ type Server struct {
 	mu       sync.Mutex
 	queue    []Reply
 	requests []json.RawMessage
-	headers  []http.Header // of the same chat requests
-	loaded   []string      // models "in memory" (Ollama's /api/ps and /api/generate)
+	headers  []http.Header   // of the same chat requests
+	cached   map[string]bool // the prefixes Anthropic's prompt cache holds (cache.go)
+	loaded   []string        // models "in memory" (Ollama's /api/ps and /api/generate)
 	// modelLists counts GET /models: how often a connection's status was really checked
 	modelLists atomic.Int64
 	// Models lists the ids GET /models answers.
@@ -249,7 +250,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request, anthropic bool) {
 		return
 	}
 	if anthropic {
-		streamAnthropic(w, r, reply, thinkingSignature(req, len(req.Messages)))
+		streamAnthropic(w, r, reply, thinkingSignature(req, len(req.Messages)), s.promptCache(req))
 		return
 	}
 	streamOpenAI(w, r, reply, req.StreamOptions.IncludeUsage, geminiSigned.MatchString(req.Model))
@@ -266,8 +267,15 @@ type conversation struct {
 
 func read(req request, anthropic bool) conversation {
 	c := conversation{tools: len(req.Tools) > 0, model: req.Model}
-	if anthropic {
-		_ = json.Unmarshal(req.System, &c.system)
+	if anthropic && json.Unmarshal(req.System, &c.system) != nil {
+		// the system prompt as blocks (a client that marks it for the prompt cache)
+		var blocks []struct {
+			Text string `json:"text"`
+		}
+		_ = json.Unmarshal(req.System, &blocks)
+		for _, b := range blocks {
+			c.system += b.Text
+		}
 	}
 	for i, raw := range req.Messages {
 		var m struct {
@@ -577,9 +585,9 @@ func streamOpenAI(w http.ResponseWriter, r *http.Request, rep Reply, usage, sign
 
 // streamAnthropic streams rep as the Messages API does; a thinking block carries sig, bound to the
 // request it answers (claude.go).
-func streamAnthropic(w http.ResponseWriter, r *http.Request, rep Reply, sig string) {
+func streamAnthropic(w http.ResponseWriter, r *http.Request, rep Reply, sig string, usage cacheUsage) {
 	s := newSSE(w, r, rep.Delay)
-	if !s.send("message_start", map[string]any{"type": "message_start", "message": map[string]any{"usage": map[string]int{"input_tokens": 100}}}) {
+	if !s.send("message_start", map[string]any{"type": "message_start", "message": map[string]any{"usage": usage.fields()}}) {
 		return
 	}
 	idx := 0

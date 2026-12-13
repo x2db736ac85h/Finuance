@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/url"
@@ -228,5 +229,86 @@ func TestQuestionThatOutgrowsTheContext(t *testing.T) {
 	evs = re.ask(re.newChat(), `Show "taxi"`, nil) // the OpenAI-format mock: no blocks to keep
 	if last(evs).Name != "done" || strings.Contains(text(evs, "content"), fullNote) {
 		t.Errorf("no block: events %s, answer %q", names(evs), text(evs, "content"))
+	}
+}
+
+// cachedPrefix is what Anthropic's prompt cache keys on in a request body: the tools and the
+// system prompt, as they were written.
+func cachedPrefix(t *testing.T, body []byte) string {
+	t.Helper()
+	var b struct {
+		Tools  json.RawMessage `json:"tools"`
+		System json.RawMessage `json:"system"`
+	}
+	if err := json.Unmarshal(body, &b); err != nil {
+		t.Fatal(err)
+	}
+	return string(b.Tools) + "\x00" + string(b.System)
+}
+
+// TestClaudePromptCache: a question to a Claude model marks the tools and the system prompt for
+// the provider's prompt cache, and its second round sends both again byte for byte, so the mock,
+// which keeps marked prefixes as Anthropic does, writes them once and reads them from then on. The
+// tokens of a turn stay every token of the prompt, read from the cache or not: that is what its
+// meta says and what counts against the day's budget. A new day changes the system prompt's first
+// line, so only the tools are read then. Another model has no cache and no cache tokens.
+func TestClaudePromptCache(t *testing.T) {
+	re := newRunEnv(t, 2)
+	claude := re.claudeNow()
+	chat := re.newChat()
+	meta := func(evs []Event) Meta {
+		t.Helper()
+		done, ok := last(evs).Data.(DoneEvent)
+		if !ok {
+			t.Fatalf("events %s (%v)", names(evs), last(evs).Data)
+		}
+		return done.Meta
+	}
+
+	// the first question: a lookup and the answer, each a prompt of 100 tokens at the mock (50 of
+	// tools, 30 of system prompt), 20 tokens out
+	m := meta(re.ask(chat, "How much did I spend on coffee?", claude))
+	reqs := re.mock.Requests()
+	if len(reqs) != 2 {
+		t.Fatalf("%d requests, want a lookup and the answer", len(reqs))
+	}
+	if strings.Count(string(reqs[0]), `"cache_control"`) != 2 || strings.Count(string(reqs[1]), `"cache_control"`) != 2 {
+		t.Errorf("the requests don't mark two prefixes each: %.200s", reqs[0])
+	}
+	if a, b := cachedPrefix(t, reqs[0]), cachedPrefix(t, reqs[1]); a != b {
+		t.Errorf("the tools and the system prompt changed between the rounds of one question:\n%s\n%s", a, b)
+	}
+	if m.InputTokens != 200 || m.OutputTokens != 40 || m.CacheWriteTokens != 80 || m.CacheReadTokens != 80 {
+		t.Errorf("the first question: in %d out %d written %d read %d, want 200, 40, 80 and 80", m.InputTokens, m.OutputTokens, m.CacheWriteTokens, m.CacheReadTokens)
+	}
+	// a token read from the cache is a token of the budget
+	if s, _ := re.chats.Settings(re.ctx, re.user); s.TokensToday != 240 {
+		t.Errorf("tokens today = %d, want 240", s.TokensToday)
+	}
+
+	// the next question, nothing changed: everything marked is read
+	m = meta(re.ask(chat, "And on taxi?", claude))
+	if m.InputTokens != 200 || m.CacheWriteTokens != 0 || m.CacheReadTokens != 160 {
+		t.Errorf("the second question: in %d written %d read %d, want 200, 0 and 160", m.InputTokens, m.CacheWriteTokens, m.CacheReadTokens)
+	}
+
+	// the next day the system prompt starts differently: the tools are read, the system prompt is
+	// written again for the first round and read in the second
+	re.clock.add(24 * time.Hour)
+	m = meta(re.ask(re.newChat(), "How much did I spend on coffee?", claude))
+	if m.InputTokens != 200 || m.CacheWriteTokens != 30 || m.CacheReadTokens != 50+80 {
+		t.Errorf("the next day: in %d written %d read %d, want 200, 30 and 130", m.InputTokens, m.CacheWriteTokens, m.CacheReadTokens)
+	}
+
+	// a model that is not Claude's: no marker, no cache tokens
+	before := len(re.mock.Requests())
+	m = meta(re.ask(re.newChat(), "How much did I spend on coffee?", func(*Request) {}))
+	for _, body := range re.mock.Requests()[before:] {
+		if strings.Contains(string(body), "cache_control") {
+			t.Errorf("a marker went to %s: %.200s", m.Model, body)
+		}
+	}
+	if m.CacheWriteTokens != 0 || m.CacheReadTokens != 0 {
+		t.Errorf("%s: written %d read %d", m.Model, m.CacheWriteTokens, m.CacheReadTokens)
 	}
 }

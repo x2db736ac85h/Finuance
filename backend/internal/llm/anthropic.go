@@ -56,6 +56,34 @@ type anBlock struct {
 	ToolUseID string          `json:"tool_use_id,omitempty"`
 	Content   string          `json:"content,omitempty"`
 	Source    *anSource       `json:"source,omitempty"` // image
+	// CacheControl ends a prefix the provider's prompt cache keeps (the system prompt's block)
+	CacheControl *anCacheControl `json:"cache_control,omitempty"`
+}
+
+// anCacheControl marks the end of a prefix for Anthropic's prompt cache: everything the request
+// renders up to and including the marked block (the tools, then the system prompt, then the
+// messages) is stored for five minutes, and a later request that starts with the same bytes reads
+// it at a fraction of the input price.
+type anCacheControl struct {
+	Type string `json:"type"` // ephemeral: the five-minute cache
+}
+
+// cachePrefix is the marker of a cached prefix.
+func cachePrefix() *anCacheControl { return &anCacheControl{Type: "ephemeral"} }
+
+// anUsage is the usage of a message as the Messages API reports it. With the prompt cache in use
+// input_tokens is only what followed the last marker: the prompt is the sum of the three.
+type anUsage struct {
+	InputTokens         int `json:"input_tokens"`
+	CacheCreationTokens int `json:"cache_creation_input_tokens"`
+	CacheReadTokens     int `json:"cache_read_input_tokens"`
+	OutputTokens        int `json:"output_tokens"`
+}
+
+// prompt is the usage of the prompt: Input is all of it, cached or not.
+func (u anUsage) prompt() Usage {
+	return Usage{Input: u.InputTokens + u.CacheCreationTokens + u.CacheReadTokens,
+		CacheWrite: u.CacheCreationTokens, CacheRead: u.CacheReadTokens}
 }
 
 // anSource is a base64 image of a user message.
@@ -72,10 +100,12 @@ type anMessage struct {
 
 type anRequest struct {
 	// Model is left out on Vertex AI (it is in the address); Version is sent there instead.
-	Model        string          `json:"model,omitempty"`
-	Version      string          `json:"anthropic_version,omitempty"`
-	MaxTokens    int             `json:"max_tokens"`
-	System       string          `json:"system,omitempty"`
+	Model     string `json:"model,omitempty"`
+	Version   string `json:"anthropic_version,omitempty"`
+	MaxTokens int    `json:"max_tokens"`
+	// System is the system prompt: a string, or one text block when it ends a cached prefix
+	// (cachesPrompt); nil without one.
+	System       any             `json:"system,omitempty"`
 	Messages     []anMessage     `json:"messages"`
 	Tools        []anTool        `json:"tools,omitempty"`
 	Temperature  *float64        `json:"temperature,omitempty"`
@@ -88,6 +118,17 @@ type anTool struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description,omitempty"`
 	InputSchema json.RawMessage `json:"input_schema"`
+	// CacheControl on the last tool ends the prefix that is the same for everyone: the tools
+	CacheControl *anCacheControl `json:"cache_control,omitempty"`
+}
+
+// cachesPrompt reports whether a request marks prefixes for the provider's prompt cache: a Claude
+// model (another server that speaks this format, such as LM Studio, is never sent a field it may
+// not know) in a tool loop, whose rounds send the same tools and system prompt again and again. A
+// request without tools (plan mode's two, each with a system prompt of its own) repeats nothing,
+// and a marker there would only add the price of writing the cache.
+func cachesPrompt(req Request) bool {
+	return ClaudeGeneration(req.Model) != "" && len(req.Tools) > 0
 }
 
 type anThinking struct {
@@ -116,7 +157,19 @@ func mustJSON(v any) json.RawMessage {
 }
 
 func (a *anthropicClient) body(req Request) ([]byte, error) {
-	r := anRequest{Model: req.Model, System: req.System, Temperature: req.Temperature, Stream: true, MaxTokens: req.MaxTokens}
+	r := anRequest{Model: req.Model, Temperature: req.Temperature, Stream: true, MaxTokens: req.MaxTokens}
+	// Two cached prefixes (the most a request may mark is four): the tools, which are the same for
+	// every person and every day, and the tools with the system prompt, which is the same in every
+	// round of a question and in the next question when nothing it names has changed. The tools come
+	// first in what the provider renders, so the system prompt's marker covers both.
+	cached := cachesPrompt(req)
+	switch {
+	case req.System == "":
+	case cached:
+		r.System = []anBlock{{Type: "text", Text: req.System, CacheControl: cachePrefix()}}
+	default:
+		r.System = req.System
+	}
 	if a.c.Vertex {
 		r.Model, r.Version = "", vertexVersion
 	}
@@ -199,6 +252,9 @@ func (a *anthropicClient) body(req Request) ([]byte, error) {
 	for _, t := range req.Tools {
 		r.Tools = append(r.Tools, anTool{Name: t.Name, Description: t.Description, InputSchema: t.Parameters})
 	}
+	if cached {
+		r.Tools[len(r.Tools)-1].CacheControl = cachePrefix()
+	}
 	return json.Marshal(r)
 }
 
@@ -253,11 +309,8 @@ func (a *anthropicClient) Chat(ctx context.Context, req Request, onDelta func(De
 				Name      string          `json:"name"`
 				Input     json.RawMessage `json:"input"`
 			} `json:"content"`
-			StopReason string `json:"stop_reason"`
-			Usage      struct {
-				InputTokens  int `json:"input_tokens"`
-				OutputTokens int `json:"output_tokens"`
-			} `json:"usage"`
+			StopReason string  `json:"stop_reason"`
+			Usage      anUsage `json:"usage"`
 		}
 		b, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
 		if err != nil {
@@ -282,7 +335,8 @@ func (a *anthropicClient) Chat(ctx context.Context, req Request, onDelta func(De
 			order = append(order, i)
 		}
 		out.StopReason = j.StopReason
-		out.Usage = Usage{Input: j.Usage.InputTokens, Output: j.Usage.OutputTokens}
+		out.Usage = j.Usage.prompt()
+		out.Usage.Output = j.Usage.OutputTokens
 	} else {
 		err := readSSE(res.Body, func(ev sseEvent) (bool, error) {
 			var j struct {
@@ -306,9 +360,7 @@ func (a *anthropicClient) Chat(ctx context.Context, req Request, onDelta func(De
 					StopReason  string `json:"stop_reason"`
 				} `json:"delta"`
 				Message struct {
-					Usage struct {
-						InputTokens int `json:"input_tokens"`
-					} `json:"usage"`
+					Usage anUsage `json:"usage"`
 				} `json:"message"`
 				Usage struct {
 					OutputTokens int `json:"output_tokens"`
@@ -323,7 +375,7 @@ func (a *anthropicClient) Chat(ctx context.Context, req Request, onDelta func(De
 			}
 			switch typ {
 			case "message_start":
-				out.Usage.Input = j.Message.Usage.InputTokens
+				out.Usage = j.Message.Usage.prompt()
 			case "content_block_start":
 				bl := &block{typ: j.Block.Type, signature: j.Block.Signature, data: j.Block.Data}
 				switch j.Block.Type {

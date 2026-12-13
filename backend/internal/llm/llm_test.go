@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -150,6 +152,12 @@ func TestRecordedStreams(t *testing.T) {
 			stop: "tool_use", usage: Usage{Input: 2045, Output: 89}, replay: true},
 		{name: "Anthropic non-streaming", api: Anthropic, file: "anthropic-nonstream.json", contentType: "application/json",
 			content: "You spent 97 014,46 PLN.", stop: "end_turn", usage: Usage{Input: 100, Output: 12}},
+		// with the prompt cache input_tokens is only what followed the last marker: the prompt is
+		// that plus what was written to the cache and what was read from it
+		{name: "Anthropic: a prompt partly read from the cache", api: Anthropic, file: "anthropic-cache.sse",
+			content: "You spent 12,50 EUR.", stop: "end_turn", usage: Usage{Input: 8629, Output: 31, CacheWrite: 3170, CacheRead: 5000}},
+		{name: "Anthropic non-streaming: a prompt written to the cache", api: Anthropic, file: "anthropic-cache-nonstream.json", contentType: "application/json",
+			content: "You spent 12,50 EUR.", stop: "end_turn", usage: Usage{Input: 8200, Output: 12, CacheWrite: 8170}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -313,7 +321,11 @@ func TestAnthropicRequestBody(t *testing.T) {
 	}
 	b := (*bodies)[0]
 	th := b["thinking"].(map[string]any)
-	if b["system"] != "SYS" || th["budget_tokens"] != float64(4096) || b["max_tokens"] != float64(4096+4096) {
+	// the system prompt of a Claude model with tools is one text block, the end of a cached prefix
+	// (it was the string "SYS" before the prompt cache; TestAnthropicPromptCacheMarkers has the rule)
+	sys, _ := b["system"].([]any)
+	if len(sys) != 1 || sys[0].(map[string]any)["type"] != "text" || sys[0].(map[string]any)["text"] != "SYS" ||
+		th["budget_tokens"] != float64(4096) || b["max_tokens"] != float64(4096+4096) {
 		t.Errorf("body = %v", b)
 	}
 	if _, ok := b["temperature"]; ok {
@@ -516,7 +528,7 @@ func TestModelsAndLMStudioDetails(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(ms) != 3 || ms[0].ContextTokens != 8192 || ms[0].ToolUse == nil || !*ms[0].ToolUse || !ms[1].Embedding ||
-		ms[2].ContextTokens != 131072 || ms[2].ToolUse != nil {
+		ms[2].ContextTokens != 0 || ms[2].MaxContextTokens != 131072 || ms[2].ToolUse != nil || ms[0].Reasoning != nil {
 		t.Errorf("models = %+v", ms)
 	}
 	if DefaultModel(ms, "") != "qwen3-8b" || DefaultModel(ms, "gemma-3-12b") != "gemma-3-12b" ||
@@ -537,12 +549,158 @@ func TestModelsAndLMStudioDetails(t *testing.T) {
 	}
 }
 
+// lmStudioLists is a server that answers like LM Studio 0.4: the OpenAI list, the older native
+// list and the newer one. Model a is loaded with 16,384 tokens and grades its reasoning; b and c
+// are not loaded (their maximum is all the server says) and reason on or off, d cannot be told.
+func lmStudioLists(t *testing.T, v1 bool) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/v1/models":
+			_, _ = w.Write([]byte(`{"data":[{"id":"lab/graded-mini"},{"id":"lab/toggle-26b"},{"id":"lab/small-4b"},{"id":"lab/always-r1"}]}`))
+		case r.URL.Path == "/api/v0/models":
+			_, _ = w.Write([]byte(`{"data":[
+				{"id":"lab/graded-mini","type":"vlm","state":"loaded","max_context_length":1048576,"loaded_context_length":16384,"capabilities":["tool_use"]},
+				{"id":"lab/toggle-26b","type":"vlm","state":"not-loaded","max_context_length":262144,"loaded_context_length":null,"capabilities":["tool_use"]},
+				{"id":"lab/small-4b","type":"llm","state":"not-loaded","max_context_length":4096,"loaded_context_length":null},
+				{"id":"lab/always-r1","type":"llm","state":"not-loaded","max_context_length":131072,"loaded_context_length":null}]}`))
+		case r.URL.Path == "/api/v1/models" && v1:
+			_, _ = w.Write([]byte(`{"models":[
+				{"type":"llm","key":"lab/graded-mini","max_context_length":1048576,"capabilities":{"vision":true,"trained_for_tool_use":true,
+					"reasoning":{"allowed_options":["off","low","medium","high","xhigh"],"default":"high"}},
+					"loaded_instances":[{"id":"lab/graded-mini","config":{"context_length":16384,"parallel":4}}]},
+				{"type":"llm","key":"lab/toggle-26b","max_context_length":262144,"capabilities":{"vision":true,"trained_for_tool_use":true,
+					"reasoning":{"allowed_options":["off","on"],"default":"on"}},"loaded_instances":[]},
+				{"type":"llm","key":"lab/small-4b","max_context_length":4096,"capabilities":{"vision":false,"trained_for_tool_use":false},"loaded_instances":[]},
+				{"type":"llm","key":"lab/always-r1","max_context_length":131072,"capabilities":{"vision":false,"trained_for_tool_use":true,
+					"reasoning":{"allowed_options":["on"],"default":"on"}},"loaded_instances":[]},
+				{"type":"embedding","key":"nomic","max_context_length":2048,"loaded_instances":[]}]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// TestLMStudioContextOfAModelNotLoaded: only a loaded model has a context size. LM Studio loads
+// the others on demand with a default no endpoint reports, so their maximum is a ceiling for the
+// connection's default and never the size to plan with.
+func TestLMStudioContextOfAModelNotLoaded(t *testing.T) {
+	srv := lmStudioLists(t, true)
+	ms, err := client(OpenAI, srv.URL+"/v1").Models(context.Background())
+	if err != nil || len(ms) != 4 {
+		t.Fatalf("models = %+v %v", ms, err)
+	}
+	type size struct{ context, most int }
+	got := []size{}
+	for _, m := range ms {
+		got = append(got, size{m.ContextTokens, m.MaxContextTokens})
+	}
+	if want := []size{{16384, 0}, {0, 262144}, {0, 4096}, {0, 131072}}; !slices.Equal(got, want) {
+		t.Errorf("context and maximum = %v, want %v", got, want)
+	}
+	plan := []int{}
+	for _, m := range ms {
+		plan = append(plan, DetectCaps(OpenAI, m, 8192, nil).ContextTokens)
+	}
+	// loaded: its size; not loaded: the connection's default, or the model's maximum when smaller
+	if want := []int{16384, 8192, 4096, 8192}; !slices.Equal(plan, want) {
+		t.Errorf("planned context = %v, want %v", plan, want)
+	}
+	// the administrator's figure for a model still wins
+	n := 32768
+	if c := DetectCaps(OpenAI, ms[1], 8192, []CapsOverride{{Pattern: "lab/toggle-*", ContextTokens: &n}}); c.ContextTokens != n {
+		t.Errorf("override: %+v", c)
+	}
+}
+
+// TestLMStudioLoadedContextFromV1: a server whose older list gives no loaded size still says it
+// in the newer one; of several instances the smallest counts.
+func TestLMStudioLoadedContextFromV1(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/models":
+			_, _ = w.Write([]byte(`{"data":[{"id":"m"}]}`))
+		case "/api/v0/models":
+			_, _ = w.Write([]byte(`{"data":[{"id":"m","type":"llm","max_context_length":65536}]}`))
+		case "/api/v1/models":
+			_, _ = w.Write([]byte(`{"models":[{"key":"m","loaded_instances":[{"id":"m","config":{"context_length":32768}},{"id":"m:2","config":{"context_length":12288}}]}]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	ms, err := client(OpenAI, srv.URL+"/v1").Models(context.Background())
+	if err != nil || len(ms) != 1 || ms[0].ContextTokens != 12288 {
+		t.Errorf("models = %+v %v", ms, err)
+	}
+}
+
+// TestLMStudioReasoningReachesTheServer: a model whose reasoning settings LM Studio lists gets
+// the chosen level as reasoning_effort, "off" as "none" (LM Studio's word for it on this
+// endpoint), and nothing for a level it doesn't list.
+func TestLMStudioReasoningReachesTheServer(t *testing.T) {
+	lists := lmStudioLists(t, true)
+	ms, err := client(OpenAI, lists.URL+"/v1").Models(context.Background())
+	if err != nil || len(ms) != 4 {
+		t.Fatalf("models = %+v %v", ms, err)
+	}
+	chat, bodies := serve(t, 200, "text/event-stream", "openai-crlf-no-blank.sse")
+	defer chat.Close()
+	const none = "(not sent)"
+	cases := []struct {
+		model     int
+		reasoning Reasoning
+		want      map[Thinking]string
+	}{
+		{0, ReasonEffort, map[Thinking]string{ThinkOff: "none", ThinkAuto: none, ThinkLow: "low", ThinkMedium: "medium", ThinkHigh: "high"}},
+		// on or off: a level is the model's default (on), only "off" is said
+		{1, ReasonEffort, map[Thinking]string{ThinkOff: "none", ThinkAuto: none, ThinkLow: none, ThinkMedium: none, ThinkHigh: none}},
+		// no list, and a list with nothing to choose: no control, as before
+		{2, ReasonNone, map[Thinking]string{ThinkOff: none, ThinkHigh: none}},
+		{3, ReasonNone, map[Thinking]string{ThinkOff: none, ThinkHigh: none}},
+	}
+	for _, tc := range cases {
+		m := ms[tc.model]
+		caps := DetectCaps(OpenAI, m, 8192, nil)
+		if caps.Reasoning != tc.reasoning {
+			t.Errorf("%s: reasoning = %q, want %q", m.ID, caps.Reasoning, tc.reasoning)
+		}
+		for th, want := range tc.want {
+			*bodies = nil
+			if _, _, err := run(t, client(OpenAI, chat.URL), Request{Model: m.ID, Thinking: th, Caps: caps,
+				Messages: []Message{{Role: RoleUser, Content: "Q"}}}); err != nil {
+				t.Fatal(err)
+			}
+			got := none
+			if v, ok := (*bodies)[0]["reasoning_effort"]; ok {
+				got, _ = v.(string)
+			}
+			if got != want {
+				t.Errorf("%s, thinking %s: reasoning_effort = %s, want %s", m.ID, th, got, want)
+			}
+		}
+	}
+	// a model known by its id only (a provider's): "off" stays "low", which every such server takes
+	if got := reasoningEffort(ThinkOff, nil); got != "low" {
+		t.Errorf("off without the server's list = %q", got)
+	}
+	// an older LM Studio without /api/v1/models: detected all the same, no reasoning list
+	old, err := client(OpenAI, lmStudioLists(t, false).URL+"/v1").Models(context.Background())
+	if err != nil || len(old) != 4 || old[0].ContextTokens != 16384 || old[0].Reasoning != nil ||
+		DetectCaps(OpenAI, old[0], 8192, nil).Reasoning != ReasonNone {
+		t.Errorf("without the newer list: %+v %v", old, err)
+	}
+}
+
 func TestDetectCaps(t *testing.T) {
 	f := false
 	r := ReasonEffort
 	ctx := 65536
 	tr := true
-	over := []CapsOverride{{Pattern: "gemma-*", Tools: &f}, {Pattern: "my-reasoner", Reasoning: &r, ContextTokens: &ctx},
+	no := ReasonNone
+	over := []CapsOverride{{Pattern: "my-plain", Reasoning: &no}, {Pattern: "gemma-*", Tools: &f}, {Pattern: "my-reasoner", Reasoning: &r, ContextTokens: &ctx},
 		{Pattern: "my-ocr-*", Vision: &tr}}
 	cases := []struct {
 		api  API
@@ -555,6 +713,17 @@ func TestDetectCaps(t *testing.T) {
 		{OpenAI, Model{ID: "gpt-4.1-mini"}, Caps{Tools: true, Reasoning: ReasonNone, ContextTokens: 16000, Vision: true}},
 		{OpenAI, Model{ID: "Gemma-3-12B"}, Caps{Tools: false, Reasoning: ReasonNone, ContextTokens: 16000, Vision: true}},
 		{OpenAI, Model{ID: "my-reasoner"}, Caps{Tools: true, Reasoning: ReasonEffort, ContextTokens: 65536}},
+		// the server's list of reasoning settings: an effort model with its options; Qwen 3 keeps its
+		// switch, an override to "none" drops the options, and the Anthropic format has no such field
+		{OpenAI, Model{ID: "lab/graded", Reasoning: []string{"off", "low", "high"}}, Caps{Tools: true, Reasoning: ReasonEffort, ContextTokens: 16000, ReasoningOptions: []string{"off", "low", "high"}}},
+		{OpenAI, Model{ID: "openai/gpt-oss-20b", Reasoning: []string{"low", "medium", "high"}}, Caps{Tools: true, Reasoning: ReasonEffort, ContextTokens: 16000, ReasoningOptions: []string{"low", "medium", "high"}}},
+		{OpenAI, Model{ID: "qwen3-8b", Reasoning: []string{"off", "on"}}, Caps{Tools: true, Reasoning: ReasonSwitch, ContextTokens: 16000}},
+		{OpenAI, Model{ID: "lab/only-on", Reasoning: []string{"on"}}, Caps{Tools: true, Reasoning: ReasonNone, ContextTokens: 16000}},
+		{OpenAI, Model{ID: "my-plain", Reasoning: []string{"off", "on"}}, Caps{Tools: true, Reasoning: ReasonNone, ContextTokens: 16000}},
+		{Anthropic, Model{ID: "lab/graded", Reasoning: []string{"off", "on"}}, Caps{Tools: true, Reasoning: ReasonNone, ContextTokens: 16000}},
+		// a model that is not loaded: the default, capped by what the model can take
+		{OpenAI, Model{ID: "lab/big", MaxContextTokens: 1048576}, Caps{Tools: true, Reasoning: ReasonNone, ContextTokens: 16000}},
+		{OpenAI, Model{ID: "lab/tiny", MaxContextTokens: 4096}, Caps{Tools: true, Reasoning: ReasonNone, ContextTokens: 4096}},
 		{Anthropic, Model{ID: "claude-sonnet-4-5"}, Caps{Tools: true, Reasoning: ReasonBudget, ContextTokens: 16000, Vision: true}},
 		{Anthropic, Model{ID: "claude-3-5-haiku-latest"}, Caps{Tools: true, Reasoning: ReasonNone, ContextTokens: 16000, Vision: true}},
 		{Anthropic, Model{ID: "qwen3-8b"}, Caps{Tools: true, Reasoning: ReasonSwitch, ContextTokens: 16000}},
@@ -570,7 +739,7 @@ func TestDetectCaps(t *testing.T) {
 		{OpenAI, Model{ID: "my-ocr-model"}, Caps{Tools: true, Reasoning: ReasonNone, ContextTokens: 16000, Vision: true}},
 	}
 	for _, c := range cases {
-		if got := DetectCaps(c.api, c.m, 16000, over); got != c.want {
+		if got := DetectCaps(c.api, c.m, 16000, over); !cmp.Equal(got, c.want) {
 			t.Errorf("%s %s: %+v, want %+v", c.api, c.m.ID, got, c.want)
 		}
 	}
@@ -619,5 +788,122 @@ func TestErrorType(t *testing.T) {
 	refused := statusError(400, []byte(`{"type":"error","error":{"type":"invalid_request_error","message":"messages.3.content.0: Invalid `+"`signature`"+` in `+"`thinking`"+` block. The block is bound to a different conversation."}}`))
 	if !ThinkingBlockRefused(refused) || ThinkingBlockRefused(statusError(400, []byte(`{"error":{"message":"thinking.type.disabled is not supported for this model."}}`))) {
 		t.Error("ThinkingBlockRefused must tell a refused block from another thinking error")
+	}
+}
+
+// TestAnthropicPromptCacheMarkers: a Claude model's tool loop marks two prefixes for the provider's
+// prompt cache, the tools (on the last one) and the tools with the system prompt (on its block),
+// on Anthropic's API and on Vertex AI alike. Nothing else is marked, and no marker goes to a model
+// that is not Claude's on the same wire format (LM Studio's /v1/messages) or with a request that
+// has no tools (plan mode), which keep the system prompt as the string it always was.
+func TestAnthropicPromptCacheMarkers(t *testing.T) {
+	tools := []Tool{{Name: "a", Parameters: json.RawMessage(`{"type":"object"}`)}, {Name: "b", Parameters: json.RawMessage(`{"type":"object"}`)}}
+	msgs := []Message{{Role: RoleUser, Content: "Q"}, {Role: RoleAssistant, ToolCalls: []ToolCall{{ID: "t1", Name: "a", Arguments: `{}`}}},
+		{Role: RoleTool, ToolCallID: "t1", Content: "r1"}}
+	ephemeral := map[string]any{"type": "ephemeral"}
+	for _, c := range []struct {
+		name   string
+		model  string
+		vertex bool
+		tools  []Tool
+		system string
+		marked bool
+	}{
+		{name: "a current Claude model with tools", model: "claude-haiku-5-5", tools: tools, system: "SYS", marked: true},
+		{name: "an older Claude model with tools", model: "claude-sonnet-4-5", tools: tools, system: "SYS", marked: true},
+		{name: "Claude on Vertex AI", model: "claude-sonnet-5-5", vertex: true, tools: tools, system: "SYS", marked: true},
+		{name: "Claude without a system prompt", model: "claude-haiku-5-5", tools: tools, marked: true},
+		{name: "Claude without tools (plan mode)", model: "claude-haiku-5-5", system: "SYS"},
+		{name: "another model on the Messages API", model: "qwen3-8b", tools: tools, system: "SYS"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var raw []byte
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				raw, _ = io.ReadAll(r.Body)
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, `{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}`)
+			}))
+			defer srv.Close()
+			cl := New(Config{API: Anthropic, BaseURL: srv.URL, Vertex: c.vertex, Timeout: 5 * time.Second, IdleTimeout: 2 * time.Second})
+			if _, err := cl.Chat(context.Background(), Request{Model: c.model, System: c.system, Tools: c.tools, Messages: msgs}, nil); err != nil {
+				t.Fatal(err)
+			}
+			var b struct {
+				System   any              `json:"system"`
+				Tools    []map[string]any `json:"tools"`
+				Messages json.RawMessage  `json:"messages"`
+			}
+			if err := json.Unmarshal(raw, &b); err != nil {
+				t.Fatal(err)
+			}
+			markers := strings.Count(string(raw), `"cache_control"`)
+			if strings.Contains(string(b.Messages), "cache_control") {
+				t.Errorf("a marker inside the messages: %s", b.Messages)
+			}
+			if !c.marked {
+				if markers != 0 {
+					t.Errorf("%d markers sent: %s", markers, raw)
+				}
+				if c.system != "" && b.System != c.system {
+					t.Errorf("system = %v, want the string", b.System)
+				}
+				return
+			}
+			want := 1
+			if diff := cmp.Diff(ephemeral, b.Tools[len(b.Tools)-1]["cache_control"]); diff != "" {
+				t.Errorf("the last tool's marker (-want +got):\n%s", diff)
+			}
+			if _, ok := b.Tools[0]["cache_control"]; ok {
+				t.Error("the first tool is marked: only the last ends the prefix")
+			}
+			if c.system == "" {
+				if b.System != nil {
+					t.Errorf("system = %v, want none", b.System)
+				}
+			} else {
+				want = 2
+				if diff := cmp.Diff([]any{map[string]any{"type": "text", "text": c.system, "cache_control": ephemeral}}, b.System); diff != "" {
+					t.Errorf("system (-want +got):\n%s", diff)
+				}
+			}
+			if markers != want {
+				t.Errorf("%d markers, want %d: %s", markers, want, raw)
+			}
+		})
+	}
+}
+
+// TestAnthropicCachedPrefixIsStable: what the cache keys on, the tools and the system prompt as
+// they are written, is byte for byte the same in two rounds of a question, whatever the messages
+// after them are. A value written differently from one request to the next (a map's order, a
+// marker that moves) would make every request a cache write.
+func TestAnthropicCachedPrefixIsStable(t *testing.T) {
+	a := &anthropicClient{}
+	req := Request{Model: "claude-haiku-5-5", System: "SYS", Caps: Caps{Reasoning: ReasonAdaptive},
+		Tools: []Tool{{Name: "a", Description: "d", Parameters: json.RawMessage(`{"type":"object","properties":{"z":{},"a":{}}}`)},
+			{Name: "b", Parameters: json.RawMessage(`{"type":"object"}`)}},
+		Messages: []Message{{Role: RoleUser, Content: "Q"}}}
+	prefix := func(r Request) string {
+		body, err := a.body(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b struct {
+			Tools  json.RawMessage `json:"tools"`
+			System json.RawMessage `json:"system"`
+		}
+		if err := json.Unmarshal(body, &b); err != nil {
+			t.Fatal(err)
+		}
+		return string(b.Tools) + "\x00" + string(b.System)
+	}
+	first := prefix(req)
+	req.Messages = append(req.Messages, Message{Role: RoleAssistant, ToolCalls: []ToolCall{{ID: "t1", Name: "a", Arguments: `{}`}}},
+		Message{Role: RoleTool, ToolCallID: "t1", Content: "r1"})
+	if second := prefix(req); second != first {
+		t.Errorf("the prefix changed between two rounds:\n%s\n%s", first, second)
+	}
+	if strings.Count(first, "cache_control") != 2 {
+		t.Errorf("prefix = %s", first)
 	}
 }

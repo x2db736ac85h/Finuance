@@ -176,7 +176,7 @@ A request is one trace: the server span named after the route pattern, its datab
 | a query's name, e.g. `LinkImportRows`, or a keyword (`SELECT`, `WITH`, `BEGIN`) | client | one database statement | `pgx.rows_affected`, the database's address and name; on a failure the SQLSTATE |
 | `job <kind>` | consumer | one attempt of a job, as a child of the request that queued it | `river.kind`, `river.job_id`, `river.attempt`, `river.queue` |
 | `assistant.run` | internal | one question to the assistant | `assistant.mode`, `assistant.result`, `assistant.rounds` |
-| `llm.request` | client | one request to a model server | `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.time_to_first_chunk`, `gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens` when the server reports them, `error.type`, `assistant.connection`, `assistant.round` |
+| `llm.request` | client | one request to a model server | `gen_ai.operation.name`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.time_to_first_chunk`, `gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens` when the server reports them (the input is the whole prompt; `gen_ai.usage.cache_creation.input_tokens` and `gen_ai.usage.cache_read.input_tokens` are the parts of it a provider's prompt cache stored and served, when it reports any), `error.type`, `assistant.connection`, `assistant.round` |
 | `assistant.tool` | internal | one tool call | `assistant.tool` (the tool's name, or `unknown`) |
 
 The `gen_ai.*` names follow the OpenTelemetry GenAI conventions, which were still in development

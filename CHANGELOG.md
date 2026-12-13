@@ -40,6 +40,17 @@ notes of their version.
 
 ### Changed
 
+- **A question to a Claude model costs less: the tools and the system prompt are read from Anthropic's prompt cache.**
+  Every round of a question sent the list of tools and the system prompt again, about 8,000 tokens
+  each time, at the full input price. They are now marked for Anthropic's five-minute cache
+  (`cache_control`, on Anthropic's API and for Claude on Vertex AI): written once, at a quarter more
+  than the input price, and read by the question's later rounds and by a next question within five
+  minutes at a tenth of it (a twentieth on Sonnet 5.5 and Opus 5.5). A question the model answers
+  without a lookup, with nothing in the cache, costs that quarter more. The token counts shown and
+  both daily budgets still count every token of the prompt, cached or not. Other providers and local
+  models get the request they always got. What the provider keeps for this is in
+  `docs/assistant.md`, under Anthropic. In the evals, `prices.json` takes a model's two cache prices
+  and a run's cost uses them; the stored runs keep their numbers.
 - **The assistant's evals compare like with like.** `make eval-assistant` takes `REPEAT=n` and keeps every
   try of every question: a question is correct when every try passed, and one that passed only
   sometimes is listed as unstable. A result records the question set, the setup and the commit it was
@@ -99,6 +110,19 @@ notes of their version.
   whatever the statistics say (5 ms for the same file).
 - **The import's currency comes from the file, and a statement in another currency is refused.** A currency chosen in the import window was remembered with the columns ("Remember this mapping") and used for the next file of that layout, whatever that file said; it is now a choice for one import, and the selector's first option is "Automatic (EUR, from the file)". A file is expected to hold one currency, and no currency is imported into an account of another: a row that writes another currency beside its amount ("£12.00", "-31,43 PLN") than the one the import is read in was imported as that currency; it is now left out and counted, like a row with a currency column, whether the import's currency is the account's, the one most rows of the file name, or one chosen by hand (choose "Automatic" to get the rows back in the file's currency). A sign several currencies share ("$", "kr") leaves nothing out and gives a warning when the account's currency is none of them. The line about rows left out offers "Import into a new … account", the reason a currency can't be chosen is on the screen, and the Import button says when no row is in the import's currency. An import already read in the wrong currency is not changed: remove it and import the file into an account of its currency. **For API clients:** `ImportPreview.fileCurrency`, `ImportStats.ambiguousSigns` and the warning code `ambiguous_currency_sign` are new; a remembered layout no longer keeps `options.currencyFallback` (ADR 0054, addendum).
 - **A first import says what it needs, and proposes the account.** With no account yet, the import window showed an empty account list and an Import button that could not be pressed, with the reason only in a tooltip. It now opens on a new account with a name already filled in (the one the file names, else one made from the file's name), ready to import. That account is created when Import is pressed, not before, so a window that is cancelled leaves nothing behind; the same holds for "New account…" and for "Import into a new … account", also over an account that was already chosen: the import lets go of that account while the new one is named, and "Pick existing" puts it back. If the import fails after the account was made, the window says so and keeps the account selected: importing again does not create a second one. Why Import or Reprocess can't be pressed is now written beside the button, a line under the account field says what is missing there, and "Account" is among the required items in the window's footer. The picker's own Create button is gone. **For API clients:** `PATCH /imports/{id}` accepts `"accountId": null`, which takes the account away from an import that is not committed yet; left out, the account stays.
+- **The assistant on LM Studio: a model that is not loaded yet, and "thinking off".** For a model
+  LM Studio had not loaded, the assistant took the model's maximum context (1,048,576 for one model)
+  as its size and never shortened a long conversation, while LM Studio then loaded the model with
+  its own default (8,192 was seen): the question failed as "too long for this model". No endpoint
+  of LM Studio says the size a model will be loaded with, so the first question to such a model is
+  now planned with the connection's `contextTokens` (8192 unless set, never more than the model's
+  maximum), and the model list is read again after it, so the next question uses the loaded size.
+  If your models load with more room, set `contextTokens`, a `caps` entry or the model's tuning.
+  And a thinking level now reaches a model whose reasoning settings LM Studio lists
+  (`/api/v1/models`, LM Studio 0.4): "off" goes as `reasoning_effort: "none"` and low / medium /
+  high as they are, when the model lists them; before, such a model got no setting at all unless
+  its name was a known one, and then "off" was sent as "low". Some models reason all the same;
+  that is theirs to fix (`docs/assistant.md`, "Capabilities and thinking").
 
 ### Security
 

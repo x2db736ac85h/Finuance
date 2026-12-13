@@ -1,0 +1,1 @@
+{"id":"msg_4","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[{"type":"text","text":"You spent 12,50 EUR."}],"stop_reason":"end_turn","usage":{"input_tokens":30,"cache_creation_input_tokens":8170,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":8170,"ephemeral_1h_input_tokens":0},"output_tokens":12}}

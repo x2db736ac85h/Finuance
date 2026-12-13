@@ -528,6 +528,15 @@ func (cs *Connections) Forget(name string) {
 	cs.mu.Unlock()
 }
 
+// Reread drops the cached list after a question to a model the server had not loaded (LM Studio
+// loads it on demand): its context size is only known once it is loaded, so the next question
+// reads the server again instead of planning with the default for up to a minute more.
+func (cs *Connections) Reread(c *Connection, m ModelInfo) {
+	if m.Loaded != nil && !*m.Loaded {
+		cs.Forget(c.Name)
+	}
+}
+
 // KeepWarm moves the model's unload time on Ollama to the connection's idle time, in the
 // background, after a question or digest: the request itself leaves Ollama's own keep_alive. Ollama
 // then unloads the model by itself once nothing used it that long, so the api replicas and the

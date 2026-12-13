@@ -125,7 +125,7 @@ To offer several servers, point `FINUANCE_AI_CONNECTIONS_FILE` at a JSON file in
 | `cloud` | Allows public addresses (https only). Users must agree once before their data goes there, and long digit runs in tool results are masked. |
 | `defaultModel` | Used when the user picks none |
 | `models` | Allowlist of model ids (globs, case-insensitive). If omitted, every chat model is offered; embedding models are never offered. |
-| `contextTokens` | Context size when the server doesn't report one (default `FINUANCE_AI_CONTEXT_TOKENS`, 8192). LM Studio reports the loaded size itself. |
+| `contextTokens` | Context size when the server doesn't report one (default `FINUANCE_AI_CONTEXT_TOKENS`, 8192). LM Studio reports the size of a model it has loaded; for one it has not loaded yet this default is used, capped by the model's maximum (see [Capabilities and thinking](#capabilities-and-thinking)). |
 | `caps` | Corrections per model glob: `tools` (false = plan mode), `reasoning` (`none`, `effort`, `budget`, `adaptive`, `switch`), `contextTokens` |
 
 An invalid file stops the api at startup and names every problem at once.
@@ -142,15 +142,19 @@ Administrators can add further connections in **Administration → Assistant** (
 
 ## Capabilities and thinking
 
-For each model the assistant works out whether it calls tools, how its thinking is controlled, and its context size. It reads the server's own report (LM Studio's model list) and the model id, then applies your `caps` overrides:
+For each model the assistant works out whether it calls tools, how its thinking is controlled, and its context size. It reads the server's own report (LM Studio's model lists, `/api/v0/models` and `/api/v1/models`) and the model id, then applies your `caps` overrides:
 
 | Style | Models | How "thinking" is set |
 |---|---|---|
-| `effort` | gpt-oss, OpenAI o-series and GPT-5, *reasoner*, Magistral | `reasoning_effort` low / medium / high |
+| `effort` | gpt-oss, OpenAI o-series and GPT-5, *reasoner*, Magistral; on LM Studio, every model whose reasoning settings the server lists | `reasoning_effort` low / medium / high, and "off" is sent as low (these providers refuse `none`). For a model LM Studio lists settings for, see below |
 | `adaptive` | current Claude (4.6 and later, and any newer id), on Anthropic's API and on Vertex AI | the model decides when to think (`thinking: adaptive`); low / medium / high become `output_config.effort`, and "off" is the lowest effort. No token budget and no temperature are sent: these models answer `400` to both |
 | `budget` | Claude 3.7, 4, 4.1 and 4.5 (Haiku 4.5, Sonnet 4.5, …) | a thinking token budget (1k / 4k / 16k) |
 | `switch` | Qwen 3 | "off" appends `/no_think` to the question |
 | `none` | everything else | not controlled; reasoning the model prints is still shown |
+
+**LM Studio's reasoning settings.** LM Studio 0.4 lists, per model, the reasoning settings it takes (`capabilities.reasoning.allowed_options` in `GET /api/v1/models`: `off` and `on` for a model that only switches, or `off`, `low`, `medium`, `high` for one that grades). Such a model is an `effort` model whatever its name, and the level reaches the server as `reasoning_effort` on `/v1/chat/completions`: "off" as `none` (LM Studio's word for its `off` there; it refuses `off` and `on`), low / medium / high as they are. A level the model doesn't list is not sent, so the model's own default applies: a model that is only on or off thinks at any level and stops for "off". "Auto" sends nothing. Qwen 3 keeps its `/no_think` switch, and a `caps` override of `reasoning` still wins (`none` sends nothing). Whether the model then obeys is the server's and the model's business: on 2026-12-12 one graded model on the MLX engine reasoned as much with `none` as without, on LM Studio's own `/api/v1/chat` with `"reasoning": "off"` too.
+
+**LM Studio's context size.** Only a loaded model has one (`loaded_context_length`). A model that is not loaded is loaded by the first question, with the context LM Studio keeps for it (its per-model default, or the app's default: 8,192 was seen for a model whose maximum is 1,048,576), and no endpoint says that figure in advance. So the assistant plans the first question with the connection's `contextTokens` (8192 unless set), never with more than the model's maximum, and reads the model list again after that question: from the second question on it uses the loaded size. If your models load with more room than that default, say so: `contextTokens` on the connection, a `caps` entry per model, or the model's tuning in Administration, each of which wins over the default. Setting it higher than the server really loads brings back *context_too_long*.
 
 If a server rejects tool definitions before any lookup, the chat switches to **plan mode**: the model writes its lookups as JSON, the server runs them and then asks for the answer. The model is remembered as plan-only until the api restarts. If a server rejects the temperature or the reasoning setting, the request is retried once without it.
 
@@ -241,6 +245,17 @@ Both are a model maker's own service: one company gets the data, under one set o
 - **Zero data retention** is granted per organisation by Anthropic's sales team, and is not
   available for the Covered Models.
 - **Where it is processed** is not something this connection chooses.
+- **Prompt cache** (since 0.10.1, checked on 2026-12-12): with a Claude model the tools and the
+  system prompt of a question are marked for Anthropic's five-minute prompt cache, so that the
+  rounds of a question and a next question soon after are not charged for them in full again (see
+  [Limits and retention](#limits-and-retention) for how the tokens count). Anthropic's prompt caching page says it keeps no
+  raw text for this: a hash and an in-memory representation of the marked part, for the cache's
+  lifetime (five minutes from its last use), never shared with another organisation and, on its
+  own API, not with another workspace either. Only a request that starts with exactly the same
+  text can read an entry, and an entry gives nothing back: it changes the price and the speed. For
+  two people on one instance that is the list of tools, which is the same for everyone; a system
+  prompt names a person's own categories and payees and matches nobody else's. The same markers go
+  to Claude on Vertex AI, where Google's terms and prices apply.
 
 **OpenAI** (`api.openai.com`), checked on 2026-11-26:
 
@@ -428,7 +443,7 @@ consent. Not tried against Google yet (the tests use the mock); the eval is the 
 
 A connection can have a **daily token budget** for everyone together (Administration → Assistant → Models; ADR 0045): `422 limit_reached` with the limit `connectionTokensPerDay` once it is used up, until the next UTC day.
 
-Each user can only have one answer in progress at a time (`409 run_in_progress`). A run's tokens are what the model server reported, or the length of what was sent and written / 4 where it reports none; a run that started under the budget finishes even if it goes over. The worker writes digests one at a time, so on a small GPU a question asked while a digest is written waits for the digest's current model request. Chats are deleted 48 hours after their last message unless the user picks 1–7 days or *forever* in the assistant settings. An hourly worker job applies the setting, and expired chats are never shown even before it runs. Chats are part of *Download my data* and are deleted with the account.
+Each user can only have one answer in progress at a time (`409 run_in_progress`). A run's tokens are what the model server reported, or the length of what was sent and written / 4 where it reports none. With a Claude model the tools and the system prompt are read from Anthropic's prompt cache after a question's first request (they are marked only in tools mode, where every round sends them again); a token read from the cache or written to it counts as one token here, in a person's budget and in a connection's, although the provider charges a fraction of the input price for a read and a quarter more for a write. So the budgets measure the work asked for, as before, and no longer follow the bill exactly; a run that started under the budget finishes even if it goes over. The worker writes digests one at a time, so on a small GPU a question asked while a digest is written waits for the digest's current model request. Chats are deleted 48 hours after their last message unless the user picks 1–7 days or *forever* in the assistant settings. An hourly worker job applies the setting, and expired chats are never shown even before it runs. Chats are part of *Download my data* and are deleted with the account.
 
 ## Checking a model: `finuance admin llm-probe`
 
@@ -475,6 +490,6 @@ FINUANCE_AI_CONNECTIONS_FILE=deploy/assistant/connections.vertex.example.json \
 | *auth* | Check the API key variable named by `apiKeyEnv` (or `FINUANCE_AI_API_KEY`) |
 | *model_not_found* | Load the model in LM Studio, or `ollama pull` it; check the model allowlist |
 | *tools_rejected* | The model can't call tools: auto mode already switched to plan mode, or set `"tools": false` for it |
-| *context_too_long* | Load the model with a larger context (LM Studio), set `contextTokens`, or lower *rows per lookup* |
+| *context_too_long* | Load the model with a larger context (LM Studio: the model's default load settings, since a model loaded on demand gets those), set `contextTokens` to what the server really loads, or lower *rows per lookup* |
 | *timeout* | Slow hardware: raise `FINUANCE_AI_TIMEOUT` and `FINUANCE_AI_IDLE_TIMEOUT`, choose a smaller model, or turn thinking off |
 | a startup error about a public address | Mark the connection as `cloud` if that is intended, or fix the address |

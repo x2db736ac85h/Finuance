@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -339,7 +340,7 @@ func TestPrices(t *testing.T) {
 		{vendor, 1_000_000, 0, 1_000_001, "$1.00"},
 		{large, 80_000_000, 6_000_000, 333_000_000, "$333.00"},
 	} {
-		if got := c.p.Cost(c.in, c.out); got != c.want || usd(got) != c.text {
+		if got, ok := c.p.Cost(Tokens{Input: c.in, Output: c.out}); !ok || got != c.want || usd(got) != c.text {
 			t.Errorf("%s: %d in, %d out = %d (%s), want %d (%s)", c.p.Model, c.in, c.out, got, usd(got), c.want, c.text)
 		}
 	}
@@ -360,17 +361,20 @@ func TestPrices(t *testing.T) {
 
 	entry := `{"model":"m","inputPerMTok":"1","outputPerMTok":"2","asOf":"2026-01-02","source":"https://prices.example.test/"}`
 	for name, bad := range map[string]string{
-		"a number for a price":        strings.Replace(entry, `"1"`, `1`, 1),
-		"a comma":                     strings.Replace(entry, `"1"`, `"1,5"`, 1),
-		"a negative price":            strings.Replace(entry, `"1"`, `"-1"`, 1),
-		"no output price":             strings.Replace(entry, `"2"`, `""`, 1),
-		"no day":                      strings.Replace(entry, `2026-01-02`, ``, 1),
-		"a day in words":              strings.Replace(entry, `2026-01-02`, `January 2026`, 1),
-		"no source":                   strings.Replace(entry, `https://prices.example.test/`, ``, 1),
-		"a source that is no address": strings.Replace(entry, `https://prices.example.test/`, `the price page`, 1),
-		"no model":                    strings.Replace(entry, `"m"`, `""`, 1),
-		"a broken glob":               strings.Replace(entry, `"m"`, `"m["`, 1),
-		"an unknown field":            strings.Replace(entry, `"model"`, `"cachedPerMTok":"1","model"`, 1),
+		"a number for a price":           strings.Replace(entry, `"1"`, `1`, 1),
+		"a comma":                        strings.Replace(entry, `"1"`, `"1,5"`, 1),
+		"a negative price":               strings.Replace(entry, `"1"`, `"-1"`, 1),
+		"no output price":                strings.Replace(entry, `"2"`, `""`, 1),
+		"no day":                         strings.Replace(entry, `2026-01-02`, ``, 1),
+		"a day in words":                 strings.Replace(entry, `2026-01-02`, `January 2026`, 1),
+		"no source":                      strings.Replace(entry, `https://prices.example.test/`, ``, 1),
+		"a source that is no address":    strings.Replace(entry, `https://prices.example.test/`, `the price page`, 1),
+		"no model":                       strings.Replace(entry, `"m"`, `""`, 1),
+		"a broken glob":                  strings.Replace(entry, `"m"`, `"m["`, 1),
+		"an unknown field":               strings.Replace(entry, `"model"`, `"cachedPerMTok":"1","model"`, 1),
+		"a cache price that is a number": strings.Replace(entry, `"model"`, `"cacheWritePerMTok":1.25,"cacheReadPerMTok":"0.1","model"`, 1),
+		"a cache write price alone":      strings.Replace(entry, `"model"`, `"cacheWritePerMTok":"1.25","model"`, 1),
+		"a cache read price alone":       strings.Replace(entry, `"model"`, `"cacheReadPerMTok":"0.1","model"`, 1),
 	} {
 		file := filepath.Join(t.TempDir(), "prices.json")
 		if err := os.WriteFile(file, []byte(`{"models":[`+bad+`]}`), 0o600); err != nil {
@@ -490,4 +494,70 @@ func staleCharts(t *testing.T, root string, charts []Chart) []string {
 	}
 	slices.Sort(stale)
 	return stale
+}
+
+// TestCostWithThePromptCache: the input a provider's prompt cache stored or served is priced at the
+// cache's own prices and only the rest at the input price; the tokens in stay the whole prompt.
+// Tokens that used the cache have no cost at a price without cache prices, a run without cache
+// tokens costs what it cost before there were any, and the report's table of prices shows the two.
+func TestCostWithThePromptCache(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "prices.json")
+	if err := os.WriteFile(file, []byte(`{"models":[
+		{"model":"cached","inputPerMTok":"2.00","outputPerMTok":"10.00","cacheWritePerMTok":"2.50","cacheReadPerMTok":"0.10","asOf":"2026-01-02","source":"https://prices.example.test/cached"},
+		{"model":"plain","inputPerMTok":"2.00","outputPerMTok":"10.00","asOf":"2026-01-02","source":"https://prices.example.test/plain"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	prices, err := LoadPrices(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cached, _ := prices.For("x", "cached")
+	plain, _ := prices.For("x", "plain")
+	for _, c := range []struct {
+		name string
+		p    Price
+		t    Tokens
+		want int64 // millionths of a dollar
+		ok   bool
+	}{
+		// 200,000 outside the cache at 2.00, 300,000 written at 2.50, 500,000 read at 0.10, 100,000 out at 10.00
+		{"written, read and the rest", cached, Tokens{Input: 1_000_000, Output: 100_000, CacheWrite: 300_000, CacheRead: 500_000}, 400_000 + 750_000 + 50_000 + 1_000_000, true},
+		{"everything read", cached, Tokens{Input: 1_000_000, CacheRead: 1_000_000}, 100_000, true},
+		{"everything written costs more than plain input", cached, Tokens{Input: 1_000_000, CacheWrite: 1_000_000}, 2_500_000, true},
+		{"no cache used: as before", cached, Tokens{Input: 1_000_000, Output: 100_000}, 3_000_000, true},
+		{"no cache used, no cache prices: as before", plain, Tokens{Input: 1_000_000, Output: 100_000}, 3_000_000, true},
+		{"the cache used, no cache prices: no cost", plain, Tokens{Input: 1_000_000, Output: 100_000, CacheRead: 500_000}, 0, false},
+	} {
+		if got, ok := c.p.Cost(c.t); got != c.want || ok != c.ok {
+			t.Errorf("%s: %d %v, want %d %v", c.name, got, ok, c.want, c.ok)
+		}
+	}
+
+	// a run's tries add up, and the run is priced with them
+	try := func(in, out, write, read int) Try {
+		return Try{OK: true, Ms: 1000, InputTokens: in, OutputTokens: out, CacheWriteTokens: write, CacheReadTokens: read}
+	}
+	run := Result{Connection: "x", Model: "cached", Cases: []Case{
+		{ID: "a", Tries: []Try{try(8200, 100, 8170, 0)}}, {ID: "b", Tries: []Try{try(16900, 200, 0, 16340)}}}}
+	s := Summarize(run)
+	if s.InputTokens != 25_100 || s.CacheWriteTokens != 8170 || s.CacheReadTokens != 16_340 {
+		t.Errorf("summary: in %d written %d read %d", s.InputTokens, s.CacheWriteTokens, s.CacheReadTokens)
+	}
+	// 590 at 2.00 + 8,170 at 2.50 + 16,340 at 0.10 + 300 at 10.00 = 1,180 + 20,425 + 1,634 + 3,000
+	if got, ok := cost(&run, &s, prices); !ok || got != 26_239 {
+		t.Errorf("the run's cost = %d %v, want 26239", got, ok)
+	}
+	run.Model = "plain"
+	if _, ok := cost(&run, &s, prices); ok {
+		t.Error("a run that used the cache has a cost at a price without cache prices")
+	}
+
+	// a stored try without the two fields reads as none, and writes none back
+	var old Try
+	if err := json.Unmarshal([]byte(`{"ok":true,"inputTokens":8185,"outputTokens":40}`), &old); err != nil || old.CacheReadTokens != 0 || old.CacheWriteTokens != 0 {
+		t.Errorf("an earlier try: %+v %v", old, err)
+	}
+	if b, _ := json.Marshal(old); strings.Contains(string(b), "cache") {
+		t.Errorf("an earlier try is written with cache fields: %s", b)
+	}
 }
