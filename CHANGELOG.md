@@ -66,8 +66,14 @@ notes of their version.
   currency, category and group, with "it is done" forbidden; refusals (a change no tool makes, another
   person's data, instructions planted in a payment's note or description); notes, follow-up questions,
   memory files and every grouping of the aggregate tool. The eval user's data gained notes, one typed
-  payment and one budget (setup version 2); no earlier total changed. No model has been run on the new
-  set yet: `docs/evals.md` lists every stored run under the earlier sets until they are.
+  payment and one budget (setup version 2); no earlier total changed.
+- **Fifteen runs on the 127 questions, and which model to choose** (`docs/evals.md`, "Which model for
+  which install"). With every try of a question having to pass: Claude Sonnet 5.5 94 %, Haiku 5.5
+  91 %, Gemini 3.5 Flash-Lite about 90 % (one try), and on a machine of one's own qwen4-35b-a3b 88 %
+  and gemma-4-26b 79 % at 20 to 24 seconds an answer; the 4B models stay under 60 %. Thinking helped
+  no model worth running. A local model wants a context of at least 16,384 tokens. Every model is
+  weak on answering in the language chosen in the settings and on refusals. The thinking chart ties
+  a model's run at "auto" to its run at "off" with a dashed line.
 - **For operators: the monitoring keeps two instances on one cluster apart.** One release of the
   observability chart (`deploy/k8s/observability`) watches one instance, and a second instance (a
   staging instance next to production) gets a release of its own. Every series a rule records
