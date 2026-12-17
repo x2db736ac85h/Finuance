@@ -52,7 +52,7 @@ YQ=${YQ:-yq}
 TRAEFIK_CHART=42.1.3
 CERT_MANAGER_CHART=v1.21.3
 K6_IMAGE=grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
-AWS_CLI_IMAGE=amazon/aws-cli:2.38.1@sha256:733d5be1015825e4038c6016f3fa9954868ddee1f611b73be795a9cc2e706bfd
+AWS_CLI_IMAGE=amazon/aws-cli:2.43.7@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd
 BUSYBOX_IMAGE=busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
 # The Gateway API's standard CRDs, the version Traefik's provider is built against (v3.7.16:
 # sigs.k8s.io/gateway-api v1.6.3), checked by checksum (the gateway step)

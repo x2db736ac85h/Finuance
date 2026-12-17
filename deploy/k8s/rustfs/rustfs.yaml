@@ -109,7 +109,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: bucket
-          image: amazon/aws-cli:2.38.1@sha256:733d5be1015825e4038c6016f3fa9954868ddee1f611b73be795a9cc2e706bfd
+          image: amazon/aws-cli:2.43.7@sha256:7c55c4b0a46756763006bc78766dcbcbb30f1642f26a5ec73b31af255bff12bd
           command: ["/bin/sh", "-c"]
           args:
             - aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null || aws s3 mb "s3://$BUCKET"
