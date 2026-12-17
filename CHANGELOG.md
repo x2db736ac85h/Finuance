@@ -133,6 +133,10 @@ notes of their version.
 
 ### Security
 
+- **The web image is on nginx 1.30.9**, which fixes six vulnerabilities of medium severity in nginx
+  1.30.8 (CVE-2026-137663, CVE-2026-141128, CVE-2026-141132, CVE-2026-141133, CVE-2026-141135 and
+  CVE-2026-141138; found by the image scan).
+
 - **Vite 8.3.7 and `semver` 6.3.2**, two tools used to develop and build the web interface, not parts of
   a release: Vite's development server could be made to run code by someone who reaches it over the
   network (GHSA-p4f5-76q4-ffq7; `make dev-web` listens on this computer only unless told otherwise),
