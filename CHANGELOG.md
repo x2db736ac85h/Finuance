@@ -136,6 +136,12 @@ notes of their version.
 - **The web image is on nginx 1.30.9**, which fixes six vulnerabilities of medium severity in nginx
   1.30.8 (CVE-2026-137663, CVE-2026-141128, CVE-2026-141132, CVE-2026-141133, CVE-2026-141135 and
   CVE-2026-141138; found by the image scan).
+
+- **Vite 8.3.7 and `semver` 6.3.2**, two tools used to develop and build the web interface, not parts of
+  a release: Vite's development server could be made to run code by someone who reaches it over the
+  network (GHSA-p4f5-76q4-ffq7; `make dev-web` listens on this computer only unless told otherwise),
+  and `semver` could be slowed down by a crafted version text (GHSA-rfgr-cjwv-66j6).
+
 - **Go 1.27.5 and `golang.org/x/net` 0.64.0**: six faults in the standard library that a client can
   use to make a server spend too much CPU or memory (GO-2026-7037, 7038, 7039, 7051 and 7052), or
   that pool an HTTP/2 connection through a proxy under the wrong name (GO-2026-7049). Images built
