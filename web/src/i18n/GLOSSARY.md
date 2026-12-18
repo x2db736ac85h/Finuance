@@ -5,6 +5,11 @@ when a term is missing, add it in the same pull request. Languages marked beta i
 `languages.ts` were translated by a machine with this list: a speaker's correction of the list is
 worth more than a correction of one sentence.
 
+The four languages of the first set (Polish, German, French, Ukrainian) are columns of the tables
+below. A language added later has a file of its own in [`glossary/`](glossary/): the same terms in
+the same order, and how that language is written (Czech, Danish, Spanish, Hindi, Hungarian, Japanese,
+Korean, Norwegian Bokmål, Romanian, Swedish, Turkish and Simplified Chinese since 2026-12-18).
+
 How to write: say "you" the informal way where the language has two (German *du*, Polish and
 Ukrainian second person singular, French *vous* as the exception, because *tu* reads as careless in
 French software). Sentence case, as in English. No full stop after a label or a button. Keep

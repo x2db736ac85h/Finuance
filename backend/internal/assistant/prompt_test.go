@@ -76,7 +76,7 @@ func TestSystemPromptParity(t *testing.T) {
 // names one, and for the question's own otherwise (task 30.8).
 func TestAnswerLanguage(t *testing.T) {
 	for tag, want := range map[string]string{"": "", " ": "", "pl": "Polish", "pl-PL": "Polish", "DE": "German", "fr": "French", "uk": "Ukrainian",
-		"en": "English", "pt-BR": "the language pt-BR"} {
+		"en": "English", "pt-BR": "the language pt-BR", "zh-Hans": "Chinese", "nb": "Norwegian", "cs": "Czech", "ja": "Japanese"} {
 		if got := LanguageName(tag); got != want {
 			t.Errorf("LanguageName(%q) = %q, want %q", tag, got, want)
 		}
@@ -89,6 +89,22 @@ func TestAnswerLanguage(t *testing.T) {
 	if !strings.Contains(p, "\n- Answer in Ukrainian, the language the user has the app in, briefly, whatever language the question or the data is in. State the date range you used.") ||
 		strings.Contains(p, "Answer in the user's language") {
 		t.Errorf("Ukrainian chosen:\n%s", p)
+	}
+}
+
+// TestEveryInterfaceLanguageHasAName: a language the interface has a file for is named to the
+// model in English ("Czech"), not by its tag: a language added to web/src/i18n/locales without a
+// row in languageNames would be asked for as "the language cs".
+func TestEveryInterfaceLanguageHasAName(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join("..", "..", "..", "web", "src", "i18n", "locales", "*.json"))
+	if err != nil || len(files) < 16 {
+		t.Fatalf("the language files were not found: %d, %v", len(files), err)
+	}
+	for _, f := range files {
+		tag := strings.TrimSuffix(filepath.Base(f), ".json")
+		if name := LanguageName(tag); name == "" || strings.HasPrefix(name, "the language ") {
+			t.Errorf("LanguageName(%q) = %q: add the language to languageNames", tag, name)
+		}
 	}
 }
 

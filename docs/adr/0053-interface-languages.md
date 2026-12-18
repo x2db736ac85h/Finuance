@@ -51,3 +51,13 @@ What the code allowed, measured on 2026-12-03:
 - **FormatJS / react-intl** (BSD-3-Clause): ICU message syntax and a larger runtime; the plural and number support it brings is in the browser already.
 - **A hook in every component** (`const t = useT()`) instead of redrawing from the top: no lost component state, but texts read outside components (toasts, error sentences, tables of labels) would need a second mechanism, and a component that forgot the hook would show a stale language.
 - **Following the browser's language automatically:** not asked for. English is the default; the administrator sets the instance's default and each person their own.
+
+## Addendum (2026-12-18): twelve more languages, one for every currency
+
+The maintainer asked for a language for each of the 22 currencies Finuance knows (ADR 0054). Twelve were added, all beta: Czech (CZK), Danish (DKK), Spanish (MXN, EUR), Hindi (INR), Hungarian (HUF), Japanese (JPY), Korean (KRW), Norwegian Bokmål (NOK), Romanian (RON), Swedish (SEK), Turkish (TRY) and Simplified Chinese (CNY). HKD and SGD stay with English, an official language of both; Traditional Chinese, Italian, Dutch and Portuguese were offered and left for later.
+
+- **How they were made:** each by a machine in one pass over the 2,475 texts, with the glossary's rules and a glossary of its own written first. A check outside the repository held every text to its `{values}`, `<tags>`, square brackets and the language's plural forms before `check-i18n` saw the file. Nobody who speaks these languages has read them, and nobody has looked at them in the running app: that is what beta says.
+- **The glossary is a file per language from here on** (`web/src/i18n/glossary/<code>.md`): sixteen columns do not fit a table. The first four stay columns of `GLOSSARY.md`.
+- **Form of address:** informal where the language's finance apps are (Spanish, Hungarian, Romanian, Swedish, Danish, Norwegian, Turkish), formal where they are not (Czech *vy*, Hindi *आप*, Chinese *您*), polite style in Japanese (です・ます) and Korean (해요체). Each file says why.
+- **Scripts:** Chinese, Japanese, Korean and Hindi are drawn with the fonts of the person's own system; the app ships none. No language of the set is written right to left, so that consequence above stands.
+- **The assistant** is told the language's English name (`languageNames`); a test fails for a language file without one.

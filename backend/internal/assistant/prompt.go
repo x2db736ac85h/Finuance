@@ -254,6 +254,8 @@ func currenciesBlock(f *Facts) string {
 // names the language to answer in. Another tag is given to the model as it is.
 var languageNames = map[string]string{
 	"en": "English", "pl": "Polish", "de": "German", "fr": "French", "uk": "Ukrainian",
+	"cs": "Czech", "da": "Danish", "es": "Spanish", "hi": "Hindi", "hu": "Hungarian", "ja": "Japanese", "ko": "Korean",
+	"nb": "Norwegian", "ro": "Romanian", "sv": "Swedish", "tr": "Turkish", "zh": "Chinese",
 }
 
 // LanguageName is how the prompt names a language tag: "Polish" for pl and pl-PL, and for a tag
