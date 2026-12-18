@@ -69,10 +69,10 @@ notes of their version.
   payment and one budget (setup version 2); no earlier total changed.
 - **Fifteen runs on the 127 questions, and which model to choose** (`docs/evals.md`, "Which model for
   which install"). With every try of a question having to pass: Claude Sonnet 5.5 94 %, Haiku 5.5
-  91 %, Gemini 3.5 Flash-Lite about 90 % (one try), and on a machine of one's own qwen4-35b-a3b 88 %
+  91 %, Gemini 3.5 Flash-Lite about 90 % (one try), and on a machine of one's own qwen4-35b-a3b 90 %
   and gemma-4-26b 79 % at 20 to 24 seconds an answer; the 4B models stay under 60 %. Thinking changed
-  nothing for the providers' models; on LM Studio it is not measured yet (both runs of a model there
-  were its default). A local model wants a context of at least 16,384 tokens. Every model is
+  nothing for the providers' models, and a local model needs it: qwen4-35b-a3b with thinking off
+  falls to 73 % (for the other LM Studio models both runs were their default). A local model wants a context of at least 16,384 tokens. Every model is
   weak on answering in the language chosen in the settings and on refusals. The thinking chart ties
   a model's run at "auto" to its run at "off" with a dashed line.
 - **For operators: the monitoring keeps two instances on one cluster apart.** One release of the
