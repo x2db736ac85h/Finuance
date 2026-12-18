@@ -51,6 +51,12 @@ func TestEvalAssistant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	only := os.Getenv("FINUANCE_EVAL_ONLY") // a part of the suite: printed, never stored
+	if only != "" {
+		if f, err = f.Only(only); err != nil {
+			t.Fatalf("ONLY=%s: %v", only, err)
+		}
+	}
 	clock := platform.FixedClock{T: f.Today}
 	// an assistant with connections of its own: built again after a try in which the server
 	// refused tools, so that the refusal is not remembered for the rest of the run
@@ -97,9 +103,23 @@ func TestEvalAssistant(t *testing.T) {
 		if c.providerWords != "" {
 			t.Logf("         the provider: %s", c.providerWords)
 		}
+		if only != "" && !c.OK { // the eval user's data is invented, and this goes to the run's log only
+			t.Logf("         missing: %s", strings.Join(c.Missing, "; "))
+			t.Logf("         answer: %s", c.Answer)
+		}
 	}}, f)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if only != "" {
+		passed := 0
+		for _, c := range cases {
+			if c.OK {
+				passed++
+			}
+		}
+		t.Logf("ONLY=%s: correct (every try) %d / %d; not stored, the report is not rebuilt", only, passed, len(cases))
+		return
 	}
 	res := Result{Connection: conn.Name, Model: model.ID, Think: think, Toolset: req.Toolset, Mode: req.Mode, RanAt: time.Now().UTC(),
 		Harness: suite.Harness, QuestionSet: suite.QuestionSet, Setup: suite.Setup, Commit: GitCommit(ctx, repoRoot), Repeat: repeat,

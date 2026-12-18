@@ -263,6 +263,40 @@ func checkQuestions(t *testing.T, st *store.Store, u uuid.UUID, f File) {
 
 // TestSetupSharedTrip: the eval setup's shared trip has Bo and the cinema of 28 January, so the
 // split questions can be answered.
+// TestOnly is `ONLY=`: a part of the suite by category or by a question's id, in the file's order,
+// and a name that matches nothing refused instead of read as an empty run that passed.
+func TestOnly(t *testing.T) {
+	f := File{Questions: []Question{
+		{ID: "a", Category: "languages"}, {ID: "b", Category: "refusals"}, {ID: "c", Category: "languages"}, {ID: "d", Category: "notes"},
+	}}
+	ids := func(f File) string {
+		var s []string
+		for _, q := range f.Questions {
+			s = append(s, q.ID)
+		}
+		return strings.Join(s, ",")
+	}
+	for _, tc := range []struct{ list, want string }{
+		{"languages", "a,c"},
+		{"d, languages", "a,c,d"},
+		{"b", "b"},
+		{"b,refusals", "b"},
+	} {
+		got, err := f.Only(tc.list)
+		if err != nil || ids(got) != tc.want {
+			t.Errorf("Only(%q) = %s, %v; want %s", tc.list, ids(got), err, tc.want)
+		}
+	}
+	for _, list := range []string{"language", "a,nothing"} {
+		if got, err := f.Only(list); err == nil {
+			t.Errorf("Only(%q) = %s; want an error for the name that matches nothing", list, ids(got))
+		}
+	}
+	if len(f.Questions) != 4 {
+		t.Errorf("Only changed the file it was called on: %d questions left", len(f.Questions))
+	}
+}
+
 func TestSetupSharedTrip(t *testing.T) {
 	st, u := demoUser(t)
 	out, err := assistant.NewTools(query.New(st)).Run(context.Background(), u, assistant.Scope{MaxRows: 50}, assistant.ToolPropose,

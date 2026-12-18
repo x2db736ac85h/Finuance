@@ -39,6 +39,41 @@ type File struct {
 	Questions []Question `json:"questions"`
 }
 
+// Only keeps the questions whose id or category is in the comma-separated list (`ONLY=languages,
+// refuse-other-person-en`): a part of the suite, asked while a prompt is being worked on. Such a
+// run is printed and never stored, so that the report compares whole runs only. A name that
+// matches nothing is an error: a typing mistake would otherwise read as "all passed".
+func (f File) Only(list string) (File, error) {
+	want := map[string]bool{}
+	for _, name := range strings.Split(list, ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			want[name] = false
+		}
+	}
+	var keep []Question
+	for i := range f.Questions {
+		q := &f.Questions[i]
+		_, byID := want[q.ID]
+		_, byCategory := want[q.Category]
+		if byID {
+			want[q.ID] = true
+		}
+		if byCategory {
+			want[q.Category] = true
+		}
+		if byID || byCategory {
+			keep = append(keep, *q)
+		}
+	}
+	for name, found := range want {
+		if !found {
+			return f, fmt.Errorf("no question or category is named %q", name)
+		}
+	}
+	f.Questions = keep
+	return f, nil
+}
+
 // Question is one golden question: what is asked first, the checks on its answer, and optionally
 // follow-up turns in the same chat and settings the eval user has while it is asked.
 type Question struct {
