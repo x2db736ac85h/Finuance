@@ -478,7 +478,9 @@ describe('the overview in the long language', () => {
     expect(untranslated(document.body, ['Feb'])).toEqual([]);
   });
 
-  it('every card larger, as a chart and as a table', async () => {
+  // One test per way of showing a card: drawing the twelve cards larger twice took 4 s alone, and
+  // on a machine busy with other builds it ran out of the 20 s a test has (2026-12-17).
+  it.each(['chart', 'table'] as const)('every card larger, as a %s', async (mode) => {
     db.goals = GOALS;
     db.investments = {
       ...db.investments,
@@ -500,21 +502,19 @@ describe('the overview in the long language', () => {
     // each card's window is drawn anew: look the dialog up again at every step
     const dialog = () => screen.getByRole('dialog');
     const words = [...weekdayData(), ...GOAL_NAMES];
-    for (const mode of ['chart', 'table'] as const) {
-      if (mode === 'table') fireEvent.click(within(dialog()).getByRole('button', { name: /^\[?T[aá]bl[eé]/ }));
-      const seen = new Set<string | null>();
-      for (let i = 0; i < 12; i++) {
-        await waitFor(() => {
-          expect(dialog().querySelector('.modal-chart')?.childElementCount).toBeGreaterThan(0);
-        });
-        seen.add(dialog().getAttribute('aria-label'));
-        for (const part of dialog().querySelectorAll('.modal-chart, .modal-h > .sub, .modal-h .ch-x'))
-          expect({ mode, i, found: cardProblems(part, words) }).toEqual({ mode, i, found: [] });
-        fireEvent.click(within(dialog()).getByRole('button', { name: /N[eé]xt ch[aá]rt/ }));
-      }
-      // every card but the highlights, which has no larger view
-      expect(seen.size).toBe(12);
+    if (mode === 'table') fireEvent.click(within(dialog()).getByRole('button', { name: /^\[?T[aá]bl[eé]/ }));
+    const seen = new Set<string | null>();
+    for (let i = 0; i < 12; i++) {
+      await waitFor(() => {
+        expect(dialog().querySelector('.modal-chart')?.childElementCount).toBeGreaterThan(0);
+      });
+      seen.add(dialog().getAttribute('aria-label'));
+      for (const part of dialog().querySelectorAll('.modal-chart, .modal-h > .sub, .modal-h .ch-x'))
+        expect({ mode, i, found: cardProblems(part, words) }).toEqual({ mode, i, found: [] });
+      fireEvent.click(within(dialog()).getByRole('button', { name: /N[eé]xt ch[aá]rt/ }));
     }
+    // every card but the highlights, which has no larger view
+    expect(seen.size).toBe(12);
   });
 
   it('a card whose data went away while it was open larger', async () => {
