@@ -548,6 +548,7 @@ func (run *Run) Execute(ctx context.Context, emit func(Event)) {
 		}
 	}
 	sc.Language = r.answerLanguage(ctx, run.userID, req.Digest)
+	history[len(history)-1].Content += LanguageNote(sc.Language) // this question only, and not as it is stored
 	if r.cfg.Instructions != nil {
 		run.extra = r.cfg.Instructions(ctx)
 	}
@@ -881,7 +882,7 @@ func (run *Run) runTools(ctx context.Context, emit func(Event), sc Scope, facts 
 	if toolset == "" {
 		toolset = ToolsetFull
 	}
-	system := SystemPrompt(UserTime(run.r.cfg.Clock.Now(), run.req.TimeZone), facts, sc, toolset, run.conn.Cloud) + instructionsBlock(run.extra) + run.memoryBlock(toolset)
+	system := SystemPrompt(UserTime(run.r.cfg.Clock.Now(), run.req.TimeZone), facts, sc, toolset, run.conn.Cloud) + instructionsBlock(run.extra) + run.memoryBlock(toolset) + LanguageBlock(sc.Language)
 	defs := ToolDefs(toolset)
 	// The history is trimmed once, before the first round (issue 109): a round's thinking block goes
 	// back in the next one, and the model binds it to everything sent before it, so what came
@@ -1035,7 +1036,7 @@ func (run *Run) runPlan(ctx context.Context, emit func(Event), sc Scope, facts *
 	if toolset == "" {
 		toolset = ToolsetCompact
 	}
-	system := SystemPrompt(UserTime(run.r.cfg.Clock.Now(), run.req.TimeZone), facts, sc, toolset, run.conn.Cloud) + instructionsBlock(run.extra) + run.memoryBlock(toolset)
+	system := SystemPrompt(UserTime(run.r.cfg.Clock.Now(), run.req.TimeZone), facts, sc, toolset, run.conn.Cloud) + instructionsBlock(run.extra) + run.memoryBlock(toolset) + LanguageBlock(sc.Language)
 	hist := trimHistory(history, true, run.noThink(), system, run.budget())
 	zero := 0.0
 	plan, err := run.complete(ctx, emit, t, llm.Request{System: system + planInstructions(ToolDefs(toolset)), Messages: hist, Temperature: &zero, KeepAlive: run.keepAlive()}, false)

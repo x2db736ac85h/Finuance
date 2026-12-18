@@ -18,9 +18,13 @@ Each question names the tools a lookup may use, the arguments it must have (date
 # a model server configured like the API (FINUANCE_AI_BASE_URL or FINUANCE_AI_CONNECTIONS_FILE); Docker for the database
 FINUANCE_AI_BASE_URL=http://localhost:1234/v1 make eval-assistant MODEL=qwen3-14b REPEAT=3
 FINUANCE_AI_CONNECTIONS_FILE=connections.json make eval-assistant CONNECTION=lmstudio MODEL=qwen3-8b THINK=off REPEAT=3
+# part of the suite while working on the prompt: question ids or whole categories; nothing is stored
+FINUANCE_AI_CONNECTIONS_FILE=connections.json make eval-assistant CONNECTION=lmstudio MODEL=qwen3-8b ONLY=languages,refuse-other-person-en
 # docs/evals.md again from the stored results (no model, no Docker): after editing prices.json or the questions
 make eval-report
 ```
+
+`ONLY` is for trying a change of the prompt on the questions it is about, in a minute instead of an hour. A run with it prints each failed try with what was missing and the answer (invented data, on your terminal only), stores no result and leaves `docs/evals.md` alone: a part of the suite is no result to compare. A name that is neither a question nor a category stops the run.
 
 Options: `THINK` (off, auto, low, medium, high), `MODE` (auto, tools, plan), `TOOLSET` (full, compact), `REPEAT` (how often every question is asked; 1 when left out, 3 for a run that is published), `TIMEOUT` (of the whole run, `3h` when left out; a slow model asked three times needs more). `PACE` (the least time between the starts of two questions, like `20s`, for a provider that allows only so many requests a minute; none when left out). A question the provider turns away, with its rate limit (`429`) or as too busy (`503`, Anthropic's `529`), is not a try: the harness waits (30 s, then 1, 2, 5 and 10 minutes) and asks it again, and ends the run without a result when the provider still turns it away after the last wait, as a quota for the day would. The run's own output shows a provider's words for an error; the stored result never does. The harness itself is tested in CI against the mock server (`backend/internal/assistant/eval`), and a test there fails when `docs/evals.md` is not what the stored results give.
 

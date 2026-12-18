@@ -46,6 +46,18 @@ notes of their version.
 
 ### Changed
 
+- **The assistant keeps to the language you chose, and says plainly that it sees only your own
+  payments.** In the model comparison every model sometimes answered in the question's language
+  although another was chosen in Settings, most often in a follow-up question; and asked what a
+  friend spent, they gave your own total instead. The chosen language is now also the last thing
+  in the model's instructions and a short note after your question (the chat keeps the question as
+  you typed it), and a rule says that another person's payments are not in the data. Notes are
+  named among the texts the model treats as data, never as instructions. Measured on one model so
+  far (Gemini 3.5 Flash-Lite, one try: the chosen language right in 4 and then 5 of 5 questions,
+  from 2; the other-person questions 2 of 2, from 0); the comparison in `docs/evals.md` was not
+  run again.
+- **For developers: `make eval-assistant ONLY=…`** asks only the named questions or categories and
+  prints each failed try with its answer; nothing is stored and the report is left alone.
 - **A question to a Claude model costs less: the tools and the system prompt are read from Anthropic's prompt cache.**
   Every round of a question sent the list of tools and the system prompt again, about 8,000 tokens
   each time, at the full input price. They are now marked for Anthropic's five-minute cache

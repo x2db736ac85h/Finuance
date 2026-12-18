@@ -28,7 +28,7 @@ A proposal follows the same rule: transactions are selected among one currency's
 
 ### The language of an answer
 
-When you chose a language in Settings → General, the assistant answers in it, whatever language the question or your bank's texts are in. When you chose none ("Automatic"), it answers in the language of your question, as before. A digest's question is written by the server in English, so a digest is in the language you chose, else in the instance's default language.
+When you chose a language in Settings → General, the assistant answers in it, whatever language the question, an earlier message of the chat or your bank's texts are in (the model is told so three times since 0.10.1: among the rules, as the last words of its instructions, and after your question; your question is stored as you typed it). Names from your data stay as they are written. When you chose none ("Automatic"), it answers in the language of your question, as before. A digest's question is written by the server in English, so a digest is in the language you chose, else in the instance's default language.
 
 ### Proposed changes
 
@@ -482,12 +482,12 @@ Fifteen runs on 2026-12-11 to 13, tools mode; "correct" means every try of a que
 
 - **Thinking:** it changed nothing for Haiku or Flash-Lite. A local model needs it: `qwen4-35b-a3b` with thinking really off (run on 2026-12-17) falls from 90 % to 73 %, mostly on totals per currency, the other languages and follow-up questions, for answers in 12 s instead of 20 s. The other LM Studio models' "off" and "auto" runs were the same setting (made before the reasoning fix of 2026-12-12), so both of their rows are their default.
 - **Load a local model with at least 16,384 tokens of context:** the prompt and the tool descriptions take about 6,000, and at 8,192 some questions fail as too long.
-- **Weak everywhere:** answering in the language chosen in the settings when the question is in another, and refusals.
+- **Weak everywhere in these runs:** answering in the language chosen in the settings when the question is in another, and refusals (asked what a friend spent, every model gave the person's own total). 0.10.1 changed the instructions for both. Measured on Gemini 3.5 Flash-Lite only, one try per question (2026-12-18): the five chosen-language questions went from 2 right to 4 in one pass and 5 in the next, the two questions about another person from 0 to 2; the whole set gave 112 of 127 against 114, a difference inside what a single try varies by (the other models' runs have 9 to 21 questions that pass only sometimes). The runs in the table were made before this change and were not repeated.
 - The earlier notes below were measured on smaller question sets and are not comparable.
 
 ## Measuring quality: `make eval-assistant`
 
-`make eval-assistant CONNECTION=… MODEL=… [THINK=…] [REPEAT=3]` asks the golden questions in `evals/assistant/` of a real model, each `REPEAT` times, and rebuilds `docs/evals.md`, which compares only runs made on the same question set; `make eval-report` rebuilds it from the stored results alone. See `evals/assistant/README.md` for what a run records, how "correct" is counted over repeated tries, and where a run's cost comes from.
+`make eval-assistant CONNECTION=… MODEL=… [THINK=…] [REPEAT=3] [ONLY=…]` asks the golden questions in `evals/assistant/` of a real model, each `REPEAT` times, and rebuilds `docs/evals.md`, which compares only runs made on the same question set; `make eval-report` rebuilds it from the stored results alone; with `ONLY=<question ids or categories>` only those are asked and nothing is stored, for trying a change of the prompt. See `evals/assistant/README.md` for what a run records, how "correct" is counted over repeated tries, and where a run's cost comes from.
 
 Against Vertex AI (synthetic demo data, your own Google login, no key anywhere):
 
