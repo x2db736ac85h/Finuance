@@ -842,31 +842,42 @@ describe('proposals in the long language', () => {
     expect(untranslated(p, data('s', '{}'))).toEqual([]);
   });
 
-  it('Apply on every card, one at a time: each says what it did', async () => {
+  // In two halves since 2026-12-18: eighteen cards applied one at a time took 3 s alone, close to
+  // what a test has when the machine is busy with other builds.
+  it.each([
+    ['the first nine cards', 0, /^\[16 própóséd chángés: 7 wáítíng, 9 ín éfféct/],
+    ['the other nine', 9, /^\[16 própóséd chángés: 9 wáítíng, 7 ín éfféct/],
+  ])('Apply on a card, one at a time, %s: each says what it did', async (_, from, inEffect) => {
     const { said, stop } = collectToasts();
     const user = userEvent.setup();
     renderApp('/transactions/all');
     const { p, bar, cards } = await drawn();
-    for (const card of cards) {
+    expect(cards.length).toBe(18);
+    for (const card of cards.slice(from, from + 9)) {
       await user.click(within(card).getByRole('button', { name: /^\[Ápply ·+\]$/ }));
       await within(card).findByText(/Ápplíéd/);
     }
-    await within(bar).findByText(/^\[16 própóséd chángés: 0 wáítíng, 16 ín éfféct/);
+    await within(bar).findByText(inEffect);
     expect(untranslated(p, data('s', '{}'))).toEqual([]);
     stop();
-    // 17 toasts for the 18 cards today: what matters is that there are many to read
-    expect(said.length).toBeGreaterThanOrEqual(16);
+    // 17 toasts for the 18 cards today (9 and 8): what matters is that there are many to read
+    expect(said.length).toBeGreaterThanOrEqual(8);
     for (const text of said) expect(plainIn(text, data())).toEqual([]);
   });
 
-  it('Undo on a card and from the bar, Approve all, and a refusal of each', async () => {
+  // Sixteen changes applied or undone one after another are sixteen answers of the server: a wait
+  // for all of them gets three times the usual deadline (still a deadline, not a delay). On a busy
+  // machine the usual one ran out with two of the sixteen still waiting (2026-12-14).
+  const ALL = { timeout: 15_000 };
+
+  it('Undo on a card and from the bar, and an undo that is refused', async () => {
     const { said, stop } = collectToasts();
     const user = userEvent.setup();
     renderApp('/transactions/all');
     const { bar, cards } = await drawn();
     // every card applied at once (the test above applies them one at a time)
     await user.click(within(bar).getByRole('button', { name: /^\[Áppróvé áll \(16\)/ }));
-    await within(bar).findByText(/: 0 wáítíng, 16 ín éfféct/);
+    await within(bar).findByText(/: 0 wáítíng, 16 ín éfféct/, {}, ALL);
 
     // one change undone on its card, then the rest from the bar, one of them refused
     const first = cards[0] as HTMLElement;
@@ -875,24 +886,34 @@ describe('proposals in the long language', () => {
     const refused = db.aiChanges[1]?.id ?? '';
     server.use(http.post(`${API}/ai-changes/${refused}/revert`, () => problem(409, 'changed_since', 'Changed since.')));
     await user.click(within(bar).getByRole('button', { name: /^\[Undó áll \(15\)/ }));
-    await within(bar).findByText(/, 1 ín éfféct/);
+    await within(bar).findByText(/, 1 ín éfféct/, {}, ALL);
     // again: the one left, alone
     server.resetHandlers();
     handlers();
     await user.click(within(bar).getByRole('button', { name: /^\[Undó áll \(1\)/ }));
     await within(bar).findByText(/, 0 ín éfféct/);
-    // approve all, stopped by a refusal, then all of it
+    stop();
+    expect(said.length).toBeGreaterThan(3); // Approve all, the undo on the card, the bar's two
+    for (const text of said) expect(plainIn(text, data())).toEqual([]);
+  });
+
+  // its own test since 2026-12-18: with the undoing above it was one test of four rounds of sixteen
+  it('Approve all stopped by a refusal, then all of it', async () => {
+    const { said, stop } = collectToasts();
+    const user = userEvent.setup();
+    renderApp('/transactions/all');
+    const { bar } = await drawn();
     server.use(
       http.post(`${API}/transactions/bulk`, () => problem(409, 'account_busy', 'The account is busy.'), { once: true }),
     );
     await user.click(within(bar).getByRole('button', { name: /^\[Áppróvé áll \(16\)/ }));
     await waitFor(() => {
       expect(said.some((x) => x.includes('The account is busy.'))).toBe(true);
-    });
+    }, ALL);
     await user.click(within(bar).getByRole('button', { name: /^\[Áppróvé áll/ }));
-    await within(bar).findByText(/: 0 wáítíng/);
+    await within(bar).findByText(/: 0 wáítíng/, {}, ALL);
     stop();
-    expect(said.length).toBeGreaterThan(3); // the undo, the bar's two, the refusal and Approve all
+    expect(said.length).toBeGreaterThan(1); // the refusal, and Approve all
     for (const text of said) expect(plainIn(text, data('The account is busy.'))).toEqual([]);
   });
 

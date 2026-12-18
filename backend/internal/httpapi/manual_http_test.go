@@ -1,9 +1,62 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
+
+// activityFacts is what a page of the Activity says about its events: each event's action and
+// facts, as JSON. Left out are the event's number, its time to the microsecond, the record's id and
+// the client's address: digits no test chose, in which a search for an amount finds it by chance
+// (TestManualTransactionsHTTP failed once that way, 2026-12-09).
+func activityFacts(t *testing.T, raw string) string {
+	t.Helper()
+	var page struct {
+		Events []map[string]any `json:"events"`
+	}
+	if err := json.Unmarshal([]byte(raw), &page); err != nil {
+		t.Fatalf("activity page: %v", err)
+	}
+	if len(page.Events) == 0 {
+		t.Fatalf("activity page without events")
+	}
+	for _, ev := range page.Events {
+		for _, key := range []string{"id", "at", "entityId", "ip"} {
+			delete(ev, key)
+		}
+	}
+	out, err := json.Marshal(page.Events)
+	if err != nil {
+		t.Fatalf("activity page: %v", err)
+	}
+	return string(out)
+}
+
+// TestActivityFacts: the digits of an amount in an event's number, time, record or address are not
+// a fact about the event; the same digits in its facts are.
+func TestActivityFacts(t *testing.T) {
+	const page = `{"events":[
+		{"id":12450,"at":"2026-10-18T09:14:07.245012Z","action":"transaction.added",
+		 "entityId":"0b6f2450-1c1e-4d57-9a3e-5f0c2450a1b2","ip":"10.24.50.1","browser":"Firefox on Linux","meta":{"origin":"manual"}},
+		{"id":7,"at":"2026-10-18T09:14:08Z","action":"transaction.edited","meta":{"fields":["amount","payee"]}}]}`
+	if !strings.Contains(page, "2450") {
+		t.Fatal("the page is meant to hold the digits outside its facts")
+	}
+	got := activityFacts(t, page)
+	if strings.Contains(got, "2450") {
+		t.Errorf("digits outside the facts were kept: %s", got)
+	}
+	for _, want := range []string{"transaction.added", "transaction.edited", "manual", "Firefox on Linux", "payee"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("facts lost %q: %s", want, got)
+		}
+	}
+	leaking := strings.Replace(page, `"origin":"manual"`, `"origin":"manual","amountMinor":-2450`, 1)
+	if !strings.Contains(activityFacts(t, leaking), "2450") {
+		t.Error("an amount among an event's facts was not found")
+	}
+}
 
 // TestManualTransactionsHTTP (ADR 0029): a cash account takes typed expenses that can be changed
 // and deleted (in a bank account too, ADR 0032), files don't go into a cash account, and another user can't
@@ -68,8 +121,12 @@ func TestManualTransactionsHTTP(t *testing.T) {
 			t.Errorf("activity has no %s: %s", want, act.raw)
 		}
 	}
-	if strings.Contains(act.raw, "Piekarnia") || strings.Contains(act.raw, "2450") {
-		t.Errorf("activity carries transaction details: %s", act.raw)
+	// neither amount (as typed and as changed), no payee and no note
+	facts := activityFacts(t, act.raw)
+	for _, detail := range []string{"2450", "3000", "Piekarnia", "drożdżówki", "bułki"} {
+		if strings.Contains(facts, detail) {
+			t.Errorf("activity carries transaction details (%s): %s", detail, facts)
+		}
 	}
 }
 
