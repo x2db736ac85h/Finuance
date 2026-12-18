@@ -8,6 +8,12 @@ notes of their version.
 
 ### Added
 
+- **Twelve more languages for the interface, all beta: Czech, Danish, Spanish, Hindi, Hungarian,
+  Japanese, Korean, Norwegian Bokmål, Romanian, Swedish, Turkish and Simplified Chinese** (Settings →
+  General → Language; ADR 0053's addendum). With them every currency Finuance knows has a language of
+  its country. They were translated by a machine and not yet read by a speaker, as the list says of
+  each: corrections are welcome (`docs/translating.md`; each language's words and how it is written
+  are in `web/src/i18n/glossary/`). The assistant answers in them when a person has chosen one.
 - **For operators: a staging instance beside production on one cluster** (ADR 0057,
   `deploy/environments/homelab-lab`, RUNBOOK "Staging"). The reference environment gains a second
   instance with synthetic data and the traffic simulator, deployed by Argo CD from production's
