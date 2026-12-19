@@ -6,6 +6,15 @@ notes of their version.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-19
+
+Phase 30, continued: the import takes its currency from the file and a first import needs no account
+made beforehand, spending or income in the charts, twelve more interface languages (sixteen in all,
+beta), a staging instance for operators, a comparison of fifteen model runs with a recommendation
+per kind of install, and Go 1.27.5 with nginx 1.30.9 in the images (the security fixes of both).
+No database migration. Vertex AI's first run against Google and the Cloud Run trial are not in this
+release either: they wait for a Google Cloud project and are planned with 0.10.2.
+
 ### Added
 
 - **Spending or income in the charts: two dots after the period, red and blue.** With neither chosen
