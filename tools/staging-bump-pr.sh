@@ -4,11 +4,11 @@
 # "chore(deploy): staging to vX.Y.Z" and closes the staging bumps it supersedes. Run by the
 # workflow in a checkout of main; not meant for a person's clone (it commits and pushes).
 #   V=0.10.1-rc.1 API_DIGEST=sha256:… WEB_DIGEST=… SIM_DIGEST=… MOCK_DIGEST=… GH_TOKEN=… \
-#     GITHUB_REPOSITORY=owner/name CI_STARTS=true|false tools/staging-bump-pr.sh
-# GH_TOKEN pushes the branch and talks to GitHub: the STAGING_BUMP_TOKEN secret (CI_STARTS=true:
-# a pull request opened by a person's token starts CI), or the workflow's own token
-# (CI_STARTS=false: GitHub starts no workflow for it, and the pull request says so, with
-# WHY_NO_CI as the reason). The token reaches git through a credential helper that reads the
+#     GITHUB_REPOSITORY=owner/name tools/staging-bump-pr.sh
+# GH_TOKEN pushes the branch and talks to GitHub: the workflow's own token. GitHub starts no
+# workflow for a pull request opened with it, so the pull request says that it must be closed and
+# reopened to run CI (ADR 0057's second addendum: no longer-lived token of a person's is kept for
+# this). The token reaches git through a credential helper that reads the
 # environment: it is in no command line, no URL and no git config, and is never printed.
 #
 #   tools/staging-bump-pr.sh superseded <new branch>
@@ -31,7 +31,6 @@ fi
 
 cd "$(dirname "$0")/.."
 : "${V:?give V, the version}" "${GH_TOKEN:?give GH_TOKEN}" "${GITHUB_REPOSITORY:?give GITHUB_REPOSITORY (owner/name)}"
-ci_starts=${CI_STARTS:-false}
 remote=${STAGING_BUMP_REMOTE:-https://github.com/$GITHUB_REPOSITORY.git} # the tests push to a directory
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 v=${V#v}
@@ -72,11 +71,7 @@ trap 'rm -f "$body"' EXIT
   echo "- Rollback: revert this pull request (docs/RUNBOOK.md \"Staging\"; a migration is not rolled back)."
   echo "- Older staging bumps that were still open are closed by this one, with a comment that names it."
   echo
-  if [ "$ci_starts" = true ]; then
-    echo "Opened by release.yml with the staging bump's own token, so CI runs by itself. Who may merge it, and when, is the merging rule in CLAUDE.md."
-  else
-    echo "**CI was not started: close and reopen this pull request to run it.** ${WHY_NO_CI:-} It was opened with the workflow's own token, for which GitHub starts no workflow."
-  fi
+  echo "**CI was not started: close and reopen this pull request to run it.** It was opened with the workflow's own token, for which GitHub starts no workflow. Who may merge it, and when, is the merging rule in CLAUDE.md."
 } >"$body"
 url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "chore(deploy): staging to v$v" --body-file "$body")
 number=${url##*/}
@@ -99,6 +94,6 @@ done
 
 {
   echo "Staging bump: $url (\`$branch\`)."
-  if [ "$ci_starts" = true ]; then echo "CI starts by itself (opened with the staging bump's token)."; else echo "**CI was not started: close and reopen the pull request.** ${WHY_NO_CI:-}"; fi
+  echo "**CI was not started: close and reopen the pull request.**"
   [ ${#closed[@]} -eq 0 ] || echo "Closed as superseded: ${closed[*]}."
 } | tee -a "$summary"

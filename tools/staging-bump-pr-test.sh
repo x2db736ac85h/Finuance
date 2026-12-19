@@ -94,9 +94,9 @@ no_token() {
   if grep -rF "$token" "$tmp/$1.out" "$tmp/$1.gh" "$tmp/$1.summary" "$tmp/$1.gh.body" "$tmp/$1/.git/config" "$tmp/$1.git/config" 2>/dev/null; then fail "$1: the token was written somewhere (above)"; fi
 }
 
-# with the bump's own token: a release candidate
+# a release candidate
 setup rc
-run rc V=9.8.7-rc.2 CI_STARTS=true || fail "rc: the step failed: $(cat "$tmp/rc.out")"
+run rc V=9.8.7-rc.2 || fail "rc: the step failed: $(cat "$tmp/rc.out")"
 [ "$(pushed rc)" = deploy/homelab-lab-v9.8.7-rc.2 ] || fail "rc: the remote has the branches: $(pushed rc)"
 [ "$(git -C "$tmp/rc.git" show --format= --name-only deploy/homelab-lab-v9.8.7-rc.2 | xargs)" = "deploy/environments/homelab-lab/sim-values.yaml deploy/environments/homelab-lab/values.yaml" ] ||
   fail "rc: the commit changes other files than staging's two"
@@ -107,8 +107,9 @@ run rc V=9.8.7-rc.2 CI_STARTS=true || fail "rc: the step failed: $(cat "$tmp/rc.
 grep -xF "pr create --repo example/finuance --base main --head deploy/homelab-lab-v9.8.7-rc.2 --title chore(deploy): staging to v9.8.7-rc.2 --body-file $(grep -o -- '--body-file .*' "$tmp/rc.gh" | cut -d' ' -f2)" "$tmp/rc.gh" >/dev/null ||
   fail "rc: gh pr create was not asked for the staging pull request: $(cat "$tmp/rc.gh")"
 for d in "$a" "$w" "$s" "$m"; do grep -F "$d" "$tmp/rc.gh.body" >/dev/null || fail "rc: the body lacks the digest $d"; done
-grep -F "CI runs by itself" "$tmp/rc.gh.body" >/dev/null || fail "rc: the body does not say that CI runs by itself"
-if grep -F "close and reopen" "$tmp/rc.gh.body" "$tmp/rc.summary"; then fail "rc: with the token, the body or summary asks to close and reopen"; fi
+grep -F "**CI was not started: close and reopen this pull request to run it.**" "$tmp/rc.gh.body" >/dev/null || fail "rc: the body does not say that CI was not started"
+grep -F "CI was not started: close and reopen" "$tmp/rc.summary" >/dev/null || fail "rc: the summary does not say that CI was not started"
+if grep -F "CI runs by itself" "$tmp/rc.gh.body" "$tmp/rc.summary"; then fail "rc: the body or summary claims CI runs by itself"; fi
 # exactly the older staging bumps are closed, each with a comment naming the new one; nothing is deleted
 [ "$(grep -c '^pr close ' "$tmp/rc.gh")" = 3 ] && [ "$(grep '^pr close ' "$tmp/rc.gh" | cut -d' ' -f3 | xargs)" = "101 102 103" ] ||
   fail "rc: closed other pull requests than 101 102 103: $(grep '^pr close ' "$tmp/rc.gh" | xargs)"
@@ -118,24 +119,20 @@ grep -F "Closed as superseded: #101 #102 #103." "$tmp/rc.summary" >/dev/null || 
 grep -F "https://github.com/example/finuance/pull/300" "$tmp/rc.summary" >/dev/null || fail "rc: the summary lacks the pull request"
 no_token rc
 
-# without it (the workflow's token): the same pull request, saying that CI was not started
-setup fallback
-run fallback V=v9.8.8 CI_STARTS=false WHY_NO_CI="The secret STAGING_BUMP_TOKEN is not set." || fail "fallback: the step failed: $(cat "$tmp/fallback.out")"
-[ "$(pushed fallback)" = deploy/homelab-lab-v9.8.8 ] || fail "fallback: the remote has the branches: $(pushed fallback)"
-grep -F "**CI was not started: close and reopen this pull request to run it.** The secret STAGING_BUMP_TOKEN is not set." "$tmp/fallback.gh.body" >/dev/null ||
-  fail "fallback: the body does not say that CI was not started and why"
-grep -F "CI was not started: close and reopen" "$tmp/fallback.summary" >/dev/null || fail "fallback: the summary does not say that CI was not started"
-if grep -F "CI runs by itself" "$tmp/fallback.gh.body"; then fail "fallback: the body claims CI runs by itself"; fi
-no_token fallback
+# a final release, its version given with the v
+setup final
+run final V=v9.8.8 || fail "final: the step failed: $(cat "$tmp/final.out")"
+[ "$(pushed final)" = deploy/homelab-lab-v9.8.8 ] || fail "final: the remote has the branches: $(pushed final)"
+no_token final
 
 # a release older than what staging runs still gets its pull request
 setup older
-run older V=0.9.2 CI_STARTS=true || fail "older: the step failed: $(cat "$tmp/older.out")"
+run older V=0.9.2 || fail "older: the step failed: $(cat "$tmp/older.out")"
 [ "$(pushed older)" = deploy/homelab-lab-v0.9.2 ] && grep '^pr create ' "$tmp/older.gh" >/dev/null || fail "older: no pull request for a release older than staging's"
 
 # a pull request that can't be closed is a warning: the bump is open, the others are still closed
 setup stubborn
-run stubborn V=9.8.7 CI_STARTS=true GH_CLOSE_FAILS=102 || fail "stubborn: a refused close failed the step: $(cat "$tmp/stubborn.out")"
+run stubborn V=9.8.7 GH_CLOSE_FAILS=102 || fail "stubborn: a refused close failed the step: $(cat "$tmp/stubborn.out")"
 grep -F "::warning::the superseded staging bump #102 could not be closed" "$tmp/stubborn.out" >/dev/null || fail "stubborn: no warning for the refused close"
 grep -F "Closed as superseded: #101 #103." "$tmp/stubborn.summary" >/dev/null || fail "stubborn: the summary does not list the two that were closed"
 
@@ -144,20 +141,20 @@ setup same
 cur=$("$YQ" -N '.image.tag' deploy/environments/homelab-lab/values.yaml)
 (cd "$root" && "$YQ" -N '.image.digests.api, .image.digests.web' deploy/environments/homelab-lab/values.yaml; "$YQ" -N '.image.digests.sim, .image.digests.mock' deploy/environments/homelab-lab/sim-values.yaml) >"$tmp/cur"
 mapfile -t c <"$tmp/cur"
-run same V="$cur" CI_STARTS=true API_DIGEST="${c[0]}" WEB_DIGEST="${c[1]}" SIM_DIGEST="${c[2]}" MOCK_DIGEST="${c[3]}" || fail "same: the step failed: $(cat "$tmp/same.out")"
+run same V="$cur" API_DIGEST="${c[0]}" WEB_DIGEST="${c[1]}" SIM_DIGEST="${c[2]}" MOCK_DIGEST="${c[3]}" || fail "same: the step failed: $(cat "$tmp/same.out")"
 [ -z "$(pushed same)" ] && [ ! -s "$tmp/same.gh" ] || fail "same: a branch or a pull request for the release staging already runs"
 grep -F "Staging already runs $cur" "$tmp/same.summary" >/dev/null || fail "same: the summary does not say so"
 
 # a digest missing (the release job's output empty) or malformed: the step fails before any branch
 for case in "SIM_DIGEST=" "MOCK_DIGEST=sha256:short" "API_DIGEST=" "WEB_DIGEST=$(hex b)"; do
   setup broken
-  if run broken V=9.8.7 CI_STARTS=true "$case"; then fail "broken ($case): the step passed"; fi
+  if run broken V=9.8.7 "$case"; then fail "broken ($case): the step passed"; fi
   [ -z "$(pushed broken)" ] && [ ! -s "$tmp/broken.gh" ] && [ -z "$(git -C "$tmp/broken" status --porcelain)" ] ||
     fail "broken ($case): a branch, a call to GitHub or a changed file was left"
   rm -rf "$tmp/broken" "$tmp/broken.git"
 done
 setup noversion
-if run noversion V=latest CI_STARTS=true; then fail "noversion: the version latest passed"; fi
+if run noversion V=latest; then fail "noversion: the version latest passed"; fi
 [ -z "$(pushed noversion)" ] && [ ! -s "$tmp/noversion.gh" ] || fail "noversion: a branch or a call to GitHub was left"
 
 [ "$fails" = 0 ] || { echo "staging-bump-pr-test: FAILED ($fails)" >&2; exit 1; }
