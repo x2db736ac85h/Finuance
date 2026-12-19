@@ -2,7 +2,8 @@
 
 Every finding of every scan, and what happened to it: fixed, or not exploitable and why. HIGH and
 CRITICAL findings fail the build. A finding is fixed, not ignored; `.trivyignore` holds only what
-cannot be fixed yet, each entry with a reason and an expiry (empty since 2026-11-19, below). The scans and
+cannot be fixed yet, each entry with a reason and an expiry (no vulnerability since 2026-11-19; since
+2026-12-19 two manifest checks the scanner runs on the wrong objects, under "Trivy: repository"). The scans and
 when they run are listed in [THREAT-MODEL.md](THREAT-MODEL.md) §7. Phase 18 added the OpenVAS /
 Nessus scan of the deployed instance, and Phase 23 repeated everything on `v0.5.0`'s release
 candidate ("The full scan of Phase 23", below).
@@ -211,8 +212,30 @@ with their real values and scans instead.
 | same file: KSV-0125 (image not from an allow-listed registry) | MEDIUM | **Deliberate:** `grafana/tempo` pinned by digest; the admission policy (18.8) requires its digest in `monitoring`. |
 | `deploy/environments/homelab-lab/backup-store/rustfs.yaml` (staging's store, 2026-12-09): KSV-0125 for RustFS and the bucket job | MEDIUM | **Deliberate:** the same two images by the same digests as production's store; the admission policy admits only them, by digest, in `finuance-lab-s3` (`tools/check-helm.sh` checks that line). The file has no KSV-0011: staging's containers have CPU limits (ADR 0057). |
 | `deploy/docker/Dockerfile.sim`: DS-0026 (no `HEALTHCHECK`) | LOW | **Fixed 2026-12-19:** `finuance-sim healthcheck` asks the simulator's own `/healthz`, as the api image does. |
+| KSV-0039 (no LimitRange) and KSV-0040 (no ResourceQuota), on every object with a `spec` under `deploy/`: 77 and 74 on 2026-12-19 | LOW | **A fault of the scanner, switched off in `.trivyignore` until 2027-02-28** (below). |
 | `deploy/environments/homelab/host/traefik-config.yaml` (Phase 18): KSV-0037 (resource in `kube-system`) | MEDIUM | **Deliberate:** a k3s `HelmChartConfig` for its bundled Traefik; k3s reads it only in `kube-system`. It holds chart values, no workload. |
 | `web/package-lock.json`: CVE-2026-118764 / GHSA-g3hv-75wg-m249 in `minimatch` 10.2.6 and 5.1.9 (new 2026-11-02) | MEDIUM | **Fixed 2026-11-19** (Phase 22): ESLint 10.15.0 and typescript-eslint 8.73.0 require `minimatch` 11, now 11.0.9 throughout; `npm audit` reports 0 at every severity. The 5.1.9 copy under openapi-typescript's `@redocly/openapi-core` stays: the advisory covers ≥ 7.0.0 only. Before that, **not reachable:** development tools only (ESLint, and openapi-typescript's `@redocly/openapi-core`), nothing in the built app (`npm audit --omit=dev`: 0); the denial of service needs crafted glob patterns, and only our own lint and codegen configuration supplies them. The fix (11.0.1) is a major version that ESLint 10 and openapi-typescript 7 don't accept yet; re-check when they release, before the gate's "nothing above LOW". Re-checked 2026-11-03 (Phase 19 PR 1): ESLint 10.14.0 still asks for `minimatch ^10.2.6`, openapi-typescript 7.13.0 is the latest; no upgrade possible yet. |
+
+**KSV-0039 and KSV-0040 (2026-12-19).** The two checks read one object: KSV-0039 passes a
+LimitRange that names `type`, `min`, `max`, `default` and `defaultRequest`, KSV-0040 a ResourceQuota
+that bounds `requests.cpu`, `requests.memory`, `limits.cpu` and `limits.memory`. Their metadata
+selects those two kinds, but Trivy 0.76.2 behaves as if it said "run the check when the scan holds
+such an object": it then runs it on every object with a `spec`. So nothing was reported until
+2026-12-09, when staging's quotas and limit ranges arrived (ADR 0057), and from that day every
+Deployment, Service, Argo CD Application, AppProject and image policy under `deploy/` is reported
+twice, for not being a LimitRange and for not being a ResourceQuota: 151 alerts in code scanning,
+two more with each new object. Shown in an empty folder: the rehearsal's stand-ins
+alone give no such finding; with a ResourceQuota and a full LimitRange for both of their namespaces
+beside them, each Deployment and Service is reported for both checks, each quota for KSV-0039 and
+each limit range for KSV-0040. A quota therefore closes none of these findings and adds its own.
+Dismissing them one by one would have to be repeated with every new manifest, so the two ids are in
+`.trivyignore` with an expiry, like a finding that has no fix yet. What they are meant to say is
+checked by `tools/check-helm.sh` instead: each staging namespace has exactly one quota and one limit
+range, the limits fit them, and their sum has a ceiling. Production's namespaces have neither
+object; whether they should is the maintainer's decision, not the scanner's. The one true thing the
+checks say today is that staging's three limit ranges name no `min`, which is left so: a smallest
+request guards nothing there. Before the expiry: run the scan with the Trivy of the day and without
+the two lines; if only LimitRanges and ResourceQuotas are then judged, remove the lines.
 
 A local checkout may hold `backend/vendor/` (gitignored, for offline image builds). Trivy finds
 dozens of npm and Python advisories in it: testcontainers' documentation `Pipfile.lock` and

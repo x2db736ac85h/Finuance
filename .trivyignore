@@ -3,5 +3,21 @@
 # again. Only a finding without any fix may be listed, and it is fixed as soon as a fix exists
 # (docs/security-scan.md; PLAN task 22.15). The Phase 23 gate requires this file to be empty.
 #
-# Empty since 2026-11-19: its only entry, picomatch 4.0.7 (CVE-2026-112366 / GHSA-fc5q-39xc-vjpf,
-# accepted on 2026-11-18), was withdrawn by the advisory itself on 2026-11-18.
+# No vulnerability is accepted: empty of them since 2026-11-19, when its only entry, picomatch 4.0.7
+# (CVE-2026-112366 / GHSA-fc5q-39xc-vjpf, accepted on 2026-11-18), was withdrawn by the advisory
+# itself on 2026-11-18.
+
+# Two manifest checks that Trivy 0.76.2 runs on the wrong objects (docs/security-scan.md, "Trivy:
+# repository"; shown there with a three-file example). KSV-0039 asks of a LimitRange that it names
+# type, min, max, default and defaultRequest, KSV-0040 of a ResourceQuota that it bounds CPU and
+# memory requests and limits. Both are meant for those two kinds only, but as soon as one object of
+# the kind is anywhere in the scanned tree, Trivy applies the check to every object that has a
+# `spec`: each Deployment, Service, Argo CD Application and policy is then reported as "not a
+# LimitRange" and "not a ResourceQuota". No manifest can answer that (a quota added beside a
+# workload adds two findings and closes none), and every new object brings two more. They started
+# on 2026-12-09 with staging's quotas, 151 alerts by 2026-12-19. What the two checks are for is
+# kept by tools/check-helm.sh: each staging namespace has exactly one quota and one limit range,
+# and their sums are bounded. Before the date below: try the Trivy version of the day without these
+# two lines; if the checks then look at their own kinds only, remove the lines.
+KSV-0039 exp:2027-02-28
+KSV-0040 exp:2027-02-28
