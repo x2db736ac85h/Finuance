@@ -7,6 +7,7 @@ import { balanceChart } from './Balance';
 import { budgetsChart } from './Budgets';
 import { cashFlowChart } from './CashFlow';
 import { highlightsChart } from './Highlights';
+import { incomeWeeksChart } from './IncomeWeeks';
 import { goalsChart } from './Goals';
 import { sankeyChart } from './Sankey';
 import { savingsChart } from './Savings';
@@ -24,6 +25,7 @@ export const OV_CHARTS: readonly ChartDef[] = [
   largestIncomeChart,
   savingsChart,
   weekdayChart,
+  incomeWeeksChart,
   balanceChart,
 ];
 

@@ -30,6 +30,12 @@ func TestOverviewHTTP(t *testing.T) {
 	if w := d["weekday"].([]any); len(w) != 7 {
 		t.Errorf("weekday = %v", w)
 	}
+	// income per week over the weekday card's window: January to the data's last day, a Monday
+	weeks := d["incomeWeeks"].([]any)
+	if first, last := weeks[0].(map[string]any), weeks[len(weeks)-1].(map[string]any); len(weeks) != 12 || first["from"] != "2025-01-01" ||
+		first["to"] != "2025-01-05" || last["from"] != "2025-03-17" || last["to"] != "2025-03-17" || first["incomeMinor"] == nil {
+		t.Errorf("incomeWeeks = %v", weeks)
+	}
 	if hl := d["highlights"].([]any); len(hl) == 0 || hl[0].(map[string]any)["kind"] != "projection" {
 		t.Errorf("highlights = %v", hl)
 	}

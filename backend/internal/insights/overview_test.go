@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
@@ -266,5 +267,54 @@ func TestHighlightThresholds(t *testing.T) {
 	}
 	if h := hlProjection(&Overview{}); h != nil {
 		t.Errorf("projection without a partial month: %+v", h)
+	}
+}
+
+// TestIncomeWeeks: money in per calendar week, Monday first, over the weekday window; the first
+// and last week are cut at the window's ends, and a week without income is listed with 0.
+func TestIncomeWeeks(t *testing.T) {
+	day := func(date string, v int64) query.DaySpend {
+		return query.DaySpend{Date: d(date), SpentMinor: v, Count: 1}
+	}
+	// 2025-01-01 is a Wednesday; the window ends with Tuesday 2025-01-21 (the data's end)
+	days := []query.DaySpend{
+		day("2024-12-31", 9999),                       // before the window
+		day("2025-01-01", 100), day("2025-01-05", 20), // Wednesday and Sunday of the cut first week
+		day("2025-01-06", 3000),                       // Monday: the next week
+		day("2025-01-20", 400), day("2025-01-21", 50), // the last week, cut after two days
+		day("2025-01-22", 9999), // after the window
+	}
+	got := incomeWeeks(days, d("2025-01-01"), d("2025-01-22"))
+	want := []WeekIncome{
+		{d("2025-01-01"), d("2025-01-05"), 120},
+		{d("2025-01-06"), d("2025-01-12"), 3000},
+		{d("2025-01-13"), d("2025-01-19"), 0},
+		{d("2025-01-20"), d("2025-01-21"), 450},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("income weeks (-want +got):\n%s", diff)
+	}
+	// a window that starts on a Monday and ends with a Sunday has whole weeks only
+	whole := incomeWeeks(nil, d("2025-09-01"), d("2025-09-29"))
+	if len(whole) != 4 || whole[0] != (WeekIncome{From: d("2025-09-01"), To: d("2025-09-07")}) || whole[3].To != d("2025-09-28") {
+		t.Errorf("whole weeks = %+v", whole)
+	}
+	// three whole months are fourteen weeks at most, and every day of the window is in exactly one
+	for _, from := range []string{"2025-03-01", "2025-06-01", "2025-12-01", "2024-01-01", "2026-06-01"} {
+		f := d(from)
+		w := incomeWeeks(nil, f, f.AddMonths(3))
+		n := 0
+		for i, x := range w {
+			n += x.From.DaysUntil(x.To) + 1
+			if i > 0 && (x.From != w[i-1].To.AddDays(1) || x.From.Weekday() != time.Monday) {
+				t.Errorf("%s: week %d starts on %s after %s", from, i, x.From, w[i-1].To)
+			}
+		}
+		if len(w) < 13 || len(w) > 14 || n != f.DaysUntil(f.AddMonths(3)) || w[0].From != f || w[len(w)-1].To != f.AddMonths(3).AddDays(-1) {
+			t.Errorf("%s: %d weeks over %d days: %+v", from, len(w), n, w)
+		}
+	}
+	if w := incomeWeeks(nil, d("2025-01-01"), d("2025-01-01")); len(w) != 0 {
+		t.Errorf("an empty window = %+v", w)
 	}
 }

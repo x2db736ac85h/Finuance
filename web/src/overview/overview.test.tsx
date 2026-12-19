@@ -12,6 +12,7 @@ import { account, db, resetDb, server, txRow } from '../test/server';
 import { renderApp, warmUpApp } from '../test/render';
 import { budgetsParts, inputText } from './Budgets';
 import { sentence } from './Highlights';
+import { incomeWeeksParts, labelled, LABEL_SLOT, weekRange } from './IncomeWeeks';
 import { monthsOf } from './OverviewPage';
 import { sankeyParts, sides, topN } from './Sankey';
 import { savingsRates } from './Savings';
@@ -190,6 +191,21 @@ export function overviewData(over: Partial<Data> = {}): Data {
       { totalMinor: 100, days: 2 },
       { totalMinor: 100, days: 2 },
     ],
+    // January to the data's last day, Monday first: the first and the last week are cut
+    incomeWeeks: [
+      { from: '2025-01-01', to: '2025-01-05', incomeMinor: 0 },
+      { from: '2025-01-06', to: '2025-01-12', incomeMinor: 900000 },
+      { from: '2025-01-13', to: '2025-01-19', incomeMinor: 26800 },
+      { from: '2025-01-20', to: '2025-01-26', incomeMinor: 0 },
+      { from: '2025-01-27', to: '2025-02-02', incomeMinor: 0 },
+      { from: '2025-02-03', to: '2025-02-09', incomeMinor: 0 },
+      { from: '2025-02-10', to: '2025-02-16', incomeMinor: 958000 },
+      { from: '2025-02-17', to: '2025-02-23', incomeMinor: 0 },
+      { from: '2025-02-24', to: '2025-03-02', incomeMinor: 0 },
+      { from: '2025-03-03', to: '2025-03-09', incomeMinor: 26800 },
+      { from: '2025-03-10', to: '2025-03-16', incomeMinor: 900000 },
+      { from: '2025-03-17', to: '2025-03-17', incomeMinor: 0 },
+    ],
     balance: {
       openingMinor: 125000,
       nowMinor: 4418254,
@@ -283,7 +299,7 @@ beforeEach(() => {
 const card = (title: string) => screen.getByRole('region', { name: title });
 
 describe('overview page', () => {
-  it('asks for the view without its period and shows the KPIs and the eleven cards', async () => {
+  it('asks for the view without its period and shows the KPIs and the twelve cards', async () => {
     renderApp('/overview/all');
     await screen.findByText('Projected spend · PLN');
     expect(db.overviewRequests.at(-1)).toEqual({ context: { includeTransfers: false }, months: 12 });
@@ -310,6 +326,7 @@ describe('overview page', () => {
       'Largest income',
       'Savings rate',
       'Spending by weekday',
+      'Income by week',
       'Account balance',
     ]);
     const spending = screen.getByRole('group', { name: 'Spending · PLN' });
@@ -347,6 +364,7 @@ describe('overview page', () => {
       'Largest income',
       'Savings rate',
       'Spending by weekday',
+      'Income by week',
       'Account balance',
     ]);
     // a budget typed here is the category's budget in euros; its budget in zloty is another one
@@ -800,6 +818,69 @@ describe('overview cards (fixed data)', () => {
   it('savings rates are capped; weekday averages round half away from zero', () => {
     expect(savingsRates([month('a', 100, 50), month('b', 100, 500), month('c', 0, 10)])).toEqual([50, -100, null]);
     expect(weekdayAverages(overviewData())).toEqual([501, 300, 0, 0, 15000, 50, 50]);
+  });
+
+  it('income by week: one bar per week with its amount, the cut weeks as their own days, and the table twin', () => {
+    const d = overviewData();
+    const p = incomeWeeksParts(d, 'PLN', env());
+    expect(p.sub).toBe('per week · 3 months');
+    expect(p.table?.cols).toEqual(['Week', 'Income']);
+    expect(p.table?.rows).toHaveLength(13);
+    expect(p.table?.rows.slice(0, 3)).toEqual([
+      ['Jan 1, 2025 – Jan 5, 2025', '0.00 PLN'],
+      ['Jan 6, 2025 – Jan 12, 2025', '9,000.00 PLN'],
+      ['Jan 13, 2025 – Jan 19, 2025', '268.00 PLN'],
+    ]);
+    // the last week is the data's last day alone, and the total closes the table
+    expect(p.table?.rows.slice(-2)).toEqual([
+      ['Mar 17, 2025', '0.00 PLN'],
+      ['Total', '28,116.00 PLN'],
+    ]);
+    expect(weekRange({ from: '2025-03-17', to: '2025-03-17' })).toBe('Mar 17, 2025');
+
+    // the card (500 wide: 40 per week): every week with income has its amount above its bar
+    const { container } = render(<>{p.body}</>);
+    const svg = container.querySelector('svg');
+    expect(svg?.getAttribute('role')).toBe('img');
+    expect(svg?.getAttribute('aria-label')).toBe('Income per calendar week');
+    expect(container.querySelectorAll('path[d^="M"]')).toHaveLength(5); // no bar for a week without income
+    const texts = [...container.querySelectorAll('text')].map((x) => x.textContent);
+    expect(texts.filter((x) => /K$/.test(x))).toEqual(['9K', '9.6K', '9K']);
+    expect(texts.filter((x) => x === '268')).toHaveLength(2);
+    // under the bars: the day each week starts on, and the month under its first week
+    expect(texts.filter((x) => /^\d+$/.test(x) && x !== '268')).toEqual([
+      '1',
+      '6',
+      '13',
+      '20',
+      '27',
+      '3',
+      '10',
+      '17',
+      '24',
+      '3',
+      '10',
+      '17',
+    ]);
+    expect(texts.filter((x) => /^[A-Z][a-z]{2}$/.test(x))).toEqual(['Jan', 'Feb', 'Mar']);
+
+    // a card too narrow for every amount keeps the best week's; the larger view has them all again
+    const slim = render(<>{incomeWeeksParts(d, 'PLN', env({ w: 240 })).body}</>).container;
+    expect([...slim.querySelectorAll('text')].map((x) => x.textContent).filter((x) => /K$|^268$/.test(x))).toEqual([
+      '9.6K',
+    ]);
+    const weeks = d.incomeWeeks;
+    expect(labelled(weeks, LABEL_SLOT - 1).filter(Boolean)).toHaveLength(1);
+    expect(labelled(weeks, LABEL_SLOT)).toEqual(weeks.map((w) => w.incomeMinor > 0));
+
+    // nothing came in over the three months
+    const none = incomeWeeksParts(
+      overviewData({ incomeWeeks: weeks.map((w) => ({ ...w, incomeMinor: 0 })) }),
+      'PLN',
+      env(),
+    );
+    expect(none.table).toBeNull();
+    expect(render(<>{none.body}</>).container.textContent).toBe('No income in these 3 months');
   });
 
   it('months of the selector, newest first', () => {

@@ -296,6 +296,13 @@ func (in *Insight) ExpenseDays(from, to platform.Date) ([]DaySpend, error) {
 	return in.DailySpend(false, from, to)
 }
 
+// IncomeDays lists the base rows' days with money in booked in [from, to), each with its income in
+// SpentMinor (≥ 0) and the number of such rows, whatever side the context is narrowed to (for the
+// income per week).
+func (in *Insight) IncomeDays(from, to platform.Date) ([]DaySpend, error) {
+	return in.daily(false, "t.amount_minor", "t.amount_minor > 0", from, to)
+}
+
 // dividendPattern finds dividends and interest in the normalised row text (legacy o_yoc).
 const dividendPattern = "dywidend|dividend|odsetk|interest|kupon|coupon"
 

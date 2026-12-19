@@ -8,6 +8,13 @@ notes of their version.
 
 ### Added
 
+- **An *Income by week* card in the overview.** One bar for each calendar week, Monday first, of the
+  month and the two before it (the three months *Spending by weekday* covers, which stays as it
+  is), with the week's income written above its bar where the card is wide enough; in a narrow
+  card only the best week has its amount, and the larger view and its table have every week's. A
+  week cut by the start of the three months or by the last day with data counts its own days
+  only, and the table says which. Transfers between your own accounts are not income here either.
+  For API clients: `incomeWeeks` in the overview's answer.
 - **A *Largest income* card in the overview, beside *Largest expenses*.** It lists the month's
   largest amounts of money in, largest first: twelve in the card, forty in its larger view, where
   it also has its table. A click on a row shows the payment in the list, as in the expenses card.

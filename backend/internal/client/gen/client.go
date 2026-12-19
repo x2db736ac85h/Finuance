@@ -5014,8 +5014,11 @@ type OverviewData struct {
 	Highlights []Highlight `json:"highlights"`
 
 	// IncomeSources The month's income per payee group, largest first.
-	IncomeSources []PayeeSpend      `json:"incomeSources"`
-	Investment    InvestmentSummary `json:"investment"`
+	IncomeSources []PayeeSpend `json:"incomeSources"`
+
+	// IncomeWeeks Money in per calendar week (Monday first) over the window of `weekday` (the month and the two before it, up to the last day with data), oldest first; weeks without income are listed with 0.
+	IncomeWeeks []WeekIncome      `json:"incomeWeeks"`
+	Investment  InvestmentSummary `json:"investment"`
 
 	// Largest The month's largest expenses, largest first.
 	Largest []OverviewExpense `json:"largest"`
@@ -6195,6 +6198,18 @@ type ViewDefaultsTheme string
 
 // ViewDefaultsUi defines model for ViewDefaults.Ui.
 type ViewDefaultsUi string
+
+// WeekIncome The money in of one calendar week of the overview's weekday window. A week the window cuts (at its first day, or at the data's or the month's end) has only its days inside it.
+type WeekIncome struct {
+	// From The first day counted (a Monday, or the window's first day).
+	From openapi_types.Date `json:"from"`
+
+	// IncomeMinor Money in, 0 or more; transfers and rows outside the view's currency are left out.
+	IncomeMinor int64 `json:"incomeMinor"`
+
+	// To The last day counted (a Sunday, or the window's last day).
+	To openapi_types.Date `json:"to"`
+}
 
 // WeekdaySpend defines model for WeekdaySpend.
 type WeekdaySpend struct {

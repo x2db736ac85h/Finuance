@@ -227,6 +227,21 @@ function overviewData(over: Partial<Data> = {}): Data {
       { totalMinor: 100, days: 2 },
       { totalMinor: 100, days: 2 },
     ],
+    // January to the data's last day, Monday first: the first and the last week are cut
+    incomeWeeks: [
+      { from: '2025-01-01', to: '2025-01-05', incomeMinor: 0 },
+      { from: '2025-01-06', to: '2025-01-12', incomeMinor: 900000 },
+      { from: '2025-01-13', to: '2025-01-19', incomeMinor: 26800 },
+      { from: '2025-01-20', to: '2025-01-26', incomeMinor: 0 },
+      { from: '2025-01-27', to: '2025-02-02', incomeMinor: 0 },
+      { from: '2025-02-03', to: '2025-02-09', incomeMinor: 0 },
+      { from: '2025-02-10', to: '2025-02-16', incomeMinor: 958000 },
+      { from: '2025-02-17', to: '2025-02-23', incomeMinor: 0 },
+      { from: '2025-02-24', to: '2025-03-02', incomeMinor: 0 },
+      { from: '2025-03-03', to: '2025-03-09', incomeMinor: 26800 },
+      { from: '2025-03-10', to: '2025-03-16', incomeMinor: 900000 },
+      { from: '2025-03-17', to: '2025-03-17', incomeMinor: 0 },
+    ],
     balance: {
       openingMinor: 125000,
       nowMinor: 4418254,
@@ -314,6 +329,10 @@ function emptyData(): Data {
     recurring: [],
     largest: [],
     largestIncome: [],
+    incomeWeeks: [
+      { from: '2024-12-01', to: '2024-12-01', incomeMinor: 0 },
+      { from: '2024-12-02', to: '2024-12-08', incomeMinor: 0 },
+    ],
     balance: { openingMinor: 0, nowMinor: 0, points: [] },
     investment: {
       rows: [],
@@ -453,7 +472,7 @@ describe('the overview in the long language', () => {
     expect(document.querySelectorAll('.ovk')).toHaveLength(4);
     for (const kpi of document.querySelectorAll('.ovk')) expect(untranslated(kpi, words)).toEqual([]);
     const cards = [...document.querySelectorAll('.ov-card')];
-    expect(cards).toHaveLength(11);
+    expect(cards).toHaveLength(12);
     for (const card of cards) {
       const own = card.classList.contains('o_week') ? weekdayData() : [...words, ...GOAL_NAMES];
       expect({ card: card.className, found: cardProblems(card, own) }).toEqual({ card: card.className, found: [] });
@@ -463,7 +482,7 @@ describe('the overview in the long language', () => {
   it('a month that is over, with nothing on most cards', async () => {
     await shown(emptyData());
     await screen.findByText(/Nó góáls yét/);
-    expect(document.querySelectorAll('.ov-card')).toHaveLength(11);
+    expect(document.querySelectorAll('.ov-card')).toHaveLength(12);
     expect(untranslated(overview(), weekdayData())).toEqual([]);
     // the month is over: "that month" wherever a month in progress says "this month"
     for (const said of [
@@ -472,6 +491,7 @@ describe('the overview in the long language', () => {
       /Nó mónéy móvémént thát mónth/,
       /Nó éxpénsés thát mónth/,
       /Nó íncómé thát mónth/,
+      /Nó íncómé ín thésé 3 mónths/,
     ])
       expect(screen.getByText(said)).toBeTruthy();
     expect(overview().textContent).not.toMatch(/thís mónth/);
@@ -502,7 +522,7 @@ describe('the overview in the long language', () => {
     const words = [...weekdayData(), ...GOAL_NAMES];
     if (mode === 'table') fireEvent.click(within(dialog()).getByRole('button', { name: /^\[?T[aá]bl[eé]/ }));
     const seen = new Set<string | null>();
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 11; i++) {
       await waitFor(() => {
         expect(dialog().querySelector('.modal-chart')?.childElementCount).toBeGreaterThan(0);
       });
@@ -512,7 +532,7 @@ describe('the overview in the long language', () => {
       fireEvent.click(within(dialog()).getByRole('button', { name: /N[eé]xt ch[aá]rt/ }));
     }
     // every card but the highlights, which has no larger view
-    expect(seen.size).toBe(10);
+    expect(seen.size).toBe(11);
   });
 
   it('a card whose data went away while it was open larger', async () => {

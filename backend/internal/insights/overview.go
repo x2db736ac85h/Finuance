@@ -53,6 +53,7 @@ type Overview struct {
 	Largest       []query.ExpenseRow // the month's largest expenses, at most MaxLargest
 	LargestIncome []query.ExpenseRow // the month's largest money in, at most MaxLargest
 	Weekday       [7]WeekdaySpend    // Monday first
+	IncomeWeeks   []WeekIncome       // the weekday window's calendar weeks, oldest first
 	Balance       BalanceSeries
 
 	Investment  investments.Summary
@@ -86,6 +87,14 @@ const (
 type WeekdaySpend struct {
 	TotalMinor int64
 	Days       int
+}
+
+// WeekIncome is the money in of one calendar week (Monday first) of the weekday window. A week the
+// window cuts (at its first day, or at the data's or the month's end) has only its days inside it:
+// From and To are the first and the last day counted.
+type WeekIncome struct {
+	From, To    platform.Date
+	IncomeMinor int64
 }
 
 // BalanceSeries is the running balance: opening balances plus every transaction, end of day.
@@ -151,7 +160,13 @@ func (s *Service) Overview(ctx context.Context, userID uuid.UUID, c query.Contex
 			return err
 		}
 		out.PrevToDateMinor = prevToDate(days, ov.p, ov.elapsed)
-		out.Weekday = weekdaySpend(days, ov.m.AddMonths(-2), minDate(ov.m.AddMonths(1), data.Max.AddDays(1)))
+		wFrom, wTo := ov.m.AddMonths(-2), minDate(ov.m.AddMonths(1), data.Max.AddDays(1))
+		out.Weekday = weekdaySpend(days, wFrom, wTo)
+		incomeDays, err := in.IncomeDays(wFrom, wTo)
+		if err != nil {
+			return err
+		}
+		out.IncomeWeeks = incomeWeeks(incomeDays, wFrom, wTo)
 
 		cats, err := in.MonthCategorySpend(ov.m.AddMonths(-3), ov.m.AddMonths(1))
 		if err != nil {
@@ -307,6 +322,29 @@ func weekdaySpend(days []query.DaySpend, from, to platform.Date) [7]WeekdaySpend
 		if !d.Date.Before(from) && d.Date.Before(to) {
 			out[(int(d.Date.Weekday())+6)%7].TotalMinor += d.SpentMinor
 		}
+	}
+	return out
+}
+
+// incomeWeeks sums money in per calendar week (Monday first) over [from, to), the window of
+// weekdaySpend: every week that has a day in it, oldest first, also the weeks without income. The
+// first and the last week are cut at the window's ends.
+func incomeWeeks(days []query.DaySpend, from, to platform.Date) []WeekIncome {
+	var out []WeekIncome
+	for d := from; d.Before(to); {
+		next := minDate(d.AddDays(7-(int(d.Weekday())+6)%7), to) // the Monday after d
+		out = append(out, WeekIncome{From: d, To: next.AddDays(-1)})
+		d = next
+	}
+	i := 0
+	for _, d := range days { // oldest first, as the weeks are
+		if d.Date.Before(from) || !d.Date.Before(to) {
+			continue
+		}
+		for d.Date.After(out[i].To) {
+			i++
+		}
+		out[i].IncomeMinor += d.SpentMinor
 	}
 	return out
 }

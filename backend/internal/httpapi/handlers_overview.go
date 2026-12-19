@@ -57,6 +57,7 @@ func overviewDTO(o *insights.Overview) gen.OverviewData {
 		IncomeSources: make([]gen.PayeeSpend, len(o.IncomeSources)), ColorSlots: make([]gen.ColorSlot, len(o.ColorSlots)),
 		Highlights: make([]gen.Highlight, len(o.Highlights)), Recurring: make([]gen.RecurringPayment, len(o.Recurring)),
 		Largest: overviewRows(o.Largest), LargestIncome: overviewRows(o.LargestIncome), Weekday: make([]gen.WeekdaySpend, len(o.Weekday)),
+		IncomeWeeks: make([]gen.WeekIncome, len(o.IncomeWeeks)),
 		Balance: gen.BalanceSeries{OpeningMinor: o.Balance.OpeningMinor, NowMinor: o.Balance.NowMinor,
 			Points: make([]gen.BalancePoint, len(o.Balance.Points))},
 		Investment: investmentSummaryDTO(o.Investment), YieldOnCost: yieldDTO(o.YieldOnCost), Fire: fireDTO(o.Fire)}
@@ -99,6 +100,9 @@ func overviewDTO(o *insights.Overview) gen.OverviewData {
 	}
 	for i, w := range o.Weekday {
 		d.Weekday[i] = gen.WeekdaySpend{TotalMinor: w.TotalMinor, Days: w.Days}
+	}
+	for i, w := range o.IncomeWeeks {
+		d.IncomeWeeks[i] = gen.WeekIncome{From: *dateDTO(&w.From), To: *dateDTO(&w.To), IncomeMinor: w.IncomeMinor}
 	}
 	for i, p := range o.Balance.Points {
 		d.Balance.Points[i] = gen.BalancePoint{Date: *dateDTO(&p.Date), BalanceMinor: p.BalanceMinor}

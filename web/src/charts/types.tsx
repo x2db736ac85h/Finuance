@@ -24,6 +24,7 @@ export type OvKey =
   | 'o_topin'
   | 'o_savings'
   | 'o_week'
+  | 'o_inweek'
   | 'o_balance';
 export type ChartKey = PaneKey | OvKey;
 

@@ -7062,7 +7062,7 @@ components:
       additionalProperties: false
       required: [month, prevMonth, firstMonth, lastMonth, dataMax, partial, elapsedDays, daysInMonth, current, previous,
         prevToDateMinor, avgMonths, months, categories, incomeSources, colorSlots, highlights, recurring, largest,
-        largestIncome, weekday, balance, investment, yieldOnCost, fire]
+        largestIncome, weekday, incomeWeeks, balance, investment, yieldOnCost, fire]
       properties:
         month:
           type: string
@@ -7154,6 +7154,14 @@ components:
           description: Spending per weekday over the month and the two before it, Monday first.
           items:
             $ref: "#/components/schemas/WeekdaySpend"
+        incomeWeeks:
+          type: array
+          description: >-
+            Money in per calendar week (Monday first) over the window of `weekday` (the month and
+            the two before it, up to the last day with data), oldest first; weeks without income
+            are listed with 0.
+          items:
+            $ref: "#/components/schemas/WeekIncome"
         balance:
           $ref: "#/components/schemas/BalanceSeries"
         investment:
@@ -7314,6 +7322,26 @@ components:
         days:
           type: integer
           description: How many of these weekdays the window has (for the average).
+    WeekIncome:
+      type: object
+      additionalProperties: false
+      required: [from, to, incomeMinor]
+      description: >-
+        The money in of one calendar week of the overview's weekday window. A week the window cuts
+        (at its first day, or at the data's or the month's end) has only its days inside it.
+      properties:
+        from:
+          type: string
+          format: date
+          description: The first day counted (a Monday, or the window's first day).
+        to:
+          type: string
+          format: date
+          description: The last day counted (a Sunday, or the window's last day).
+        incomeMinor:
+          type: integer
+          format: int64
+          description: Money in, 0 or more; transfers and rows outside the view's currency are left out.
     BalanceSeries:
       type: object
       additionalProperties: false

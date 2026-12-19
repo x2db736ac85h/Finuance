@@ -167,3 +167,44 @@ test('the largest income of a month is listed, largest first, and opens the tabl
   await expect(page.locator('tr[data-i].sel')).toBeVisible();
   await expect(page.locator('.inspector')).toContainText(rows[0]?.payee ?? '');
 });
+
+test('income by week: a bar per calendar week of the three months, and the same weeks in its table', async ({
+  page,
+}) => {
+  const accountId = await setup(page);
+  const want =
+    (
+      (await (
+        await page.request.post('/api/v1/overview', {
+          headers: API_HEADERS,
+          data: { context: { accountIds: [accountId] }, months: 12 },
+        })
+      ).json()) as Schemas['Overview']
+    ).data?.incomeWeeks ?? [];
+  // March 2025 in progress: January 1 (a Wednesday) to the data's last day, Monday March 17
+  expect(want).toHaveLength(12);
+  expect([want[0]?.from, want[0]?.to, want[11]?.from, want[11]?.to]).toEqual([
+    '2025-01-01',
+    '2025-01-05',
+    '2025-03-17',
+    '2025-03-17',
+  ]);
+  const weeks = card(page, 'Income by week');
+  await expect(weeks.locator('.card-h .sub')).toHaveText('per week · 3 months');
+  await expect(weeks.getByRole('img', { name: 'Income per calendar week' })).toBeVisible();
+  // the spending card beside it is still there
+  await expect(
+    card(page, 'Spending by weekday').getByRole('img', { name: 'Average spending by weekday' }),
+  ).toBeVisible();
+  await weeks.getByTitle(/^Open larger/).click();
+  const dialog = page.getByRole('dialog', { name: 'Income by week' });
+  await dialog.getByRole('button', { name: 'Table' }).click();
+  await expect(dialog.locator('table.mt thead th')).toHaveText(['Week', 'Income']);
+  const got = await tableOf(dialog);
+  expect(got).toHaveLength(13); // the weeks and the total
+  expect(got[0]?.[0]).toBe('Jan 1, 2025 – Jan 5, 2025');
+  expect(got[11]?.[0]).toBe('Mar 17, 2025');
+  const minor = (s: string | undefined) => Math.round(Number((s ?? '').replace(/[^\d.-]/g, '')) * 100);
+  expect(got.slice(0, 12).map((r) => minor(r[1]))).toEqual(want.map((w) => w.incomeMinor));
+  expect(minor(got[12]?.[1])).toBe(want.reduce((a, w) => a + w.incomeMinor, 0));
+});

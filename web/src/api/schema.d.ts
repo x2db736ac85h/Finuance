@@ -4537,6 +4537,8 @@ export interface components {
             largestIncome: components["schemas"]["OverviewExpense"][];
             /** @description Spending per weekday over the month and the two before it, Monday first. */
             weekday: components["schemas"]["WeekdaySpend"][];
+            /** @description Money in per calendar week (Monday first) over the window of `weekday` (the month and the two before it, up to the last day with data), oldest first; weeks without income are listed with 0. */
+            incomeWeeks: components["schemas"]["WeekIncome"][];
             balance: components["schemas"]["BalanceSeries"];
             investment: components["schemas"]["InvestmentSummary"];
             yieldOnCost: components["schemas"]["YieldOnCost"];
@@ -4638,6 +4640,24 @@ export interface components {
             totalMinor: number;
             /** @description How many of these weekdays the window has (for the average). */
             days: number;
+        };
+        /** @description The money in of one calendar week of the overview's weekday window. A week the window cuts (at its first day, or at the data's or the month's end) has only its days inside it. */
+        WeekIncome: {
+            /**
+             * Format: date
+             * @description The first day counted (a Monday, or the window's first day).
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last day counted (a Sunday, or the window's last day).
+             */
+            to: string;
+            /**
+             * Format: int64
+             * @description Money in, 0 or more; transfers and rows outside the view's currency are left out.
+             */
+            incomeMinor: number;
         };
         /** @description The accounts' balance (opening balances plus every transaction, filters ignored). */
         BalanceSeries: {
