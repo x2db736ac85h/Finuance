@@ -7061,8 +7061,8 @@ components:
       type: object
       additionalProperties: false
       required: [month, prevMonth, firstMonth, lastMonth, dataMax, partial, elapsedDays, daysInMonth, current, previous,
-        prevToDateMinor, avgMonths, months, categories, incomeSources, colorSlots, highlights, recurring, largest, weekday,
-        balance, investment, yieldOnCost, fire]
+        prevToDateMinor, avgMonths, months, categories, incomeSources, colorSlots, highlights, recurring, largest,
+        largestIncome, weekday, balance, investment, yieldOnCost, fire]
       properties:
         month:
           type: string
@@ -7137,6 +7137,14 @@ components:
           type: array
           maxItems: 40
           description: The month's largest expenses, largest first.
+          items:
+            $ref: "#/components/schemas/OverviewExpense"
+        largestIncome:
+          type: array
+          maxItems: 40
+          description: >-
+            The month's largest amounts of money in, largest first: the rows `largest` is picked
+            from (the same filters, no transfers, only the view's currency), on the other side of zero.
           items:
             $ref: "#/components/schemas/OverviewExpense"
         weekday:
@@ -7294,7 +7302,7 @@ components:
         amountMinor:
           type: integer
           format: int64
-          description: Negative.
+          description: Negative in `largest` (an expense), positive in `largestIncome`.
     WeekdaySpend:
       type: object
       additionalProperties: false

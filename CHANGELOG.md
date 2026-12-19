@@ -8,6 +8,11 @@ notes of their version.
 
 ### Added
 
+- **A *Largest income* card in the overview, beside *Largest expenses*.** It lists the month's
+  largest amounts of money in, largest first: twelve in the card, forty in its larger view, where
+  it also has its table. A click on a row shows the payment in the list, as in the expenses card.
+  The same payments are left out as there: transfers between your own accounts, and payments in
+  another currency than the view's. For API clients: `largestIncome` in the overview's answer.
 - **Spending or income in the charts: two dots after the period, red and blue.** With neither chosen
   everything is as before: the charts count spending and the list shows every payment. The blue dot
   makes the charts count income (*Income by category*, the month's income pace, *Top income*,

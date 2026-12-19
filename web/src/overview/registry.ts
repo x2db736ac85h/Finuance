@@ -1,5 +1,6 @@
-// The overview's cards in the legacy OV_DEFS order, with Goals (Phase 20) after the budgets row (the
-// grid places them by their class, see app.css "overview").
+// The overview's cards in the legacy OV_DEFS order, with Goals (Phase 20) after the budgets row and
+// the income cards of 0.10.2 beside their spending counterparts (the grid places them by their
+// class, see app.css "overview").
 
 import type { ChartDef } from '../charts/types';
 import { balanceChart } from './Balance';
@@ -9,7 +10,7 @@ import { highlightsChart } from './Highlights';
 import { goalsChart } from './Goals';
 import { sankeyChart } from './Sankey';
 import { savingsChart } from './Savings';
-import { largestChart, recurringChart } from './Tables';
+import { largestChart, largestIncomeChart, recurringChart } from './Tables';
 import { weekdayChart } from './Weekday';
 
 export const OV_CHARTS: readonly ChartDef[] = [
@@ -20,6 +21,7 @@ export const OV_CHARTS: readonly ChartDef[] = [
   goalsChart,
   sankeyChart,
   largestChart,
+  largestIncomeChart,
   savingsChart,
   weekdayChart,
   balanceChart,

@@ -1699,7 +1699,8 @@ table.mt {
 .o_sankey .card-b {
   height: 20rem;
 }
-.o_top {
+.o_top,
+.o_topin {
   grid-column: span 6;
 }
 .o_savings {
@@ -1956,6 +1957,9 @@ table.mt {
 }
 .otab td.neg {
   color: var(--neg);
+}
+.otab td.pos {
+  color: var(--pos);
 }
 .otab tr[data-a] {
   cursor: pointer;

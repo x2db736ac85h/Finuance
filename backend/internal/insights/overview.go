@@ -24,7 +24,8 @@ const Uncategorized = "(uncategorized)"
 // OverviewMonths are the accepted values of the months setting (legacy cfg.ovMonths).
 var OverviewMonths = []int{6, 12, 24, 36}
 
-// MaxLargest is how many largest expenses the overview returns (the modal shows 40, the card 12).
+// MaxLargest is how many largest expenses, and how many largest amounts of income, the overview
+// returns (the modal shows 40, the card 12).
 const MaxLargest = 40
 
 // Overview is everything the overview screen shows for one month.
@@ -50,6 +51,7 @@ type Overview struct {
 	Highlights    []Highlight
 	Recurring     []Recurring
 	Largest       []query.ExpenseRow // the month's largest expenses, at most MaxLargest
+	LargestIncome []query.ExpenseRow // the month's largest money in, at most MaxLargest
 	Weekday       [7]WeekdaySpend    // Monday first
 	Balance       BalanceSeries
 
@@ -167,6 +169,9 @@ func (s *Service) Overview(ctx context.Context, userID uuid.UUID, c query.Contex
 			return err
 		}
 		if out.Largest, err = in.LargestExpenses(ov.m, ov.m.AddMonths(1), MaxLargest); err != nil {
+			return err
+		}
+		if out.LargestIncome, err = in.LargestIncome(ov.m, ov.m.AddMonths(1), MaxLargest); err != nil {
 			return err
 		}
 		charges, others, err := in.RecurringCandidates()

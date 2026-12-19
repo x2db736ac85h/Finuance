@@ -4533,6 +4533,8 @@ export interface components {
             recurring: components["schemas"]["RecurringPayment"][];
             /** @description The month's largest expenses, largest first. */
             largest: components["schemas"]["OverviewExpense"][];
+            /** @description The month's largest amounts of money in, largest first: the rows `largest` is picked from (the same filters, no transfers, only the view's currency), on the other side of zero. */
+            largestIncome: components["schemas"]["OverviewExpense"][];
             /** @description Spending per weekday over the month and the two before it, Monday first. */
             weekday: components["schemas"]["WeekdaySpend"][];
             balance: components["schemas"]["BalanceSeries"];
@@ -4627,7 +4629,7 @@ export interface components {
             category?: components["schemas"]["NamedRef"];
             /**
              * Format: int64
-             * @description Negative.
+             * @description Negative in `largest` (an expense), positive in `largestIncome`.
              */
             amountMinor: number;
         };

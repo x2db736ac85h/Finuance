@@ -407,3 +407,75 @@ func TestOverviewBudgetsInViewCurrency(t *testing.T) {
 		t.Errorf("the zloty budget removed: zloty %+v, euros %+v (the euro one stays)", z, eu)
 	}
 }
+
+// TestOverviewLargestIncome: the month's largest money in is the counterpart of its largest
+// expenses (task 30.41): largest first with the table's ties, positive amounts, only the selected
+// month, and the rows the expenses are picked from: no transfers, only the view's currency.
+func TestOverviewLargestIncome(t *testing.T) {
+	e := zlotyAndEuros(t) // a salary of 5000 zloty and of 500 euros on 2025-02-03
+	e.importFile(e.u, "Drugie", []byte("Data;Kwota;Kontrahent;Kategoria\n"+
+		"28.01.2025;9999,00;Styczeń;\n"+ // another month
+		"05.02.2025;300,00;Sąsiad;\n"+
+		"06.02.2025;300,00;Urząd;Zwroty\n"+ // a tie: the later day first, as in the table
+		"07.02.2025;7000,00;Własne konto;\n"+ // marked as a transfer below
+		"08.02.2025;-450,00;Sklep;Jedzenie\n"))
+	type row struct {
+		Payee, Category string
+		Minor           int64
+	}
+	rows := func(list []query.ExpenseRow) []row {
+		var out []row
+		for _, x := range list {
+			r := row{Payee: x.PayeeGroup, Minor: x.AmountMinor}
+			if x.Category != nil {
+				r.Category = x.Category.Name
+			}
+			out = append(out, r)
+		}
+		return out
+	}
+	overview := func(c query.Context) insights.Overview {
+		t.Helper()
+		ov, err := e.svc.Overview(e.ctx, e.u, c, nil, 12, investments.Empty())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ov
+	}
+
+	ov := overview(query.Context{Currency: "PLN"})
+	want := []row{{"Własne konto", "", 700_000}, {"Pracodawca", "Wynagrodzenie", 500_000}, {"Urząd", "Zwroty", 30_000}, {"Sąsiad", "", 30_000}}
+	if d := cmp.Diff(want, rows(ov.LargestIncome)); d != "" || ov.Month.String() != "2025-02-01" {
+		t.Errorf("largest income of %s (-want +got):\n%s", ov.Month, d)
+	}
+	if d := cmp.Diff([]row{{"Sklep", "Jedzenie", -45_000}}, rows(ov.Largest)); d != "" {
+		t.Errorf("largest expenses are unchanged (-want +got):\n%s", d)
+	}
+
+	// a transfer between own accounts is neither an expense nor income
+	yes := true
+	if n, err := e.l.SetTransfer(e.ctx, e.u, []uuid.UUID{ov.LargestIncome[0].ID}, &yes); err != nil || n != 1 {
+		t.Fatalf("SetTransfer = %d, %v", n, err)
+	}
+	if d := cmp.Diff(want[1:], rows(overview(query.Context{Currency: "PLN"}).LargestIncome)); d != "" {
+		t.Errorf("without the transfer (-want +got):\n%s", d)
+	}
+	if d := cmp.Diff(want, rows(overview(query.Context{Currency: "PLN", IncludeTransfers: true}).LargestIncome)); d != "" {
+		t.Errorf("a context that asks for transfers (-want +got):\n%s", d)
+	}
+
+	// the view in euros lists euros only (ADR 0054), and the list's filters apply as to the expenses
+	if d := cmp.Diff([]row{{"Arbeitgeber", "Wynagrodzenie", 50_000}}, rows(overview(query.Context{Currency: "EUR"}).LargestIncome)); d != "" {
+		t.Errorf("the euro view (-want +got):\n%s", d)
+	}
+	filtered := overview(query.Context{Currency: "PLN", Filters: []query.Filter{{Column: "category", Cond: "=Zwroty"}}})
+	if d := cmp.Diff([]row{{"Urząd", "Zwroty", 30_000}}, rows(filtered.LargestIncome)); d != "" {
+		t.Errorf("filtered by category (-want +got):\n%s", d)
+	}
+
+	// a month without income has an empty list
+	jan := platform.Date{Y: 2025, M: 1, D: 1}
+	if ov, err := e.svc.Overview(e.ctx, e.u, query.Context{Currency: "EUR"}, &jan, 12, investments.Empty()); err != nil || len(ov.LargestIncome) != 0 {
+		t.Errorf("January in euros: %+v, %v", ov.LargestIncome, err)
+	}
+}

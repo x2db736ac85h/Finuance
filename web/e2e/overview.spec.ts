@@ -136,3 +136,34 @@ test('a largest expense opens the table at its row; a bar picks the month', asyn
   await expect(page.locator('tr[data-i].sel')).toBeVisible();
   await expect(page.locator('.inspector')).toContainText('WSPÓLNOTA MIESZKANIOWA');
 });
+
+test('the largest income of a month is listed, largest first, and opens the table at its row', async ({ page }) => {
+  const accountId = await setup(page);
+  await card(page, 'Cash flow').locator('rect[data-month="2025-02"]').click();
+  await expect(page.getByRole('combobox', { name: 'Month' })).toHaveValue('2025-02');
+  const want = (
+    (await (
+      await page.request.post('/api/v1/overview', {
+        headers: API_HEADERS,
+        data: { context: { accountIds: [accountId] }, month: '2025-02', months: 12 },
+      })
+    ).json()) as Schemas['Overview']
+  ).data;
+  const rows = want?.largestIncome ?? [];
+  expect(rows.length).toBeGreaterThan(0);
+  // money in only, largest first, and no more than the month's income (958,000 minor units in the demo file)
+  expect(rows.every((r, i) => r.amountMinor > 0 && (i === 0 || r.amountMinor <= (rows[i - 1]?.amountMinor ?? 0)))).toBe(
+    true,
+  );
+  expect(rows.reduce((a, r) => a + r.amountMinor, 0)).toBe(want?.current.incomeMinor);
+  const income = card(page, 'Largest income');
+  await expect(income.locator('.card-h .sub')).toHaveText('February 2025');
+  await expect(income.locator('tbody tr')).toHaveCount(Math.min(rows.length, 12));
+  await expect(income.locator('tbody tr').first()).toContainText(rows[0]?.payeeGroup ?? '');
+  await expect(income.locator('tbody tr td.pos')).toHaveCount(Math.min(rows.length, 12));
+  // the expenses card beside it keeps its own rows
+  await expect(card(page, 'Largest expenses').locator('tbody tr').first()).toContainText('WSPÓLNOTA MIESZKANIOWA');
+  await income.locator('tbody tr').first().click();
+  await expect(page.locator('tr[data-i].sel')).toBeVisible();
+  await expect(page.locator('.inspector')).toContainText(rows[0]?.payee ?? '');
+});

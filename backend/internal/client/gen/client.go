@@ -5018,9 +5018,12 @@ type OverviewData struct {
 	Investment    InvestmentSummary `json:"investment"`
 
 	// Largest The month's largest expenses, largest first.
-	Largest   []OverviewExpense `json:"largest"`
-	LastMonth string            `json:"lastMonth"`
-	Month     string            `json:"month"`
+	Largest []OverviewExpense `json:"largest"`
+
+	// LargestIncome The month's largest amounts of money in, largest first: the rows `largest` is picked from (the same filters, no transfers, only the view's currency), on the other side of zero.
+	LargestIncome []OverviewExpense `json:"largestIncome"`
+	LastMonth     string            `json:"lastMonth"`
+	Month         string            `json:"month"`
 
 	// Months The `months` setting's range ending at `month` (from the first month with data on), oldest first, every month listed.
 	Months []MonthTotals `json:"months"`
@@ -5046,7 +5049,7 @@ type OverviewData struct {
 
 // OverviewExpense defines model for OverviewExpense.
 type OverviewExpense struct {
-	// AmountMinor Negative.
+	// AmountMinor Negative in `largest` (an expense), positive in `largestIncome`.
 	AmountMinor int64              `json:"amountMinor"`
 	BookedOn    openapi_types.Date `json:"bookedOn"`
 	Category    *NamedRef          `json:"category,omitempty"`

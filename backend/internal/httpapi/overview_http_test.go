@@ -54,6 +54,18 @@ func TestOverviewHTTP(t *testing.T) {
 	if l := largest[0].(map[string]any); len(largest) > 40 || l["payeeGroup"] != "WSPÓLNOTA MIESZKANIOWA" || num(l["amountMinor"]) != -285000 {
 		t.Errorf("largest = %v", largest)
 	}
+	// the largest money in, the other side of zero: positive amounts, largest first, summing to the month's income at most
+	income, sum, last := fd["largestIncome"].([]any), 0, 0
+	for i, x := range income {
+		v := num(x.(map[string]any)["amountMinor"])
+		if v <= 0 || (i > 0 && v > last) {
+			t.Errorf("largestIncome[%d] = %v after %d", i, x, last)
+		}
+		sum, last = sum+v, v
+	}
+	if len(income) == 0 || len(income) > 40 || sum != 958000 {
+		t.Errorf("largestIncome = %v (sum %d, the month's income 958000)", income, sum)
+	}
 
 	// A month outside the data is clamped to the latest one.
 	if r := b.do("POST", "/overview", map[string]any{"context": ctx, "month": "2030-01", "months": 6}); obj(t, r.body, "data")["month"] != "2025-03" {

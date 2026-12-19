@@ -208,6 +208,16 @@ function overviewData(over: Partial<Data> = {}): Data {
         amountMinor: -285000,
       },
     ],
+    largestIncome: [
+      {
+        id: txRow(1).id,
+        bookedOn: '2025-03-14',
+        payee: 'Employer',
+        payeeGroup: 'Employer',
+        category: ref('c1', 'Housing'),
+        amountMinor: 958000,
+      },
+    ],
     weekday: [
       { totalMinor: 1001, days: 2 },
       { totalMinor: 900, days: 3 },
@@ -303,6 +313,7 @@ function emptyData(): Data {
     highlights: [highlight({ kind: 'noSpendDays', days: 28 })],
     recurring: [],
     largest: [],
+    largestIncome: [],
     balance: { openingMinor: 0, nowMinor: 0, points: [] },
     investment: {
       rows: [],
@@ -442,7 +453,7 @@ describe('the overview in the long language', () => {
     expect(document.querySelectorAll('.ovk')).toHaveLength(4);
     for (const kpi of document.querySelectorAll('.ovk')) expect(untranslated(kpi, words)).toEqual([]);
     const cards = [...document.querySelectorAll('.ov-card')];
-    expect(cards).toHaveLength(10);
+    expect(cards).toHaveLength(11);
     for (const card of cards) {
       const own = card.classList.contains('o_week') ? weekdayData() : [...words, ...GOAL_NAMES];
       expect({ card: card.className, found: cardProblems(card, own) }).toEqual({ card: card.className, found: [] });
@@ -452,7 +463,7 @@ describe('the overview in the long language', () => {
   it('a month that is over, with nothing on most cards', async () => {
     await shown(emptyData());
     await screen.findByText(/Nó góáls yét/);
-    expect(document.querySelectorAll('.ov-card')).toHaveLength(10);
+    expect(document.querySelectorAll('.ov-card')).toHaveLength(11);
     expect(untranslated(overview(), weekdayData())).toEqual([]);
     // the month is over: "that month" wherever a month in progress says "this month"
     for (const said of [
@@ -460,6 +471,7 @@ describe('the overview in the long language', () => {
       /nó-spénd dáys thát mónth/,
       /Nó mónéy móvémént thát mónth/,
       /Nó éxpénsés thát mónth/,
+      /Nó íncómé thát mónth/,
     ])
       expect(screen.getByText(said)).toBeTruthy();
     expect(overview().textContent).not.toMatch(/thís mónth/);
@@ -490,7 +502,7 @@ describe('the overview in the long language', () => {
     const words = [...weekdayData(), ...GOAL_NAMES];
     if (mode === 'table') fireEvent.click(within(dialog()).getByRole('button', { name: /^\[?T[aá]bl[eé]/ }));
     const seen = new Set<string | null>();
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       await waitFor(() => {
         expect(dialog().querySelector('.modal-chart')?.childElementCount).toBeGreaterThan(0);
       });
@@ -500,7 +512,7 @@ describe('the overview in the long language', () => {
       fireEvent.click(within(dialog()).getByRole('button', { name: /N[eé]xt ch[aá]rt/ }));
     }
     // every card but the highlights, which has no larger view
-    expect(seen.size).toBe(9);
+    expect(seen.size).toBe(10);
   });
 
   it('a card whose data went away while it was open larger', async () => {

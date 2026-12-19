@@ -16,7 +16,7 @@ import { monthsOf } from './OverviewPage';
 import { sankeyParts, sides, topN } from './Sankey';
 import { savingsRates } from './Savings';
 import { weekdayAverages } from './Weekday';
-import { largestParts, recurringParts } from './Tables';
+import { largestIncomeParts, largestParts, recurringParts } from './Tables';
 
 type Data = Schemas['OverviewData'];
 
@@ -164,6 +164,23 @@ export function overviewData(over: Partial<Data> = {}): Data {
         amountMinor: -285000,
       },
     ],
+    largestIncome: [
+      {
+        id: txRow(1).id,
+        bookedOn: '2025-03-10',
+        payee: 'ACME SP. Z O.O. WYNAGRODZENIE 03/2025',
+        payeeGroup: 'ACME',
+        category: ref('c9', 'Wynagrodzenie'),
+        amountMinor: 900000,
+      },
+      {
+        id: '00000000-0000-4000-8000-0000000000f2',
+        bookedOn: '2025-03-04',
+        payee: 'URZĄD SKARBOWY',
+        payeeGroup: 'URZĄD SKARBOWY',
+        amountMinor: 26800,
+      },
+    ],
     weekday: [
       { totalMinor: 1001, days: 2 }, // 500.5 → 501 (half away from zero)
       { totalMinor: 900, days: 3 },
@@ -266,7 +283,7 @@ beforeEach(() => {
 const card = (title: string) => screen.getByRole('region', { name: title });
 
 describe('overview page', () => {
-  it('asks for the view without its period and shows the KPIs and the ten cards', async () => {
+  it('asks for the view without its period and shows the KPIs and the eleven cards', async () => {
     renderApp('/overview/all');
     await screen.findByText('Projected spend · PLN');
     expect(db.overviewRequests.at(-1)).toEqual({ context: { includeTransfers: false }, months: 12 });
@@ -290,6 +307,7 @@ describe('overview page', () => {
       'Goals',
       'Money flow',
       'Largest expenses',
+      'Largest income',
       'Savings rate',
       'Spending by weekday',
       'Account balance',
@@ -326,6 +344,7 @@ describe('overview page', () => {
       'Goals',
       'Money flow',
       'Largest expenses',
+      'Largest income',
       'Savings rate',
       'Spending by weekday',
       'Account balance',
@@ -416,6 +435,36 @@ describe('overview page', () => {
     expect(n).toBeGreaterThanOrEqual(2);
     expect(viewOf(useViews.getState().views, 'all').period).toBe('all');
     expect(router.state.location.pathname).toBe('/transactions/all');
+  });
+
+  it('a largest income opens the table at its row, as a largest expense does', async () => {
+    const { router } = renderApp('/overview/all');
+    await screen.findByText('Projected spend · PLN');
+    const income = card('Largest income');
+    // the keyboard reaches the list (it scrolls), and the amounts are money in
+    expect(within(income).getByRole('region', { name: 'Largest income, list' }).tabIndex).toBe(0);
+    expect([...income.querySelectorAll('td.r')].map((td) => [td.className, td.textContent])).toEqual([
+      ['r pos', '9,000.00'],
+      ['r pos', '268.00'],
+    ]);
+    expect(within(income).getByTitle(/Open larger/)).toBeTruthy();
+    const { http, HttpResponse } = await import('msw');
+    const located: (string | undefined)[] = [];
+    server.use(
+      http.post(`${window.location.origin}/api/v1/transactions/query`, async ({ request }) => {
+        const body = (await request.json()) as Schemas['TransactionQuery'];
+        located.push(body.locateId);
+        return HttpResponse.json({ rows: [], ...(body.locateId ? { locatedOffset: 0 } : {}) });
+      }),
+    );
+    await userEvent.click(within(income).getByText('ACME'));
+    await waitFor(() => {
+      expect(viewOf(useViews.getState().views, 'all').selectedId).toBe(txRow(1).id);
+    });
+    expect(located).toContain(txRow(1).id);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/transactions/all');
+    });
   });
 
   it('a budget is changed in place; emptying it goes back to the default; uncategorised is read-only', async () => {
@@ -610,6 +659,42 @@ describe('overview cards (fixed data)', () => {
     expect(text(largestParts(overviewData(over), 'PLN', env()))).toBe('No expenses that month');
     expect(text(sankeyParts(overviewData(empty), 'PLN', env()))).toBe('No money movement this month');
     expect(text(sankeyParts(overviewData(over), 'PLN', env()))).toBe('No money movement that month');
+  });
+
+  it('largest income: the month, the table twin with the bank’s own payee, and "that month" once it is over', () => {
+    const p = largestIncomeParts(overviewData(), 'PLN', env());
+    expect(p.sub).toBe('March 2025');
+    expect(p.table).toEqual({
+      cols: ['Date', 'Payee', 'Category', 'Amount'],
+      num: [false, false, false, true],
+      rows: [
+        ['10.03.2025', 'ACME SP. Z O.O. WYNAGRODZENIE 03/2025', 'Wynagrodzenie', '9,000.00 PLN'],
+        ['04.03.2025', 'URZĄD SKARBOWY', '', '268.00 PLN'],
+      ],
+    });
+    // the card shows 12 rows, the larger view 40
+    const many = Array.from({ length: 45 }, (_, i) => ({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      bookedOn: '2025-03-05',
+      payee: `P${String(i)}`,
+      payeeGroup: `P${String(i)}`,
+      amountMinor: 100000 - i,
+    }));
+    expect(largestIncomeParts(overviewData({ largestIncome: many }), 'PLN', env()).table?.rows).toHaveLength(12);
+    expect(
+      largestIncomeParts(overviewData({ largestIncome: many }), 'PLN', env({ big: true })).table?.rows,
+    ).toHaveLength(40);
+    // the expenses card is as it was: its own rows, in red
+    const spent = render(<>{largestParts(overviewData(), 'PLN', env()).body}</>).container;
+    expect(spent.querySelector('td.r')?.className).toBe('r neg');
+    expect(spent.textContent).not.toContain('ACME');
+    const text = (x: ChartParts) => render(<>{x.body}</>).container.textContent;
+    const none = { largestIncome: [] };
+    expect(text(largestIncomeParts(overviewData(none), 'PLN', env()))).toBe('No income this month');
+    expect(text(largestIncomeParts(overviewData({ ...none, month: '2025-02', partial: false }), 'PLN', env()))).toBe(
+      'No income that month',
+    );
+    expect(largestIncomeParts(overviewData(none), 'PLN', env()).table).toBeNull();
   });
 
   it('budget twin, total row and statuses', () => {

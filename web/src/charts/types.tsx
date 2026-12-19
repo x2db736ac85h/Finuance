@@ -21,6 +21,7 @@ export type OvKey =
   | 'o_recur'
   | 'o_sankey'
   | 'o_top'
+  | 'o_topin'
   | 'o_savings'
   | 'o_week'
   | 'o_balance';
