@@ -6,6 +6,12 @@ notes of their version.
 
 ## [Unreleased]
 
+### Changed
+
+- **For operators: the simulator's image reports its health.** `finuance-sim healthcheck` asks the
+  running simulator's `/healthz`, and the image's `HEALTHCHECK` uses it, as the api image does, so
+  `docker ps` and `make sim-up` show the simulator as healthy or not. Kubernetes keeps its own probes.
+
 ## [0.10.1] - 2026-12-19
 
 Phase 30, continued: the import takes its currency from the file and a first import needs no account
@@ -65,9 +71,6 @@ release either: they wait for a Google Cloud project and are planned with 0.10.2
 
 ### Changed
 
-- **For operators: the simulator's image reports its health.** `finuance-sim healthcheck` asks the
-  running simulator's `/healthz`, and the image's `HEALTHCHECK` uses it, as the api image does, so
-  `docker ps` and `make sim-up` show the simulator as healthy or not. Kubernetes keeps its own probes.
 - **The charts pane: *Top payees* is now *Top spending*, the summary's income tile shows its change
   against the previous period** (it showed the number of transactions, which the status bar has),
   **and the pane's own *Hide insights* button is gone**: the chart button at the top left of the
