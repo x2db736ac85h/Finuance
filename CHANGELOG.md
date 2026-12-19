@@ -6,15 +6,6 @@ notes of their version.
 
 ## [Unreleased]
 
-## [0.10.1] - 2026-12-19
-
-Phase 30, continued: the import takes its currency from the file and a first import needs no account
-made beforehand, spending or income in the charts, twelve more interface languages (sixteen in all,
-beta), a staging instance for operators, a comparison of fifteen model runs with a recommendation
-per kind of install, and Go 1.27.5 with nginx 1.30.9 in the images (the security fixes of both).
-No database migration. Vertex AI's first run against Google and the Cloud Run trial are not in this
-release either: they wait for a Google Cloud project and are planned with 0.10.2.
-
 ### Added
 
 - **An *Income by week* card in the overview.** One bar for each calendar week, Monday first, of the
@@ -29,6 +20,27 @@ release either: they wait for a Google Cloud project and are planned with 0.10.2
   it also has its table. A click on a row shows the payment in the list, as in the expenses card.
   The same payments are left out as there: transfers between your own accounts, and payments in
   another currency than the view's. For API clients: `largestIncome` in the overview's answer.
+
+### Removed
+
+- **The overview's three investment cards: *Investment*, *Yield on cost* and *FI/RE number*.** They
+  showed only in views in PLN and worked from figures typed in by hand, which were entered in the
+  *Investment* card's larger view; that place is gone with the cards. Nothing is deleted: the
+  figures a person entered stay stored, the data export still holds them, and the API still
+  reads and writes them (`/investments`, and `investment`, `yieldOnCost` and `fire` in the
+  overview's answer). Goals are unchanged.
+
+## [0.10.1] - 2026-12-19
+
+Phase 30, continued: the import takes its currency from the file and a first import needs no account
+made beforehand, spending or income in the charts, twelve more interface languages (sixteen in all,
+beta), a staging instance for operators, a comparison of fifteen model runs with a recommendation
+per kind of install, and Go 1.27.5 with nginx 1.30.9 in the images (the security fixes of both).
+No database migration. Vertex AI's first run against Google and the Cloud Run trial are not in this
+release either: they wait for a Google Cloud project and are planned with 0.10.2.
+
+### Added
+
 - **Spending or income in the charts: two dots after the period, red and blue.** With neither chosen
   everything is as before: the charts count spending and the list shows every payment. The blue dot
   makes the charts count income (*Income by category*, the month's income pace, *Top income*,
@@ -151,15 +163,6 @@ release either: they wait for a Google Cloud project and are planned with 0.10.2
   queries built for each request and statements written in the code keep their keyword. A span
   still carries neither a statement's text nor its arguments. A saved Tempo search for
   `name = "SELECT"` now finds only those other statements (`docs/observability.md`, "Traces").
-
-### Removed
-
-- **The overview's three investment cards: *Investment*, *Yield on cost* and *FI/RE number*.** They
-  showed only in views in PLN and worked from figures typed in by hand, which were entered in the
-  *Investment* card's larger view; that place is gone with the cards. Nothing is deleted: the
-  figures a person entered stay stored, the data export still holds them, and the API still
-  reads and writes them (`/investments`, and `investment`, `yieldOnCost` and `fire` in the
-  overview's answer). Goals are unchanged.
 
 ### Fixed
 
