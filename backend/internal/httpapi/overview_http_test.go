@@ -30,6 +30,12 @@ func TestOverviewHTTP(t *testing.T) {
 	if w := d["weekday"].([]any); len(w) != 7 {
 		t.Errorf("weekday = %v", w)
 	}
+	// income per week over the weekday card's window: January to the data's last day, a Monday
+	weeks := d["incomeWeeks"].([]any)
+	if first, last := weeks[0].(map[string]any), weeks[len(weeks)-1].(map[string]any); len(weeks) != 12 || first["from"] != "2025-01-01" ||
+		first["to"] != "2025-01-05" || last["from"] != "2025-03-17" || last["to"] != "2025-03-17" || first["incomeMinor"] == nil {
+		t.Errorf("incomeWeeks = %v", weeks)
+	}
 	if hl := d["highlights"].([]any); len(hl) == 0 || hl[0].(map[string]any)["kind"] != "projection" {
 		t.Errorf("highlights = %v", hl)
 	}
@@ -53,6 +59,18 @@ func TestOverviewHTTP(t *testing.T) {
 	largest := fd["largest"].([]any)
 	if l := largest[0].(map[string]any); len(largest) > 40 || l["payeeGroup"] != "WSPÓLNOTA MIESZKANIOWA" || num(l["amountMinor"]) != -285000 {
 		t.Errorf("largest = %v", largest)
+	}
+	// the largest money in, the other side of zero: positive amounts, largest first, summing to the month's income at most
+	income, sum, last := fd["largestIncome"].([]any), 0, 0
+	for i, x := range income {
+		v := num(x.(map[string]any)["amountMinor"])
+		if v <= 0 || (i > 0 && v > last) {
+			t.Errorf("largestIncome[%d] = %v after %d", i, x, last)
+		}
+		sum, last = sum+v, v
+	}
+	if len(income) == 0 || len(income) > 40 || sum != 958000 {
+		t.Errorf("largestIncome = %v (sum %d, the month's income 958000)", income, sum)
 	}
 
 	// A month outside the data is clamped to the latest one.

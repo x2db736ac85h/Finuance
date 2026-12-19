@@ -56,7 +56,8 @@ func overviewDTO(o *insights.Overview) gen.OverviewData {
 		Months: make([]gen.MonthTotals, len(o.Months)), Categories: make([]gen.BudgetRow, len(o.Categories)),
 		IncomeSources: make([]gen.PayeeSpend, len(o.IncomeSources)), ColorSlots: make([]gen.ColorSlot, len(o.ColorSlots)),
 		Highlights: make([]gen.Highlight, len(o.Highlights)), Recurring: make([]gen.RecurringPayment, len(o.Recurring)),
-		Largest: make([]gen.OverviewExpense, len(o.Largest)), Weekday: make([]gen.WeekdaySpend, len(o.Weekday)),
+		Largest: overviewRows(o.Largest), LargestIncome: overviewRows(o.LargestIncome), Weekday: make([]gen.WeekdaySpend, len(o.Weekday)),
+		IncomeWeeks: make([]gen.WeekIncome, len(o.IncomeWeeks)),
 		Balance: gen.BalanceSeries{OpeningMinor: o.Balance.OpeningMinor, NowMinor: o.Balance.NowMinor,
 			Points: make([]gen.BalancePoint, len(o.Balance.Points))},
 		Investment: investmentSummaryDTO(o.Investment), YieldOnCost: yieldDTO(o.YieldOnCost), Fire: fireDTO(o.Fire)}
@@ -97,20 +98,29 @@ func overviewDTO(o *insights.Overview) gen.OverviewData {
 			d.Recurring[i].Category = ptr(r.Category)
 		}
 	}
-	for i, x := range o.Largest {
-		d.Largest[i] = gen.OverviewExpense{Id: x.ID, BookedOn: *dateDTO(&x.BookedOn), Payee: x.Payee, PayeeGroup: x.PayeeGroup,
-			AmountMinor: x.AmountMinor}
-		if x.Category != nil {
-			d.Largest[i].Category = &gen.NamedRef{Id: x.Category.ID, Name: x.Category.Name}
-		}
-	}
 	for i, w := range o.Weekday {
 		d.Weekday[i] = gen.WeekdaySpend{TotalMinor: w.TotalMinor, Days: w.Days}
+	}
+	for i, w := range o.IncomeWeeks {
+		d.IncomeWeeks[i] = gen.WeekIncome{From: *dateDTO(&w.From), To: *dateDTO(&w.To), IncomeMinor: w.IncomeMinor}
 	}
 	for i, p := range o.Balance.Points {
 		d.Balance.Points[i] = gen.BalancePoint{Date: *dateDTO(&p.Date), BalanceMinor: p.BalanceMinor}
 	}
 	return d
+}
+
+// overviewRows are the overview's largest expenses, or its largest amounts of income.
+func overviewRows(rows []query.ExpenseRow) []gen.OverviewExpense {
+	out := make([]gen.OverviewExpense, len(rows))
+	for i, x := range rows {
+		out[i] = gen.OverviewExpense{Id: x.ID, BookedOn: *dateDTO(&x.BookedOn), Payee: x.Payee, PayeeGroup: x.PayeeGroup,
+			AmountMinor: x.AmountMinor}
+		if x.Category != nil {
+			out[i].Category = &gen.NamedRef{Id: x.Category.ID, Name: x.Category.Name}
+		}
+	}
+	return out
 }
 
 func investmentSummaryDTO(s investments.Summary) gen.InvestmentSummary {

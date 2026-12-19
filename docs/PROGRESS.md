@@ -97,15 +97,16 @@ Import fixes and evals, first
 `v0.10.2` (planned with the maintainer on 2026-12-19; the list of 2026-12-08 is kept below it)
 
 Income in the overview (the maintainer's answers of 2026-12-19 to the agent's table, card by card)
-- [ ] 30.40 The investment cards leave the overview (Investment, Yield on cost, FI/RE number) and their figures leave Settings; the stored figures and the server's code stay. Goals stay.
-- [ ] 30.41 *Largest income* beside the largest expenses, and income facts in Highlights (income against last month, a regular income that did not arrive).
-- [ ] 30.42 *Income by week* (the maintainer's idea in place of income by weekday, which a salary on one day makes useless).
+- [x] 30.40 The investment cards leave the overview (this pull request; the maintainer's choice: only what people see): Investment, Yield on cost and FI/RE number with their editor, 61 texts and their tests; the stored figures, `/investments` and the overview's three fields stay in the server, unused by the web client. Goals stay. Proof: a saved card list that names the old keys is ignored (a test); the currencies and overview E2E specs pass locally.
+- [x] 30.41 *Largest income* beside the largest expenses (`largestIncome`, the expenses' statement with the sign turned, so the same rows are left out) and income against the previous month in Highlights (`incomeVsPrev`: up to the same day in a month in progress, held back at 0 or under 1 %; row 17 of the oracle's allowed differences, the parity test leaves out that kind only); this pull request. Proof: Go tests of both, the fact's shown to fail with it switched off; web tests; the new E2E test passes locally. "A regular income did not arrive" waits for 30.43.
+- [x] 30.42 *Income by week* (this pull request): money in per calendar week over the weekday card's three months (`incomeWeeks`), amounts above the bars, a table twin. Proof: Go and web tests, the new E2E test passes locally; looked at in dark and light. With one salary a month it is three bars: the maintainer decides on staging whether it earns its place.
 - [ ] 30.43 *Regular income* in the recurring card: the detection rule extended to money in, with money that goes back and forth between the same two people told apart from income. Its design is shown to the maintainer first.
 - [ ] 30.44 An income goal (the maintainer: not a budget; "you set it and then you earn towards it"): a third kind of goal, reaching it shown as good. Its design is shown to the maintainer first.
 - [ ] 30.45 A calendar of payments between a person and their known contacts (the maintainer's idea; a contact is someone money went to and came from more than once or twice). Its design is shown to the maintainer first; it may become a Backlog item.
 
 Operations
 - [ ] 30.46 The manifest scan's notes (about 168 open code-scanning alerts on the files under `deploy/`; the maintainer's OK of 2026-12-19): fixed where a manifest has a gap, quotas on staging and the rehearsal first, production's proposed with numbers, the rest listed for the maintainer to dismiss with a reason. Not squeezed into 0.10.1: a quota can refuse a pod, so it runs on staging before production.
+- [ ] 30.48 The staging bump without a token (the maintainer, 2026-12-19: no `STAGING_BUMP_TOKEN`; `main` asks for no review, so a leaked token with write access could merge its own green pull request): the agent closes and reopens staging's pull request to start its CI and merges it when green; the token's path leaves `release.yml`, the RUNBOOK and ADR 0057's addendum.
 
 The follow-ups picked on 2026-12-08 (each is in the follow-ups below with its detail)
 - [ ] CloudNativePG 1.30.2 again, the chart and the operator image together, at a quiet moment (`deploy/`, the maintainer's OK).

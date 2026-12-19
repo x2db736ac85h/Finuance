@@ -180,7 +180,6 @@ test('a group and a budget in two currencies: a total, a report and a budget for
   await page.goto(`/overview/${dollars}`);
   const budget = page.getByRole('textbox', { name: 'Budget for Food' });
   await expect(budget).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Investment' })).toHaveCount(0); // those cards are in zloty
   await budget.fill('50');
   await budget.press('Enter');
   const budgets = async () =>

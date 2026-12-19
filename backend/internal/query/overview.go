@@ -101,14 +101,14 @@ func (in *Insight) IncomeSources(from, to platform.Date) ([]PayeeSpend, error) {
 	})
 }
 
-// ExpenseRow is one expense as the overview lists it.
+// ExpenseRow is one payment as the overview lists it: an expense, or money that came in.
 type ExpenseRow struct {
 	ID          uuid.UUID
 	BookedOn    platform.Date
 	Payee       string // as the bank wrote it
 	PayeeGroup  string
 	Category    *NamedRef
-	AmountMinor int64 // negative
+	AmountMinor int64 // negative for an expense, positive for income
 }
 
 // NamedRef is an id with its display name.
@@ -120,13 +120,26 @@ type NamedRef struct {
 // LargestExpenses lists the base rows' largest expenses booked in [from, to), at most limit; ties
 // go to the table's default order.
 func (in *Insight) LargestExpenses(from, to platform.Date, limit int) ([]ExpenseRow, error) {
+	return in.largest("t.amount_minor < 0", "t.amount_minor", from, to, limit)
+}
+
+// LargestIncome lists the base rows' largest amounts of money in booked in [from, to), at most
+// limit, with the ties of LargestExpenses. The rows are those the expenses are picked from (the
+// same filters, no transfers unless the context asks for them, only the view's currency), on the
+// other side of zero.
+func (in *Insight) LargestIncome(from, to platform.Date, limit int) ([]ExpenseRow, error) {
+	return in.largest("t.amount_minor > 0", "t.amount_minor DESC", from, to, limit)
+}
+
+// largest lists the rows of one side (pred) by size (order); both are fixed text, never input.
+func (in *Insight) largest(pred, order string, from, to platform.Date, limit int) ([]ExpenseRow, error) {
 	c, w, err := in.r.sums(false)
 	if err != nil {
 		return nil, err
 	}
 	rows, err := in.tx.Query(in.ctx, "SELECT t.id, t.booked_on, t.payee, t.payee_group, c.id, c.name, t.amount_minor FROM "+
-		source(c.joins(JoinCategories)...)+" WHERE "+w+" AND t.amount_minor < 0 AND t.booked_on >= "+c.Add(from.String())+
-		"::date AND t.booked_on < "+c.Add(to.String())+"::date ORDER BY t.amount_minor, "+tieBreak+" LIMIT "+c.Add(limit), c.Args...)
+		source(c.joins(JoinCategories)...)+" WHERE "+w+" AND "+pred+" AND t.booked_on >= "+c.Add(from.String())+
+		"::date AND t.booked_on < "+c.Add(to.String())+"::date ORDER BY "+order+", "+tieBreak+" LIMIT "+c.Add(limit), c.Args...)
 	if err != nil {
 		return nil, err
 	}
@@ -281,6 +294,13 @@ func (in *Insight) budgetsIn(currency string) (map[uuid.UUID]int64, error) {
 // previous month to date, no-spend days and the weekday averages).
 func (in *Insight) ExpenseDays(from, to platform.Date) ([]DaySpend, error) {
 	return in.DailySpend(false, from, to)
+}
+
+// IncomeDays lists the base rows' days with money in booked in [from, to), each with its income in
+// SpentMinor (≥ 0) and the number of such rows, whatever side the context is narrowed to (for the
+// income per week).
+func (in *Insight) IncomeDays(from, to platform.Date) ([]DaySpend, error) {
+	return in.daily(false, "t.amount_minor", "t.amount_minor > 0", from, to)
 }
 
 // dividendPattern finds dividends and interest in the normalised row text (legacy o_yoc).

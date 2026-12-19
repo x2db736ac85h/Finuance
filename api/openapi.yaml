@@ -7061,8 +7061,8 @@ components:
       type: object
       additionalProperties: false
       required: [month, prevMonth, firstMonth, lastMonth, dataMax, partial, elapsedDays, daysInMonth, current, previous,
-        prevToDateMinor, avgMonths, months, categories, incomeSources, colorSlots, highlights, recurring, largest, weekday,
-        balance, investment, yieldOnCost, fire]
+        prevToDateMinor, avgMonths, months, categories, incomeSources, colorSlots, highlights, recurring, largest,
+        largestIncome, weekday, incomeWeeks, balance, investment, yieldOnCost, fire]
       properties:
         month:
           type: string
@@ -7139,6 +7139,14 @@ components:
           description: The month's largest expenses, largest first.
           items:
             $ref: "#/components/schemas/OverviewExpense"
+        largestIncome:
+          type: array
+          maxItems: 40
+          description: >-
+            The month's largest amounts of money in, largest first: the rows `largest` is picked
+            from (the same filters, no transfers, only the view's currency), on the other side of zero.
+          items:
+            $ref: "#/components/schemas/OverviewExpense"
         weekday:
           type: array
           minItems: 7
@@ -7146,6 +7154,14 @@ components:
           description: Spending per weekday over the month and the two before it, Monday first.
           items:
             $ref: "#/components/schemas/WeekdaySpend"
+        incomeWeeks:
+          type: array
+          description: >-
+            Money in per calendar week (Monday first) over the window of `weekday` (the month and
+            the two before it, up to the last day with data), oldest first; weeks without income
+            are listed with 0.
+          items:
+            $ref: "#/components/schemas/WeekIncome"
         balance:
           $ref: "#/components/schemas/BalanceSeries"
         investment:
@@ -7202,8 +7218,8 @@ components:
       properties:
         kind:
           type: string
-          enum: [projection, vsPrev, vsAverage, topCategory, categoryUp, categoryDown, savings, overspend, noIncome, noSpendDays,
-            recurring, largest]
+          enum: [projection, vsPrev, vsAverage, topCategory, categoryUp, categoryDown, savings, overspend, noIncome, incomeVsPrev,
+            noSpendDays, recurring, largest]
         tone:
           type: string
           enum: [info, up, down, good, warn]
@@ -7234,10 +7250,10 @@ components:
         month:
           type: string
           pattern: "^[0-9]{4}-[0-9]{2}$"
-          description: vsPrev only - the month compared with.
+          description: vsPrev and incomeVsPrev - the month compared with.
         sameDays:
           type: boolean
-          description: vsPrev only - compared over the same days of month (partial months).
+          description: vsPrev and incomeVsPrev - compared over the same days of month (partial months).
     RecurringPayment:
       type: object
       additionalProperties: false
@@ -7294,7 +7310,7 @@ components:
         amountMinor:
           type: integer
           format: int64
-          description: Negative.
+          description: Negative in `largest` (an expense), positive in `largestIncome`.
     WeekdaySpend:
       type: object
       additionalProperties: false
@@ -7306,6 +7322,26 @@ components:
         days:
           type: integer
           description: How many of these weekdays the window has (for the average).
+    WeekIncome:
+      type: object
+      additionalProperties: false
+      required: [from, to, incomeMinor]
+      description: >-
+        The money in of one calendar week of the overview's weekday window. A week the window cuts
+        (at its first day, or at the data's or the month's end) has only its days inside it.
+      properties:
+        from:
+          type: string
+          format: date
+          description: The first day counted (a Monday, or the window's first day).
+        to:
+          type: string
+          format: date
+          description: The last day counted (a Sunday, or the window's last day).
+        incomeMinor:
+          type: integer
+          format: int64
+          description: Money in, 0 or more; transfers and rows outside the view's currency are left out.
     BalanceSeries:
       type: object
       additionalProperties: false

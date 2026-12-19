@@ -59,8 +59,6 @@ export type Db = {
   overview: Schemas['Overview'];
   overviewRequests: Schemas['OverviewRequest'][];
   budgetPuts: { categoryId: string; amountMinor: number | null; currency?: string }[];
-  investments: Schemas['Investments'];
-  investmentPuts: Schemas['Investments'][];
   goals: Schemas['Goal'][];
   mergeSuggestions: Schemas['MergeSuggestion'][];
   merges: { id: string; body: Schemas['MergeRequest'] }[];
@@ -150,14 +148,6 @@ export const freshDb = (): Db => ({
   overview: { currency: 'PLN' },
   overviewRequests: [],
   budgetPuts: [],
-  investments: {
-    version: 0,
-    ppk: { employeeMinor: 0, employerMinor: 0, stateMinor: 0, valueMinor: 0 },
-    swrBp: 400,
-    realReturnBp: 500,
-    positions: [],
-  },
-  investmentPuts: [],
   goals: [],
   goalWrites: [],
   mergeSuggestions: [],
@@ -462,15 +452,6 @@ export const server = setupServer(
   http.delete(`${API}/goals/:id`, ({ params }) => {
     db.goals = db.goals.filter((g) => g.id !== params['id']);
     return new HttpResponse(null, { status: 204 });
-  }),
-  http.get(`${API}/investments`, () => HttpResponse.json(db.investments)),
-  http.put(`${API}/investments`, async ({ request }) => {
-    const body = (await request.json()) as Schemas['Investments'];
-    db.investmentPuts.push(body);
-    if (body.version !== db.investments.version)
-      return problem(409, 'stale_version', 'Stale.', { current: db.investments });
-    db.investments = { ...body, version: body.version + 1 };
-    return HttpResponse.json(db.investments);
   }),
   http.patch(`${API}/accounts/:id`, async ({ params, request }) => {
     const body = (await request.json()) as Schemas['AccountInput'];

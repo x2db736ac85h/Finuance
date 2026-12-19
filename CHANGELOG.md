@@ -6,6 +6,36 @@ notes of their version.
 
 ## [Unreleased]
 
+### Added
+
+- **An *Income by week* card in the overview.** One bar for each calendar week, Monday first, of the
+  month and the two before it (the three months *Spending by weekday* covers, which stays as it
+  is), with the week's income written above its bar where the card is wide enough; in a narrow
+  card only the best week has its amount, and the larger view and its table have every week's. A
+  week cut by the start of the three months or by the last day with data counts its own days
+  only, and the table says which. Transfers between your own accounts are not income here either.
+  For API clients: `incomeWeeks` in the overview's answer.
+- **A *Largest income* card in the overview, beside *Largest expenses*.** It lists the month's
+  largest amounts of money in, largest first: twelve in the card, forty in its larger view, where
+  it also has its table. A click on a row shows the payment in the list, as in the expenses card.
+  The same payments are left out as there: transfers between your own accounts, and payments in
+  another currency than the view's. For API clients: `largestIncome` in the overview's answer.
+- **Highlights says how the month's income compares with the previous month:** "Income is up 4% vs
+  Jan (9,580.00 PLN vs 9,213.00 PLN)." While the month is in progress it compares with the
+  previous month up to the same day, as the spending sentence does, so a salary that has not
+  arrived yet is not counted as a fall. It is left out when the change is under 1 % or when
+  nothing came in on either side (a month without income has its own sentence). For API clients:
+  the highlight kind `incomeVsPrev`.
+
+### Removed
+
+- **The overview's three investment cards: *Investment*, *Yield on cost* and *FI/RE number*.** They
+  showed only in views in PLN and worked from figures typed in by hand, which were entered in the
+  *Investment* card's larger view; that place is gone with the cards. Nothing is deleted: the
+  figures a person entered stay stored, the data export still holds them, and the API still
+  reads and writes them (`/investments`, and `investment`, `yieldOnCost` and `fire` in the
+  overview's answer). Goals are unchanged.
+
 ## [0.10.1] - 2026-12-19
 
 Phase 30, continued: the import takes its currency from the file and a first import needs no account

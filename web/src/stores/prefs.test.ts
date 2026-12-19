@@ -1,6 +1,7 @@
 import { BUILTIN_THEMES } from '../styles/themes';
 import { describe, expect, it } from 'vitest';
 
+import { ovChartOf } from '../overview/registry';
 import { cardOrder, parsePrefs } from './prefs';
 
 describe('parsePrefs', () => {
@@ -127,6 +128,19 @@ describe('parsePrefs', () => {
 });
 
 describe('cardOrder', () => {
+  it('ignores the keys of the investment cards removed in 0.10.2, without an error', () => {
+    // Only the insights pane's cards are saved (the overview's are neither chosen nor ordered), so a
+    // stored document names a removed overview card only if something else wrote it; it reads as if
+    // the key were not there.
+    const gone = ['o_fire', 'o_yoc', 'o_inv'];
+    expect(parsePrefs({ cards: ['sum', ...gone], cardOrder: [...gone, 'heat', 'sum'] })).toEqual({
+      cards: ['sum'],
+      cardOrder: [...gone, 'heat', 'sum'],
+    });
+    expect(cardOrder([...gone, 'heat', 'sum'])).toEqual(['heat', 'sum', 'cat', 'flow', 'pace', 'payee']);
+    for (const k of gone) expect(ovChartOf(k)).toBeUndefined();
+  });
+
   it('drops unknown and duplicate keys and appends new cards (legacy cardOrder)', () => {
     expect(cardOrder(['heat', 'gone', 'sum', 'heat'])).toEqual(['heat', 'sum', 'cat', 'flow', 'pace', 'payee']);
     expect(cardOrder(null)).toEqual(['sum', 'cat', 'flow', 'pace', 'payee', 'heat']);

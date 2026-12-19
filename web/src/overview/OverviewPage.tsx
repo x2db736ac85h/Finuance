@@ -1,5 +1,5 @@
 // The overview mode of a view (PLAN §7.9, legacy renderOverview): the month selector with ←/→, the
-// notes (month in progress, filters from the list), the KPI row and the twelve cards on a 12-column
+// notes (month in progress, filters from the list), the KPI row and the cards on a 12-column
 // container grid. Every card but the highlights opens in the chart window with its table and the
 // range setting.
 
@@ -19,7 +19,7 @@ import { hideTip } from '../ui/Tooltip';
 import { useOverviewQuery, type OverviewData } from './data';
 import { Kpis } from './Kpis';
 import { OvCard } from './OvCard';
-import { ovChartOf, ovChartsFor } from './registry';
+import { OV_CHARTS, ovChartOf } from './registry';
 
 /** The cards the chart window steps through (legacy: all but the highlights). */
 
@@ -81,8 +81,7 @@ export function OverviewPage({ viewId }: { viewId: string }) {
   const [modal, setModal] = useState<ModalState | null>(null);
   const d = ov.data?.data;
   const cur = ov.data?.currency ?? '';
-  const charts = ovChartsFor(cur);
-  const expandable = charts.filter((c) => c.expandable !== false).map((c) => c.key);
+  const expandable = OV_CHARTS.filter((c) => c.expandable !== false).map((c) => c.key);
   const nf =
     Object.values(filters).filter((f) => f && (f.cond.trim() || f.excluded.length)).length + (search.trim() ? 1 : 0);
   const clear = () => {
@@ -125,7 +124,7 @@ export function OverviewPage({ viewId }: { viewId: string }) {
           {d ? (
             <>
               <Kpis d={d} cur={cur} />
-              {charts.map((def) => (
+              {OV_CHARTS.map((def) => (
                 <OvCard
                   key={def.key}
                   def={def}
