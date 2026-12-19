@@ -8,6 +8,16 @@ notes of their version.
 
 ### Added
 
+- **Spending or income in the charts: two dots after the period, red and blue.** With neither chosen
+  everything is as before: the charts count spending and the list shows every payment. The blue dot
+  makes the charts count income (*Income by category*, the month's income pace, *Top income*,
+  *Daily income*) and the list show only money that came in; the red dot does the same for
+  spending. A chosen dot shows a cross when pointed at, and a click on it goes back to neither. Each
+  account, and "All accounts", keeps its own choice, and the list shows it as a chip. The summary
+  and the cash flow always show both sides. In the cash flow a click on a month's blue bar shows
+  that month's income and a click on its red bar that month's spending, a right click the whole
+  month, and the same click again all time. For API clients: `QueryContext.side` (`spending`,
+  `income`), and `incomeDelta` with `prevIncomeMinor` in the summary.
 - **Twelve more languages for the interface, all beta: Czech, Danish, Spanish, Hindi, Hungarian,
   Japanese, Korean, Norwegian Bokmål, Romanian, Swedish, Turkish and Simplified Chinese** (Settings →
   General → Language; ADR 0053's addendum). With them every currency Finuance knows has a language of
@@ -46,6 +56,10 @@ notes of their version.
 
 ### Changed
 
+- **The charts pane: *Top payees* is now *Top spending*, the summary's income tile shows its change
+  against the previous period** (it showed the number of transactions, which the status bar has),
+  **and the pane's own *Hide insights* button is gone**: the chart button at the top left of the
+  window does the same, as does the key `T`.
 - **The assistant keeps to the language you chose, and says plainly that it sees only your own
   payments.** In the model comparison every model sometimes answered in the question's language
   although another was chosen in Settings, most often in a follow-up question; and asked what a

@@ -31,7 +31,8 @@ func deref[T any](p *T) T {
 
 func contextIn(c gen.QueryContext) query.Context {
 	out := query.Context{AccountIDs: deref(c.AccountIds), Currency: deref(c.Currency), Search: deref(c.Search),
-		IncludeTransfers: deref(c.IncludeTransfers), GroupID: c.GroupId, AIAssisted: deref(c.AiAssisted)}
+		IncludeTransfers: deref(c.IncludeTransfers), GroupID: c.GroupId, AIAssisted: deref(c.AiAssisted),
+		Side: string(deref(c.Side))}
 	for _, f := range deref(c.Filters) {
 		out.Filters = append(out.Filters, query.Filter{Column: string(f.Column), Cond: deref(f.Cond), Excluded: deref(f.Excluded)})
 	}

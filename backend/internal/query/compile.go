@@ -52,10 +52,19 @@ func Compile(userID uuid.UUID, c Context) (*Compiled, error) {
 	if c.AIAssisted {
 		out.Where = append(out.Where, aiTouched)
 	}
+	switch c.Side {
+	case SideSpending:
+		out.Where = append(out.Where, "t.amount_minor < 0")
+	case SideIncome:
+		out.Where = append(out.Where, "t.amount_minor > 0")
+	}
 	out.Where = append(out.Where, searchPreds("t.search_text", c.Search, a)...)
 	ve := &platform.ValidationError{}
 	if c.Currency != "" && !money.Known(c.Currency) {
 		ve.Add("context.currency", fmt.Sprintf("unknown currency %q", c.Currency))
+	}
+	if c.Side != "" && c.Side != SideSpending && c.Side != SideIncome {
+		ve.Add("context.side", fmt.Sprintf("unknown side %q (spending, income)", c.Side))
 	}
 	checkText(ve, "context.search", c.Search)
 	checkWords(ve, "context.search", c.Search)

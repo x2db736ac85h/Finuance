@@ -50,6 +50,8 @@ function Lines({ p, env }: { p: InsightPace & { target: string }; env: ChartEnv 
     return s;
   };
   const c = p.currency;
+  // spending reads as money out (−), income as money in
+  const sign = env.income ? 1 : -1;
   const ex = X(last);
   const ey = Y(at(cur, last));
   const [hover, setHover] = useState<number | null>(null);
@@ -63,15 +65,21 @@ function Lines({ p, env }: { p: InsightPace & { target: string }; env: ChartEnv 
     const hasC = d <= last;
     const hasP = !!pre && d <= pre.days;
     const rows: TipRow[] = [];
-    if (hasC) rows.push([PRIMARY, fmtMonthYear(p.target), money(-at(cur, d), c)]);
-    if (hasP) rows.push([PREVIOUS, pre.label, money(-at(pre.values, d), c)]);
+    if (hasC) rows.push([PRIMARY, fmtMonthYear(p.target), money(sign * at(cur, d), c)]);
+    if (hasP) rows.push([PREVIOUS, pre.label, money(sign * at(pre.values, d), c)]);
     const pv = pre ? at(pre.values, d) : 0;
     if (hasC && hasP && pv) rows.push(['', t('Difference'), `${(((at(cur, d) - pv) / pv) * 100).toFixed(0)}%`]);
     showTip(<TipContent title={t('Day {day}', { day: d })} rows={rows} />, e.clientX, e.clientY);
   };
 
   return (
-    <Svg w={w} h={h} label={t('Cumulative spending this month vs comparison')}>
+    <Svg
+      w={w}
+      h={h}
+      label={
+        env.income ? t('Cumulative income this month vs comparison') : t('Cumulative spending this month vs comparison')
+      }
+    >
       {[0, 0.5, 1].map((f) => {
         const y = PAD.t + ph - f * ph;
         return (
@@ -149,16 +157,17 @@ export function paceParts(p: InsightPace, env: ChartEnv): ChartParts {
   const nd = p.daysInMonth ?? 31;
   const last = p.lastDay ?? nd;
   const pd = p.compare?.days ?? 0;
+  const sign = env.income ? 1 : -1;
   const rows: string[][] = [];
   for (let d = 1; d <= Math.max(nd, pd); d++) {
-    const row = [String(d), d <= last ? money(-(p.current[d - 1] ?? 0), c) : ''];
-    if (p.compare) row.push(d <= pd ? money(-(p.compare.values[d - 1] ?? 0), c) : '');
+    const row = [String(d), d <= last ? money(sign * (p.current[d - 1] ?? 0), c) : ''];
+    if (p.compare) row.push(d <= pd ? money(sign * (p.compare.values[d - 1] ?? 0), c) : '');
     rows.push(row);
   }
   return {
     loading: false,
     error: false,
-    sub: t('cumulative spend'),
+    sub: t(env.income ? 'cumulative income' : 'cumulative spend'),
     legend: (
       <>
         <span>

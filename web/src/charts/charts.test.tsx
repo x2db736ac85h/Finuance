@@ -33,10 +33,13 @@ function env(over: Partial<ChartEnv> = {}): ChartEnv {
     catMode: 'donut',
     period: 'all',
     filters: {},
+    side: null,
+    income: false,
     ovMonth: null,
     actions: {
       toggleFilter: vi.fn(),
       setPeriod: vi.fn(),
+      pickMonth: vi.fn(),
       locate: vi.fn(),
       setCatMode: vi.fn(),
       setOvMonth: vi.fn(),
@@ -68,6 +71,8 @@ describe('summary', () => {
     largestExpense: { id: 'tx-1', bookedOn: '2025-02-02', amountMinor: -285000, payee: 'WSPÓLNOTA MIESZKANIOWA' },
     prevSpentMinor: 667515,
     spentDelta: -0.1656,
+    prevIncomeMinor: 855000,
+    incomeDelta: 0.1205,
   };
 
   it('shows the tiles, captions and the table twin', () => {
@@ -84,12 +89,14 @@ describe('summary', () => {
     ]);
     expect([...el.querySelectorAll('.kpi .d')].map((x) => x.textContent)).toEqual([
       '▼ 17% vs previous',
-      '50 transactions',
+      '▲ 12% vs previous',
       'saved 42% of income',
       'over 28 days',
       'WSPÓLNOTA MIESZKANIOWA · 02.02.2025',
     ]);
-    expect(el.querySelector('.kpi .dn')).toBeTruthy();
+    // less spending and more income are both drawn as good
+    expect(el.querySelectorAll('.kpi .dn')).toHaveLength(2);
+    expect(el.querySelector('.kpi .up')).toBeNull();
     expect(p.table?.rows).toEqual([
       ['Spent', money(556962)],
       ['Income', money(958000)],
@@ -109,6 +116,12 @@ describe('summary', () => {
     expect(deltaText(omit(s, 'spentDelta')).text).toBe('no spending in previous period');
     expect(deltaText({ ...s, spentDelta: 0.004 }).text).toBe('same as previous');
     expect(deltaText({ ...s, spentDelta: 0.256 })).toEqual({ text: '▲ 26%', dir: 'up' });
+    // income: the same words, the directions swapped (less income is the bad one)
+    expect(deltaText(omit(s, 'period'), true).text).toBe('all time');
+    expect(deltaText(omit(s, 'incomeDelta'), true).text).toBe('no income in previous period');
+    expect(deltaText({ ...s, incomeDelta: -0.004 }, true).text).toBe('same as previous');
+    expect(deltaText({ ...s, incomeDelta: 0.256 }, true)).toEqual({ text: '▲ 26%', dir: 'dn' });
+    expect(deltaText({ ...s, incomeDelta: -0.5 }, true)).toEqual({ text: '▼ 50%', dir: 'up' });
   });
 });
 
@@ -222,11 +235,31 @@ describe('cash flow', () => {
     expect([...el.querySelectorAll('text.ax')].map((t) => t.textContent)).toContain(`${fmtMonthShort('2024-11')} '24`);
     expect(p.table?.rows[0]).toEqual([fmtMonthLong('2025-02'), money(960000), money(-550000), money(410000), '50']);
     expect(p.table?.rows).toHaveLength(4);
-    // clicking the period's month shows all time again; another month focuses it
-    fireEvent.click(el.querySelector('rect[data-month="2025-01"]') as Element);
-    expect(e.actions.setPeriod).toHaveBeenLastCalledWith('all');
-    fireEvent.click(el.querySelector('rect[data-month="2025-02"]') as Element);
-    expect(e.actions.setPeriod).toHaveBeenLastCalledWith('m:2025-02');
+    // a month has a half above the line (income) and one below (spending); a right click is the whole month
+    const half = (month: string, h: string) =>
+      el.querySelector(`rect[data-month="${month}"][data-half="${h}"]`) as Element;
+    fireEvent.click(half('2025-01', 'income'));
+    expect(e.actions.pickMonth).toHaveBeenLastCalledWith('2025-01', 'income');
+    fireEvent.click(half('2025-02', 'spending'));
+    expect(e.actions.pickMonth).toHaveBeenLastCalledWith('2025-02', 'spending');
+    expect(fireEvent.contextMenu(half('2025-02', 'income'))).toBe(false); // the browser's menu stays shut
+    expect(e.actions.pickMonth).toHaveBeenLastCalledWith('2025-02', null);
+    expect(e.actions.setPeriod).not.toHaveBeenCalled();
+  });
+
+  it('dims the side the dots left out, also in the month shown', () => {
+    const lit = (side: ChartEnv['side']) => {
+      const e = env({ period: 'm:2025-01', side, cfg: { ...DEFAULT_CFG, flowMonths: 'all' } });
+      const { container, unmount } = render(<div>{cashflowParts(flow, e).body}</div>);
+      const fills = [...container.querySelectorAll('svg path')]
+        .filter((b) => (b as SVGElement).style.opacity === '1')
+        .map((b) => (b as SVGElement).style.fill);
+      unmount();
+      return fills;
+    };
+    expect(lit(null)).toEqual(['var(--inc)', 'var(--exp)']);
+    expect(lit('income')).toEqual(['var(--inc)']);
+    expect(lit('spending')).toEqual(['var(--exp)']);
   });
 
   it('cuts the months to the range setting and the width', () => {
@@ -366,5 +399,60 @@ describe('daily heatmap', () => {
     expect(dailyParts(d, env({ cfg: { ...DEFAULT_CFG, heatRange: 3 } })).sub).toBe('5 weeks · last 3 mo');
     expect(dailyParts(d, env({ cfg: { ...DEFAULT_CFG, heatRange: 'all' } })).sub).toBe('5 weeks · all data');
     expect(draw(dailyParts({ currency: 'PLN', days: [] }, e)).textContent).toBe('No dated transactions');
+  });
+});
+
+describe('the charts count income for the blue dot', () => {
+  const e = () => env({ side: 'income', income: true });
+
+  it('names income in the categories, as a donut and as bars', () => {
+    const p = categoriesParts(cats, e());
+    const el = draw(p);
+    expect(p.table?.cols).toEqual(['Category', 'Income', 'Share']);
+    expect(el.querySelector('svg')?.getAttribute('aria-label')).toBe('Income by category');
+    expect([...el.querySelectorAll('text.ax')].map((t) => t.textContent)).toContain('income');
+    const bars = draw(categoriesParts(cats, { ...e(), catMode: 'bars' }));
+    expect(bars.querySelector('[aria-label="Income by category, list"]')).toBeTruthy();
+    const none = categoriesParts({ currency: 'PLN', totalMinor: 0, categories: [] }, e());
+    expect(draw(none).textContent).toBe('No income in this selection');
+  });
+
+  it('names income in the top list and the calendar', () => {
+    const payees: InsightPayees = {
+      currency: 'PLN',
+      total: 1,
+      payees: [{ payee: 'ACME', spentMinor: 500000, count: 2 }],
+    };
+    const p = payeesParts(payees, e());
+    expect(p.table?.cols).toEqual(['Payee', 'Income', 'Transactions', 'Average']);
+    expect(draw(p).querySelector('[aria-label="Top income, list"]')).toBeTruthy();
+    expect(draw(payeesParts({ currency: 'PLN', total: 0, payees: [] }, e())).textContent).toBe(
+      'No income in this selection',
+    );
+    const daily: InsightDaily = {
+      currency: 'PLN',
+      from: '2025-02-01',
+      to: '2025-03-01',
+      days: [{ date: '2025-02-10', spentMinor: 500000, count: 1 }],
+    };
+    const d = dailyParts(daily, e());
+    expect(d.table?.cols).toEqual(['Day', 'Income', 'Transactions']);
+    expect(draw(d).querySelector('svg')?.getAttribute('aria-label')).toBe('Daily income calendar');
+  });
+
+  it('shows the pace as money in, not out', () => {
+    const p: InsightPace = {
+      currency: 'PLN',
+      target: '2025-02-01',
+      daysInMonth: 28,
+      lastDay: 2,
+      current: [100000, 250000],
+    };
+    const income = paceParts(p, e());
+    expect(income.sub).toBe('cumulative income');
+    expect(income.table?.rows[1]).toEqual(['2', money(250000)]);
+    const spending = paceParts(p, env());
+    expect(spending.sub).toBe('cumulative spend');
+    expect(spending.table?.rows[1]).toEqual(['2', money(-250000)]);
   });
 });

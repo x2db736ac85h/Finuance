@@ -39,6 +39,14 @@ describe('chips', () => {
     expect(withoutChip('acc', v, 'hidden')).toEqual({ hidden: newView('acc').hidden });
   });
 
+  it('shows the side chosen with the insights dots, and removes it', () => {
+    const v = { ...newView('all'), side: 'income' as const };
+    expect(chipsOf('all', v, undefined)).toEqual([{ key: 'side', value: 'income only' }]);
+    expect(chipsOf('all', { ...v, side: 'spending' }, undefined)).toEqual([{ key: 'side', value: 'spending only' }]);
+    expect(withoutChip('all', v, 'side')).toEqual({ side: null });
+    expect(cleared('all').side).toBeNull();
+  });
+
   it('clear all resets to the view defaults', () => {
     expect(cleared('acc')).toMatchObject({
       search: '',

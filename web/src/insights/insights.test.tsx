@@ -12,7 +12,7 @@ import { renderApp, warmUpApp } from '../test/render';
 import { stepped } from './PeriodPicker';
 import { clampHeight } from './InsightsPane';
 import { moved } from './ChartsMenu';
-import { toggled } from './useChartActions';
+import { monthPicked, toggled } from './useChartActions';
 
 // jsdom has no layout: give the cards, the modal and the grid a size so charts draw.
 const sizes: [string, number, number][] = [
@@ -115,7 +115,7 @@ describe('insights pane', () => {
       'Spending by category',
       'Cash flow by month',
       'Month pace',
-      'Top payees',
+      'Top spending',
     ]);
     await waitFor(() => {
       expect(new Set(db.insightRequests.map((r) => r.name))).toEqual(
@@ -154,7 +154,7 @@ describe('insights pane', () => {
       expect(r).toBeTruthy();
       return r as Element;
     });
-    fireEvent.click(month);
+    fireEvent.contextMenu(month); // a right click: the whole month, both sides
     await waitFor(() => {
       expect(lastQuery()?.context.period).toEqual({ month: '2025-01' });
     });
@@ -273,12 +273,11 @@ describe('charts menu, collapse and resize', () => {
     await user.click(within(menu).getByRole('button', { name: 'Move Daily spending up' }));
     expect(useUi.getState().cardOrder).toEqual(['sum', 'cat', 'flow', 'pace', 'heat', 'payee']);
     const titles = [...document.querySelectorAll('.card-h > span:first-child')].map((s) => s.textContent);
-    expect(titles.slice(-2)).toEqual(['Daily spending', 'Top payees']);
+    expect(titles.slice(-2)).toEqual(['Daily spending', 'Top spending']);
     expect(within(menu).getByRole<HTMLButtonElement>('button', { name: 'Move Summary up' }).disabled).toBe(true);
   });
 
-  it('collapses the pane and resizes it within limits', async () => {
-    const user = userEvent.setup();
+  it('resizes the pane within limits, and has no hide button of its own', async () => {
     renderApp('/transactions/all');
     await screen.findByText('Spent · PLN');
     const edge = screen.getByRole('separator', { name: 'Resize insights' });
@@ -290,8 +289,8 @@ describe('charts menu, collapse and resize', () => {
     expect(useUi.getState().paneHeight).toBe('170px'); // jsdom: offsetHeight 0 → the minimum
     fireEvent.doubleClick(edge);
     expect(useUi.getState().paneHeight).toBe('');
-    await user.click(screen.getByRole('button', { name: 'Hide insights' }));
-    expect(useUi.getState().vizOpen).toBe(false);
+    // the pane has no button of its own to hide it: the title bar's button does that
+    expect(screen.queryByRole('button', { name: 'Hide insights' })).toBeNull();
     expect(clampHeight(50, 1000)).toBe(170);
     expect(clampHeight(900, 1000)).toBe(750);
     expect(clampHeight(400, 1000)).toBe(400);
@@ -303,8 +302,8 @@ describe('chart window', () => {
     const user = userEvent.setup();
     renderApp('/transactions/all');
     await screen.findByText('Spent · PLN');
-    await user.click(within(card('Top payees')).getByRole('button', { name: /Open larger/ }));
-    let dlg = await screen.findByRole('dialog', { name: 'Top payees' });
+    await user.click(within(card('Top spending')).getByRole('button', { name: /Open larger/ }));
+    let dlg = await screen.findByRole('dialog', { name: 'Top spending' });
     expect(within(dlg).getByText('top 1 of 1')).toBeTruthy();
     await user.click(within(dlg).getByRole('button', { name: 'Table' }));
     expect(within(dlg).getByRole('columnheader', { name: 'Average' })).toBeTruthy();
@@ -317,7 +316,7 @@ describe('chart window', () => {
     });
 
     // arrows step only when no select has focus (it would change the select instead)
-    await user.click(within(dlg).getByText('Top payees'));
+    await user.click(within(dlg).getByText('Top spending'));
     await user.keyboard('{ArrowRight}');
     dlg = await screen.findByRole('dialog', { name: 'Daily spending' });
     await user.selectOptions(within(dlg).getByRole('combobox', { name: 'Range' }), '3');
@@ -349,5 +348,147 @@ describe('chart actions', () => {
     });
     expect(moved(['a', 'b', 'c'], 'c', 0)).toEqual(['c', 'a', 'b']);
     expect(moved(['a', 'b', 'c'], 'a', 9)).toEqual(['b', 'c', 'a']);
+  });
+});
+
+describe('spending or income', () => {
+  const dot = (name: string) =>
+    within(screen.getByRole('group', { name: 'Spending or income' })).getByRole('button', { name });
+
+  it('starts with neither dot chosen: the charts count spending and the list shows everything', async () => {
+    renderApp('/transactions/all');
+    await screen.findByText('Spent · PLN');
+    expect(dot('Spending').getAttribute('aria-pressed')).toBe('false');
+    expect(dot('Income').getAttribute('aria-pressed')).toBe('false');
+    await waitFor(() => {
+      expect(lastInsight('payees')).toEqual({ context: { includeTransfers: false }, top: 25, scope: 'period' });
+    });
+    expect(lastQuery()?.context.side).toBeUndefined();
+  });
+
+  it('the blue dot makes four charts count income and the list show income; a second click undoes it', async () => {
+    const user = userEvent.setup();
+    renderApp('/transactions/all');
+    await screen.findByText('Spent · PLN');
+    await waitFor(() => {
+      expect(lastInsight('daily')).toBeTruthy();
+    });
+    const before = db.insightRequests.filter((r) => r.name === 'summary' || r.name === 'cashflow').length;
+    await user.click(dot('Income'));
+    expect(dot('Income').getAttribute('aria-pressed')).toBe('true');
+    expect(dot('Income').title).toBe('Income only · click to show both again');
+    await waitFor(() => {
+      expect(lastQuery()?.context.side).toBe('income');
+    });
+    const income = { includeTransfers: false, side: 'income' };
+    await waitFor(() => {
+      expect(lastInsight('categories')).toEqual({ context: income });
+      expect(lastInsight('pace')).toEqual({ context: income, compare: 'prev' });
+      expect(lastInsight('payees')).toEqual({ context: income, top: 25, scope: 'period' });
+      expect(lastInsight('daily')).toEqual({ context: income, range: 'period' });
+    });
+    // the summary and the cash flow show both sides, so they are not asked again
+    expect(db.insightRequests.filter((r) => r.name === 'summary' || r.name === 'cashflow')).toHaveLength(before);
+    for (const title of [
+      'Income by category',
+      'Top income',
+      'Daily income',
+      'Summary',
+      'Cash flow by month',
+      'Month pace',
+    ])
+      expect(card(title)).toBeTruthy();
+    expect(viewOf(useViews.getState().views, 'all').side).toBe('income');
+
+    // the other dot switches sides
+    await user.click(dot('Spending'));
+    await waitFor(() => {
+      expect(lastQuery()?.context.side).toBe('spending');
+    });
+    expect(dot('Income').getAttribute('aria-pressed')).toBe('false');
+    expect(card('Top spending')).toBeTruthy();
+
+    // the chosen dot again: neither, and the list shows everything
+    await user.click(dot('Spending'));
+    await waitFor(() => {
+      expect(lastQuery()?.context.side).toBeUndefined();
+    });
+    expect(viewOf(useViews.getState().views, 'all').side).toBeNull();
+    expect(dot('Spending').title).toBe('Spending');
+  });
+
+  it('a half of a month in the cash flow shows that month and side; a right click the whole month', async () => {
+    renderApp('/transactions/all');
+    await screen.findByText('Spent · PLN');
+    const half = async (h: string) =>
+      waitFor(() => {
+        const r = card('Cash flow by month').querySelector(`rect[data-month="2025-01"][data-half="${h}"]`);
+        expect(r).toBeTruthy();
+        return r as Element;
+      });
+    fireEvent.click(await half('income'));
+    await waitFor(() => {
+      expect(lastQuery()?.context).toMatchObject({ period: { month: '2025-01' }, side: 'income' });
+    });
+    expect(dot('Income').getAttribute('aria-pressed')).toBe('true');
+    // the other half of the same month switches sides
+    fireEvent.click(await half('spending'));
+    await waitFor(() => {
+      expect(lastQuery()?.context).toMatchObject({ period: { month: '2025-01' }, side: 'spending' });
+    });
+    // a right click: the month with both sides
+    fireEvent.contextMenu(await half('spending'));
+    await waitFor(() => {
+      expect(lastQuery()?.context.side).toBeUndefined();
+    });
+    expect(lastQuery()?.context.period).toEqual({ month: '2025-01' });
+    expect(dot('Spending').getAttribute('aria-pressed')).toBe('false');
+    // a click on the month shown: all time again
+    fireEvent.click(await half('income'));
+    await waitFor(() => {
+      expect(lastQuery()?.context.period).toBeUndefined();
+    });
+    expect(lastQuery()?.context.side).toBeUndefined();
+  });
+
+  it('works out a month click', () => {
+    const all = { period: 'all', side: null } as const;
+    expect(monthPicked(all, '2025-01', 'income')).toEqual({ period: 'm:2025-01', side: 'income' });
+    expect(monthPicked(all, '2025-01', null)).toEqual({ period: 'm:2025-01', side: null });
+    // the dot was on before the click: the half clicked wins
+    expect(monthPicked({ period: 'all', side: 'spending' }, '2025-01', 'income')).toEqual({
+      period: 'm:2025-01',
+      side: 'income',
+    });
+    // the choice in force again: all time, both sides
+    expect(monthPicked({ period: 'm:2025-01', side: 'income' }, '2025-01', 'income')).toEqual(all);
+    expect(monthPicked({ period: 'm:2025-01', side: null }, '2025-01', 'spending')).toEqual(all);
+    expect(monthPicked({ period: 'm:2025-01', side: null }, '2025-01', null)).toEqual(all);
+    // the other half, another month, or a right click on a month shown with one side
+    expect(monthPicked({ period: 'm:2025-01', side: 'income' }, '2025-01', 'spending')).toEqual({
+      period: 'm:2025-01',
+      side: 'spending',
+    });
+    expect(monthPicked({ period: 'm:2025-01', side: 'income' }, '2025-02', 'income')).toEqual({
+      period: 'm:2025-02',
+      side: 'income',
+    });
+    expect(monthPicked({ period: 'm:2025-01', side: 'income' }, '2025-01', null)).toEqual({
+      period: 'm:2025-01',
+      side: null,
+    });
+  });
+
+  it('keeps the side of each view in the preferences', async () => {
+    db.prefs = { version: 1, prefs: { views: { all: { side: 'income' } } } };
+    renderApp('/transactions/all');
+    await screen.findByText('Spent · PLN');
+    await waitFor(() => {
+      expect(dot('Income').getAttribute('aria-pressed')).toBe('true');
+    });
+    await waitFor(() => {
+      expect(lastQuery()?.context.side).toBe('income');
+    });
+    expect(await findCard('Top income')).toBeTruthy();
   });
 });

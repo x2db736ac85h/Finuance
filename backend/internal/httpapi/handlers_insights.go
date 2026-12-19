@@ -19,7 +19,8 @@ func (a *api) InsightSummary(ctx context.Context, req gen.InsightSummaryRequestO
 	}
 	out := gen.InsightSummary{Period: periodDTO(s.Period), Currency: s.Currency, Count: s.Count, SpentMinor: s.SpentMinor,
 		IncomeMinor: s.IncomeMinor, NetMinor: s.NetMinor, SavingsRate: s.SavingsRate, Days: s.Days, AvgPerDayMinor: s.AvgPerDayMinor,
-		PrevSpentMinor: s.PrevSpentMinor, SpentDelta: s.SpentDelta}
+		PrevSpentMinor: s.PrevSpentMinor, SpentDelta: s.SpentDelta,
+		PrevIncomeMinor: s.PrevIncomeMinor, IncomeDelta: s.IncomeDelta}
 	if x := s.Largest; x != nil {
 		out.LargestExpense = &gen.LargestExpense{Id: x.ID, BookedOn: *dateDTO(&x.BookedOn), AmountMinor: x.AmountMinor, Payee: x.Payee}
 	}

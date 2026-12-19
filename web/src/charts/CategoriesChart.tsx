@@ -44,7 +44,7 @@ function Bar({ e, max, cur, on, env }: { e: Entry; max: number; cur: string; on:
     <TipContent
       title={e.name}
       rows={[
-        [e.color, t('Spent'), money(e.v, cur)],
+        [e.color, t(env.income ? 'Income' : 'Spent'), money(e.v, cur)],
         ['', t('Share'), fmtShare(e.share, 1)],
       ]}
       hint={tm(HINT)}
@@ -88,7 +88,7 @@ function Segment({
     <TipContent
       title={s.name}
       rows={[
-        [s.color, t('Spent'), money(s.v, cur)],
+        [s.color, t(env.income ? 'Income' : 'Spent'), money(s.v, cur)],
         ['', t('Share'), fmtShare(s.share, 1)],
       ]}
       hint={s.other ? undefined : tm(HINT)}
@@ -132,7 +132,7 @@ function Ring({
     <TipContent
       title={s.name}
       rows={[
-        [s.color, t('Spent'), money(s.v, cur)],
+        [s.color, t(env.income ? 'Income' : 'Spent'), money(s.v, cur)],
         ['', t('Share'), fmtShare(s.share, 1)],
       ]}
       hint={s.other ? undefined : tm(HINT)}
@@ -158,7 +158,7 @@ function LegendRow({ s, on, cur, env }: { s: Entry; on: boolean; cur: string; en
     <TipContent
       title={s.name}
       rows={[
-        [s.color, t('Spent'), money(s.v, cur)],
+        [s.color, t(env.income ? 'Income' : 'Spent'), money(s.v, cur)],
         ['', t('Share'), fmtShare(s.share, 1)],
       ]}
       hint={s.other ? undefined : tm(HINT)}
@@ -220,7 +220,7 @@ function Donut({ d, env }: { d: InsightCategories; env: ChartEnv }) {
   const first = segs[0];
   return (
     <div className="donut">
-      <Svg w={size + 2} h={h} label={t('Spending by category')}>
+      <Svg w={size + 2} h={h} label={t(env.income ? 'Income by category' : 'Spending by category')}>
         {segs.length === 1 && first ? (
           <Ring s={first} cx={cx} cy={cy} R={R} r={r} cur={cur} env={env} />
         ) : (
@@ -235,7 +235,9 @@ function Donut({ d, env }: { d: InsightCategories; env: ChartEnv }) {
           {fmtCompact({ amountMinor: all, currency: cur })}
         </text>
         <text x={cx} y={cy + 13} textAnchor="middle" className="ax">
-          {tx('under the total in the middle of the donut', 'spent')}
+          {env.income
+            ? tx('under the total in the middle of the donut', 'income')
+            : tx('under the total in the middle of the donut', 'spent')}
         </text>
       </Svg>
       <div className="leg">
@@ -275,7 +277,7 @@ export function categoriesParts(d: InsightCategories, env: ChartEnv): ChartParts
       error: false,
       sub: '',
       legend,
-      body: <Empty>{t('No spending in this selection')}</Empty>,
+      body: <Empty>{t(env.income ? 'No income in this selection' : 'No spending in this selection')}</Empty>,
       table: null,
     };
   const ents = entriesOf(d);
@@ -288,13 +290,18 @@ export function categoriesParts(d: InsightCategories, env: ChartEnv): ChartParts
     sub: tn(n, '{n} category', '{n} categories'),
     legend,
     table: {
-      cols: [t('Category'), t('Spent'), t('Share')],
+      cols: [t('Category'), t(env.income ? 'Income' : 'Spent'), t('Share')],
       num: [false, true, true],
       rows: ents.map((e) => [e.name, money(e.v, d.currency), fmtShare(e.share, 1)]),
     },
     body:
       env.catMode === 'bars' ? (
-        <div className="hbars" tabIndex={0} role="region" aria-label={t('Spending by category, list')}>
+        <div
+          className="hbars"
+          tabIndex={0}
+          role="region"
+          aria-label={t(env.income ? 'Income by category, list' : 'Spending by category, list')}
+        >
           {ents.map((e) => (
             <Bar key={e.name} e={e} max={max} cur={d.currency} on={active === e.name} env={env} />
           ))}
@@ -308,6 +315,7 @@ export function categoriesParts(d: InsightCategories, env: ChartEnv): ChartParts
 export const categoriesChart: ChartDef = {
   key: 'cat',
   title: msg('Spending by category'),
+  incomeTitle: msg('Income by category'),
   use: (q: ViewQuery, env: ChartEnv) =>
     partsOf(useCategorySpend(q.context, q.ctxKey, env.ready), (d) => categoriesParts(d, env)),
 };

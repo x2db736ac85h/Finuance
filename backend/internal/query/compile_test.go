@@ -109,6 +109,27 @@ func TestCompileContext(t *testing.T) {
 	}
 }
 
+// A side keeps the rows of one sign; anything else is refused by name.
+func TestCompileSide(t *testing.T) {
+	for side, want := range map[string]string{SideSpending: "t.amount_minor < 0", SideIncome: "t.amount_minor > 0"} {
+		out := compile(t, Context{Side: side, IncludeTransfers: true})
+		if strings.Join(out.Where, " AND ") != "t.user_id = $1 AND "+want {
+			t.Errorf("%s: where = %q", side, out.Where)
+		}
+		if strings.Join(out.Scope, " AND ") != "t.user_id = $1" {
+			t.Errorf("%s: the side is not part of the scope: %q", side, out.Scope)
+		}
+	}
+	if c := (Context{Side: SideIncome}).BothSides(); c.Side != "" {
+		t.Errorf("BothSides keeps %q", c.Side)
+	}
+	_, err := Compile(testUser, Context{Side: "both"})
+	var ve *platform.ValidationError
+	if !asValidation(err, &ve) || len(ve.Fields) != 1 || ve.Fields[0].Field != "context.side" {
+		t.Errorf("unknown side: %v", err)
+	}
+}
+
 func asValidation(err error, ve **platform.ValidationError) bool {
 	v, ok := err.(*platform.ValidationError) //nolint:errorlint // Compile returns it unwrapped
 	*ve = v

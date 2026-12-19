@@ -26,7 +26,7 @@ export function periodOf(p: PeriodPref, custom: ViewState['custom']): Schemas['P
 export function contextOf(
   viewId: string,
   v: Pick<ViewState, 'search' | 'filters' | 'period' | 'custom'> &
-    Partial<Pick<ViewState, 'toolFilter' | 'hideTransfers' | 'aiOnly'>>,
+    Partial<Pick<ViewState, 'toolFilter' | 'hideTransfers' | 'aiOnly' | 'side'>>,
 ): QueryContext {
   const filters: NonNullable<QueryContext['filters']> = [];
   for (const [column, f] of Object.entries(v.filters)) {
@@ -52,6 +52,8 @@ export function contextOf(
     ...(period ? { period } : {}),
     ...(v.toolFilter ? { toolFilter: v.toolFilter } : {}),
     ...(v.aiOnly ? { aiAssisted: true } : {}),
+    // one side of the money, chosen with the insights pane's dots
+    ...(v.side ? { side: v.side } : {}),
     // the list shows transfers unless hidden; charts, the overview and the assistant leave them
     // out (their requests set includeTransfers: false, ADR 0018)
     includeTransfers: !v.hideTransfers,
@@ -60,6 +62,17 @@ export function contextOf(
 
 /** The context for charts, the overview and the assistant: transfers left out. */
 export const withoutTransfers = (c: QueryContext): QueryContext => ({ ...c, includeTransfers: false });
+
+/**
+ * The context with both sides of the money, and its key: the summary and the cash flow always show
+ * both, so the dots must not make them load again.
+ */
+export function bothSides(c: QueryContext, ctxKey: string): [QueryContext, string] {
+  if (!c.side) return [c, ctxKey];
+  const both = { ...c };
+  delete both.side;
+  return [both, JSON.stringify(both)];
+}
 
 export type ViewQuery = { context: QueryContext; ctxKey: string; sort: Sort | undefined; sortKey: string };
 
@@ -72,9 +85,10 @@ export function useQueryContext(viewId: string): ViewQuery {
   const toolFilter = useViews((s) => viewOf(s.views, viewId).toolFilter);
   const hideTransfers = useViews((s) => viewOf(s.views, viewId).hideTransfers);
   const aiOnly = useViews((s) => viewOf(s.views, viewId).aiOnly);
+  const side = useViews((s) => viewOf(s.views, viewId).side);
   return useMemo(() => {
-    const context = contextOf(viewId, { search, filters, period, custom, toolFilter, hideTransfers, aiOnly });
+    const context = contextOf(viewId, { search, filters, period, custom, toolFilter, hideTransfers, aiOnly, side });
     const sort = sortPref ? { column: sortPref.column as Schemas['FilterColumn'], dir: sortPref.dir } : undefined;
     return { context, ctxKey: JSON.stringify(context), sort, sortKey: JSON.stringify(sort ?? null) };
-  }, [viewId, search, filters, period, custom, sortPref, toolFilter, hideTransfers, aiOnly]);
+  }, [viewId, search, filters, period, custom, sortPref, toolFilter, hideTransfers, aiOnly, side]);
 }

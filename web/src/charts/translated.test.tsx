@@ -202,6 +202,31 @@ describe('the insights pane in the long language', () => {
     expect(untranslated(pointAt(viz.querySelector('.c-payee .hb')), data())).toEqual([]);
     expect(untranslated(pointAt(viz.querySelector('.c-heat rect[data-day]')), data())).toEqual([]);
 
+    // the spending half of a month in the cash flow says what a click does
+    const below = pointAt(viz.querySelector('.c-flow rect[data-half="spending"]'));
+    expect(below.textContent).toMatch(/ríght-clíck/);
+    expect(untranslated(below, data())).toEqual([]);
+
+    // the blue dot: the cards count income, with their own titles, texts and tooltips
+    const dots = within(viz).getByRole('group', { name: /Spéndíng ór íncómé/ });
+    const title = (key: string) => viz.querySelector(`.c-${key}`)?.getAttribute('aria-label');
+    const blue = within(dots).getAllByRole('button')[1] as HTMLElement;
+    expect(blue.className).toContain('income');
+    fireEvent.click(blue);
+    await waitFor(() => {
+      expect(title('payee')).toMatch(/Tóp íncómé/);
+    });
+    expect(title('cat')).toMatch(/Incómé by cátégóry/);
+    expect(title('heat')).toMatch(/íncómé/);
+    expect(untranslated(viz, data())).toEqual([]);
+    expect(untranslated(pointAt(viz.querySelector('.c-cat .lg')), data())).toEqual([]);
+    expect(untranslated(pointAt(viz.querySelector('.c-payee .hb')), data())).toEqual([]);
+    expect(untranslated(pointAt(viz.querySelector('.c-heat rect[data-day]')), data())).toEqual([]);
+    fireEvent.click(blue);
+    await waitFor(() => {
+      expect(title('payee')).toMatch(/Tóp spéndíng/);
+    });
+
     // the categories as bars
     fireEvent.click(within(viz.querySelector('.c-cat') as HTMLElement).getByRole('button', { name: /Bárs/ }));
     await waitFor(() => {
@@ -290,10 +315,13 @@ function env(over: Partial<ChartEnv> = {}): ChartEnv {
     catMode: 'donut',
     period: 'all',
     filters: {},
+    side: null,
+    income: false,
     ovMonth: null,
     actions: {
       toggleFilter: vi.fn(),
       setPeriod: vi.fn(),
+      pickMonth: vi.fn(),
       locate: vi.fn(),
       setCatMode: vi.fn(),
       setOvMonth: vi.fn(),
@@ -324,6 +352,7 @@ describe("the charts' registry", () => {
     const known = new Set(Object.keys(messages));
     const texts = CHARTS.flatMap((c) => [
       c.title,
+      ...(c.incomeTitle ? [c.incomeTitle] : []),
       ...(c.cfgControls ?? []).flatMap((k) => [k.label, ...k.options.map(([, label]) => label)]),
     ]);
     expect(texts.length).toBeGreaterThan(30);

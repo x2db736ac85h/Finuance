@@ -87,7 +87,7 @@ describe('viewStore', () => {
       period: 'l3m',
     });
     expect(collectViews(useViews.getState().views)).toEqual({
-      all: { hidden: ['note'], widths: {}, statColumn: 'amount', sort: null, period: 'l3m', custom: null },
+      all: { hidden: ['note'], widths: {}, statColumn: 'amount', sort: null, period: 'l3m', custom: null, side: null },
     });
   });
 

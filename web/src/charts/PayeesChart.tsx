@@ -1,4 +1,5 @@
-// Top payees (legacy CHARTS.payee): horizontal bars in one colour, over the rows shown or all time.
+// Top spending (legacy CHARTS.payee): the payees most was spent at, as horizontal bars in one colour,
+// over the rows shown or all time; with the pane's blue dot, the payers most came in from.
 // Clicking a payee filters the list to it (a contains condition); clicking it again clears it.
 
 import { payeeTop, usePayees, type InsightPayees } from '../api/hooks/insights';
@@ -17,7 +18,7 @@ function Bar({ p, max, cur, on, env }: { p: Payee; max: number; cur: string; on:
     <TipContent
       title={p.payee}
       rows={[
-        [PRIMARY, t('Spent'), money(p.spentMinor, cur)],
+        [PRIMARY, t(env.income ? 'Income' : 'Spent'), money(p.spentMinor, cur)],
         ['', t('Transactions'), String(p.count)],
         ['', t('Average'), money(divRound(p.spentMinor, p.count), cur)],
       ]}
@@ -52,7 +53,7 @@ export function payeesParts(d: InsightPayees, env: ChartEnv): ChartParts {
       loading: false,
       error: false,
       sub: '',
-      body: <Empty>{t('No spending in this selection')}</Empty>,
+      body: <Empty>{t(env.income ? 'No income in this selection' : 'No spending in this selection')}</Empty>,
       table: null,
     };
   const cur = d.currency;
@@ -66,7 +67,7 @@ export function payeesParts(d: InsightPayees, env: ChartEnv): ChartParts {
         ? t('top {shown} of {total} · all time', counts)
         : t('top {shown} of {total}', counts),
     table: {
-      cols: [t('Payee'), t('Spent'), t('Transactions'), t('Average')],
+      cols: [t('Payee'), t(env.income ? 'Income' : 'Spent'), t('Transactions'), t('Average')],
       num: [false, true, true, true],
       rows: list.map((p) => [
         p.payee,
@@ -76,7 +77,12 @@ export function payeesParts(d: InsightPayees, env: ChartEnv): ChartParts {
       ]),
     },
     body: (
-      <div className="hbars" tabIndex={0} role="region" aria-label={t('Top payees, list')}>
+      <div
+        className="hbars"
+        tabIndex={0}
+        role="region"
+        aria-label={t(env.income ? 'Top income, list' : 'Top spending, list')}
+      >
         {list.map((p) => (
           <Bar key={p.payee} p={p} max={first.spentMinor} cur={cur} on={active === p.payee} env={env} />
         ))}
@@ -109,7 +115,8 @@ export const payeeControls: readonly CfgControl[] = [
 
 export const payeesChart: ChartDef = {
   key: 'payee',
-  title: msg('Top payees'),
+  title: msg('Top spending'),
+  incomeTitle: msg('Top income'),
   cfgControls: payeeControls,
   use: (q: ViewQuery, env: ChartEnv) =>
     partsOf(usePayees(q.context, q.ctxKey, payeeTop(env.cfg.payeeTop), env.cfg.payeeScope, env.ready), (d) =>

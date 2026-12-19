@@ -1,6 +1,6 @@
 // Toolbar chips (PLAN §7.6, legacy renderToolbar): one removable chip per thing that narrows or
 // orders the view — period, search, sort, each condition, excluded values, hidden columns, and
-// hidden transfers (Phase 15).
+// hidden transfers (Phase 15), one side of the money.
 
 import { t, tm, tn } from '../i18n/core';
 import type { IconName } from '../ui/icons';
@@ -40,6 +40,8 @@ export function chipsOf(viewId: string, v: ViewState, periodLabel: string | unde
   if (hidden) out.push({ key: 'hidden', icon: 'eyeoff', value: tn(hidden, '{n} hidden', '{n} hidden') });
   if (v.hideTransfers) out.push({ key: 'transfers', icon: 'eyeoff', value: t('transfers hidden') });
   if (v.aiOnly) out.push({ key: 'ai', label: '✦', value: t('AI assisted') });
+  // one side of the money, chosen with the insights pane's dots (the chip shows it with the pane hidden)
+  if (v.side) out.push({ key: 'side', value: v.side === 'income' ? t('income only') : t('spending only') });
   return out;
 }
 
@@ -52,6 +54,7 @@ export function withoutChip(viewId: string, v: ViewState, key: string): Partial<
   if (key === 'hidden') return { hidden: [...newView(viewId).hidden] };
   if (key === 'transfers') return { hideTransfers: false };
   if (key === 'ai') return { aiOnly: false };
+  if (key === 'side') return { side: null };
   const col = key.slice(2);
   const f = v.filters[col];
   if (!f) return {};
@@ -72,5 +75,6 @@ export function cleared(viewId: string): Partial<ViewState> {
     toolFilter: null,
     hideTransfers: false,
     aiOnly: false,
+    side: null,
   };
 }

@@ -1,7 +1,7 @@
 // The insights pane (PLAN task 11.5, legacy #viz): the period picker, the Charts menu and a
 // horizontal row of chart cards above the list. The height is resizable by dragging the bottom
 // edge (170 px … 75 % of the window; double-click resets) and saved; the pane collapses with the
-// chevron (or the title-bar toggle).
+// title bar's button. The dots after the period choose spending or income (SideDots).
 
 import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 
@@ -12,15 +12,16 @@ import { T } from '../i18n/T';
 import type { Resolved } from '../lib/periods';
 import { cardOrder } from '../stores/prefs';
 import { useUi } from '../stores/uiStore';
+import { useViews, viewOf } from '../stores/viewStore';
 import type { ViewQuery } from '../table/context';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
-import { IconButton } from '../ui/IconButton';
 import { hideTip } from '../ui/Tooltip';
 import { ChartCard } from './ChartCard';
 import { ChartModal, type ModalState } from './ChartModal';
 import { ChartsMenu } from './ChartsMenu';
 import { PeriodPicker } from './PeriodPicker';
+import { SideDots } from './SideDots';
 
 type Props = {
   viewId: string;
@@ -44,6 +45,7 @@ export function InsightsPane({ viewId, q, resolved, dataRange, ready }: Props) {
   const [modal, setModal] = useState<ModalState | null>(null);
   const [resizing, setResizing] = useState(false);
   const pane = useRef<HTMLDivElement>(null);
+  const income = useViews((s) => viewOf(s.views, viewId).side === 'income');
   const list = cardOrder(stored).filter((k) => cards.includes(k));
 
   // legacy: mousedown on the edge, then move/up on the document
@@ -82,6 +84,7 @@ export function InsightsPane({ viewId, q, resolved, dataRange, ready }: Props) {
           <span>{t('Insights')}</span>
         </span>
         <PeriodPicker viewId={viewId} resolved={resolved} dataRange={dataRange} />
+        <SideDots viewId={viewId} />
         <span className="spacer" />
         <Button
           size="sm"
@@ -94,13 +97,6 @@ export function InsightsPane({ viewId, q, resolved, dataRange, ready }: Props) {
         >
           <span className="bl">{t('Charts')}</span>
         </Button>
-        <IconButton
-          icon="chevup"
-          title={t('Hide insights')}
-          onClick={() => {
-            useUi.getState().toggleViz();
-          }}
-        />
       </div>
       <div className="cards" onPointerLeave={hideTip}>
         {list.length ? (
@@ -145,6 +141,7 @@ export function InsightsPane({ viewId, q, resolved, dataRange, ready }: Props) {
       {menu && (
         <ChartsMenu
           anchor={menu}
+          income={income}
           onClose={() => {
             setMenu(null);
           }}

@@ -5,7 +5,7 @@
 import { useEffect, useEffectEvent } from 'react';
 
 import { chartOf } from '../charts/registry';
-import { Empty, type CfgControl, type ChartDef, type Twin } from '../charts/types';
+import { Empty, titleOf, type CfgControl, type ChartDef, type Twin } from '../charts/types';
 import { t, tm, tx } from '../i18n/core';
 import { useUi } from '../stores/uiStore';
 import type { ViewQuery } from '../table/context';
@@ -88,6 +88,7 @@ function useModalChart(def: ChartDef, viewId: string, q: ViewQuery, mode: ModalS
   const env = useChartEnv(viewId, size.w, size.h, true);
   const parts = def.use(q, env);
   return {
+    title: titleOf(def, env.income),
     sub: parts.sub,
     legend: parts.legend,
     body: (
@@ -139,7 +140,7 @@ export function ChartModal({ viewId, q, state, onChange, lookup = chartOf }: Pro
 }
 
 function Window({ def, viewId, q, state, onChange, step }: Props & { def: ChartDef; step: (d: number) => void }) {
-  const { sub, legend, body } = useModalChart(def, viewId, q, state.mode);
+  const { title, sub, legend, body } = useModalChart(def, viewId, q, state.mode);
   const close = () => {
     hideTip();
     onChange(null);
@@ -148,7 +149,7 @@ function Window({ def, viewId, q, state, onChange, step }: Props & { def: ChartD
     <Modal
       open
       onClose={close}
-      title={tm(def.title)}
+      title={title}
       sub={sub}
       actions={
         <>

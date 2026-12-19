@@ -1,5 +1,5 @@
 // Summary (legacy CHARTS.sum): spent, income, net with the savings rate, the average per day and
-// the largest expense, with the spending change against the previous period. Numbers show without
+// the largest expense, with the changes of spending and of income against the previous period. Numbers show without
 // currency so they fit narrow tiles; the currency is in the labels.
 
 import { useSummary, type InsightSummary } from '../api/hooks/insights';
@@ -12,13 +12,24 @@ import type { ViewQuery } from '../table/context';
 import { money, plain } from './lib/money';
 import { partsOf, type ChartDef, type ChartEnv, type ChartParts } from './types';
 
-/** The delta caption (legacy: same as previous below half a percent). */
-export function deltaText(s: InsightSummary): { text: string; dir?: 'up' | 'dn' } {
+type DeltaText = { text: string; dir?: 'up' | 'dn' };
+
+/**
+ * The delta caption of spending, or of income (legacy: same as previous below half a percent).
+ * More spending is drawn as bad and more income as good, so income's directions are swapped.
+ */
+export function deltaText(s: InsightSummary, income = false): DeltaText {
   if (!s.period) return { text: t('all time') };
-  const d = s.spentDelta;
-  if (d === undefined) return { text: t('no spending in previous period') };
+  const d = income ? s.incomeDelta : s.spentDelta;
+  if (d === undefined)
+    return { text: income ? t('no income in previous period') : t('no spending in previous period') };
   if (Math.abs(d) < 0.005) return { text: t('same as previous') };
-  return { text: `${d > 0 ? '▲' : '▼'} ${fmtShare(Math.abs(d))}`, dir: d > 0 ? 'up' : 'dn' };
+  return { text: `${d > 0 ? '▲' : '▼'} ${fmtShare(Math.abs(d))}`, dir: d > 0 !== income ? 'up' : 'dn' };
+}
+
+function Delta({ delta }: { delta: DeltaText }) {
+  if (!delta.dir) return <>{delta.text}</>;
+  return <T text="<d>{change}</d> vs previous" params={{ change: delta.text }} d={<span className={delta.dir} />} />;
 }
 
 export function summaryParts(s: InsightSummary, env: Pick<ChartEnv, 'actions' | 'period'>): ChartParts {
@@ -55,15 +66,7 @@ export function summaryParts(s: InsightSummary, env: Pick<ChartEnv, 'actions' | 
             {plain(s.spentMinor, cur)}
           </span>
           <span className="d">
-            {delta.dir ? (
-              <T
-                text="<d>{change}</d> vs previous"
-                params={{ change: delta.text }}
-                d={<span className={delta.dir} />}
-              />
-            ) : (
-              delta.text
-            )}
+            <Delta delta={delta} />
           </span>
         </div>
         <div className="kpi">
@@ -74,7 +77,9 @@ export function summaryParts(s: InsightSummary, env: Pick<ChartEnv, 'actions' | 
           <span className="n" title={money(s.incomeMinor, cur)}>
             {plain(s.incomeMinor, cur)}
           </span>
-          <span className="d">{tn(s.count, '{n} transaction', '{n} transactions')}</span>
+          <span className="d">
+            <Delta delta={deltaText(s, true)} />
+          </span>
         </div>
         <div className="kpi">
           <span className="l">

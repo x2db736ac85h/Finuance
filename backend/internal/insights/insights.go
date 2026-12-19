@@ -30,13 +30,17 @@ type Summary struct {
 	Largest        *query.Expense
 	PrevSpentMinor *int64   // the previous period's spending; nil without a period
 	SpentDelta     *float64 // vs the previous period; nil without a period or previous spending
+	// The same for income.
+	PrevIncomeMinor *int64
+	IncomeDelta     *float64
 }
 
 // Summary sums the rows shown: spent, income, net and savings rate, the average per day, the
 // largest expense, and the spending change against the previous period (read from the base rows,
-// so the period itself doesn't hide it).
+// so the period itself doesn't hide it). It always shows both sides of the money.
 func (s *Service) Summary(ctx context.Context, userID uuid.UUID, c query.Context) (Summary, error) {
 	var out Summary
+	c = c.BothSides()
 	err := s.eng.Insight(ctx, userID, c, func(in *query.Insight) error {
 		out.Period = in.Period
 		var err error
@@ -67,6 +71,12 @@ func (s *Service) Summary(ctx context.Context, userID uuid.UUID, c query.Context
 			}
 			out.PrevSpentMinor = &prev
 			out.SpentDelta = Delta(t.SpentMinor, prev)
+			prevIn, err := in.IncomeBetween(from, to)
+			if err != nil {
+				return err
+			}
+			out.PrevIncomeMinor = &prevIn
+			out.IncomeDelta = Delta(t.IncomeMinor, prevIn)
 		}
 		return nil
 	})
@@ -125,9 +135,11 @@ type Cashflow struct {
 }
 
 // Cashflow aggregates the base rows (filters, no period: the card shows the whole history and
-// highlights the period's months) per month. The client cuts the list to the range setting.
+// highlights the period's months) per month, always both sides of the money. The client cuts the
+// list to the range setting.
 func (s *Service) Cashflow(ctx context.Context, userID uuid.UUID, c query.Context) (Cashflow, error) {
 	var out Cashflow
+	c = c.BothSides()
 	err := s.eng.Insight(ctx, userID, c, func(in *query.Insight) error {
 		out.Period = in.Period
 		var err error

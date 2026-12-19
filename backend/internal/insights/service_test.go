@@ -92,6 +92,122 @@ func TestCategoriesSlotsAndUncategorised(t *testing.T) {
 	}
 }
 
+// Money in and out over two months, for the charts counted on the income side.
+const twoSided = `Data;Kwota;Odbiorca;Kategoria
+03.01.2025;4000,00;Pracodawca;Wynagrodzenie
+10.01.2025;-900,00;A;Czynsz
+15.01.2025;200,00;Urząd;Zwroty
+03.02.2025;5000,00;Pracodawca;Wynagrodzenie
+05.02.2025;-100,00;K;Kawa
+20.02.2025;300,00;Sąsiad;
+`
+
+// A context narrowed to income makes the category, payee, daily and pace charts count money in;
+// the summary and the cash flow keep showing both sides, and the summary compares income too.
+func TestIncomeSide(t *testing.T) {
+	e := newEnv(t)
+	e.u = e.user()
+	e.importFile(e.u, "Konto", []byte(twoSided))
+	income := query.Context{Side: query.SideIncome}
+	feb := &query.Period{Month: "2025-02"}
+
+	cats, err := e.svc.Categories(e.ctx, e.u, income)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type cat struct {
+		Name  string
+		Minor int64
+		Slot  int
+	}
+	var got []cat
+	for _, c := range cats.Categories {
+		x := cat{Minor: c.SpentMinor}
+		if c.Name != nil {
+			x.Name = *c.Name
+		}
+		if c.ColorSlot != nil {
+			x.Slot = *c.ColorSlot
+		}
+		got = append(got, x)
+	}
+	// colours follow the all-time ranking by income, not by spending
+	want := []cat{{"Wynagrodzenie", 900000, 1}, {"", 30000, 2}, {"Zwroty", 20000, 3}}
+	if d := cmp.Diff(want, got); d != "" || cats.TotalMinor != 950000 {
+		t.Errorf("income by category (total %d): %s", cats.TotalMinor, d)
+	}
+	for _, side := range []string{"", query.SideSpending} {
+		spent, err := e.svc.Categories(e.ctx, e.u, query.Context{Side: side})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if spent.TotalMinor != 100000 || len(spent.Categories) != 2 || *spent.Categories[0].Name != "Czynsz" {
+			t.Errorf("side %q: spending by category = %+v", side, spent)
+		}
+	}
+
+	pay, err := e.svc.Payees(e.ctx, e.u, income, 10, insights.ScopePeriod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pay.Total != 3 || len(pay.Payees) != 3 || pay.Payees[0].SpentMinor != 900000 || pay.Payees[0].Count != 2 || pay.Payees[1].SpentMinor != 30000 {
+		t.Errorf("top income = %+v", pay)
+	}
+
+	inFeb := income
+	inFeb.Period = feb
+	daily, err := e.svc.Daily(e.ctx, e.u, inFeb, insights.RangePeriod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(daily.Days) != 2 || daily.Days[0].SpentMinor != 500000 || daily.Days[0].Date.String() != "2025-02-03" || daily.Days[1].SpentMinor != 30000 {
+		t.Errorf("daily income = %+v", daily.Days)
+	}
+
+	pace, err := e.svc.Pace(e.ctx, e.u, inFeb, insights.ComparePrev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pace.Target == nil || pace.Target.String() != "2025-02-01" || pace.Current[1] != 0 || pace.Current[2] != 500000 || pace.Current[19] != 530000 ||
+		pace.Compare == nil || pace.Compare.Values[2] != 400000 || pace.Compare.Values[14] != 420000 {
+		t.Errorf("income pace = %+v", pace)
+	}
+	spentPace, err := e.svc.Pace(e.ctx, e.u, query.Context{Period: feb}, insights.ComparePrev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if spentPace.Current[4] != 10000 || spentPace.Compare.Values[9] != 90000 {
+		t.Errorf("spending pace = %+v", spentPace)
+	}
+
+	// The summary and the cash flow are the same with and without a side.
+	plain, err := e.svc.Summary(e.ctx, e.u, query.Context{Period: feb})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sided, err := e.svc.Summary(e.ctx, e.u, inFeb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := cmp.Diff(plain, sided); d != "" {
+		t.Errorf("the summary follows the side: %s", d)
+	}
+	if plain.SpentMinor != 10000 || plain.IncomeMinor != 530000 || plain.Count != 3 || plain.PrevIncomeMinor == nil || *plain.PrevIncomeMinor != 420000 ||
+		plain.IncomeDelta == nil || *plain.IncomeDelta != float64(110000)/420000 || *plain.PrevSpentMinor != 90000 {
+		t.Errorf("summary = %+v", plain)
+	}
+	if all, _ := e.svc.Summary(e.ctx, e.u, query.Context{}); all.IncomeDelta != nil || all.PrevIncomeMinor != nil {
+		t.Errorf("all time has no income change: %+v", all)
+	}
+	flow, err := e.svc.Cashflow(e.ctx, e.u, income)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(flow.Months) != 2 || flow.Months[0].IncomeMinor != 420000 || flow.Months[0].ExpenseMinor != 90000 || flow.Months[1].ExpenseMinor != 10000 {
+		t.Errorf("cash flow = %+v", flow.Months)
+	}
+}
+
 func TestEmptyUser(t *testing.T) {
 	e := newEnv(t)
 	e.u = e.user()

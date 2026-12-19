@@ -1,13 +1,15 @@
 // Cash flow by month (legacy CHARTS.flow): diverging bars, income up and expenses down, over the
 // whole history of the filtered rows; months in the period are highlighted, the others dimmed.
-// Clicking a month focuses the period on it (clicking it again shows all time). The range setting
+// Clicking a month's income (above the line) or spending (below it) shows that month and that side,
+// in the list and in the other charts; a right click shows the month with both; the same click
+// again shows all time. This chart itself always draws both sides. The range setting
 // (fit to width, 6–36 months, all) cuts the list here; it never needs a new request.
 
 import { useCashflow, type InsightCashflow } from '../api/hooks/insights';
 import { msg, t, tn, tx } from '../i18n/core';
 import { fmtMonthLong, fmtMonthShort } from '../lib/dates';
 import { fmtCompact } from '../lib/format';
-import type { ChartCfg } from '../stores/prefs';
+import type { ChartCfg, Side } from '../stores/prefs';
 import type { ViewQuery } from '../table/context';
 import { useTip } from '../ui/Tooltip';
 import { EXPENSE, INCOME } from './lib/colors';
@@ -42,22 +44,32 @@ export function visibleMonths(
   return months.slice(-Math.min(cap, n));
 }
 
+/**
+ * One half of a month: the income above the zero line, or the spending below it. A left click
+ * shows the month and that side (the list and the pane's dots follow), a right click the month with
+ * both sides; the choice already in force goes back to all time.
+ */
 function MonthHit({
   m,
+  half,
   x,
+  y,
   slot,
-  ph,
+  height,
   cur,
   env,
 }: {
   m: Month;
+  half: Side;
   x: number;
+  y: number;
   slot: number;
-  ph: number;
+  height: number;
   cur: string;
   env: ChartEnv;
 }) {
-  const on = env.period === `m:${m.month}`;
+  const shown = env.period === `m:${m.month}`;
+  const on = shown && (env.side === null || env.side === half);
   const tip = useTip(
     <TipContent
       title={fmtMonthLong(m.month)}
@@ -67,21 +79,32 @@ function MonthHit({
         ['', t('Net'), money(m.incomeMinor - m.expenseMinor, cur)],
         ['', t('Transactions'), String(m.count)],
       ]}
-      hint={on ? t('Click to show all time') : t('Click to focus this month')}
+      hint={
+        on
+          ? t('Click to show all time')
+          : half === 'income'
+            ? t('Click for this month’s income · right-click for the whole month')
+            : t('Click for this month’s spending · right-click for the whole month')
+      }
     />,
   );
   return (
     <rect
       x={x}
-      y={PAD.t}
+      y={y}
       width={slot}
-      height={ph}
+      height={Math.max(0, height)}
       fill="transparent"
       data-a=""
       data-month={m.month}
+      data-half={half}
       {...tip}
       onClick={() => {
-        env.actions.setPeriod(on ? 'all' : `m:${m.month}`);
+        env.actions.pickMonth(m.month, half);
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        env.actions.pickMonth(m.month, null);
       }}
     />
   );
@@ -110,18 +133,20 @@ function Bars({ months, cur, env }: { months: Month[]; cur: string; env: ChartEn
       </text>
       {months.map((m, i) => {
         const x = PAD.l + i * slot + (slot - bw) / 2;
-        const op = m.inPeriod ? 1 : 0.3;
+        // a side chosen with the dots (or a click on a half) dims the other side's bars
+        const opIn = m.inPeriod && env.side !== 'spending' ? 1 : 0.3;
+        const opOut = m.inPeriod && env.side !== 'income' ? 1 : 0.3;
         const label = i % every === 0;
         const yr = m.month.endsWith('-01') || i === 0 ? ` '${m.month.slice(2, 4)}` : '';
         return (
           <g key={m.month}>
             <path
               d={barPath(x, y0 - m.incomeMinor * sc, bw, m.incomeMinor * sc, true)}
-              style={{ fill: INCOME, opacity: op }}
+              style={{ fill: INCOME, opacity: opIn }}
             />
             <path
               d={barPath(x, y0 + 1, bw, Math.max(0, m.expenseMinor * sc - 1), false)}
-              style={{ fill: EXPENSE, opacity: op }}
+              style={{ fill: EXPENSE, opacity: opOut }}
             />
             {label && (
               <text className="ax" x={PAD.l + i * slot + slot / 2} y={h - 5} textAnchor="middle">
@@ -133,9 +158,30 @@ function Bars({ months, cur, env }: { months: Month[]; cur: string; env: ChartEn
         );
       })}
       <line x1={PAD.l} x2={w - PAD.r} y1={y0} y2={y0} style={{ stroke: 'var(--axis)' }} />
-      {months.map((m, i) => (
-        <MonthHit key={m.month} m={m} x={PAD.l + i * slot} slot={slot} ph={ph} cur={cur} env={env} />
-      ))}
+      {months.flatMap((m, i) => [
+        <MonthHit
+          key={`${m.month}+`}
+          m={m}
+          half="income"
+          x={PAD.l + i * slot}
+          y={PAD.t}
+          slot={slot}
+          height={y0 - PAD.t}
+          cur={cur}
+          env={env}
+        />,
+        <MonthHit
+          key={`${m.month}-`}
+          m={m}
+          half="spending"
+          x={PAD.l + i * slot}
+          y={y0}
+          slot={slot}
+          height={PAD.t + ph - y0}
+          cur={cur}
+          env={env}
+        />,
+      ])}
     </Svg>
   );
 }

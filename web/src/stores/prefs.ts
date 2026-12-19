@@ -54,6 +54,9 @@ export type StatColumn = 'amount' | 'balanceAfter';
 export type PeriodPref = string;
 export type CustomRange = { from: string; to: string };
 
+/** One side of the money: what went out, or what came in (the insights pane's red and blue dots). */
+export type Side = 'spending' | 'income';
+
 /** The persisted part of a view (legacy collectPrefs: hidden, widths, statCol, sort, period, custom). */
 export type PersistedView = {
   hidden: Column[];
@@ -62,6 +65,11 @@ export type PersistedView = {
   sort: SortPref | null;
   period: PeriodPref;
   custom: CustomRange | null;
+  /**
+   * The side chosen with the pane's dots: the charts count it and the list shows only it. null (the
+   * default): the charts count spending and the list shows everything.
+   */
+  side: Side | null;
 };
 
 export type PrefsDoc = {
@@ -202,6 +210,8 @@ export function parseView(x: unknown): Partial<PersistedView> {
   else if (isObj(c) && typeof c['from'] === 'string' && typeof c['to'] === 'string') {
     if (DAY_RE.test(c['from']) && DAY_RE.test(c['to'])) out.custom = { from: c['from'], to: c['to'] };
   }
+  if (x['side'] === null) out.side = null;
+  else if (oneOf(x['side'], ['spending', 'income'] as const)) out.side = x['side'];
   return out;
 }
 

@@ -1,5 +1,5 @@
 // View state (PLAN §7.4): one entry per viewId ('all' or an account id), mirroring the legacy
-// ViewState. Only {hidden, widths, statColumn, sort, period, custom} is persisted; search, filters
+// ViewState. Only {hidden, widths, statColumn, sort, period, custom, side} is persisted; search, filters
 // and the selection are session-only, as in the legacy app.
 
 import { create } from 'zustand';
@@ -52,6 +52,7 @@ export const newView = (id = 'all'): ViewState => ({
   statColumn: 'amount',
   period: 'all',
   custom: null,
+  side: null,
   ovMonth: null,
   toolFilter: null,
   hideTransfers: false,
@@ -96,8 +97,8 @@ const DEFAULT_ACCOUNT = newView('account');
 /** The persisted view slices, in preferences-document form. */
 export function collectViews(views: Record<string, ViewState>): Record<string, PersistedView> {
   const out: Record<string, PersistedView> = {};
-  for (const [id, { hidden, widths, statColumn, sort, period, custom }] of Object.entries(views)) {
-    out[id] = { hidden, widths, statColumn, sort, period, custom };
+  for (const [id, { hidden, widths, statColumn, sort, period, custom, side }] of Object.entries(views)) {
+    out[id] = { hidden, widths, statColumn, sort, period, custom, side };
   }
   return out;
 }

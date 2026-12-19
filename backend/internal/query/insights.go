@@ -40,6 +40,15 @@ func (e *Engine) Insight(ctx context.Context, userID uuid.UUID, c Context, fn fu
 	})
 }
 
+// side is the amount and the predicate of the side the "spend" statements add up: money out, or
+// money in for a context narrowed to income (Context.Side). Both are fixed text, never input.
+func (in *Insight) side() (amount, pred string) {
+	if in.r.ctx.Side == SideIncome {
+		return "t.amount_minor", "t.amount_minor > 0"
+	}
+	return "-t.amount_minor", "t.amount_minor < 0"
+}
+
 // DateRange is the first and last booking date of a set of rows (nil when there are none).
 type DateRange struct{ Min, Max *platform.Date }
 
@@ -145,6 +154,19 @@ func (in *Insight) SpentBetween(from, to platform.Date) (int64, error) {
 	return s, err
 }
 
+// IncomeBetween is the income of the base rows booked in [from, to).
+func (in *Insight) IncomeBetween(from, to platform.Date) (int64, error) {
+	c, w, err := in.r.sums(false)
+	if err != nil {
+		return 0, err
+	}
+	var s int64
+	err = in.tx.QueryRow(in.ctx, "SELECT coalesce(sum(t.amount_minor), 0)::bigint FROM "+source(c.joins()...)+" WHERE "+w+
+		" AND t.amount_minor > 0 AND t.booked_on >= "+c.Add(from.String())+"::date AND t.booked_on < "+c.Add(to.String())+"::date",
+		c.Args...).Scan(&s)
+	return s, err
+}
+
 // MonthFlow is one month's money in and out (minor units, both ≥ 0) and its number of rows.
 type MonthFlow struct {
 	Month        platform.Date // the first day of the month
@@ -184,15 +206,16 @@ type DaySpend struct {
 	Count      int64
 }
 
-// DailySpend aggregates the expenses of the scoped (or base) rows booked in [from, to) per day,
+// DailySpend aggregates the expenses (the income, for a context narrowed to it) of the scoped (or base) rows booked in [from, to) per day,
 // oldest first; days without expenses are left out.
 func (in *Insight) DailySpend(scoped bool, from, to platform.Date) ([]DaySpend, error) {
 	c, w, err := in.r.sums(scoped)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := in.tx.Query(in.ctx, "SELECT t.booked_on, sum(-t.amount_minor)::bigint, count(*) FROM "+source(c.joins()...)+
-		" WHERE "+w+" AND t.amount_minor < 0 AND t.booked_on >= "+c.Add(from.String())+"::date AND t.booked_on < "+
+	amount, pred := in.side()
+	rows, err := in.tx.Query(in.ctx, "SELECT t.booked_on, sum("+amount+")::bigint, count(*) FROM "+source(c.joins()...)+
+		" WHERE "+w+" AND "+pred+" AND t.booked_on >= "+c.Add(from.String())+"::date AND t.booked_on < "+
 		c.Add(to.String())+"::date GROUP BY 1 ORDER BY 1", c.Args...)
 	if err != nil {
 		return nil, err
@@ -218,20 +241,22 @@ type CategorySpend struct {
 	ColorSlot  *int
 }
 
-// CategorySpend lists the scoped rows' spending per category, largest first (ties by name).
+// CategorySpend lists the scoped rows' spending per category, largest first (ties by name); for a
+// context narrowed to income, their income, with the colours ranked by all-time income.
 func (in *Insight) CategorySpend() ([]CategorySpend, error) {
 	c, w, err := in.r.sums(true)
 	if err != nil {
 		return nil, err
 	}
 	scope := where(c.Scope)
+	amount, pred := in.side()
 	rows, err := in.tx.Query(in.ctx, `WITH ever AS (
-	SELECT t.category_id, sum(-t.amount_minor) AS s FROM transactions t WHERE `+scope+` AND t.amount_minor < 0 GROUP BY 1
+	SELECT t.category_id, sum(`+amount+`) AS s FROM transactions t WHERE `+scope+` AND `+pred+` GROUP BY 1
 ), ranked AS (
 	SELECT al.category_id, row_number() OVER (ORDER BY al.s DESC, c.name COLLATE pl_natural NULLS FIRST) AS r
 	FROM ever al LEFT JOIN categories c ON c.id = al.category_id
 ), spend AS (
-	SELECT t.category_id, sum(-t.amount_minor)::bigint AS s FROM `+source(c.joins()...)+` WHERE `+w+` AND t.amount_minor < 0 GROUP BY 1
+	SELECT t.category_id, sum(`+amount+`)::bigint AS s FROM `+source(c.joins()...)+` WHERE `+w+` AND `+pred+` GROUP BY 1
 )
 SELECT sp.category_id, c.name, sp.s, CASE WHEN rk.r <= `+strconv.Itoa(Slots)+` THEN rk.r END
 FROM spend sp LEFT JOIN categories c ON c.id = sp.category_id
@@ -259,7 +284,7 @@ type PayeeSpend struct {
 	Count      int64
 }
 
-// PayeeSpend lists spending per payee group (legacy payeeName) over the scoped (or base) rows,
+// PayeeSpend lists spending (income, for a context narrowed to it) per payee group (legacy payeeName) over the scoped (or base) rows,
 // largest first, at most top entries (0: all), and the number of payee groups in total.
 func (in *Insight) PayeeSpend(scoped bool, top int) ([]PayeeSpend, int, error) {
 	c, w, err := in.r.sums(scoped)
@@ -270,8 +295,9 @@ func (in *Insight) PayeeSpend(scoped bool, top int) ([]PayeeSpend, int, error) {
 	if top > 0 {
 		limit = " LIMIT " + c.Add(top)
 	}
-	rows, err := in.tx.Query(in.ctx, "SELECT t.payee_group, sum(-t.amount_minor)::bigint, count(*), count(*) OVER () FROM "+
-		source(c.joins()...)+" WHERE "+w+" AND t.amount_minor < 0 GROUP BY 1 ORDER BY 2 DESC, t.payee_group COLLATE pl_natural"+limit, c.Args...)
+	amount, pred := in.side()
+	rows, err := in.tx.Query(in.ctx, "SELECT t.payee_group, sum("+amount+")::bigint, count(*), count(*) OVER () FROM "+
+		source(c.joins()...)+" WHERE "+w+" AND "+pred+" GROUP BY 1 ORDER BY 2 DESC, t.payee_group COLLATE pl_natural"+limit, c.Args...)
 	if err != nil {
 		return nil, 0, err
 	}
