@@ -95,8 +95,10 @@ test('a transfer between two accounts is badged, hidden on request, left out of 
   await page.goto('/transactions/all');
   await expect(shown(page)).toHaveText('3 of 3 rows');
   await expect(page.locator('tr[data-i] .tag.xfer')).toHaveCount(2);
-  // the summary card counts only the purchase
-  await expect(page.getByRole('region', { name: 'Summary' }).getByText('1 transaction', { exact: true })).toBeVisible();
+  // the summary card counts only the purchase: the 500 that moved is neither spent nor income
+  // (the card showed the number of transactions until 30.39; its amounts say the same)
+  await expect(page.getByRole('region', { name: 'Summary' }).locator('.kpi .n').nth(0)).toHaveText('30.00');
+  await expect(page.getByRole('region', { name: 'Summary' }).locator('.kpi .n').nth(1)).toHaveText('0.00');
 
   await page.getByRole('button', { name: 'Columns' }).click();
   await page.getByRole('checkbox', { name: 'Show transfers between my accounts' }).uncheck();
