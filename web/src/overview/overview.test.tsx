@@ -238,10 +238,13 @@ function env(over: Partial<ChartEnv> = {}): ChartEnv {
     catMode: 'donut',
     period: 'all',
     filters: {},
+    side: null,
+    income: false,
     ovMonth: null,
     actions: {
       toggleFilter: vi.fn(),
       setPeriod: vi.fn(),
+      pickMonth: vi.fn(),
       locate: vi.fn(),
       setCatMode: vi.fn(),
       setOvMonth: vi.fn(),

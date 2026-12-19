@@ -3466,6 +3466,11 @@ export interface components {
             toolFilter?: components["schemas"]["ToolFilter"];
             /** @description Only transactions an assistant change set and nobody undid (the "AI assisted" chip, ADR 0030). */
             aiAssisted?: boolean;
+            /**
+             * @description Only one side of the money: `spending` keeps amounts below zero, `income` amounts above zero (the insights pane's red and blue dots). Absent: both. The category, pace, payee and daily insights also count that side (`income`: money in instead of money out; their `spentMinor` fields then hold income); the summary and the cash flow ignore it and always show both.
+             * @enum {string}
+             */
+            side?: "spending" | "income";
         };
         Sort: {
             column: components["schemas"]["FilterColumn"];
@@ -4361,6 +4366,16 @@ export interface components {
              * @description (spent − prev) / prev; absent without a period or previous spending.
              */
             spentDelta?: number;
+            /**
+             * Format: int64
+             * @description The previous period's income; absent without a period.
+             */
+            prevIncomeMinor?: number;
+            /**
+             * Format: double
+             * @description (income − prev) / prev; absent without a period or previous income.
+             */
+            incomeDelta?: number;
         };
         CategorySpend: {
             category?: components["schemas"]["NamedRef"];

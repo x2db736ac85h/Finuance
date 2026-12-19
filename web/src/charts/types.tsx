@@ -5,8 +5,8 @@
 import type { ReactNode } from 'react';
 
 import type { Schemas } from '../api/client';
-import { t, type Msg } from '../i18n/core';
-import type { CatMode, ChartCfg, CustomRange, PeriodPref } from '../stores/prefs';
+import { t, tm, type Msg } from '../i18n/core';
+import type { CatMode, ChartCfg, CustomRange, PeriodPref, Side } from '../stores/prefs';
 import type { FilterState } from '../stores/viewStore';
 import type { ViewQuery } from '../table/context';
 
@@ -41,6 +41,12 @@ export type ChartActions = {
   setPeriod: (period: PeriodPref, custom?: CustomRange) => void;
   /** Selects a transaction in the table, scrolling to it. */
   locate: (id: string) => void;
+  /**
+   * A click on a month of the cash flow. A half (left click: income above the line, spending below)
+   * shows that month and that side, the dots following; null (right click) the month with both.
+   * The same choice again shows all time and both sides.
+   */
+  pickMonth: (month: string, half: Side | null) => void;
   setCatMode: (m: CatMode) => void;
   /** The overview's month (legacy view().ovMonth); null = the latest month with data. */
   setOvMonth: (month: string | null) => void;
@@ -60,6 +66,10 @@ export type ChartEnv = {
   /** The view's period preference and filters (highlighting and toggles). */
   period: PeriodPref;
   filters: Partial<Record<string, FilterState>>;
+  /** The side chosen with the pane's dots (null: none, the charts count spending). */
+  side: Side | null;
+  /** The category, pace, payee and daily charts count income instead of spending. */
+  income: boolean;
   /** The overview's selected month (YYYY-MM), null for the latest. */
   ovMonth: string | null;
   actions: ChartActions;
@@ -90,11 +100,16 @@ export type ChartDef = {
   key: ChartKey;
   /** Shown with tm(). */
   title: Msg;
+  /** The title while the chart counts income, when it differs. */
+  incomeTitle?: Msg;
   cfgControls?: readonly CfgControl[];
   /** False: the card has no larger view (the overview's highlights). */
   expandable?: false;
   use: (q: ViewQuery, env: ChartEnv) => ChartParts;
 };
+
+/** A chart's title for the side it counts. */
+export const titleOf = (def: ChartDef, income: boolean): string => tm((income && def.incomeTitle) || def.title);
 
 export const PENDING: ChartParts = { loading: true, error: false, sub: '', body: null, table: null };
 

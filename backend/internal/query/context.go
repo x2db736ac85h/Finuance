@@ -25,6 +25,22 @@ type Context struct {
 	GroupID          *uuid.UUID  // Phase 15: only this group's transactions (group report, export)
 	ToolFilter       *ToolFilter // the assistant's lookup filter ("✦" chip), PLAN §4.8
 	AIAssisted       bool        // Phase 20: only rows an assistant change set ("AI assisted" chip, ADR 0030)
+	// Side keeps one side of the money (SideSpending: amounts below zero, SideIncome: above); empty:
+	// both. The insight statements that sum "spending" sum that side instead (Insight.side).
+	Side string
+}
+
+// The sides of Context.Side.
+const (
+	SideSpending = "spending"
+	SideIncome   = "income"
+)
+
+// BothSides returns a copy of c that looks at both sides of the money (the summary and the cash
+// flow always show both).
+func (c Context) BothSides() Context {
+	c.Side = ""
+	return c
 }
 
 // Filter is one column's condition and its unticked values.

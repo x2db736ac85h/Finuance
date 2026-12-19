@@ -108,6 +108,17 @@ describe('parsePrefs', () => {
     expect(parsePrefs({}).myThemes).toBeUndefined();
   });
 
+  it("keeps a view's side of the money, and drops anything else", () => {
+    const views = parsePrefs({
+      views: { a: { side: 'income' }, b: { side: 'spending' }, c: { side: null }, d: { side: 'both' }, e: {} },
+    }).views;
+    expect(views?.['a']?.side).toBe('income');
+    expect(views?.['b']?.side).toBe('spending');
+    expect(views?.['c']?.side).toBeNull();
+    expect(views?.['d']).not.toHaveProperty('side');
+    expect(views?.['e']).not.toHaveProperty('side');
+  });
+
   it('returns nothing for a non-object', () => {
     expect(parsePrefs(null)).toEqual({});
     expect(parsePrefs([1])).toEqual({});

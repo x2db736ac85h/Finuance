@@ -28,14 +28,14 @@ test('the cards show the legacy numbers for the demo year', async ({ page }) => 
   await expect(sum.locator('.kpi .n').first()).toHaveText('97,014.46');
   await expect(sum.locator('.kpi .d')).toHaveText([
     'all time',
-    '917 transactions',
+    'all time',
     'saved 31% of income',
     'over 442 days',
     'WSPÓLNOTA MIESZKANIOWA · 02.03.2025',
   ]);
   await expect(card(page, 'Spending by category').locator('.card-h .sub')).toHaveText('11 categories');
   await expect(card(page, 'Spending by category').locator('.lg').first()).toContainText('Mieszkanie42,75044%');
-  await expect(card(page, 'Top payees').locator('.card-h .sub')).toHaveText('top 23 of 23');
+  await expect(card(page, 'Top spending').locator('.card-h .sub')).toHaveText('top 23 of 23');
 });
 
 test('a category click filters the list; the count matches the API', async ({ page }) => {
@@ -51,22 +51,80 @@ test('a category click filters the list; the count matches the API', async ({ pa
   await expect(shown(page)).toHaveText(`${String(expected.total ?? 0)} of ${String(TOTAL)} rows`);
   // the other charts follow the filter
   await expect(card(page, 'Spending by category').locator('.card-h .sub')).toHaveText('1 category');
-  await expect(card(page, 'Top payees').locator('.hb')).toHaveCount(1);
+  await expect(card(page, 'Top spending').locator('.hb')).toHaveCount(1);
   // the same click again clears it
   await card(page, 'Spending by category').locator('.lg', { hasText: 'Mieszkanie' }).click();
   await expect(shown(page)).toHaveText(`${String(TOTAL)} of ${String(TOTAL)} rows`);
 });
 
-test('a month click sets the period; a second click shows all time again', async ({ page }) => {
+test('a right click on a month sets the period; a click on it shows all time again', async ({ page }) => {
   await setup(page);
   const period = page.getByRole('combobox', { name: 'Period' });
-  await card(page, 'Cash flow by month').locator('rect[data-month="2025-01"]').click();
+  const half = (h: string) => card(page, 'Cash flow by month').locator(`rect[data-month="2025-01"][data-half="${h}"]`);
+  await half('spending').click({ button: 'right' });
   await expect(period).toHaveValue('m:2025-01');
   await expect(shown(page)).toHaveText(`71 of ${String(TOTAL)} rows`);
   await expect(card(page, 'Summary').locator('.card-h .sub')).toHaveText('Jan 2025');
   await expect(card(page, 'Month pace').locator('.ch-x')).toContainText('Jan');
-  await card(page, 'Cash flow by month').locator('rect[data-month="2025-01"]').click();
+  await half('spending').click();
   await expect(period).toHaveValue('all');
+  await expect(shown(page)).toHaveText(`${String(TOTAL)} of ${String(TOTAL)} rows`);
+});
+
+test('the dots and the halves of a month choose spending or income', async ({ page }) => {
+  const accountId = await setup(page);
+  const count = async (context: Schemas['QueryContext']) =>
+    (
+      (await (
+        await page.request.post('/api/v1/transactions/query', {
+          headers: API_HEADERS,
+          data: { context: { accountIds: [accountId], ...context }, limit: 1 },
+        })
+      ).json()) as Schemas['TransactionPage']
+    ).total ?? 0;
+  // a card by its whole title (the lists inside the cards have names that begin the same way)
+  const titled = (title: string) => page.getByRole('region', { name: title, exact: true });
+  const dots = page.getByRole('group', { name: 'Spending or income' });
+  const red = dots.getByRole('button', { name: 'Spending' });
+  const blue = dots.getByRole('button', { name: 'Income' });
+  // as before this feature: neither chosen, the charts count spending, the list shows everything
+  await expect(red).toHaveAttribute('aria-pressed', 'false');
+  await expect(blue).toHaveAttribute('aria-pressed', 'false');
+  await expect(titled('Top spending')).toBeVisible();
+
+  // the blue dot: income in the charts and in the list, the summary and the cash flow as they were
+  const spent = await card(page, 'Summary').locator('.kpi .n').first().textContent();
+  await blue.click();
+  await expect(blue).toHaveAttribute('aria-pressed', 'true');
+  const income = await count({ side: 'income' });
+  expect(income).toBeGreaterThan(0);
+  expect(income).toBeLessThan(TOTAL);
+  await expect(shown(page)).toHaveText(`${String(income)} of ${String(TOTAL)} rows`);
+  await expect(page.getByRole('button', { name: /^Remove income only/ })).toBeVisible();
+  for (const title of ['Income by category', 'Top income', 'Daily income']) await expect(titled(title)).toBeVisible();
+  await expect(titled('Income by category').locator('.lg').first()).toContainText('Wynagrodzenie');
+  await expect(card(page, 'Summary').locator('.kpi .n').first()).toHaveText(spent ?? '');
+
+  // the chosen dot again: back to everything
+  await blue.click();
+  await expect(blue).toHaveAttribute('aria-pressed', 'false');
+  await expect(shown(page)).toHaveText(`${String(TOTAL)} of ${String(TOTAL)} rows`);
+  await expect(titled('Spending by category')).toBeVisible();
+
+  // the lower half of a month: that month's spending, and the red dot follows
+  const half = (h: string) => card(page, 'Cash flow by month').locator(`rect[data-month="2025-01"][data-half="${h}"]`);
+  await half('spending').click();
+  await expect(page.getByRole('combobox', { name: 'Period' })).toHaveValue('m:2025-01');
+  await expect(red).toHaveAttribute('aria-pressed', 'true');
+  const out = await count({ period: { month: '2025-01' }, side: 'spending' });
+  await expect(shown(page)).toHaveText(`${String(out)} of ${String(TOTAL)} rows`);
+  // the upper half: its income
+  await half('income').click();
+  await expect(blue).toHaveAttribute('aria-pressed', 'true');
+  await expect(shown(page)).toHaveText(`${String(71 - out)} of ${String(TOTAL)} rows`);
+  // the same half again: all time, both sides
+  await half('income').click();
+  await expect(blue).toHaveAttribute('aria-pressed', 'false');
   await expect(shown(page)).toHaveText(`${String(TOTAL)} of ${String(TOTAL)} rows`);
 });
 

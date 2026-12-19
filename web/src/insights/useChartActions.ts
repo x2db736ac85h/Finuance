@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router';
 
 import { api, data } from '../api/client';
 import type { ChartActions, FilterColumn } from '../charts/types';
-import type { CustomRange, PeriodPref } from '../stores/prefs';
+import type { CustomRange, PeriodPref, Side } from '../stores/prefs';
 import { useUi } from '../stores/uiStore';
 import { useViews, viewOf, type FilterState } from '../stores/viewStore';
 import { contextOf } from '../table/context';
@@ -36,6 +36,21 @@ export function toggled(
   return out;
 }
 
+/**
+ * The period and side after a click on a month of the cash flow. A left click on a half shows the
+ * month and that side; a right click (half null) the month with both. The choice already in force
+ * (the same half, or any half of a month shown with both) goes back to all time and both sides.
+ */
+export function monthPicked(
+  v: { period: PeriodPref; side: Side | null },
+  month: string,
+  half: Side | null,
+): { period: PeriodPref; side: Side | null } {
+  const shown = v.period === `m:${month}`;
+  if (shown && (v.side === null || v.side === half)) return { period: 'all', side: null };
+  return { period: `m:${month}`, side: half };
+}
+
 /** The position of a transaction in the view's list, or undefined when the list doesn't show it. */
 async function offsetOf(context: QueryContext, sort: Sort | undefined, id: string) {
   const r = await api.POST('/transactions/query', {
@@ -58,16 +73,25 @@ export function useChartActions(viewId: string): ChartActions {
         hideTip();
         patch(viewId, custom ? { period, custom } : { period });
       },
+      pickMonth: (month: string, half: Side | null) => {
+        hideTip();
+        patch(viewId, monthPicked(view(), month, half));
+      },
       locate: (id: string) => {
         hideTip();
         const v = view();
         const sort = v.sort ? { column: v.sort.column as FilterColumn, dir: v.sort.dir } : undefined;
         void (async () => {
           let n = await offsetOf(contextOf(viewId, v), sort, id);
+          // on the side the list leaves out (the largest expense while it shows income): both sides
+          if (n === undefined && v.side) {
+            n = await offsetOf(contextOf(viewId, { ...v, side: null }), sort, id);
+            if (n !== undefined) patch(viewId, { side: null });
+          }
           // outside the list's period: show all time (legacy gotoRow)
           if (n === undefined && v.period !== 'all') {
-            n = await offsetOf(contextOf(viewId, { ...v, period: 'all' }), sort, id);
-            if (n !== undefined) patch(viewId, { period: 'all' });
+            n = await offsetOf(contextOf(viewId, { ...v, side: null, period: 'all' }), sort, id);
+            if (n !== undefined) patch(viewId, { side: null, period: 'all' });
           }
           if (n === undefined) return;
           patch(viewId, { selectedId: id, selectedIndex: n });

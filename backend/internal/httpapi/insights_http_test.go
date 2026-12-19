@@ -66,10 +66,53 @@ func TestInsightsHTTP(t *testing.T) {
 		t.Errorf("daily = %s", daily.raw)
 	}
 
+	// One side of the money (the pane's dots): the list keeps that side's rows, four charts count it,
+	// and the summary and the cash flow answer as before.
+	in := map[string]any{"accountIds": []string{accID}, "period": map[string]any{"month": "2025-02"}, "side": "income"}
+	page := b.do("POST", "/transactions/query", map[string]any{"context": in, "limit": 50})
+	expect(t, page, 200, "")
+	if len(rowsOf(t, page)) == 0 {
+		t.Fatalf("no income rows: %s", page.raw)
+	}
+	for _, r := range rowsOf(t, page) {
+		if num(obj(t, r, "amount")["amountMinor"]) <= 0 {
+			t.Errorf("an expense in the income list: %v", r)
+		}
+	}
+	inCat := b.do("POST", "/insights/categories", map[string]any{"context": in})
+	expect(t, inCat, 200, "")
+	if num(inCat.body["totalMinor"]) != 958000 {
+		t.Errorf("income by category = %s", inCat.raw)
+	}
+	inPay := b.do("POST", "/insights/payees", map[string]any{"context": in, "top": 10, "scope": "period"})
+	expect(t, inPay, 200, "")
+	var paid int64
+	for _, p := range inPay.body["payees"].([]any) {
+		paid += int64(num(p.(map[string]any)["spentMinor"]))
+	}
+	if paid != 958000 {
+		t.Errorf("top income = %s", inPay.raw)
+	}
+	inSum := b.do("POST", "/insights/summary", map[string]any{"context": in})
+	expect(t, inSum, 200, "")
+	if num(inSum.body["spentMinor"]) != 556962 || num(inSum.body["incomeMinor"]) != 958000 || num(inSum.body["count"]) != 50 {
+		t.Errorf("the summary with a side = %s", inSum.raw)
+	}
+	if _, ok := inSum.body["incomeDelta"].(float64); !ok || inSum.body["prevIncomeMinor"] == nil {
+		t.Errorf("no income change: %s", inSum.raw)
+	}
+	out := map[string]any{"accountIds": []string{accID}, "period": map[string]any{"month": "2025-02"}, "side": "spending"}
+	outCat := b.do("POST", "/insights/categories", map[string]any{"context": out})
+	expect(t, outCat, 200, "")
+	if num(outCat.body["totalMinor"]) != 556962 {
+		t.Errorf("spending by category = %s", outCat.raw)
+	}
+
 	// Validation: enums, unknown columns, a bad period.
 	expect(t, b.do("POST", "/insights/pace", map[string]any{"context": ctx, "compare": "weekly"}), 422, "validation_failed")
 	expect(t, b.do("POST", "/insights/payees", map[string]any{"context": ctx, "top": 7, "scope": "period"}), 422, "validation_failed")
 	expect(t, b.do("POST", "/insights/daily", map[string]any{"context": ctx, "range": "2w"}), 422, "validation_failed")
+	expect(t, b.do("POST", "/insights/categories", map[string]any{"context": map[string]any{"side": "both"}}), 422, "validation_failed")
 	expect(t, b.do("POST", "/insights/summary", map[string]any{"context": map[string]any{
 		"filters": []any{map[string]any{"column": "nope", "cond": "x"}}}}), 422, "validation_failed")
 	expect(t, b.do("POST", "/insights/summary", map[string]any{"context": map[string]any{"period": map[string]any{"month": "2025-13"}}}), 422,

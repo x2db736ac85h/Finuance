@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import type { ChartCfg } from '../../stores/prefs';
 import { api, data, type Schemas } from '../client';
-import { withoutTransfers } from '../../table/context';
+import { bothSides, withoutTransfers } from '../../table/context';
 import { keys } from '../keys';
 
 export type QueryContext = Schemas['QueryContext'];
@@ -18,13 +18,17 @@ export type InsightDaily = Schemas['InsightDaily'];
 
 const opts = { placeholderData: keepPreviousData, staleTime: 30_000 } as const;
 
+// A context narrowed to one side (the pane's dots) makes the category, pace, payee and daily charts
+// count that side; the summary and the cash flow always ask for both.
+
 // `enabled` is false until the list's first window has arrived (the pane waits, so the table
 // paints first: browsers allow six parallel requests per host over HTTP/1.1).
 
 export function useSummary(context: QueryContext, ctxKey: string, enabled = true) {
+  const [both, key] = bothSides(context, ctxKey);
   return useQuery({
-    queryKey: [...keys.insight, 'summary', ctxKey],
-    queryFn: async () => data(await api.POST('/insights/summary', { body: { context: withoutTransfers(context) } })),
+    queryKey: [...keys.insight, 'summary', key],
+    queryFn: async () => data(await api.POST('/insights/summary', { body: { context: withoutTransfers(both) } })),
     ...opts,
     enabled,
   });
@@ -40,9 +44,10 @@ export function useCategorySpend(context: QueryContext, ctxKey: string, enabled 
 }
 
 export function useCashflow(context: QueryContext, ctxKey: string, enabled = true) {
+  const [both, key] = bothSides(context, ctxKey);
   return useQuery({
-    queryKey: [...keys.insight, 'cashflow', ctxKey],
-    queryFn: async () => data(await api.POST('/insights/cashflow', { body: { context: withoutTransfers(context) } })),
+    queryKey: [...keys.insight, 'cashflow', key],
+    queryFn: async () => data(await api.POST('/insights/cashflow', { body: { context: withoutTransfers(both) } })),
     ...opts,
     enabled,
   });

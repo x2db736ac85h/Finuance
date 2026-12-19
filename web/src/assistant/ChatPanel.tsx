@@ -149,7 +149,7 @@ export function ChatPanel({ viewId }: { viewId: string }) {
       q,
       {
         scope: view ? 'view' : 'all',
-        ...(view ? { context: withoutTransfers(contextOf(viewId, v)) } : {}),
+        ...(view ? { context: withoutTransfers(contextOf(viewId, { ...v, side: null })) } : {}),
         timeZone: browserTimeZone(),
         ...(replaceFrom === undefined ? {} : { replaceFrom }),
         settings: {

@@ -5215,6 +5215,15 @@ components:
         aiAssisted:
           type: boolean
           description: Only transactions an assistant change set and nobody undid (the "AI assisted" chip, ADR 0030).
+        side:
+          type: string
+          enum: [spending, income]
+          description: >-
+            Only one side of the money: `spending` keeps amounts below zero, `income` amounts above
+            zero (the insights pane's red and blue dots). Absent: both. The category, pace, payee and
+            daily insights also count that side (`income`: money in instead of money out; their
+            `spentMinor` fields then hold income); the summary and the cash flow ignore it and always
+            show both.
     Sort:
       type: object
       additionalProperties: false
@@ -6825,6 +6834,14 @@ components:
           type: number
           format: double
           description: (spent − prev) / prev; absent without a period or previous spending.
+        prevIncomeMinor:
+          type: integer
+          format: int64
+          description: The previous period's income; absent without a period.
+        incomeDelta:
+          type: number
+          format: double
+          description: (income − prev) / prev; absent without a period or previous income.
     CategorySpend:
       type: object
       additionalProperties: false

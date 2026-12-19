@@ -1865,6 +1865,24 @@ func (e ProposalSplitMode) Valid() bool {
 	}
 }
 
+// Defines values for QueryContextSide.
+const (
+	QueryContextSideIncome   QueryContextSide = "income"
+	QueryContextSideSpending QueryContextSide = "spending"
+)
+
+// Valid indicates whether the value is a known member of the QueryContextSide enum.
+func (e QueryContextSide) Valid() bool {
+	switch e {
+	case QueryContextSideIncome:
+		return true
+	case QueryContextSideSpending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RecurringPaymentCadence.
 const (
 	RecurringPaymentCadenceMonthly RecurringPaymentCadence = "monthly"
@@ -2182,19 +2200,19 @@ func (e TimelineHintKind) Valid() bool {
 
 // Defines values for ToolFilterType.
 const (
-	Any     ToolFilterType = "any"
-	Expense ToolFilterType = "expense"
-	Income  ToolFilterType = "income"
+	ToolFilterTypeAny     ToolFilterType = "any"
+	ToolFilterTypeExpense ToolFilterType = "expense"
+	ToolFilterTypeIncome  ToolFilterType = "income"
 )
 
 // Valid indicates whether the value is a known member of the ToolFilterType enum.
 func (e ToolFilterType) Valid() bool {
 	switch e {
-	case Any:
+	case ToolFilterTypeAny:
 		return true
-	case Expense:
+	case ToolFilterTypeExpense:
 		return true
-	case Income:
+	case ToolFilterTypeIncome:
 		return true
 	default:
 		return false
@@ -4474,12 +4492,18 @@ type InsightSummary struct {
 	Count          int64 `json:"count"`
 
 	// Currency The view's one currency, which every figure here is in (`QueryContext.currency`; empty without accounts).
-	Currency       string          `json:"currency"`
-	Days           int             `json:"days"`
+	Currency string `json:"currency"`
+	Days     int    `json:"days"`
+
+	// IncomeDelta (income − prev) / prev; absent without a period or previous income.
+	IncomeDelta    *float64        `json:"incomeDelta,omitempty"`
 	IncomeMinor    int64           `json:"incomeMinor"`
 	LargestExpense *LargestExpense `json:"largestExpense,omitempty"`
 	NetMinor       int64           `json:"netMinor"`
 	Period         *ResolvedPeriod `json:"period,omitempty"`
+
+	// PrevIncomeMinor The previous period's income; absent without a period.
+	PrevIncomeMinor *int64 `json:"prevIncomeMinor,omitempty"`
 
 	// PrevSpentMinor The previous period's spending; absent without a period.
 	PrevSpentMinor *int64 `json:"prevSpentMinor,omitempty"`
@@ -5253,9 +5277,15 @@ type QueryContext struct {
 	Period *Period `json:"period,omitempty"`
 	Search *string `json:"search,omitempty"`
 
+	// Side Only one side of the money: `spending` keeps amounts below zero, `income` amounts above zero (the insights pane's red and blue dots). Absent: both. The category, pace, payee and daily insights also count that side (`income`: money in instead of money out; their `spentMinor` fields then hold income); the summary and the cash flow ignore it and always show both.
+	Side *QueryContextSide `json:"side,omitempty"`
+
 	// ToolFilter The assistant's lookup filter (PLAN §4.8), shown as a removable chip.
 	ToolFilter *ToolFilter `json:"toolFilter,omitempty"`
 }
+
+// QueryContextSide Only one side of the money: `spending` keeps amounts below zero, `income` amounts above zero (the insights pane's red and blue dots). Absent: both. The category, pace, payee and daily insights also count that side (`income`: money in instead of money out; their `spentMinor` fields then hold income); the summary and the cash flow ignore it and always show both.
+type QueryContextSide string
 
 // RawField defines model for RawField.
 type RawField struct {

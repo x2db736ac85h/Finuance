@@ -55,7 +55,7 @@ function Cell(props: {
     <TipContent
       title={fmtDayLong(d)}
       rows={[
-        ['', t('Spent'), money(v, cur)],
+        ['', t(env.income ? 'Income' : 'Spent'), money(v, cur)],
         ['', t('Transactions'), String(n)],
       ]}
       hint={t('Click to show this day')}
@@ -122,7 +122,7 @@ function Calendar({ d, from, to, env }: { d: InsightDaily; from: string; to: str
     }
   }
   return (
-    <Svg w={w} h={h} label={t('Daily spending calendar')}>
+    <Svg w={w} h={h} label={t(env.income ? 'Daily income calendar' : 'Daily spending calendar')}>
       {[0, 2, 4].map((r) => (
         <text key={r} className="ax" x={PAD.l - 6} y={oy + PAD.t + r * st + cs - 1} textAnchor="end">
           {fmtWeekday(addDays('2026-01-05', r))}
@@ -173,7 +173,7 @@ export function dailyParts(d: InsightDaily, env: ChartEnv): ChartParts {
     sub: range ? `${span} · ${range}` : span,
     legend,
     table: {
-      cols: [t('Day'), t('Spent'), t('Transactions')],
+      cols: [t('Day'), t(env.income ? 'Income' : 'Spent'), t('Transactions')],
       num: [false, true, true],
       rows: [...d.days].reverse().map((x) => [fmtDayLong(x.date), money(x.spentMinor, d.currency), String(x.count)]),
     },
@@ -198,6 +198,7 @@ export const heatControls: readonly CfgControl[] = [
 export const dailyChart: ChartDef = {
   key: 'heat',
   title: msg('Daily spending'),
+  incomeTitle: msg('Daily income'),
   cfgControls: heatControls,
   use: (q: ViewQuery, env: ChartEnv) =>
     partsOf(useDaily(q.context, q.ctxKey, env.cfg.heatRange, env.ready), (d) => dailyParts(d, env)),

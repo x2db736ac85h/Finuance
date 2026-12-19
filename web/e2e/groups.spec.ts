@@ -17,7 +17,8 @@ async function setup(page: Page) {
   await page.goto(`/transactions/${r.accountId}`);
   await expect(page.locator('tr[data-i]').first()).toBeVisible();
   // the drags below need the grid's full height (the 720 px test window halves it with the pane)
-  await page.getByRole('button', { name: 'Hide insights' }).click();
+  await page.getByRole('button', { name: 'Transactions, with the charts pane (T)' }).click();
+  await expect(page.locator('.viz')).toBeHidden();
   return r;
 }
 
