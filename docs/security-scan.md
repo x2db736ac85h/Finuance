@@ -72,6 +72,19 @@ the entry is removed as soon as a fixed version exists (PLAN task 22.15). **With
 advisory itself on 2026-11-18 (GitHub shows `withdrawn_at`); neither Trivy's database nor `npm audit`
 reports it any more, and the entry was removed on 2026-11-19, which left `.trivyignore` empty.
 
+**Release finding: 2026-12-19**, the release run of `v0.10.1` (its image scan, before anything was
+signed or published): CVE-2026-38754 and CVE-2026-124747 in BusyBox 1.37.0-r32 (HIGH; `busybox`,
+`busybox-binsh`, `ssl_client`), in the **arm64** web image only. The image's build upgrades
+BusyBox from Alpine's mirror; Alpine 3.24 had the fixed 1.37.0-r35 for x86_64 that day and not
+for aarch64, whose package index had not changed since 2026-12-15, so the amd64 image is fixed and
+the arm64 one could not be. **Accepted until 2027-01-05, the second entry `.trivyignore` has had**
+(the maintainer, 2026-12-20, so that both platforms get the release): the web image serves static
+files with nginx as an unprivileged user, its health check is `wget` on local HTTP, and nothing
+gives its shell text from outside. The entry covers both ids on every platform and scan, so a
+BusyBox with these two findings would also pass elsewhere until the entry goes: it is removed as
+soon as Alpine's aarch64 index has 1.37.0-r35, with a release that rebuilds the image (the first
+task of `v0.10.2`).
+
 **Scan at the start of Phase 22: 2026-11-19** (PLAN task 22.0), on `main` at `76b7d7a`; both images
 built from it (`make images`), Trivy 0.76.2 with that day's database at every severity, govulncheck,
 `npm audit` in `web/` and `tools/legacy-oracle/`, gitleaks 8.30.1 over the history (297 commits). The
