@@ -26,7 +26,7 @@ The repository became public in November 2026 with synthetic test data only and 
 
 ## Now
 
-**`v0.10.0` is released** (2026-12-08; Phase 30's batches A to D and the first of E): the interface in four more languages as beta, a currency per account with no total across currencies, sample data and sample statements that belong to no country, *Show error details*, Gemini through Google AI Studio, and what an install without a terminal needs. Phase 30 stays open for the rest of its Google batch, **`v0.10.1`**: Vertex AI's first run against Google with its evals, and the Cloud Run trial. Before it, 0.9.2 (2026-12-07) fixed signing in to a GitHub Codespace, and Phase 29 closed with 0.9.1 (2026-12-02).
+**`v0.10.0` is released** (2026-12-08; Phase 30's batches A to D and the first of E): the interface in four more languages as beta, a currency per account with no total across currencies, sample data and sample statements that belong to no country, *Show error details*, Gemini through Google AI Studio, and what an install without a terminal needs. **`v0.10.1` followed on 2026-12-19**: the import's currency from the file, a first import without an account, spending or income in the charts, twelve more languages, a staging instance and a model comparison. Phase 30 stays open for **`v0.10.2`**: income in the overview, the follow-ups, and at its end the Google batch (Vertex AI's first run against Google and the Cloud Run trial, which wait for a Google Cloud project). Before it, 0.9.2 (2026-12-07) fixed signing in to a GitHub Codespace, and Phase 29 closed with 0.9.1 (2026-12-02).
 
 ## Next
 
