@@ -5293,7 +5293,9 @@ Google Cloud Run with both of Google's model services answering. Released as **`
 batches that can ship one without the next; batch E needs the maintainer's Google account and
 follows as `v0.10.1` if the account is not ready. **`v0.10.0` went out on 2026-12-08 without tasks
 30.22, 30.24 and 30.25 (the maintainer's choice of that day); they are `v0.10.1`, and with them the
-two acceptance criteria and the gate's line about Vertex AI and Cloud Run.**
+two acceptance criteria and the gate's line about Vertex AI and Cloud Run. `v0.10.1` went out on
+2026-12-19 without them as well (the maintainer's choice of that day: the Google Cloud project is not
+ready); they are the last items of `v0.10.2`.**
 
 **Read first:** ADR 0004 (money), ADR 0014 (export formats), ADR 0025 (instance defaults), ADR 0045
 (cloud model providers), ADR 0051 (the frozen oracle), `web/CLAUDE.md` (formatting, the fit rule,
