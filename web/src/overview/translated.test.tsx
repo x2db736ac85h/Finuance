@@ -102,6 +102,19 @@ const HIGHLIGHTS = [
   highlight({ kind: 'savings', pct: 44.7, avgPct: 33.2, months: 12 }),
   highlight({ kind: 'overspend', amountMinor: 5000 }),
   highlight({ kind: 'noIncome' }),
+  ...([true, false] as const).flatMap((sameDays) =>
+    (['good', 'info'] as const).map((tone) =>
+      highlight({
+        kind: 'incomeVsPrev',
+        tone,
+        pct: 4,
+        amountMinor: 958000,
+        otherMinor: 921300,
+        month: '2025-02',
+        sameDays,
+      }),
+    ),
+  ),
   highlight({ kind: 'noSpendDays', days: 4 }),
   highlight({ kind: 'recurring', count: 3, amountMinor: 319028, otherMinor: 3828336 }),
   highlight({ kind: 'largest', amountMinor: -285000, payee: 'Landlord' }),

@@ -4571,7 +4571,7 @@ export interface components {
         /** @description One highlight sentence's facts; the client writes the sentence. Fields a kind doesn't use are 0 or empty. */
         Highlight: {
             /** @enum {string} */
-            kind: "projection" | "vsPrev" | "vsAverage" | "topCategory" | "categoryUp" | "categoryDown" | "savings" | "overspend" | "noIncome" | "noSpendDays" | "recurring" | "largest";
+            kind: "projection" | "vsPrev" | "vsAverage" | "topCategory" | "categoryUp" | "categoryDown" | "savings" | "overspend" | "noIncome" | "incomeVsPrev" | "noSpendDays" | "recurring" | "largest";
             /** @enum {string} */
             tone: "info" | "up" | "down" | "good" | "warn";
             /** Format: int64 */
@@ -4588,9 +4588,9 @@ export interface components {
             count: number;
             category: string;
             payee: string;
-            /** @description vsPrev only - the month compared with. */
+            /** @description vsPrev and incomeVsPrev - the month compared with. */
             month?: string;
-            /** @description vsPrev only - compared over the same days of month (partial months). */
+            /** @description vsPrev and incomeVsPrev - compared over the same days of month (partial months). */
             sameDays: boolean;
         };
         RecurringPayment: {

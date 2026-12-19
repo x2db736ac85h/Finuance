@@ -20,6 +20,12 @@ notes of their version.
   it also has its table. A click on a row shows the payment in the list, as in the expenses card.
   The same payments are left out as there: transfers between your own accounts, and payments in
   another currency than the view's. For API clients: `largestIncome` in the overview's answer.
+- **Highlights says how the month's income compares with the previous month:** "Income is up 4% vs
+  Jan (9,580.00 PLN vs 9,213.00 PLN)." While the month is in progress it compares with the
+  previous month up to the same day, as the spending sentence does, so a salary that has not
+  arrived yet is not counted as a fall. It is left out when the change is under 1 % or when
+  nothing came in on either side (a month without income has its own sentence). For API clients:
+  the highlight kind `incomeVsPrev`.
 
 ### Removed
 

@@ -199,7 +199,7 @@ func (s *Service) Overview(ctx context.Context, userID uuid.UUID, c query.Contex
 			return err
 		}
 		out.Balance = balanceSeries(opening, totals, out.Months[0].Month, ov.m.AddMonths(1))
-		out.Highlights = highlights(&out, ov, cats, days, unit)
+		out.Highlights = highlights(&out, ov, cats, days, incomeDays, unit)
 
 		// the investment data is in zloty: a view in another currency has no investment cards,
 		// because they would add its dividends and month flows to zloty positions
@@ -298,7 +298,7 @@ func (v *monthView) series(n int) []query.MonthFlow {
 	return out
 }
 
-// prevToDate is the previous month's spending on days up to elapsed (a like-for-like comparison
+// prevToDate is the previous month's spending (or, given the days with money in, its income) on days up to elapsed (a like-for-like comparison
 // while the month is in progress).
 func prevToDate(days []query.DaySpend, p platform.Date, elapsed int) int64 {
 	var s int64

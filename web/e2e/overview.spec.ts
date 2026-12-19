@@ -61,7 +61,9 @@ test('every card shows the legacy numbers for the latest month', async ({ page }
   await setup(page);
   await expect(page.getByRole('group', { name: 'Projected spend · PLN' })).toContainText('9,394.50');
   await expect(page.getByText('Month in progress — data until Mar 17, 2025')).toBeVisible();
-  await expect(card(page, 'Highlights').locator('.hl-t')).toHaveText(
+  // ALLOWED_DIFFS row 17: the sentence about income against the previous month is ours alone (task
+  // 30.41); it is left out by its kind, and every sentence the legacy app wrote is compared as before
+  await expect(card(page, 'Highlights').locator('.hl:not([data-kind="incomeVsPrev"]) .hl-t')).toHaveText(
     (oracle.cards['o_high']?.card.lines ?? []).map((l) => l.text),
   );
   for (const [key, title] of Object.entries(TITLES)) {

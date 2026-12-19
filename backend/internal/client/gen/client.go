@@ -1164,6 +1164,7 @@ func (e GoalUpdateStatus) Valid() bool {
 const (
 	CategoryDown HighlightKind = "categoryDown"
 	CategoryUp   HighlightKind = "categoryUp"
+	IncomeVsPrev HighlightKind = "incomeVsPrev"
 	Largest      HighlightKind = "largest"
 	NoIncome     HighlightKind = "noIncome"
 	NoSpendDays  HighlightKind = "noSpendDays"
@@ -1182,6 +1183,8 @@ func (e HighlightKind) Valid() bool {
 	case CategoryDown:
 		return true
 	case CategoryUp:
+		return true
+	case IncomeVsPrev:
 		return true
 	case Largest:
 		return true
@@ -4215,7 +4218,7 @@ type Highlight struct {
 	Days        int           `json:"days"`
 	Kind        HighlightKind `json:"kind"`
 
-	// Month vsPrev only - the month compared with.
+	// Month vsPrev and incomeVsPrev - the month compared with.
 	Month      *string `json:"month,omitempty"`
 	Months     int     `json:"months"`
 	Of         int     `json:"of"`
@@ -4223,7 +4226,7 @@ type Highlight struct {
 	Payee      string  `json:"payee"`
 	Pct        float64 `json:"pct"`
 
-	// SameDays vsPrev only - compared over the same days of month (partial months).
+	// SameDays vsPrev and incomeVsPrev - compared over the same days of month (partial months).
 	SameDays bool          `json:"sameDays"`
 	Tone     HighlightTone `json:"tone"`
 }

@@ -104,7 +104,7 @@ func TestOverviewParity(t *testing.T) {
 	if len(oracle.Cases) != len(ovCases) {
 		t.Fatalf("%d oracle cases, %d here", len(oracle.Cases), len(ovCases))
 	}
-	allowed := 0
+	allowed, newFacts := 0, 0
 	for _, oc := range oracle.Cases {
 		t.Run(oc.Name, func(t *testing.T) {
 			v, ok := ovCases[oc.Name]
@@ -186,6 +186,10 @@ func TestOverviewParity(t *testing.T) {
 				check("o_balance", size, tw, sub, nil)
 				var got []string
 				for _, h := range o.Highlights {
+					if h.Kind == insights.HLIncomeVsPrev { // ALLOWED_DIFFS row 17: a sentence the legacy app never wrote
+						newFacts++
+						continue
+					}
 					got = append(got, h.Tone+": "+sentence(h))
 				}
 				var want []string
@@ -199,6 +203,10 @@ func TestOverviewParity(t *testing.T) {
 		})
 	}
 	t.Logf("half-cent ties accepted (ALLOWED_DIFFS row 13): %d", allowed)
+	t.Logf("income-against-previous-month sentences left out (ALLOWED_DIFFS row 17): %d", newFacts)
+	if newFacts == 0 {
+		t.Error("no case has the income sentence: row 17 of ALLOWED_DIFFS covers nothing any more")
+	}
 }
 
 func minorOf(major float64) int64 { return int64(math.Round(major * 100)) }

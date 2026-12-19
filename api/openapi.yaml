@@ -7218,8 +7218,8 @@ components:
       properties:
         kind:
           type: string
-          enum: [projection, vsPrev, vsAverage, topCategory, categoryUp, categoryDown, savings, overspend, noIncome, noSpendDays,
-            recurring, largest]
+          enum: [projection, vsPrev, vsAverage, topCategory, categoryUp, categoryDown, savings, overspend, noIncome, incomeVsPrev,
+            noSpendDays, recurring, largest]
         tone:
           type: string
           enum: [info, up, down, good, warn]
@@ -7250,10 +7250,10 @@ components:
         month:
           type: string
           pattern: "^[0-9]{4}-[0-9]{2}$"
-          description: vsPrev only - the month compared with.
+          description: vsPrev and incomeVsPrev - the month compared with.
         sameDays:
           type: boolean
-          description: vsPrev only - compared over the same days of month (partial months).
+          description: vsPrev and incomeVsPrev - compared over the same days of month (partial months).
     RecurringPayment:
       type: object
       additionalProperties: false

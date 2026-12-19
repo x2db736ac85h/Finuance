@@ -649,6 +649,50 @@ describe('overview cards (fixed data)', () => {
     );
   });
 
+  it('income against the previous month: up and down, over the whole month or to the same point, the change in bold', () => {
+    const h = (tone: 'good' | 'info', sameDays: boolean, pct: number): Schemas['Highlight'] => ({
+      ...noSpendDays(0),
+      kind: 'incomeVsPrev',
+      tone,
+      pct,
+      amountMinor: tone === 'good' ? 958000 : 921300,
+      otherMinor: tone === 'good' ? 921300 : 958000,
+      month: '2025-01',
+      sameDays,
+    });
+    const drawn = (x: Schemas['Highlight']) => render(<p>{sentence(x, 'PLN')}</p>).container;
+    expect(drawn(h('good', false, 3.98)).textContent).toBe('Income is up 4% vs Jan (9,580.00 PLN vs 9,213.00 PLN).');
+    expect(drawn(h('info', false, 3.83)).textContent).toBe('Income is down 4% vs Jan (9,213.00 PLN vs 9,580.00 PLN).');
+    expect(drawn(h('good', true, 20)).textContent).toBe(
+      'Income is up 20% vs Jan at the same point (9,580.00 PLN vs 9,213.00 PLN).',
+    );
+    expect(drawn(h('info', true, 20)).textContent).toBe(
+      'Income is down 20% vs Jan at the same point (9,213.00 PLN vs 9,580.00 PLN).',
+    );
+    expect(drawn(h('good', false, 3.98)).querySelector('b')?.textContent).toBe('4%');
+  });
+
+  it('the highlights card marks each sentence with its kind, and more income with the good sign', async () => {
+    const income: Schemas['Highlight'] = {
+      ...noSpendDays(0),
+      kind: 'incomeVsPrev',
+      tone: 'good',
+      pct: 4,
+      amountMinor: 958000,
+      otherMinor: 921300,
+      month: '2025-02',
+    };
+    db.overview = { currency: 'PLN', data: overviewData({ highlights: [noSpendDays(3), income] }) };
+    renderApp('/overview/all');
+    await screen.findByText('Projected spend · PLN');
+    const items = [...card('Highlights').querySelectorAll('li.hl')];
+    expect(items.map((li) => [li.getAttribute('data-kind'), li.className])).toEqual([
+      ['noSpendDays', 'hl good'],
+      ['incomeVsPrev', 'hl good'],
+    ]);
+    expect(items[1]?.textContent).toBe('✓Income is up 4% vs Feb (9,580.00 PLN vs 9,213.00 PLN).');
+  });
+
   it('no-spend days are "so far" only in a month in progress', () => {
     const noSpend = (days: number, month?: { partial: boolean }) =>
       render(<p>{sentence(noSpendDays(days), 'PLN', month)}</p>).container;

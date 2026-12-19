@@ -21,12 +21,14 @@ const (
 	HLTopCategory = "topCategory" // Category, Pct
 	HLCategoryUp  = "categoryUp"  // Category, Amount above its usual level
 	HLCategoryDn  = "categoryDown"
-	HLSavings     = "savings"     // Pct (kept), AvgPct, Months
-	HLOverspend   = "overspend"   // Amount spent beyond income
-	HLNoIncome    = "noIncome"    //
-	HLNoSpendDays = "noSpendDays" // Days
-	HLRecurring   = "recurring"   // Count, Amount (per month), Other (per year)
-	HLLargest     = "largest"     // Amount (negative), Payee
+	HLSavings     = "savings" // Pct (kept), AvgPct, Months
+	// HLIncomeVsPrev: Pct, Amount (this month's income), Other (compared with), Month, SameDays; Tone good: up, info: down
+	HLIncomeVsPrev = "incomeVsPrev"
+	HLOverspend    = "overspend"   // Amount spent beyond income
+	HLNoIncome     = "noIncome"    //
+	HLNoSpendDays  = "noSpendDays" // Days
+	HLRecurring    = "recurring"   // Count, Amount (per month), Other (per year)
+	HLLargest      = "largest"     // Amount (negative), Payee
 )
 
 // Highlight tones (the legacy icon kinds; the icon always comes with the text).
@@ -56,7 +58,7 @@ type Highlight struct {
 	SameDays bool
 }
 
-func highlights(o *Overview, v *monthView, cats []query.MonthCategory, days []query.DaySpend, unit int64) []Highlight {
+func highlights(o *Overview, v *monthView, cats []query.MonthCategory, days, incomeDays []query.DaySpend, unit int64) []Highlight {
 	var out []Highlight
 	add := func(h *Highlight) {
 		if h != nil {
@@ -71,6 +73,7 @@ func highlights(o *Overview, v *monthView, cats []query.MonthCategory, days []qu
 	add(up)
 	add(down)
 	add(hlSavings(o))
+	add(hlIncomeVsPrev(o, incomeDays))
 	add(hlNoSpendDays(o, days))
 	add(hlRecurring(o))
 	add(hlLargest(o))
@@ -223,6 +226,30 @@ func hlSavings(o *Overview) *Highlight {
 	}
 	return &Highlight{Kind: HLSavings, Tone: ToneGood, Pct: float64(inc-exp) / float64(inc) * 100, AvgPct: sum / float64(max(n, 1)),
 		Months: len(o.Months)}
+}
+
+// hlIncomeVsPrev compares the month's income with the previous month's (task 30.41), as hlVsPrev
+// does for spending: up to the same day while the month is in progress, and left out when the
+// change is under 1 %. It is also left out when either side is 0: a month without income has its
+// own sentence, and there is no percentage against nothing. incomeDays are the days with money in,
+// which must cover the previous month.
+func hlIncomeVsPrev(o *Overview, incomeDays []query.DaySpend) *Highlight {
+	cmpTo := o.PrevFlow.IncomeMinor
+	if o.Partial {
+		cmpTo = prevToDate(incomeDays, o.Prev, o.Elapsed)
+	}
+	if cmpTo <= 0 || o.Cur.IncomeMinor <= 0 {
+		return nil
+	}
+	d := float64(o.Cur.IncomeMinor-cmpTo) / float64(cmpTo) * 100
+	if math.Abs(d) < 1 {
+		return nil
+	}
+	tone := ToneInfo // less came in: a fact, not a warning
+	if d > 0 {
+		tone = ToneGood
+	}
+	return &Highlight{Kind: HLIncomeVsPrev, Tone: tone, Pct: math.Abs(d), Amount: o.Cur.IncomeMinor, Other: cmpTo, Month: o.Prev, SameDays: o.Partial}
 }
 
 // hlNoSpendDays counts the days elapsed without an expense.
