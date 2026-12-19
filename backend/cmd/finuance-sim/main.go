@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -50,6 +51,9 @@ commands:
                     write the first N animals' e-mail addresses and passwords as JSON (mode 0600),
                     for k6 (tools/loadtest/finuance.js, USERS_FILE)
   password <animal> print one persona's password (to sign in as it and look at its screens)
+  healthcheck [-listen=:8090]
+                    exit 0 if the simulator running in this container answers /healthz (the
+                    image's HEALTHCHECK; the address is run's: -listen or FINUANCE_SIM_LISTEN)
   version           print the version
 
 The seed comes from FINUANCE_SIM_SEED (at least 32 bytes), the same one given to
@@ -96,6 +100,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return seed(ctx, args[1:], getenv, stdout, stderr)
 	case "users":
 		return users(args[1:], getenv, stderr)
+	case "healthcheck":
+		return healthcheck(ctx, args[1:], getenv, stderr)
 	}
 	fmt.Fprintf(stderr, "finuance-sim: unknown command %q\n\n%s", args[0], usage)
 	return 2
@@ -281,6 +287,40 @@ func users(args []string, getenv func(string) string, stderr io.Writer) int {
 	_ = os.Remove(*out) // a new file, so an older one's wider mode doesn't carry over
 	if err := os.WriteFile(*out, append(b, '\n'), 0o600); err != nil {
 		fmt.Fprintln(stderr, "finuance-sim:", err)
+		return 1
+	}
+	return 0
+}
+
+// healthcheck GETs /healthz on the simulator's own port; distroless has no shell or curl. The
+// endpoint needs no token (THREAT-MODEL D14), so none is read here.
+func healthcheck(ctx context.Context, args []string, getenv func(string) string, stderr io.Writer) int {
+	fs := flag.NewFlagSet("healthcheck", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	listen := fs.String("listen", envOr(getenv, "FINUANCE_SIM_LISTEN", ":8090"), "the address run listens on")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 {
+		return 2
+	}
+	_, port, err := net.SplitHostPort(*listen)
+	if err != nil {
+		fmt.Fprintln(stderr, "finuance-sim: -listen:", err)
+		return 2
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+net.JoinHostPort("127.0.0.1", port)+"/healthz", nil)
+	if err != nil {
+		fmt.Fprintln(stderr, "finuance-sim:", err)
+		return 2
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		fmt.Fprintln(stderr, "finuance-sim:", err)
+		return 1
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		fmt.Fprintf(stderr, "finuance-sim: healthz returned %d\n", resp.StatusCode)
 		return 1
 	}
 	return 0

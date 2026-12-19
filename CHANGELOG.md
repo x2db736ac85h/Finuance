@@ -56,6 +56,9 @@ notes of their version.
 
 ### Changed
 
+- **For operators: the simulator's image reports its health.** `finuance-sim healthcheck` asks the
+  running simulator's `/healthz`, and the image's `HEALTHCHECK` uses it, as the api image does, so
+  `docker ps` and `make sim-up` show the simulator as healthy or not. Kubernetes keeps its own probes.
 - **The charts pane: *Top payees* is now *Top spending*, the summary's income tile shows its change
   against the previous period** (it showed the number of transactions, which the status bar has),
   **and the pane's own *Hide insights* button is gone**: the chart button at the top left of the
