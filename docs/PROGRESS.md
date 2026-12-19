@@ -106,7 +106,7 @@ Income in the overview (the maintainer's answers of 2026-12-19 to the agent's ta
 
 Operations
 - [ ] 30.46 The manifest scan's notes (about 168 open code-scanning alerts on the files under `deploy/`; the maintainer's OK of 2026-12-19): fixed where a manifest has a gap, quotas on staging and the rehearsal first, production's proposed with numbers, the rest listed for the maintainer to dismiss with a reason. Not squeezed into 0.10.1: a quota can refuse a pod, so it runs on staging before production.
-- [ ] 30.48 The staging bump without a token (the maintainer, 2026-12-19: no `STAGING_BUMP_TOKEN`; `main` asks for no review, so a leaked token with write access could merge its own green pull request): the agent closes and reopens staging's pull request to start its CI and merges it when green; the token's path leaves `release.yml`, the RUNBOOK and ADR 0057's addendum.
+- [x] 30.48 The staging bump without a token (the maintainer, 2026-12-19: no `STAGING_BUMP_TOKEN`; `main` asks for no review, so a leaked token with write access could merge its own green pull request; this pull request): `staging-bump` is one job with the workflow's token, the pull request always says "close and reopen", which the agent does before it merges the bump; ADR 0057's second addendum, the RUNBOOK. Proof: `tools/staging-bump-pr-test.sh` (in `make helm-lint`), changed to expect it; the workflow itself is proven by the next release.
 
 The follow-ups picked on 2026-12-08 (each is in the follow-ups below with its detail)
 - [ ] CloudNativePG 1.30.2 again, the chart and the operator image together, at a quiet moment (`deploy/`, the maintainer's OK).

@@ -36,6 +36,14 @@ notes of their version.
   reads and writes them (`/investments`, and `investment`, `yieldOnCost` and `fire` in the
   overview's answer). Goals are unchanged.
 
+### Changed
+
+- **For operators: the staging bump needs no token.** The release workflow opens staging's pull
+  request with its own token only; the optional secret `STAGING_BUMP_TOKEN` is no longer read and
+  can be deleted. The pull request's CI starts when it is closed and reopened, as production's
+  does (ADR 0057's second addendum: a token that can write to the repository could merge its own
+  pull request).
+
 ## [0.10.1] - 2026-12-19
 
 Phase 30, continued: the import takes its currency from the file and a first import needs no account
