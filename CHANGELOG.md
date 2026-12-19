@@ -131,6 +131,15 @@ notes of their version.
   still carries neither a statement's text nor its arguments. A saved Tempo search for
   `name = "SELECT"` now finds only those other statements (`docs/observability.md`, "Traces").
 
+### Removed
+
+- **The overview's three investment cards: *Investment*, *Yield on cost* and *FI/RE number*.** They
+  showed only in views in PLN and worked from figures typed in by hand, which were entered in the
+  *Investment* card's larger view; that place is gone with the cards. Nothing is deleted: the
+  figures a person entered stay stored, the data export still holds them, and the API still
+  reads and writes them (`/investments`, and `investment`, `yieldOnCost` and `fire` in the
+  overview's answer). Goals are unchanged.
+
 ### Fixed
 
 - **For operators: the SLOs count a pod's first request on a route.** A request series was created

@@ -16,7 +16,6 @@ import { monthsOf } from './OverviewPage';
 import { sankeyParts, sides, topN } from './Sankey';
 import { savingsRates } from './Savings';
 import { weekdayAverages } from './Weekday';
-import { fireParts, yieldParts } from './Investments';
 import { largestParts, recurringParts } from './Tables';
 
 type Data = Schemas['OverviewData'];
@@ -267,7 +266,7 @@ beforeEach(() => {
 const card = (title: string) => screen.getByRole('region', { name: title });
 
 describe('overview page', () => {
-  it('asks for the view without its period and shows the KPIs and the thirteen cards', async () => {
+  it('asks for the view without its period and shows the KPIs and the ten cards', async () => {
     renderApp('/overview/all');
     await screen.findByText('Projected spend · PLN');
     expect(db.overviewRequests.at(-1)).toEqual({ context: { includeTransfers: false }, months: 12 });
@@ -289,9 +288,6 @@ describe('overview page', () => {
       'Budgets',
       'Recurring payments',
       'Goals',
-      'FI/RE number',
-      'Yield on cost (PLN)',
-      'Investment',
       'Money flow',
       'Largest expenses',
       'Savings rate',
@@ -305,6 +301,9 @@ describe('overview page', () => {
       '17 of 31 days · avg 303/day',
     );
     expect(screen.getByText(/Month in progress — data until Mar 17, 2025/)).toBeTruthy();
+    // the investment cards are gone, though the server still sends their figures (task 30.40)
+    expect(db.overview.data?.investment.rows).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: /Investment|Yield on cost|FI\/RE/ })).toBeNull();
     // highlights have no larger view; every other card has
     expect(within(card('Highlights')).queryByTitle(/Open larger/)).toBeNull();
     expect(within(card('Budgets')).getByTitle(/Open larger/)).toBeTruthy();
@@ -314,7 +313,7 @@ describe('overview page', () => {
     expect(viewOf(useViews.getState().views, 'all').search).toBe('');
   });
 
-  it('a view in another currency has no investment cards: they are in zloty (ADR 0054)', async () => {
+  it('a view in another currency has the same cards; a budget typed there is in that currency (ADR 0054)', async () => {
     db.overview = { currency: 'EUR', data: overviewData() };
     renderApp('/overview/all');
     await screen.findByText('Projected spend · EUR');
@@ -475,63 +474,6 @@ describe('overview page', () => {
       ]);
     });
     expect(db.overviewRequests.at(-1)?.context).toEqual({ accountIds: [ACC], includeTransfers: false });
-  });
-
-  it('edits investments in the larger view and saves them after a pause', async () => {
-    renderApp('/overview/all');
-    await screen.findByText('Projected spend · PLN');
-    await userEvent.click(within(card('Investment')).getByTitle(/Open larger/));
-    const dialog = await screen.findByRole('dialog');
-    const own = await within(dialog).findByRole('textbox', { name: 'Your contributions' });
-    await userEvent.clear(own);
-    await userEvent.type(own, '1000{Enter}');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add position' }));
-    await waitFor(
-      () => {
-        expect(db.investmentPuts).toHaveLength(1);
-      },
-      { timeout: 2000 },
-    );
-    const put = db.investmentPuts[0];
-    expect(put?.version).toBe(0);
-    expect(put?.ppk.employeeMinor).toBe(100000);
-    expect(put?.positions.map((p) => p.name)).toEqual(['New position']);
-    // the next edit carries the new version
-    const name = within(dialog).getByRole('textbox', { name: 'Name' });
-    await userEvent.clear(name);
-    await userEvent.type(name, 'ETF World{Enter}');
-    await waitFor(
-      () => {
-        expect(db.investmentPuts).toHaveLength(2);
-      },
-      { timeout: 2000 },
-    );
-    expect(db.investmentPuts[1]?.version).toBe(1);
-    expect(db.investmentPuts[1]?.positions[0]?.name).toBe('ETF World');
-  });
-
-  it('a stale save shows the stored document', async () => {
-    db.investments = { ...db.investments, version: 3, swrBp: 350 };
-    renderApp('/overview/all');
-    await screen.findByText('Projected spend · PLN');
-    // the card's text can be longer than the card (a longer language), so it is a region the keyboard reaches
-    expect(within(card('FI/RE number')).getByRole('region', { name: 'FI/RE number, details' }).tabIndex).toBe(0);
-    await userEvent.click(within(card('FI/RE number')).getByTitle(/Open larger/));
-    const dialog = await screen.findByRole('dialog');
-    const swr = await within(dialog).findByRole('textbox', { name: 'Safe withdrawal rate %' });
-    expect((swr as HTMLInputElement).value).toBe('3.5');
-    db.investments = { ...db.investments, version: 4, swrBp: 300 }; // another window saved meanwhile
-    await userEvent.clear(swr);
-    await userEvent.type(swr, '4{Enter}');
-    await waitFor(
-      () => {
-        expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Safe withdrawal rate %' }).value).toBe(
-          '3',
-        );
-      },
-      { timeout: 2000 },
-    );
-    expect(await screen.findByText(/changed in another window/)).toBeTruthy();
   });
 
   it('a month that is over says "that month": its highlights and Net saved, never "so far" or "this month"', async () => {
@@ -782,41 +724,5 @@ describe('overview cards (fixed data)', () => {
       '2024-12',
       '2024-11',
     ]);
-  });
-
-  it('yield on cost: empty, detected income, positions', () => {
-    const empty = yieldParts(
-      overviewData({
-        yieldOnCost: { positions: [], investedMinor: 0, incomeMinor: 0, detectedMinor: 97755, usesDetected: true },
-      }),
-    );
-    expect(empty.table?.rows).toEqual([['Total', '0.00 PLN', '0.00 PLN', '–']]);
-    expect(render(<>{empty.body}</>).container.textContent).toContain('(12 months): 977.55 PLN — used as income');
-    const y = yieldParts(
-      overviewData({
-        yieldOnCost: {
-          positions: [{ id: 'p1', name: 'Bonds', investedMinor: 2000000, incomeMinor: 136000, yield: 0.068 }],
-          investedMinor: 2000000,
-          incomeMinor: 136000,
-          detectedMinor: 0,
-          usesDetected: false,
-          total: 0.068,
-        },
-      }),
-    );
-    expect(y.sub).toBe('6.80% total');
-    expect(y.table?.rows.at(-1)).toEqual(['Total', '20,000.00 PLN', '1,360.00 PLN', '6.80%']);
-  });
-
-  it('FI/RE: progress, years and the unreachable case', () => {
-    const f = fireParts(overviewData(), 'PLN', env());
-    expect(f.sub).toBe('25 × annual expenses');
-    expect(f.table?.rows).toContainEqual(['Years to FI', '27']);
-    const text = render(<>{f.body}</>).container.textContent;
-    expect(text).toContain('≈ 27 years to FI saving 30,000.00 PLN/year at 5.0% real return.');
-    expect(text).toContain('(annualised from 4 months)');
-    const u = fireParts(overviewData({ fire: { ...overviewData().fire, reachable: false, years: 100 } }), 'PLN', env());
-    expect(u.table?.rows).toContainEqual(['Years to FI', '–']);
-    expect(render(<>{u.body}</>).container.textContent).toContain('Not reachable at the current savings rate.');
   });
 });
