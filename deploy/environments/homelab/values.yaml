@@ -6,10 +6,10 @@
 image:
   # Bumped by release.yml (a pull request per release, vX.Y.Z tags only): the tag and the digests
   # of the images that release pushed and signed. The cluster runs the digests (PLAN 23.1).
-  tag: "0.10.0"
+  tag: "0.10.1"
   digests:
-    api: "sha256:05058d522fabea16d0a524f08c9ead8b284bd5dc77067dea887e9ae5c2982444"
-    web: "sha256:56cb50f2fb80d1e3a273505eccd163fb4ad02527535caed6a4aa2cce45fca8f5"
+    api: "sha256:1f161ac8506234f887b99a0d45d3b1fef0092ddf9f645021e26957f7c8518442"
+    web: "sha256:9e16fe3aee554806ed4734406c2d0c8adb8396c24045c0669578acd95cfe3168"
 # The images are public (Phase 22 task 22.1), so no registry login (imagePullSecrets) is needed.
 
 # Set by the private overlay (<host>); the placeholders here keep a render without it obviously wrong.
