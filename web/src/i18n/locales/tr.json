@@ -41,6 +41,7 @@
     "one": "<b>{n}</b> yinelenen ödeme ≈ <b>{amount}</b>/ay ({yearly}/yıl).",
     "other": "<b>{n}</b> yinelenen ödeme ≈ <b>{amount}</b>/ay ({yearly}/yıl)."
   },
+  "<b>{payee}</b> usually arrives by {date} and has not come.": "<b>{payee}</b> genellikle {date} tarihine kadar gelir ve henüz gelmedi.",
   "<b>{payee}</b> → <b>{category}</b>.": "<b>{payee}</b> → <b>{category}</b>.",
   "<c>{change}</c> vs {month}": "{month} ayına göre <c>{change}</c>",
   "<c>{change}</c> vs {month} (same days)": "{month} ayına göre <c>{change}</c> (aynı günler)",
@@ -707,6 +708,7 @@
   "Enter a group name": "Bir grup adı gir",
   "Enter a new one": "Yeni bir tane gir",
   "Enter an address that starts with https:// for “Help translate”, or leave the field empty to hide the link.": "“Çeviriye yardım et” için https:// ile başlayan bir adres gir veya bağlantıyı gizlemek için alanı boş bırak.",
+  "Enter an amount from 0.01 to 1,000,000 for the smallest payment of an exchange, such as 0.10.": "Karşılıklı ödemenin en küçük tutarı için 0,01 ile 1.000.000 arasında bir tutar gir, örneğin 0,10.",
   "Enter the budget as an amount, e.g. 2500, or leave it empty": "Bütçeyi bir tutar olarak gir, örneğin 2500, ya da boş bırak",
   "Enter the code from your authenticator app.": "Kimlik doğrulayıcı uygulamandaki kodu gir.",
   "Enter your code": "Kodunu gir",
@@ -997,6 +999,7 @@
   "Last migration {date}: running.": "Son geçiş {date}: çalışıyor.",
   "Last migration {date}: stopped with an error.": "Son geçiş {date}: bir hatayla durdu.",
   "Last migration {date}: waiting to start.": "Son geçiş {date}: başlamayı bekliyor.",
+  "Last received": "Son alınan",
   "Last sign-in": "Son oturum açma",
   "Last||the last time it was charged": "Son",
   "Latest": "En yeni",
@@ -1352,6 +1355,7 @@
   "Password ({min}+ characters)": "Parola (en az {min} karakter)",
   "Payee": "Alıcı",
   "Payee contains cinema": "Alıcı sinema içeriyor",
+  "Payer": "Ödeyen",
   "Payments seen": "Görülen ödemeler",
   "People can change all of this for themselves; their own choices always win.": "Kişiler bunların hepsini kendileri için değiştirebilir; kendi seçimleri her zaman geçerlidir.",
   "People can use this connection": "Kişiler bu bağlantıyı kullanabilir",
@@ -1448,6 +1452,7 @@
   "Receipt": "Fiş",
   "Receipt added to the transaction": "Fiş işleme eklendi",
   "Receipt added to “{payee}”": "Fiş “{payee}” işlemine eklendi",
+  "Received": "Alınıyor",
   "Received from": "Alınan kaynak",
   "Recent chats": "Son sohbetler",
   "Recent chats · this one: {title}": "Son sohbetler · bu sohbet: {title}",
@@ -1460,6 +1465,7 @@
   "Recurring payments, list": "Yinelenen ödemeler, liste",
   "Reference": "Referans",
   "Reference / transaction ID": "Referans / işlem kimliği",
+  "Regular income": "Düzenli gelir",
   "Remember in {file}: “{line}”": "{file} içinde hatırla: “{line}”",
   "Remember things by itself": "Şeyleri kendiliğinden hatırla",
   "Remember this mapping for files like this": "Bu eşlemeyi buna benzeyen dosyalar için hatırla",
@@ -1720,6 +1726,7 @@
   },
   "Small things that add up": "Birikip büyüyen küçük şeyler",
   "Smaller": "Daha küçük",
+  "Smallest payment that counts as an exchange": "Karşılıklı ödeme sayılan en küçük ödeme",
   "So far": "Şu ana kadar",
   "Some colours are too hard to read.": "Bazı renkler okunamayacak kadar zor.",
   "Some of what was entered isn't valid.": "Girilenlerin bir kısmı geçerli değil.",
@@ -1893,6 +1900,7 @@
   "The new passwords don't match. Type the same password twice.": "Yeni parolalar eşleşmiyor. Aynı parolayı iki kez yaz.",
   "The new token": "Yeni token",
   "The notes": "Notlar",
+  "The overview lists who pays a person regularly. Someone they also paid in the last 12 months is left out: that is an exchange, not income. A payment counts from this amount, the same number in every currency (0.10 unless you change it), so that a shop’s tiny refund or test payment is not taken for an exchange. In a currency without smaller units, such as the yen, anything up to 1 means 1.": "Genel bakış, bir kişiye kimin düzenli olarak ödeme yaptığını listeler. Kişinin son 12 ayda kendisinin de ödeme yaptığı biri listeye alınmaz: bu gelir değil, karşılıklı ödemedir. Bir ödeme bu tutardan itibaren sayılır; her para biriminde aynı sayı geçerlidir (değiştirmediğin sürece 0,10). Böylece bir mağazanın küçük iadesi veya deneme ödemesi karşılıklı ödeme sanılmaz. Yen gibi alt birimi olmayan bir para biriminde 1’e kadar olan her değer 1 anlamına gelir.",
   "The overview needs transactions with a date and an amount.": "Genel bakış için tarihli ve tutarlı işlemler gerekir.",
   "The question's": "Sorunun",
   "The rent is split with Sam half and half. Electricity is in my name.": "Kirayı Sam ile yarı yarıya paylaşıyoruz. Elektrik faturası benim adıma.",
@@ -2814,6 +2822,10 @@
   "{n} of {rows} rows can't be imported (see the errors).": {
     "one": "{rows} satırdan {n} tanesi içe aktarılamıyor (hatalara bak).",
     "other": "{rows} satırdan {n} tanesi içe aktarılamıyor (hatalara bak)."
+  },
+  "{n} payer is left out: money also went to them in the last 12 months, so it is an exchange, not income.": {
+    "one": "{n} ödeyen listeye alınmadı: son 12 ayda ona da para gitti, yani bu gelir değil, karşılıklı ödeme.",
+    "other": "{n} ödeyen listeye alınmadı: son 12 ayda onlara da para gitti, yani bu gelir değil, karşılıklı ödeme."
   },
   "{n} payment": {
     "one": "{n} ödeme",

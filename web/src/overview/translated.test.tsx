@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import type { Schemas } from '../api/client';
 import type { Goal } from '../api/hooks/goals';
-import { fmtDay, fmtDayLong, fmtDayMedium, fmtMonthLong, fmtMonthShort } from '../lib/dates';
+import { fmtDay, fmtDayLong, fmtDayMedium, fmtDayMonth, fmtMonthLong, fmtMonthShort } from '../lib/dates';
 import { useViews } from '../stores/viewStore';
 import { renderApp, warmUpApp } from '../test/render';
 import { account, API, db, problem, resetDb, server, txRow } from '../test/server';
@@ -115,6 +115,7 @@ const HIGHLIGHTS = [
       }),
     ),
   ),
+  highlight({ kind: 'incomeLate', tone: 'warn', payee: 'Employer', days: 10, amountMinor: 958000 }),
   highlight({ kind: 'noSpendDays', days: 4 }),
   highlight({ kind: 'recurring', count: 3, amountMinor: 319028, otherMinor: 3828336 }),
   highlight({ kind: 'largest', amountMinor: -285000, payee: 'Landlord' }),
@@ -211,6 +212,30 @@ function overviewData(over: Partial<Data> = {}): Data {
         cadence: 'yearly',
       },
     ],
+    regularIncome: [
+      {
+        payee: 'Employer',
+        category: 'Housing',
+        medianMinor: 958000,
+        last: '2025-03-10',
+        next: '2025-04-10',
+        active: true,
+        yearlyMinor: 11496000,
+        count: 15,
+        cadence: 'monthly',
+      },
+      {
+        payee: 'World fund',
+        medianMinor: 8000,
+        last: '2025-01-10',
+        next: '2025-01-17',
+        active: false,
+        yearlyMinor: 416000,
+        count: 9,
+        cadence: 'weekly',
+      },
+    ],
+    exchangesLeftOut: 2,
     largest: [
       {
         id: txRow(7).id,
@@ -340,6 +365,8 @@ function emptyData(): Data {
     incomeSources: [],
     highlights: [highlight({ kind: 'noSpendDays', days: 28 })],
     recurring: [],
+    regularIncome: [],
+    exchangesLeftOut: 0,
     largest: [],
     largestIncome: [],
     incomeWeeks: [
@@ -374,10 +401,13 @@ function written(): string[] {
     '2024-01-10',
     '2025-01-10',
     '2027-06-30',
+    '2025-03-10',
+    '2025-04-10',
+    '2025-01-17',
   ];
   return [
     ...months.flatMap((m) => [fmtMonthLong(m), fmtMonthShort(m)]),
-    ...days.flatMap((d) => [fmtDayMedium(d), fmtDayLong(d), fmtDay(d)]),
+    ...days.flatMap((d) => [fmtDayMedium(d), fmtDayLong(d), fmtDay(d), fmtDayMonth(d)]),
   ];
 }
 

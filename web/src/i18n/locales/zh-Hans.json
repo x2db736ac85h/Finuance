@@ -38,6 +38,7 @@
   "<b>{n}</b> recurring payment ≈ <b>{amount}</b>/month ({yearly}/year).": {
     "other": "<b>{n}</b>笔定期付款，约合每月<b>{amount}</b>（每年{yearly}）。"
   },
+  "<b>{payee}</b> usually arrives by {date} and has not come.": "<b>{payee}</b>通常在{date}前到账，但尚未到账。",
   "<b>{payee}</b> → <b>{category}</b>.": "<b>{payee}</b> → <b>{category}</b>。",
   "<c>{change}</c> vs {month}": "<c>{change}</c>，对比{month}",
   "<c>{change}</c> vs {month} (same days)": "<c>{change}</c>，对比{month}（相同天数）",
@@ -690,6 +691,7 @@
   "Enter a group name": "请输入分组名称",
   "Enter a new one": "输入新的",
   "Enter an address that starts with https:// for “Help translate”, or leave the field empty to hide the link.": "为“帮助翻译”输入以 https:// 开头的地址，或将此字段留空以隐藏该链接。",
+  "Enter an amount from 0.01 to 1,000,000 for the smallest payment of an exchange, such as 0.10.": "请为往来的最小付款输入 0.01 到 1,000,000 之间的金额，例如 0.10。",
   "Enter the budget as an amount, e.g. 2500, or leave it empty": "请以数字输入预算，例如 2500，或留空",
   "Enter the code from your authenticator app.": "请输入验证器应用中的验证码。",
   "Enter your code": "输入您的验证码",
@@ -969,6 +971,7 @@
   "Last migration {date}: running.": "上次迁移{date}：正在运行。",
   "Last migration {date}: stopped with an error.": "上次迁移{date}：因错误而停止。",
   "Last migration {date}: waiting to start.": "上次迁移{date}：等待开始。",
+  "Last received": "上次到账",
   "Last sign-in": "上次登录",
   "Last||the last time it was charged": "上次",
   "Latest": "最新",
@@ -1316,6 +1319,7 @@
   "Password ({min}+ characters)": "密码（至少{min}个字符）",
   "Payee": "收款方",
   "Payee contains cinema": "收款方包含 cinema",
+  "Payer": "付款方",
   "Payments seen": "已出现的付款",
   "People can change all of this for themselves; their own choices always win.": "用户可以自行更改所有这些设置；用户自己的选择始终优先。",
   "People can use this connection": "用户可以使用此连接",
@@ -1407,6 +1411,7 @@
   "Receipt": "收据",
   "Receipt added to the transaction": "收据已添加到交易",
   "Receipt added to “{payee}”": "收据已添加到“{payee}”",
+  "Received": "到账",
   "Received from": "来自",
   "Recent chats": "最近的对话",
   "Recent chats · this one: {title}": "最近的对话 · 当前这条：{title}",
@@ -1419,6 +1424,7 @@
   "Recurring payments, list": "定期付款，列表",
   "Reference": "参考",
   "Reference / transaction ID": "参考 / 交易 ID",
+  "Regular income": "固定收入",
   "Remember in {file}: “{line}”": "记入{file}：“{line}”",
   "Remember things by itself": "自行记忆",
   "Remember this mapping for files like this": "对类似的文件记住此对应关系",
@@ -1666,6 +1672,7 @@
   },
   "Small things that add up": "积少成多的小额支出",
   "Smaller": "较小",
+  "Smallest payment that counts as an exchange": "算作往来的最小付款",
   "So far": "至今",
   "Some colours are too hard to read.": "有些颜色难以辨认。",
   "Some of what was entered isn't valid.": "输入的部分内容无效。",
@@ -1834,6 +1841,7 @@
   "The new passwords don't match. Type the same password twice.": "两次输入的新密码不一致。请输入相同的密码两次。",
   "The new token": "新令牌",
   "The notes": "备注",
+  "The overview lists who pays a person regularly. Someone they also paid in the last 12 months is left out: that is an exchange, not income. A payment counts from this amount, the same number in every currency (0.10 unless you change it), so that a shop’s tiny refund or test payment is not taken for an exchange. In a currency without smaller units, such as the yen, anything up to 1 means 1.": "概览会列出定期向某人付款的对象。如果此人在过去 12 个月内也向对方付过款，对方会被排除：这是往来，不是收入。付款从这个金额起才计入，每种币种使用同一个数值（除非你更改，否则为 0.10），以免商店的小额退款或测试付款被当作往来。在没有更小单位的币种（如日元）中，1 以内的任何数值都表示 1。",
   "The overview needs transactions with a date and an amount.": "概览需要带有日期和金额的交易。",
   "The question's": "问题所指的",
   "The rent is split with Sam half and half. Electricity is in my name.": "房租与 Sam 对半分。电费用的是我的名字。",
@@ -2664,6 +2672,9 @@
   },
   "{n} of {rows} rows can't be imported (see the errors).": {
     "other": "{rows}行中有{n}行无法导入（见错误）。"
+  },
+  "{n} payer is left out: money also went to them in the last 12 months, so it is an exchange, not income.": {
+    "other": "已排除 {n} 个付款方：过去 12 个月内也有钱付给对方，所以这是往来，不是收入。"
   },
   "{n} payment": {
     "other": "{n}笔付款"

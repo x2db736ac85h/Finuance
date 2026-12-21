@@ -41,6 +41,7 @@
     "one": "<b>{n}</b> regelmäßige Zahlung ≈ <b>{amount}</b>/Monat ({yearly}/Jahr).",
     "other": "<b>{n}</b> regelmäßige Zahlungen ≈ <b>{amount}</b>/Monat ({yearly}/Jahr)."
   },
+  "<b>{payee}</b> usually arrives by {date} and has not come.": "<b>{payee}</b> kommt gewöhnlich bis zum {date} und ist noch nicht eingegangen.",
   "<b>{payee}</b> → <b>{category}</b>.": "<b>{payee}</b> → <b>{category}</b>.",
   "<c>{change}</c> vs {month}": "<c>{change}</c> gegenüber {month}",
   "<c>{change}</c> vs {month} (same days)": "<c>{change}</c> gegenüber {month} (gleiche Tage)",
@@ -707,6 +708,7 @@
   "Enter a group name": "Gib einen Gruppennamen ein",
   "Enter a new one": "Neuen eingeben",
   "Enter an address that starts with https:// for “Help translate”, or leave the field empty to hide the link.": "Gib für „Beim Übersetzen helfen“ eine Adresse ein, die mit https:// beginnt, oder lass das Feld leer, um den Link auszublenden.",
+  "Enter an amount from 0.01 to 1,000,000 for the smallest payment of an exchange, such as 0.10.": "Gib für die kleinste Zahlung eines Austauschs einen Betrag von 0,01 bis 1.000.000 ein, zum Beispiel 0,10.",
   "Enter the budget as an amount, e.g. 2500, or leave it empty": "Gib das Budget als Betrag ein, z. B. 2500, oder lass es leer",
   "Enter the code from your authenticator app.": "Gib den Code aus deiner Authenticator-App ein.",
   "Enter your code": "Code eingeben",
@@ -997,6 +999,7 @@
   "Last migration {date}: running.": "Letzter Umzug am {date}: läuft.",
   "Last migration {date}: stopped with an error.": "Letzter Umzug am {date}: mit einem Fehler abgebrochen.",
   "Last migration {date}: waiting to start.": "Letzter Umzug am {date}: wartet auf den Start.",
+  "Last received": "Zuletzt eingegangen",
   "Last sign-in": "Letzte Anmeldung",
   "Last||the last time it was charged": "Zuletzt",
   "Latest": "Neueste",
@@ -1352,6 +1355,7 @@
   "Password ({min}+ characters)": "Passwort (mind. {min} Zeichen)",
   "Payee": "Empfänger",
   "Payee contains cinema": "Empfänger enthält Kino",
+  "Payer": "Zahler",
   "Payments seen": "Gesehene Zahlungen",
   "People can change all of this for themselves; their own choices always win.": "Jede Person kann all das selbst ändern; ihre eigene Wahl gilt immer.",
   "People can use this connection": "Alle können diese Verbindung nutzen",
@@ -1448,6 +1452,7 @@
   "Receipt": "Beleg",
   "Receipt added to the transaction": "Beleg zur Buchung hinzugefügt",
   "Receipt added to “{payee}”": "Beleg zu „{payee}“ hinzugefügt",
+  "Received": "Eingang",
   "Received from": "Erhalten von",
   "Recent chats": "Letzte Chats",
   "Recent chats · this one: {title}": "Letzte Chats · dieser: {title}",
@@ -1460,6 +1465,7 @@
   "Recurring payments, list": "Wiederkehrende Zahlungen, Liste",
   "Reference": "Referenz",
   "Reference / transaction ID": "Referenz / Buchungs-ID",
+  "Regular income": "Regelmäßige Einnahmen",
   "Remember in {file}: “{line}”": "In {file} merken: „{line}“",
   "Remember things by itself": "Selbst Dinge merken",
   "Remember this mapping for files like this": "Diese Zuordnung für ähnliche Dateien merken",
@@ -1720,6 +1726,7 @@
   },
   "Small things that add up": "Kleine Beträge, die sich summieren",
   "Smaller": "Kleiner",
+  "Smallest payment that counts as an exchange": "Kleinste Zahlung, die als Austausch zählt",
   "So far": "Bisher",
   "Some colours are too hard to read.": "Einige Farben sind zu schwer lesbar.",
   "Some of what was entered isn't valid.": "Einige Eingaben sind nicht gültig.",
@@ -1893,6 +1900,7 @@
   "The new passwords don't match. Type the same password twice.": "Die neuen Passwörter stimmen nicht überein. Gib zweimal dasselbe Passwort ein.",
   "The new token": "Das neue Token",
   "The notes": "Die Notizen",
+  "The overview lists who pays a person regularly. Someone they also paid in the last 12 months is left out: that is an exchange, not income. A payment counts from this amount, the same number in every currency (0.10 unless you change it), so that a shop’s tiny refund or test payment is not taken for an exchange. In a currency without smaller units, such as the yen, anything up to 1 means 1.": "Die Übersicht führt auf, wer einer Person regelmäßig Geld zahlt. Wer in den letzten 12 Monaten auch Geld von ihr erhalten hat, wird ausgelassen: Das ist ein Austausch, keine Einnahme. Eine Zahlung zählt ab diesem Betrag, dieselbe Zahl in jeder Währung (0,10, solange du nichts änderst), damit die winzige Erstattung oder Testzahlung eines Geschäfts nicht als Austausch gilt. In einer Währung ohne kleinere Einheiten, etwa dem Yen, bedeutet alles bis 1 den Betrag 1.",
   "The overview needs transactions with a date and an amount.": "Die Übersicht braucht Buchungen mit Datum und Betrag.",
   "The question's": "Wie in der Frage",
   "The rent is split with Sam half and half. Electricity is in my name.": "Die Miete teile ich mit Sam halbe-halbe. Der Strom läuft auf meinen Namen.",
@@ -2814,6 +2822,10 @@
   "{n} of {rows} rows can't be imported (see the errors).": {
     "one": "{n} von {rows} Zeilen kann nicht importiert werden (siehe die Fehler).",
     "other": "{n} von {rows} Zeilen können nicht importiert werden (siehe die Fehler)."
+  },
+  "{n} payer is left out: money also went to them in the last 12 months, so it is an exchange, not income.": {
+    "one": "{n} Zahler ist ausgelassen: In den letzten 12 Monaten ging auch Geld an ihn, es ist also ein Austausch, keine Einnahme.",
+    "other": "{n} Zahler sind ausgelassen: In den letzten 12 Monaten ging auch Geld an sie, es ist also ein Austausch, keine Einnahme."
   },
   "{n} payment": {
     "one": "{n} Zahlung",

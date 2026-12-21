@@ -403,14 +403,22 @@ describe('Defaults and features in the long language', () => {
     await user.click(within(themes).getByRole('button', { name: /Állów tó créáté/ }));
     expect(plain(page(), data)).toEqual([]);
 
-    const accounts = screen.getAllByRole('textbox').find((x) => x.getAttribute('inputmode') === 'decimal');
-    if (!accounts) throw new Error('no limit field');
+    // the amount fields, in the page's order: the smallest payment of an exchange (30.43), then the limits
+    const [exchange, accounts] = screen
+      .getAllByRole('textbox')
+      .filter((x) => x.getAttribute('inputmode') === 'decimal');
+    if (!exchange || !accounts) throw new Error('no amount fields');
+    await user.clear(exchange);
+    await user.type(exchange, '-1');
+    await user.click(screen.getByRole('button', { name: /^\[Sávé/ }));
+    await user.clear(exchange);
+    await user.type(exchange, '0.10');
     await user.type(accounts, '-1');
     await user.click(screen.getByRole('button', { name: /^\[Sávé/ }));
     await user.clear(accounts);
     await user.click(screen.getByRole('button', { name: /^\[Sávé/ }));
     await waitFor(() => {
-      expect(toasts.said).toHaveLength(2);
+      expect(toasts.said).toHaveLength(3);
     });
     toasts.stop();
     for (const text of toasts.said) expect(plainIn(text, data)).toEqual([]);

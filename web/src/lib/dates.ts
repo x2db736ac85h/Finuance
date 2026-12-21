@@ -86,6 +86,7 @@ const monthYear = names({ month: 'short', year: 'numeric' });
 const dayLong = names({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const dayMedium = names({ day: 'numeric', month: 'short', year: 'numeric' });
 const weekday = names({ weekday: 'short' });
+const dayMonth = names({ day: 'numeric', month: 'short' });
 
 /** A YYYY-MM or YYYY-MM-DD value as a UTC Date. */
 export function utc(iso: string): Date {
@@ -103,6 +104,8 @@ export const fmtMonthYear = (month: string) => monthYear().format(utc(month));
 export const fmtDayLong = (iso: string) => dayLong().format(utc(iso));
 /** "17 Mar 2025" */
 export const fmtDayMedium = (iso: string) => dayMedium().format(utc(iso));
+/** "17 Mar": a day without its year. */
+export const fmtDayMonth = (iso: string) => dayMonth().format(utc(iso));
 /** "Mon" for a date's weekday. */
 export const fmtWeekday = (iso: string) => weekday().format(utc(iso));
 

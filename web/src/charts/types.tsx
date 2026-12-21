@@ -86,6 +86,11 @@ export type ChartParts = {
   /** The drawing; a message when there is nothing to draw. */
   body: ReactNode;
   table: Twin | null;
+  /**
+   * A second list of the card, shown under the table twin with its title, and a sentence that
+   * belongs to it (the recurring card's regular income and the payers it leaves out).
+   */
+  extra?: { title: string; table: Twin | null; note?: string };
 };
 
 /** A range setting shown in the modal (legacy cfgCtl); its label and the options' are shown with tm(). */

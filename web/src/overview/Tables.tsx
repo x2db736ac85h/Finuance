@@ -61,9 +61,66 @@ function RecurringRow({ r, cur, color }: { r: Recurring; cur: string; color: (n:
   );
 }
 
+/** A payer of regular income (task 30.43): the recurring row with what was received. */
+function IncomeRow({ r, cur, color }: { r: Recurring; cur: string; color: (n: string) => string }) {
+  const tip = useTip(
+    <TipContent
+      title={r.payee}
+      rows={[
+        ['', t('Typical amount'), money(r.medianMinor, cur)],
+        ['', t('Received'), tm(EVERY[r.cadence])],
+        ['', t('Payments seen'), String(r.count)],
+        ['', t('Last received'), fmtDayMedium(r.last)],
+        ['', t('Next expected'), r.active ? fmtDayMedium(r.next) : t('not seen recently')],
+      ]}
+    />,
+  );
+  return (
+    <tr className={r.active ? undefined : 'off'} {...tip}>
+      <td>
+        {r.payee}
+        {r.cadence !== 'monthly' && <span className="tag cad">{tm(CADENCE[r.cadence])}</span>}
+      </td>
+      <td>
+        {r.category && (
+          <>
+            <i className="sw" style={{ background: color(r.category) }} /> {r.category}
+          </>
+        )}
+      </td>
+      <td className="r">{plain(r.medianMinor, cur)}</td>
+      <td>{r.active ? `${fmtMonthShort(r.next)} ${dayOf(r.next)}` : <span className="muted">{t('stopped?')}</span>}</td>
+      <td className="r">{whole(r.yearlyMinor, cur)}</td>
+    </tr>
+  );
+}
+
+const COLS = (
+  <colgroup>
+    <col style={{ width: '34%' }} />
+    <col style={{ width: '22%' }} />
+    <col style={{ width: '16%' }} />
+    <col style={{ width: '13%' }} />
+    <col style={{ width: '15%' }} />
+  </colgroup>
+);
+
+/** The sentence about the payers left out of regular income as exchanges; '' when there are none. */
+export function exchangeNote(n: number): string {
+  return n > 0
+    ? tn(
+        n,
+        '{n} payer is left out: money also went to them in the last 12 months, so it is an exchange, not income.',
+        '{n} payers are left out: money also went to them in the last 12 months, so it is an exchange, not income.',
+      )
+    : '';
+}
+
 export function recurringParts(d: OverviewData, cur: string): ChartParts {
   const rec = d.recurring;
-  if (!rec.length)
+  const income = d.regularIncome;
+  const note = exchangeNote(d.exchangesLeftOut);
+  if (!rec.length && !income.length && !note)
     return {
       loading: false,
       error: false,
@@ -77,60 +134,122 @@ export function recurringParts(d: OverviewData, cur: string): ChartParts {
   const color = colorsOf(d);
   // the table twin gets a Cadence column only when there is something besides monthly (legacy look)
   const mixed = rec.some((r) => r.cadence !== 'monthly');
+  const mixedIncome = income.some((r) => r.cadence !== 'monthly');
   return {
     loading: false,
     error: false,
-    sub: tn(active.length, '{n} active · ≈ {amount}/mo', '{n} active · ≈ {amount}/mo', {
-      amount: money(perMonth, cur),
-    }),
-    table: {
-      cols: [
-        t('Payee'),
-        t('Category'),
-        ...(mixed ? [t('Cadence')] : []),
-        t('Typical'),
-        tx('the last time it was charged', 'Last'),
-        t('Next expected'),
-        t('Per year'),
-        t('Status'),
-      ],
-      num: [false, false, ...(mixed ? [false] : []), true, false, false, true, false],
-      rows: rec.map((r) => [
-        r.payee,
-        r.category ?? '',
-        ...(mixed ? [tm(CADENCE[r.cadence])] : []),
-        negMoney(r.medianMinor, cur),
-        fmtDayMedium(r.last),
-        r.active ? fmtDayMedium(r.next) : '–',
-        negMoney(r.yearlyMinor, cur),
-        r.active ? tx('a recurring payment that still comes', 'active') : t('stopped?'),
-      ]),
-    },
+    sub: rec.length
+      ? tn(active.length, '{n} active · ≈ {amount}/mo', '{n} active · ≈ {amount}/mo', {
+          amount: money(perMonth, cur),
+        })
+      : '',
+    table: rec.length
+      ? {
+          cols: [
+            t('Payee'),
+            t('Category'),
+            ...(mixed ? [t('Cadence')] : []),
+            t('Typical'),
+            tx('the last time it was charged', 'Last'),
+            t('Next expected'),
+            t('Per year'),
+            t('Status'),
+          ],
+          num: [false, false, ...(mixed ? [false] : []), true, false, false, true, false],
+          rows: rec.map((r) => [
+            r.payee,
+            r.category ?? '',
+            ...(mixed ? [tm(CADENCE[r.cadence])] : []),
+            negMoney(r.medianMinor, cur),
+            fmtDayMedium(r.last),
+            r.active ? fmtDayMedium(r.next) : '–',
+            negMoney(r.yearlyMinor, cur),
+            r.active ? tx('a recurring payment that still comes', 'active') : t('stopped?'),
+          ]),
+        }
+      : null,
+    // regular income has its own table under the payments' (the payments' twin stays as it was)
+    ...(income.length || note
+      ? {
+          extra: {
+            title: t('Regular income'),
+            ...(note ? { note } : {}),
+            table: income.length
+              ? {
+                  cols: [
+                    t('Payer'),
+                    t('Category'),
+                    ...(mixedIncome ? [t('Cadence')] : []),
+                    t('Typical'),
+                    t('Last received'),
+                    t('Next expected'),
+                    t('Per year'),
+                    t('Status'),
+                  ],
+                  num: [false, false, ...(mixedIncome ? [false] : []), true, false, false, true, false],
+                  rows: income.map((r) => [
+                    r.payee,
+                    r.category ?? '',
+                    ...(mixedIncome ? [tm(CADENCE[r.cadence])] : []),
+                    money(r.medianMinor, cur),
+                    fmtDayMedium(r.last),
+                    r.active ? fmtDayMedium(r.next) : '–',
+                    money(r.yearlyMinor, cur),
+                    r.active ? tx('a recurring payment that still comes', 'active') : t('stopped?'),
+                  ]),
+                }
+              : null,
+          },
+        }
+      : {}),
     body: (
       <div className="oscroll" tabIndex={0} role="region" aria-label={t('Recurring payments, list')}>
-        <table className="otab">
-          <colgroup>
-            <col style={{ width: '34%' }} />
-            <col style={{ width: '22%' }} />
-            <col style={{ width: '16%' }} />
-            <col style={{ width: '13%' }} />
-            <col style={{ width: '15%' }} />
-          </colgroup>
-          <thead>
-            <tr>
-              <th>{t('Payee')}</th>
-              <th>{t('Category')}</th>
-              <th className="r">{t('Typical')}</th>
-              <th>{tx('the next time it is expected', 'Next')}</th>
-              <th className="r">{t('Per year')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rec.map((r) => (
-              <RecurringRow key={r.payee} r={r} cur={cur} color={color} />
-            ))}
-          </tbody>
-        </table>
+        {rec.length > 0 && (
+          <table className="otab">
+            {COLS}
+            <thead>
+              <tr>
+                <th>{t('Payee')}</th>
+                <th>{t('Category')}</th>
+                <th className="r">{t('Typical')}</th>
+                <th>{tx('the next time it is expected', 'Next')}</th>
+                <th className="r">{t('Per year')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rec.map((r) => (
+                <RecurringRow key={r.payee} r={r} cur={cur} color={color} />
+              ))}
+            </tbody>
+          </table>
+        )}
+        {(income.length > 0 || note) && (
+          <section className="oincome" aria-label={t('Regular income')}>
+            {income.length > 0 ? (
+              <table className="otab">
+                <caption>{t('Regular income')}</caption>
+                {COLS}
+                <thead>
+                  <tr>
+                    <th>{t('Payer')}</th>
+                    <th>{t('Category')}</th>
+                    <th className="r">{t('Typical')}</th>
+                    <th>{tx('the next time it is expected', 'Next')}</th>
+                    <th className="r">{t('Per year')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {income.map((r) => (
+                    <IncomeRow key={r.payee} r={r} cur={cur} color={color} />
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <div className="oincome-h">{t('Regular income')}</div>
+            )}
+            {note && <p className="onote">{note}</p>}
+          </section>
+        )}
       </div>
     ),
   };

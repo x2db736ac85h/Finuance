@@ -75,8 +75,11 @@ test('every card shows the legacy numbers for the latest month', async ({ page }
     const dialog = page.getByRole('dialog', { name: title });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Table' }).click();
-    await expect(dialog.locator('table.mt thead th')).toHaveText(want?.table?.cols ?? []);
-    const got = await tableOf(dialog);
+    // ALLOWED_DIFFS row 18: the recurring card has a second table of its own, Regular income (task
+    // 30.43); the legacy table is the card's first, and it is compared as before, row for row
+    const twin = dialog.locator('.mt-wrap').first();
+    await expect(twin.locator('table.mt thead th')).toHaveText(want?.table?.cols ?? []);
+    const got = await tableOf(twin);
     const rows = want?.table?.rows ?? [];
     expect(got.length, title).toBe(rows.length);
     for (const [i, row] of rows.entries()) {
@@ -89,6 +92,76 @@ test('every card shows the legacy numbers for the latest month', async ({ page }
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
   }
+});
+
+test('regular income: the demo employer is listed under the recurring payments, with a table of its own', async ({
+  page,
+}) => {
+  await setup(page);
+  const recurring = card(page, 'Recurring payments');
+  const income = recurring.getByRole('table', { name: 'Regular income' });
+  await expect(income.locator('tbody tr')).toHaveCount(1);
+  await expect(income.locator('tbody tr').first()).toContainText('PRACODAWCA PRZYKŁADOWY SP. Z O.O.');
+  await expect(income.locator('tbody tr').first()).toContainText('9,434.00');
+  // nobody was left out, so the card says nothing about exchanges; the salary came, so no sentence says it is late
+  await expect(recurring.getByText(/left out/)).toHaveCount(0);
+  await expect(card(page, 'Highlights').locator('.hl[data-kind="incomeLate"]')).toHaveCount(0);
+  // the employer is no recurring payment
+  await expect(recurring.locator('table').first().locator('tbody')).not.toContainText('PRACODAWCA');
+  await recurring.getByTitle(/^Open larger/).click();
+  const dialog = page.getByRole('dialog', { name: 'Recurring payments' });
+  await dialog.getByRole('button', { name: 'Table' }).click();
+  const twin = dialog.getByRole('region', { name: 'Regular income' });
+  await expect(twin.locator('thead th')).toHaveText([
+    'Payer',
+    'Category',
+    'Typical',
+    'Last received',
+    'Next expected',
+    'Per year',
+    'Status',
+  ]);
+  await expect(twin.locator('tbody tr')).toHaveCount(1);
+  await expect(twin.locator('tbody td').nth(6)).toHaveText('active');
+});
+
+test('regular income: an exchange is left out and counted in words, and a salary that has not come is said', async ({
+  page,
+}) => {
+  await signUp(page);
+  const acc = await page.request.post('/api/v1/accounts', { headers: API_HEADERS, data: { name: 'Main' } });
+  expect(acc.status()).toBe(201);
+  const accountId = ((await acc.json()) as { id: string }).id;
+  // invented payments: an employer who pays on the 25th and has not paid in November, a friend who
+  // sends 50 a month and was paid 20 once, and a coffee that makes Nov 29 the data's last day
+  const rows: [string, number, string][] = [
+    ...['2026-08-25', '2026-09-25', '2026-10-25'].map((d): [string, number, string] => [d, 320000, 'Northwind']),
+    ...['2026-08-05', '2026-09-05', '2026-10-05', '2026-11-05'].map((d): [string, number, string] => [d, 5000, 'Sam']),
+    ['2026-10-12', -2000, 'Sam'],
+    ['2026-11-29', -450, 'Cafe'],
+  ];
+  for (const [bookedOn, amountMinor, payee] of rows) {
+    const r = await page.request.post('/api/v1/transactions', {
+      headers: API_HEADERS,
+      data: { accountId, bookedOn, amountMinor, payee },
+    });
+    expect(r.status()).toBe(201);
+  }
+  await page.goto(`/overview/${accountId}`);
+  const recurring = card(page, 'Recurring payments');
+  const income = recurring.getByRole('table', { name: 'Regular income' });
+  await expect(income.locator('tbody tr')).toHaveCount(1);
+  await expect(income.locator('tbody tr').first()).toContainText(/northwind/i);
+  await expect(income).not.toContainText(/sam/i);
+  await expect(
+    recurring.getByText(
+      '1 payer is left out: money also went to them in the last 12 months, so it is an exchange, not income.',
+    ),
+  ).toBeVisible();
+  const late = card(page, 'Highlights').locator('.hl[data-kind="incomeLate"]');
+  await expect(late).toHaveCount(1);
+  await expect(late.locator('.hl-t')).toHaveText(/^northwind usually arrives by Nov 25 and has not come\.$/i);
+  await expect(late).toHaveClass(/warn/);
 });
 
 test('a budget change updates the status and survives a reload', async ({ page }) => {
