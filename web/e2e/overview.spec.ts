@@ -182,7 +182,7 @@ test('an income goal: made in the Goals card, reached this month, and in progres
   const goals = card(page, 'Goals');
   await goals.getByRole('button', { name: 'New goal' }).click();
   let dialog = page.getByRole('dialog', { name: 'New goal' });
-  await dialog.getByLabel('Earn an amount a month').check();
+  await dialog.getByText('Earn an amount a month').click(); // the radio itself is drawn by its label
   await dialog.getByLabel('Name').fill('Steady pay');
   await dialog.getByLabel(/^Amount a month/).fill('3000');
   await expect(dialog.getByLabel('Income from')).toHaveValue('');
