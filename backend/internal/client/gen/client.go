@@ -1054,6 +1054,7 @@ func (e FilterColumn) Valid() bool {
 
 // Defines values for GoalKind.
 const (
+	GoalKindEarn   GoalKind = "earn"
 	GoalKindReduce GoalKind = "reduce"
 	GoalKindSave   GoalKind = "save"
 )
@@ -1061,6 +1062,8 @@ const (
 // Valid indicates whether the value is a known member of the GoalKind enum.
 func (e GoalKind) Valid() bool {
 	switch e {
+	case GoalKindEarn:
+		return true
 	case GoalKindReduce:
 		return true
 	case GoalKindSave:
@@ -1093,6 +1096,7 @@ func (e GoalStatus) Valid() bool {
 
 // Defines values for GoalInputKind.
 const (
+	GoalInputKindEarn   GoalInputKind = "earn"
 	GoalInputKindReduce GoalInputKind = "reduce"
 	GoalInputKindSave   GoalInputKind = "save"
 )
@@ -1100,6 +1104,8 @@ const (
 // Valid indicates whether the value is a known member of the GoalInputKind enum.
 func (e GoalInputKind) Valid() bool {
 	switch e {
+	case GoalInputKindEarn:
+		return true
 	case GoalInputKindReduce:
 		return true
 	case GoalInputKindSave:
@@ -1113,10 +1119,13 @@ func (e GoalInputKind) Valid() bool {
 const (
 	GoalProgressStateBehind         GoalProgressState = "behind"
 	GoalProgressStateDone           GoalProgressState = "done"
+	GoalProgressStateEnded          GoalProgressState = "ended"
+	GoalProgressStateInProgress     GoalProgressState = "in_progress"
 	GoalProgressStateMissed         GoalProgressState = "missed"
 	GoalProgressStateNeedsAttention GoalProgressState = "needs_attention"
 	GoalProgressStateNotStarted     GoalProgressState = "not_started"
 	GoalProgressStateOnTrack        GoalProgressState = "on_track"
+	GoalProgressStateReached        GoalProgressState = "reached"
 )
 
 // Valid indicates whether the value is a known member of the GoalProgressState enum.
@@ -1126,6 +1135,10 @@ func (e GoalProgressState) Valid() bool {
 		return true
 	case GoalProgressStateDone:
 		return true
+	case GoalProgressStateEnded:
+		return true
+	case GoalProgressStateInProgress:
+		return true
 	case GoalProgressStateMissed:
 		return true
 	case GoalProgressStateNeedsAttention:
@@ -1133,6 +1146,8 @@ func (e GoalProgressState) Valid() bool {
 	case GoalProgressStateNotStarted:
 		return true
 	case GoalProgressStateOnTrack:
+		return true
+	case GoalProgressStateReached:
 		return true
 	default:
 		return false
@@ -1813,6 +1828,7 @@ func (e ProblemCode) Valid() bool {
 
 // Defines values for ProposalGoalKind.
 const (
+	ProposalGoalKindEarn   ProposalGoalKind = "earn"
 	ProposalGoalKindReduce ProposalGoalKind = "reduce"
 	ProposalGoalKindSave   ProposalGoalKind = "save"
 )
@@ -1820,6 +1836,8 @@ const (
 // Valid indicates whether the value is a known member of the ProposalGoalKind enum.
 func (e ProposalGoalKind) Valid() bool {
 	switch e {
+	case ProposalGoalKindEarn:
+		return true
 	case ProposalGoalKindReduce:
 		return true
 	case ProposalGoalKindSave:
@@ -4048,21 +4066,23 @@ type Goal struct {
 	Currency       string             `json:"currency"`
 	Deadline       openapi_types.Date `json:"deadline"`
 	Id             openapi_types.UUID `json:"id"`
-	Kind           GoalKind           `json:"kind"`
-	Name           string             `json:"name"`
 
-	// Progress How the goal is doing today. `percent` is of the target (save) or of this month's limit (reduce). A goal whose category is gone, or a reduce goal without spending in its baseline, `needs_attention`.
+	// Kind save: put an amount aside by the deadline; reduce: spend a percentage less on a category; earn: receive an amount a month, from all income or from `category`.
+	Kind GoalKind `json:"kind"`
+	Name string   `json:"name"`
+
+	// Progress How the goal is doing today. `percent` is of the target (save), of this month's limit (reduce) or of this month's target (earn). A goal whose category is gone, or a reduce goal without spending in its baseline, `needs_attention`. An earn goal is never `behind` or `missed`: it is `reached` (this month's income has reached the target) or `in_progress`, and after its deadline `done` (every month reached it) or `ended`.
 	Progress  GoalProgress       `json:"progress"`
 	ReducePct *int               `json:"reducePct,omitempty"`
 	StartsOn  openapi_types.Date `json:"startsOn"`
 	Status    GoalStatus         `json:"status"`
 
-	// TargetMinor save only, in the goal's currency.
+	// TargetMinor save - the amount to put aside; earn - the amount to receive a month. In the goal's currency.
 	TargetMinor *int64 `json:"targetMinor,omitempty"`
 	Version     int    `json:"version"`
 }
 
-// GoalKind defines model for Goal.Kind.
+// GoalKind save: put an amount aside by the deadline; reduce: spend a percentage less on a category; earn: receive an amount a month, from all income or from `category`.
 type GoalKind string
 
 // GoalStatus defines model for Goal.Status.
@@ -4079,7 +4099,9 @@ type GoalInput struct {
 	Name           string              `json:"name"`
 	ReducePct      *int                `json:"reducePct,omitempty"`
 	StartsOn       *openapi_types.Date `json:"startsOn,omitempty"`
-	TargetMinor    *int64              `json:"targetMinor,omitempty"`
+
+	// TargetMinor save - the amount to put aside; earn - the amount to receive a month.
+	TargetMinor *int64 `json:"targetMinor,omitempty"`
 }
 
 // GoalInputKind defines model for GoalInput.Kind.
@@ -4090,7 +4112,16 @@ type GoalList struct {
 	Goals []Goal `json:"goals"`
 }
 
-// GoalProgress How the goal is doing today. `percent` is of the target (save) or of this month's limit (reduce). A goal whose category is gone, or a reduce goal without spending in its baseline, `needs_attention`.
+// GoalMonth defines model for GoalMonth.
+type GoalMonth struct {
+	Month string `json:"month"`
+
+	// Reached The month's income reached the target.
+	Reached       bool  `json:"reached"`
+	ReceivedMinor int64 `json:"receivedMinor"`
+}
+
+// GoalProgress How the goal is doing today. `percent` is of the target (save), of this month's limit (reduce) or of this month's target (earn). A goal whose category is gone, or a reduce goal without spending in its baseline, `needs_attention`. An earn goal is never `behind` or `missed`: it is `reached` (this month's income has reached the target) or `in_progress`, and after its deadline `done` (every month reached it) or `ended`.
 type GoalProgress struct {
 	// AllowedSoFarMinor This month's limit up to today.
 	AllowedSoFarMinor *int64 `json:"allowedSoFarMinor,omitempty"`
@@ -4102,15 +4133,22 @@ type GoalProgress struct {
 	// ExpectedMinor What a steady pace would have put aside by today.
 	ExpectedMinor     *int64 `json:"expectedMinor,omitempty"`
 	MonthlyLimitMinor *int64 `json:"monthlyLimitMinor,omitempty"`
-	MonthsKept        *int   `json:"monthsKept,omitempty"`
-	MonthsPast        *int   `json:"monthsPast,omitempty"`
-	Percent           int    `json:"percent"`
+
+	// Months earn only - the goal's months up to today, oldest first (the latest twelve): each calendar month from the one the goal starts in, measured whole against `targetMinor`.
+	Months *[]GoalMonth `json:"months,omitempty"`
+
+	// MonthsKept reduce - full months within the limit; earn - full months that reached the target.
+	MonthsKept *int `json:"monthsKept,omitempty"`
+	MonthsPast *int `json:"monthsPast,omitempty"`
+	Percent    int  `json:"percent"`
 
 	// ProjectedMinor At today's pace, by the deadline.
 	ProjectedMinor *int64            `json:"projectedMinor,omitempty"`
 	SavedMinor     *int64            `json:"savedMinor,omitempty"`
 	State          GoalProgressState `json:"state"`
-	ThisMonthMinor *int64            `json:"thisMonthMinor,omitempty"`
+
+	// ThisMonthMinor reduce - spent in the category this month; earn - received this month (the deadline's month once it has passed).
+	ThisMonthMinor *int64 `json:"thisMonthMinor,omitempty"`
 }
 
 // GoalProgressState defines model for GoalProgress.State.
@@ -7825,14 +7863,14 @@ type ClientInterface interface {
 
 	// ListGoals Goals with their progress
 	//
-	// Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start.
+	// Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start; an earn goal compares each month's income (from its category, or all of it) in the accounts of its currency with its monthly target, from the month it starts in.
 	//
 	// Corresponds with GET /goals (the `ListGoals` operationId).
 	ListGoals(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateGoalWithBody Create a goal
 	//
-	// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`. Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, or the first account's. At most 50 goals (`422 limit_reached`).
+	// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`; `earn` needs `targetMinor`, the amount a month, and takes an optional `categoryId` (without one it counts all income; no `accountId`, no `reducePct`). Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, and any goal else the person's main currency. At most 50 goals (`422 limit_reached`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7841,7 +7879,7 @@ type ClientInterface interface {
 
 	// CreateGoal Create a goal
 	//
-	// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`. Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, or the first account's. At most 50 goals (`422 limit_reached`).
+	// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`; `earn` needs `targetMinor`, the amount a month, and takes an optional `categoryId` (without one it counts all income; no `accountId`, no `reducePct`). Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, and any goal else the person's main currency. At most 50 goals (`422 limit_reached`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -11036,7 +11074,7 @@ func (c *Client) RemoveFriend(ctx context.Context, id Id, reqEditors ...RequestE
 
 // ListGoals Goals with their progress
 //
-// Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start.
+// Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start; an earn goal compares each month's income (from its category, or all of it) in the accounts of its currency with its monthly target, from the month it starts in.
 //
 // Corresponds with GET /goals (the `ListGoals` operationId).
 func (c *Client) ListGoals(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11053,7 +11091,7 @@ func (c *Client) ListGoals(ctx context.Context, reqEditors ...RequestEditorFn) (
 
 // CreateGoalWithBody Create a goal
 //
-// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`. Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, or the first account's. At most 50 goals (`422 limit_reached`).
+// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`; `earn` needs `targetMinor`, the amount a month, and takes an optional `categoryId` (without one it counts all income; no `accountId`, no `reducePct`). Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, and any goal else the person's main currency. At most 50 goals (`422 limit_reached`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -11072,7 +11110,7 @@ func (c *Client) CreateGoalWithBody(ctx context.Context, params *CreateGoalParam
 
 // CreateGoal Create a goal
 //
-// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`. Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, or the first account's. At most 50 goals (`422 limit_reached`).
+// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`; `earn` needs `targetMinor`, the amount a month, and takes an optional `categoryId` (without one it counts all income; no `accountId`, no `reducePct`). Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, and any goal else the person's main currency. At most 50 goals (`422 limit_reached`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -22197,7 +22235,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListGoalsWithResponse Goals with their progress
 	//
-	// Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start.
+	// Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start; an earn goal compares each month's income (from its category, or all of it) in the accounts of its currency with its monthly target, from the month it starts in.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -22206,7 +22244,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGoalWithBodyWithResponse Create a goal
 	//
-	// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`. Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, or the first account's. At most 50 goals (`422 limit_reached`).
+	// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`; `earn` needs `targetMinor`, the amount a month, and takes an optional `categoryId` (without one it counts all income; no `accountId`, no `reducePct`). Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, and any goal else the person's main currency. At most 50 goals (`422 limit_reached`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22215,7 +22253,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGoalWithResponse Create a goal
 	//
-	// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`. Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, or the first account's. At most 50 goals (`422 limit_reached`).
+	// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`; `earn` needs `targetMinor`, the amount a month, and takes an optional `categoryId` (without one it counts all income; no `accountId`, no `reducePct`). Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, and any goal else the person's main currency. At most 50 goals (`422 limit_reached`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33947,7 +33985,7 @@ func (c *ClientWithResponses) RemoveFriendWithResponse(ctx context.Context, id I
 
 // ListGoalsWithResponse Goals with their progress
 //
-// Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start.
+// Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start; an earn goal compares each month's income (from its category, or all of it) in the accounts of its currency with its monthly target, from the month it starts in.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33962,7 +34000,7 @@ func (c *ClientWithResponses) ListGoalsWithResponse(ctx context.Context, reqEdit
 
 // CreateGoalWithBodyWithResponse Create a goal
 //
-// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`. Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, or the first account's. At most 50 goals (`422 limit_reached`).
+// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`; `earn` needs `targetMinor`, the amount a month, and takes an optional `categoryId` (without one it counts all income; no `accountId`, no `reducePct`). Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, and any goal else the person's main currency. At most 50 goals (`422 limit_reached`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -33977,7 +34015,7 @@ func (c *ClientWithResponses) CreateGoalWithBodyWithResponse(ctx context.Context
 
 // CreateGoalWithResponse Create a goal
 //
-// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`. Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, or the first account's. At most 50 goals (`422 limit_reached`).
+// `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`; `earn` needs `targetMinor`, the amount a month, and takes an optional `categoryId` (without one it counts all income; no `accountId`, no `reducePct`). Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, and any goal else the person's main currency. At most 50 goals (`422 limit_reached`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

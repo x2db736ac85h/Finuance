@@ -88,3 +88,68 @@ func TestReduceProgress(t *testing.T) {
 		t.Errorf("no baseline: %+v", p)
 	}
 }
+
+func TestEarnProgress(t *testing.T) {
+	// 3,000.00 a month from the middle of September to the end of the year
+	start, deadline := d(2026, 9, 15), d(2026, 12, 31)
+	const target = 300_000
+	months := func(v ...int64) EarnFacts { // September, October, …
+		f := EarnFacts{Months: map[platform.Date]int64{}}
+		for i, x := range v {
+			f.Months[d(2026, 9, 1).AddMonths(i)] = x
+		}
+		return f
+	}
+	cases := []struct {
+		name          string
+		today         platform.Date
+		facts         EarnFacts
+		state         string
+		percent       int
+		thisMonth     int64
+		kept, past, n int
+	}{
+		{"before the start", d(2026, 9, 1), months(500_000), StateNotStarted, 0, 0, 0, 0, 0},
+		// the start's month counts whole: the salary of the 10th came before the goal was made
+		{"the first month, reached", d(2026, 9, 20), months(300_000), StateReached, 100, 300_000, 0, 0, 1},
+		{"one unit short is not reached, and no fault", d(2026, 9, 20), months(299_999), StateInProgress, 99, 299_999, 0, 0, 1},
+		{"nothing came yet", d(2026, 10, 2), months(310_000), StateInProgress, 0, 0, 1, 1, 2},
+		{"a month under the target stays past, not kept", d(2026, 11, 6), months(280_000, 310_000, 150_000), StateInProgress, 50, 150_000, 1, 2, 3},
+		{"more than the target", d(2026, 11, 30), months(280_000, 310_000, 450_000), StateReached, 150, 450_000, 1, 2, 3},
+		{"the last day of the deadline's month is not past", d(2026, 12, 31), months(300_000, 300_000, 300_000, 100), StateInProgress, 0, 100, 3, 3, 4},
+		{"after the deadline, every month reached", d(2027, 1, 5), months(300_000, 300_000, 300_000, 300_000), StateDone, 100, 300_000, 4, 4, 4},
+		{"after the deadline, one month under: ended, not missed", d(2027, 1, 5), months(300_000, 300_000, 299_000, 300_000), StateEnded, 100, 300_000, 3, 4, 4},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := EarnProgress(start, deadline, tc.today, target, tc.facts)
+			if p.State != tc.state || p.Percent != tc.percent || p.ThisMonthMinor != tc.thisMonth || p.MonthsKept != tc.kept ||
+				p.MonthsPast != tc.past || len(p.Months) != tc.n {
+				t.Errorf("%+v", p)
+			}
+			if p.State == StateBehind || p.State == StateMissed {
+				t.Errorf("an income goal is never %s", p.State)
+			}
+		})
+	}
+	// the months, oldest first, each with what came in and whether that reached the target
+	p := EarnProgress(start, deadline, d(2026, 11, 6), target, months(280_000, 310_000, 150_000))
+	want := []EarnMonth{{d(2026, 9, 1), 280_000, false}, {d(2026, 10, 1), 310_000, true}, {d(2026, 11, 1), 150_000, false}}
+	if len(p.Months) != 3 || p.Months[0] != want[0] || p.Months[1] != want[1] || p.Months[2] != want[2] {
+		t.Errorf("months %+v", p.Months)
+	}
+	// a deadline in the middle of a month: that month is past once the deadline is
+	mid := EarnProgress(d(2026, 9, 1), d(2026, 10, 15), d(2026, 10, 20), target, months(300_000, 300_000))
+	if mid.State != StateDone || mid.MonthsPast != 2 || mid.MonthsKept != 2 {
+		t.Errorf("deadline mid-month: %+v", mid)
+	}
+	// a long goal lists its latest twelve months and still counts them all
+	long := EarnFacts{Months: map[platform.Date]int64{}}
+	for i := range 20 {
+		long.Months[d(2025, 1, 1).AddMonths(i)] = target
+	}
+	lp := EarnProgress(d(2025, 1, 1), d(2027, 12, 31), d(2026, 8, 10), target, long)
+	if len(lp.Months) != MaxEarnMonths || lp.Months[0].Month != d(2025, 9, 1) || lp.MonthsPast != 19 || lp.MonthsKept != 19 || lp.State != StateReached {
+		t.Errorf("a long goal: %d months from %s, %d of %d, %s", len(lp.Months), lp.Months[0].Month, lp.MonthsKept, lp.MonthsPast, lp.State)
+	}
+}

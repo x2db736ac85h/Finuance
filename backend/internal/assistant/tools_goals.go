@@ -70,6 +70,10 @@ type goalOut struct {
 	Allowed  json.Number `json:"allowed_so_far,omitempty"`
 	Kept     *int        `json:"months_kept,omitempty"`
 	Past     *int        `json:"months_past,omitempty"`
+	// earn (30.44)
+	MonthlyTarget json.Number `json:"monthly_target,omitempty"`
+	Received      json.Number `json:"received_this_month,omitempty"`
+	Reached       *int        `json:"months_reached,omitempty"`
 }
 
 type goalsResult struct {
@@ -82,6 +86,11 @@ const goalsNote = "save: saved = income minus spending since the start (or the g
 	"reduce: each month's spending in the category against the monthly limit (the baseline average less reduce_pct); " +
 	"on_track = this month's spending within its allowance so far. needs_attention: the category is gone or there was no spending to reduce."
 
+// earnNote is added to goalsNote when the list has an earn goal, so that the result of a person
+// without one is what it was.
+const earnNote = " earn: each month's income (from the category, or all of it) against monthly_target; reached = this month's income has " +
+	"reached it, in_progress = not yet (no fault); after the deadline done (every month reached) or ended."
+
 func goalJSON(g *goals.Goal) goalOut {
 	p := g.Progress
 	o := goalOut{Name: g.Name, Kind: g.Kind, Status: g.Status, Progress: p.State, Percent: p.Percent, Currency: g.Currency,
@@ -91,6 +100,13 @@ func goalJSON(g *goals.Goal) goalOut {
 			o.Target = amount(*g.TargetMinor, g.Currency)
 		}
 		o.Saved, o.Expected, o.Project = amount(p.SavedMinor, g.Currency), amount(p.ExpectedMinor, g.Currency), amount(p.ProjectedMinor, g.Currency)
+		return o
+	}
+	if g.Kind == goals.KindEarn {
+		if g.TargetMinor != nil {
+			o.MonthlyTarget = amount(*g.TargetMinor, g.Currency)
+		}
+		o.Received, o.Reached, o.Past = amount(p.ThisMonthMinor, g.Currency), &p.MonthsKept, &p.MonthsPast
 		return o
 	}
 	if g.ReducePct != nil {
@@ -139,6 +155,9 @@ func (t *Tools) goalStatus(ctx context.Context, userID uuid.UUID, a args) (Outco
 			return outcome(map[string]any{"error": fmt.Sprintf("No goal %q", want), "goals": names}, "goal status · no such goal"), nil
 		}
 		r.Goals = append(r.Goals, goalJSON(g))
+		if g.Kind == goals.KindEarn {
+			r.Note += earnNote
+		}
 		return outcome(r, "goal status · "+g.Name), nil
 	}
 	for i := range list {
@@ -147,6 +166,9 @@ func (t *Tools) goalStatus(ctx context.Context, userID uuid.UUID, a args) (Outco
 			continue
 		}
 		r.Goals = append(r.Goals, goalJSON(&list[i]))
+		if list[i].Kind == goals.KindEarn && !strings.HasSuffix(r.Note, earnNote) {
+			r.Note += earnNote
+		}
 	}
 	if len(list) == 0 {
 		r.Note = "The user has no goals yet. They can set one in Overview → Goals, or you can propose one with propose_action create_goal."
@@ -173,6 +195,32 @@ func (t *Tools) goalArgs(ctx context.Context, userID uuid.UUID, a args, g *Propo
 			return fmt.Sprintf("deadline must be after today (%s)", today), nil
 		}
 		g.Deadline = d.String()
+	}
+	if g.Kind == goals.KindEarn {
+		// an income goal is made in Overview → Goals, not proposed (create_goal knows save and
+		// reduce); update_goal can change its monthly amount and the category it counts
+		if s := a.str("amount"); s != "" {
+			v, ok := positiveMinor(s, g.Currency)
+			if !ok {
+				return "amount must be the amount to earn a month, a positive number", nil
+			}
+			g.TargetMinor = &v
+		}
+		if s := a.str("to_category"); s != "" {
+			name, ok := cleanText(s, maxProposalName)
+			if !ok {
+				return "to_category must be the name of the category the income comes from", nil
+			}
+			c, err := t.findCategory(ctx, userID, name)
+			if err != nil {
+				return "", err
+			}
+			if c == nil {
+				return fmt.Sprintf("There is no category %q (find_values with field category lists them)", name), nil
+			}
+			g.CategoryID, g.CategoryName = &c.ID, c.Name
+		}
+		return "", nil
 	}
 	if g.Kind == goals.KindSave {
 		if want := strings.TrimSpace(a.str("account")); want != "" {

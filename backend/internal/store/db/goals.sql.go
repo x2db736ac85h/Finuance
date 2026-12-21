@@ -211,6 +211,58 @@ func (q *Queries) GoalCategoryMonths(ctx context.Context, arg GoalCategoryMonths
 	return items, nil
 }
 
+const goalIncomeMonths = `-- name: GoalIncomeMonths :many
+SELECT date_trunc('month', t.booked_on)::date AS month, coalesce(sum(t.amount_minor), 0)::bigint AS received_minor
+FROM transactions t
+WHERE t.user_id = $1 AND t.amount_minor > 0 AND NOT t.is_transfer
+  AND ($2::uuid IS NULL OR t.category_id = $2::uuid)
+  AND t.booked_on BETWEEN $3 AND $4 AND t.currency = $5
+  AND t.account_id IN (SELECT a.id FROM accounts a WHERE a.user_id = $1 AND a.currency = $5)
+GROUP BY 1 ORDER BY 1
+`
+
+type GoalIncomeMonthsParams struct {
+	UserID     uuid.UUID
+	CategoryID *uuid.UUID
+	FromOn     platform.Date
+	ToOn       platform.Date
+	Currency   string
+}
+
+type GoalIncomeMonthsRow struct {
+	Month         platform.Date
+	ReceivedMinor int64
+}
+
+// An earn goal: money in per month between two days (inclusive), from one category or, without
+// one, from everywhere, in the accounts of the goal's currency; transfers between the user's own
+// accounts left out.
+func (q *Queries) GoalIncomeMonths(ctx context.Context, arg GoalIncomeMonthsParams) ([]GoalIncomeMonthsRow, error) {
+	rows, err := q.db.Query(ctx, goalIncomeMonths,
+		arg.UserID,
+		arg.CategoryID,
+		arg.FromOn,
+		arg.ToOn,
+		arg.Currency,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GoalIncomeMonthsRow
+	for rows.Next() {
+		var i GoalIncomeMonthsRow
+		if err := rows.Scan(&i.Month, &i.ReceivedMinor); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const goalNet = `-- name: GoalNet :one
 SELECT coalesce(sum(t.amount_minor), 0)::bigint FROM transactions t
 WHERE t.user_id = $1 AND t.currency = $2 AND NOT t.is_transfer AND t.booked_on BETWEEN $3 AND $4

@@ -2574,7 +2574,8 @@ paths:
         counts income minus spending of every account in its currency since its start (transfers
         between the user's accounts left out), or the growth of its one account; a reduce goal
         compares each month's spending in its category with the average of the baseline months
-        before its start.
+        before its start; an earn goal compares each month's income (from its category, or all of
+        it) in the accounts of its currency with its monthly target, from the month it starts in.
       tags: [goals]
       responses:
         "200":
@@ -2590,8 +2591,10 @@ paths:
       summary: Create a goal
       description: >-
         `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId`
-        and `reducePct`. Without `startsOn` the goal starts today; without `currency` a save goal
-        takes its account's, or the first account's. At most 50 goals (`422 limit_reached`).
+        and `reducePct`; `earn` needs `targetMinor`, the amount a month, and takes an optional
+        `categoryId` (without one it counts all income; no `accountId`, no `reducePct`). Without
+        `startsOn` the goal starts today; without `currency` a save goal takes its account's, and
+        any goal else the person's main currency. At most 50 goals (`422 limit_reached`).
       tags: [goals]
       parameters:
         - $ref: "#/components/parameters/AssistantChatHeader"
@@ -7591,11 +7594,14 @@ components:
           type: string
         kind:
           type: string
-          enum: [save, reduce]
+          enum: [save, reduce, earn]
+          description: >-
+            save: put an amount aside by the deadline; reduce: spend a percentage less on a
+            category; earn: receive an amount a month, from all income or from `category`.
         targetMinor:
           type: integer
           format: int64
-          description: save only, in the goal's currency.
+          description: save - the amount to put aside; earn - the amount to receive a month. In the goal's currency.
         currency:
           type: string
         account:
@@ -7627,13 +7633,15 @@ components:
       additionalProperties: false
       required: [state, percent, daysLeft]
       description: >-
-        How the goal is doing today. `percent` is of the target (save) or of this month's limit
-        (reduce). A goal whose category is gone, or a reduce goal without spending in its baseline,
-        `needs_attention`.
+        How the goal is doing today. `percent` is of the target (save), of this month's limit
+        (reduce) or of this month's target (earn). A goal whose category is gone, or a reduce goal
+        without spending in its baseline, `needs_attention`. An earn goal is never `behind` or
+        `missed`: it is `reached` (this month's income has reached the target) or `in_progress`,
+        and after its deadline `done` (every month reached it) or `ended`.
       properties:
         state:
           type: string
-          enum: [not_started, on_track, behind, done, missed, needs_attention]
+          enum: [not_started, on_track, behind, done, missed, needs_attention, reached, in_progress, ended]
         percent:
           type: integer
         daysLeft:
@@ -7659,14 +7667,38 @@ components:
         thisMonthMinor:
           type: integer
           format: int64
+          description: reduce - spent in the category this month; earn - received this month (the deadline's month once it has passed).
         allowedSoFarMinor:
           type: integer
           format: int64
           description: This month's limit up to today.
         monthsKept:
           type: integer
+          description: reduce - full months within the limit; earn - full months that reached the target.
         monthsPast:
           type: integer
+        months:
+          type: array
+          maxItems: 12
+          description: >-
+            earn only - the goal's months up to today, oldest first (the latest twelve): each
+            calendar month from the one the goal starts in, measured whole against `targetMinor`.
+          items:
+            $ref: "#/components/schemas/GoalMonth"
+    GoalMonth:
+      type: object
+      additionalProperties: false
+      required: [month, receivedMinor, reached]
+      properties:
+        month:
+          type: string
+          pattern: "^[0-9]{4}-[0-9]{2}$"
+        receivedMinor:
+          type: integer
+          format: int64
+        reached:
+          type: boolean
+          description: The month's income reached the target.
     GoalInput:
       type: object
       additionalProperties: false
@@ -7678,12 +7710,13 @@ components:
           maxLength: 80
         kind:
           type: string
-          enum: [save, reduce]
+          enum: [save, reduce, earn]
         targetMinor:
           type: integer
           format: int64
           minimum: 1
           maximum: 1000000000000
+          description: save - the amount to put aside; earn - the amount to receive a month.
         currency:
           type: string
           pattern: "^[A-Z]{3}$"
@@ -9965,7 +9998,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
-        kind: { type: string, enum: [save, reduce] }
+        kind: { type: string, enum: [save, reduce, earn] }
         targetMinor: { type: integer, format: int64 }
         currency: { type: string }
         accountId: { type: string, format: uuid }

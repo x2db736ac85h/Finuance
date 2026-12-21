@@ -3,6 +3,7 @@ package goals_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -196,6 +197,21 @@ func TestGoalsValidation(t *testing.T) {
 	for name, in := range cases {
 		if _, err := e.s.Create(e.ctx, e.u, in); !errors.Is(err, ledger.ErrInvalid) {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// an income goal (30.44): the service says what is wrong in its own words, before the schema's
+	// constraint would refuse the row
+	for name, c := range map[string]struct {
+		in   goals.Input
+		says string
+	}{
+		"earn without an amount": {goals.Input{Name: "x", Kind: goals.KindEarn, Deadline: dl}, "needs a positive amount a month"},
+		"earn nothing a month":   {goals.Input{Name: "x", Kind: goals.KindEarn, TargetMinor: ptr(int64(0)), Deadline: dl}, "needs a positive amount a month"},
+		"earn on an account":     {goals.Input{Name: "x", Kind: goals.KindEarn, TargetMinor: ptr(int64(1)), AccountID: &e.account, Deadline: dl}, "is over every account"},
+		"earn with a percentage": {goals.Input{Name: "x", Kind: goals.KindEarn, TargetMinor: ptr(int64(1)), ReducePct: ptr(10), Deadline: dl}, "has no percentage"},
+	} {
+		if _, err := e.s.Create(e.ctx, e.u, c.in); !errors.Is(err, ledger.ErrInvalid) || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%s: %v (want it to say %q)", name, err, c.says)
 		}
 	}
 	for i := range goals.MaxGoals {
@@ -419,5 +435,115 @@ func TestGoalsInOneCurrency(t *testing.T) {
 	}
 	if p := cut("Less food, euros", "EUR").Progress; p.BaselineMinor != 6_000 || p.ThisMonthMinor != 3_000 {
 		t.Errorf("groceries in euros: baseline %d, this month %d, want 6000 and 3000", p.BaselineMinor, p.ThisMonthMinor)
+	}
+}
+
+// importCSV commits one more file into the env's account.
+func (e *env) importCSV(t *testing.T, account uuid.UUID, name, csv string) {
+	t.Helper()
+	p, err := e.l.CreatePreview(e.ctx, e.u, ledger.Upload{Filename: name, Content: []byte(csv), AccountID: &account})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.l.StartCommit(e.ctx, e.u, p.Import.ID, func(context.Context, pgx.Tx) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.l.CommitImport(e.ctx, e.u, p.Import.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestEarnGoals (30.44): an income goal measures each month's money in against its monthly
+// amount, from one category or from all income, in its own currency; reaching it is good and
+// being under is no fault. Beside the env's November salary of 3,000 there are salaries of 2,800
+// in September and 3,100 in October, 200 from a friend in October, and a euro account with a
+// salary of its own.
+func TestEarnGoals(t *testing.T) {
+	e := newEnv(t)
+	e.importCSV(t, e.account, "b.csv", "Data operacji;Kontrahent;Tytuł;Kwota;Kategoria\n"+
+		"2026-09-10;PRACODAWCA;pensja;2800,00;Wynagrodzenie\n2026-10-10;PRACODAWCA;pensja;3100,00;Wynagrodzenie\n"+
+		"2026-10-15;ANNA;zwrot;200,00;\n")
+	euro, err := e.l.CreateAccount(e.ctx, e.u, ledger.AccountInput{Name: "Euro", Currency: "EUR"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.importCSV(t, euro.ID, "e.csv", "Data operacji;Kontrahent;Tytuł;Kwota;Kategoria\n2026-11-02;ARBEITGEBER;gehalt;900,00;Wynagrodzenie\n")
+	salary := e.category("Wynagrodzenie")
+	start, dl := d(2026, 9, 15), d(2027, 6, 30)
+	earn := func(name string, amount int64, cat *uuid.UUID, currency string, start, dl platform.Date) goals.Goal {
+		return e.save(t, goals.Input{Name: name, Kind: goals.KindEarn, TargetMinor: &amount, CategoryID: cat, Currency: currency,
+			StartsOn: &start, Deadline: dl})
+	}
+	received := func(g goals.Goal) []int64 {
+		var out []int64
+		for _, m := range g.Progress.Months {
+			out = append(out, m.ReceivedMinor)
+		}
+		return out
+	}
+	same := func(a, b []int64) bool {
+		if len(a) != len(b) {
+			return false
+		}
+		for i := range a {
+			if a[i] != b[i] {
+				return false
+			}
+		}
+		return true
+	}
+
+	// 3,000 a month from the salary: September under, October over, November exactly there
+	fromSalary := earn("Pensja", 300_000, &salary, "", start, dl)
+	if g, p := fromSalary, fromSalary.Progress; g.Kind != goals.KindEarn || g.Currency != "PLN" || g.CategoryName != "Wynagrodzenie" || g.AccountID != nil ||
+		p.State != goals.StateReached || p.ThisMonthMinor != 300_000 || p.Percent != 100 || p.MonthsPast != 2 || p.MonthsKept != 1 ||
+		!same(received(g), []int64{280_000, 310_000, 300_000}) || p.Months[0].Reached || !p.Months[1].Reached || !p.Months[2].Reached {
+		t.Errorf("from the salary: %+v", g)
+	}
+	// 3,200 a month from all income: the friend's 200 counts in October; November is under, which is no fault
+	all := earn("Wszystko", 320_000, nil, "", start, dl)
+	if p := all.Progress; all.CategoryID != nil || p.State != goals.StateInProgress || p.ThisMonthMinor != 300_000 || p.Percent != 93 ||
+		p.MonthsKept != 1 || !same(received(all), []int64{280_000, 330_000, 300_000}) {
+		t.Errorf("from all income: %+v", all)
+	}
+	// a goal in euros reads the euro account alone, and the zloty goals did not read it
+	if g := earn("Euro", 90_000, nil, "EUR", d(2026, 11, 1), dl); g.Currency != "EUR" || g.Progress.State != goals.StateReached ||
+		!same(received(g), []int64{90_000}) {
+		t.Errorf("in euros: %+v", g)
+	}
+	// over: every month reached is done, one month under is ended (never missed)
+	if g := earn("Jesień", 280_000, &salary, "", d(2026, 9, 1), d(2026, 10, 31)); g.Progress.State != goals.StateDone || g.Progress.MonthsKept != 2 {
+		t.Errorf("a finished goal: %+v", g.Progress)
+	}
+	if g := earn("Jesień 2", 300_000, &salary, "", d(2026, 9, 1), d(2026, 10, 31)); g.Progress.State != goals.StateEnded || g.Progress.MonthsKept != 1 ||
+		g.Progress.MonthsPast != 2 {
+		t.Errorf("a finished goal with a month under: %+v", g.Progress)
+	}
+	if g := earn("Grudzień", 300_000, nil, "", d(2026, 12, 1), dl); g.Progress.State != goals.StateNotStarted || len(g.Progress.Months) != 0 {
+		t.Errorf("not started: %+v", g.Progress)
+	}
+
+	// the amount and the category can change; an account or a percentage cannot be given
+	up := goals.Input{Name: "Pensja", TargetMinor: ptr(int64(310_000)), Deadline: dl, Version: 1}
+	g, err := e.s.Update(e.ctx, e.u, fromSalary.ID, up)
+	if err != nil || g.Version != 2 || g.CategoryID != nil || g.Progress.State != goals.StateInProgress || g.Progress.MonthsKept != 1 {
+		t.Fatalf("update: %v %+v", err, g)
+	}
+	for name, bad := range map[string]goals.Input{
+		"an account":   {Name: "Pensja", TargetMinor: ptr(int64(1)), AccountID: &e.account, Deadline: dl, Version: 2},
+		"a percentage": {Name: "Pensja", TargetMinor: ptr(int64(1)), ReducePct: ptr(5), Deadline: dl, Version: 2},
+		"no amount":    {Name: "Pensja", Deadline: dl, Version: 2},
+	} {
+		if _, err := e.s.Update(e.ctx, e.u, fromSalary.ID, bad); !errors.Is(err, ledger.ErrInvalid) {
+			t.Errorf("update with %s: %v", name, err)
+		}
+	}
+	// another user's goal and category stay theirs
+	other := newUser(t, e.st)
+	if _, err := e.s.Get(e.ctx, other, all.ID); !errors.Is(err, ledger.ErrNotFound) {
+		t.Errorf("get as another user: %v", err)
+	}
+	if _, err := e.s.Create(e.ctx, other, goals.Input{Name: "x", Kind: goals.KindEarn, TargetMinor: ptr(int64(1)), CategoryID: &salary, Deadline: dl}); !errors.Is(err, ledger.ErrNotFound) {
+		t.Errorf("their category: %v", err)
 	}
 }

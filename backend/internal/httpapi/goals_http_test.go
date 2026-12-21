@@ -34,6 +34,40 @@ func TestGoalsHTTP(t *testing.T) {
 		num(cut.body["baselineMonths"]) != 3 {
 		t.Errorf("reduce goal = %s", cut.raw)
 	}
+	// an income goal (30.44): an amount a month from all income of the demo's year, each month
+	// measured whole, never behind or missed
+	earn := b.do("POST", "/goals", map[string]any{"name": "Income", "kind": "earn", "targetMinor": 100, "startsOn": "2025-01-15",
+		"deadline": "2025-03-31"})
+	expect(t, earn, 201, "")
+	ep := obj(t, earn.body, "progress")
+	months := ep["months"].([]any)
+	if earn.body["kind"] != "earn" || earn.body["currency"] != "PLN" || num(earn.body["targetMinor"]) != 100 || earn.body["account"] != nil ||
+		earn.body["category"] != nil || ep["state"] != "done" || num(ep["monthsPast"]) != 3 || num(ep["monthsKept"]) != 3 || len(months) != 3 ||
+		ep["savedMinor"] != nil || ep["baselineMinor"] != nil || ep["monthlyLimitMinor"] != nil {
+		t.Errorf("earn goal = %s", earn.raw)
+	}
+	if m := months[0].(map[string]any); m["month"] != "2025-01" || num(m["receivedMinor"]) <= 0 || m["reached"] != true {
+		t.Errorf("earn goal's first month = %v", m)
+	}
+	earnID := earn.body["id"].(string)
+	// far more than ever came in: the same months, none reached, and the goal ended (not missed)
+	more := b.do("PATCH", "/goals/"+earnID, map[string]any{"name": "Income", "targetMinor": 900000000, "categoryId": food,
+		"deadline": "2025-03-31", "version": 1})
+	expect(t, more, 200, "")
+	if mp := obj(t, more.body, "progress"); mp["state"] != "ended" || num(mp["monthsKept"]) != 0 || obj(t, more.body, "category")["id"] != food {
+		t.Errorf("earn goal after the change = %s", more.raw)
+	}
+	for name, body := range map[string]map[string]any{
+		"earn without an amount": {"name": "x", "kind": "earn", "deadline": "2030-01-01"},
+		"earn on an account":     {"name": "x", "kind": "earn", "targetMinor": 1, "accountId": accID, "deadline": "2030-01-01"},
+		"earn with a percentage": {"name": "x", "kind": "earn", "targetMinor": 1, "reducePct": 10, "deadline": "2030-01-01"},
+	} {
+		if r := b.do("POST", "/goals", body); r.code != 422 {
+			t.Errorf("%s: %d %s", name, r.code, r.raw)
+		}
+	}
+	expect(t, b.do("DELETE", "/goals/"+earnID, nil), 204, "")
+
 	all := b.do("GET", "/goals", nil)
 	expect(t, all, 200, "")
 	if gs := all.body["goals"].([]any); len(gs) != 2 {

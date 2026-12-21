@@ -341,6 +341,10 @@ type Querier interface {
 	// A reduce goal: money out per month for the category between two days (inclusive), in the
 	// accounts of the goal's currency.
 	GoalCategoryMonths(ctx context.Context, arg GoalCategoryMonthsParams) ([]GoalCategoryMonthsRow, error)
+	// An earn goal: money in per month between two days (inclusive), from one category or, without
+	// one, from everywhere, in the accounts of the goal's currency; transfers between the user's own
+	// accounts left out.
+	GoalIncomeMonths(ctx context.Context, arg GoalIncomeMonthsParams) ([]GoalIncomeMonthsRow, error)
 	// A save goal without an account: income minus spending of every account in the goal's currency
 	// between two days (inclusive), transfers between the user's own accounts left out. A row counts
 	// when it is in that currency itself (ADR 0054: no sum crosses currencies).

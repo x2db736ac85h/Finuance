@@ -135,8 +135,8 @@ func (s *Service) clean(in *Input, create bool) error {
 	switch {
 	case in.Name == "" || utf8.RuneCountInString(in.Name) > maxName:
 		return invalidf("the name must be 1–%d characters", maxName)
-	case create && in.Kind != KindSave && in.Kind != KindReduce:
-		return invalidf("kind must be save or reduce")
+	case create && in.Kind != KindSave && in.Kind != KindReduce && in.Kind != KindEarn:
+		return invalidf("kind must be save, reduce or earn")
 	case in.BaselineMonths == 0:
 		in.BaselineMonths = 3
 	}
@@ -172,6 +172,12 @@ func checkKind(kind string, in *Input, start platform.Date) error {
 		return invalidf("a reduction goal needs a percentage of 1–100")
 	case kind == KindReduce && in.AccountID != nil:
 		return invalidf("a reduction goal is over every account")
+	case kind == KindEarn && (in.TargetMinor == nil || *in.TargetMinor <= 0):
+		return invalidf("an income goal needs a positive amount a month")
+	case kind == KindEarn && in.AccountID != nil:
+		return invalidf("an income goal is over every account")
+	case kind == KindEarn && in.ReducePct != nil:
+		return invalidf("an income goal has no percentage")
 	}
 	return nil
 }
@@ -426,6 +432,22 @@ func progress(ctx context.Context, q *db.Queries, userID uuid.UUID, g *db.Goal, 
 			target = *g.TargetMinor
 		}
 		return SaveProgress(g.StartsOn, g.Deadline, today, target, SaveFacts{SavedMinor: saved}), nil
+	case KindEarn:
+		if g.TargetMinor == nil {
+			return Progress{State: StateNeedsAttention}, nil
+		}
+		f := EarnFacts{Months: map[platform.Date]int64{}}
+		if !today.Before(g.StartsOn) {
+			rows, err := q.GoalIncomeMonths(ctx, db.GoalIncomeMonthsParams{UserID: userID, CategoryID: g.CategoryID, Currency: g.Currency,
+				FromOn: g.StartsOn.FirstOfMonth(), ToOn: to})
+			if err != nil {
+				return Progress{}, err
+			}
+			for _, r := range rows {
+				f.Months[r.Month] = r.ReceivedMinor
+			}
+		}
+		return EarnProgress(g.StartsOn, g.Deadline, today, *g.TargetMinor, f), nil
 	default:
 		if g.CategoryID == nil || g.ReducePct == nil {
 			return Progress{State: StateNeedsAttention}, nil

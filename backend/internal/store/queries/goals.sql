@@ -57,6 +57,18 @@ WHERE t.user_id = @user_id AND t.category_id = @category_id AND t.amount_minor <
   AND t.account_id IN (SELECT a.id FROM accounts a WHERE a.user_id = @user_id AND a.currency = @currency)
 GROUP BY 1 ORDER BY 1;
 
+-- name: GoalIncomeMonths :many
+-- An earn goal: money in per month between two days (inclusive), from one category or, without
+-- one, from everywhere, in the accounts of the goal's currency; transfers between the user's own
+-- accounts left out.
+SELECT date_trunc('month', t.booked_on)::date AS month, coalesce(sum(t.amount_minor), 0)::bigint AS received_minor
+FROM transactions t
+WHERE t.user_id = @user_id AND t.amount_minor > 0 AND NOT t.is_transfer
+  AND (sqlc.narg(category_id)::uuid IS NULL OR t.category_id = sqlc.narg(category_id)::uuid)
+  AND t.booked_on BETWEEN @from_on AND @to_on AND t.currency = @currency
+  AND t.account_id IN (SELECT a.id FROM accounts a WHERE a.user_id = @user_id AND a.currency = @currency)
+GROUP BY 1 ORDER BY 1;
+
 -- name: AIGoalIDs :many
 -- Goals an assistant change set and nobody undid (the ✦ badge, ADR 0030).
 SELECT DISTINCT i.entity_id FROM ai_change_items i JOIN ai_changes ch ON ch.id = i.change_id

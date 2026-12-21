@@ -23,9 +23,17 @@ func goalDTO(g *goals.Goal) gen.Goal {
 	if g.CategoryID != nil {
 		out.Category = &gen.NamedRef{Id: *g.CategoryID, Name: g.CategoryName}
 	}
-	if g.Kind == goals.KindSave {
+	switch g.Kind {
+	case goals.KindSave:
 		out.Progress.SavedMinor, out.Progress.ExpectedMinor, out.Progress.ProjectedMinor = &p.SavedMinor, &p.ExpectedMinor, &p.ProjectedMinor
-	} else {
+	case goals.KindEarn:
+		out.Progress.ThisMonthMinor, out.Progress.MonthsKept, out.Progress.MonthsPast = &p.ThisMonthMinor, &p.MonthsKept, &p.MonthsPast
+		months := make([]gen.GoalMonth, len(p.Months))
+		for i, m := range p.Months {
+			months[i] = gen.GoalMonth{Month: monthDTO(m.Month), ReceivedMinor: m.ReceivedMinor, Reached: m.Reached}
+		}
+		out.Progress.Months = &months
+	default:
 		out.Progress.BaselineMinor, out.Progress.MonthlyLimitMinor = &p.BaselineMinor, &p.MonthlyLimitMinor
 		out.Progress.ThisMonthMinor, out.Progress.AllowedSoFarMinor = &p.ThisMonthMinor, &p.AllowedSoFarMinor
 		out.Progress.MonthsKept, out.Progress.MonthsPast = &p.MonthsKept, &p.MonthsPast

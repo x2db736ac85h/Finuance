@@ -142,3 +142,87 @@ func TestGoalTools(t *testing.T) {
 		t.Errorf("no service: %v %s", err, out.JSON)
 	}
 }
+
+// TestGoalToolsEarn (30.44): an income goal is read by goal_status with its own figures and can be
+// changed by update_goal; create_goal still makes save and reduce goals only, and a person without
+// an income goal gets the note they got before.
+func TestGoalToolsEarn(t *testing.T) {
+	e := newEnv(t)
+	u := e.user()
+	e.importFile(u, "Konto", []byte("Data operacji;Kontrahent;Tytuł;Kwota;Kategoria\n"+
+		"2026-10-10;PRACODAWCA;pensja;3100,00;Wynagrodzenie\n2026-11-01;PRACODAWCA;pensja;3000,00;Wynagrodzenie\n"+
+		"2026-11-02;SIKORKA;zakupy;-100,00;Jedzenie\n"))
+	gs := goals.New(e.st, platform.FixedClock{T: time.Date(2026, 11, 6, 12, 0, 0, 0, time.UTC)})
+	tools := NewTools(e.q).WithGoals(gs)
+	run := func(args ...string) (Outcome, map[string]any) {
+		t.Helper()
+		out, err := tools.Run(e.ctx, u, Scope{MaxRows: 50}, args[0], args[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out, decode(t, []byte(out.JSON)).(map[string]any)
+	}
+	start, target := platform.MustDate(2026, 10, 1), int64(1_000_000)
+	if _, err := gs.Create(e.ctx, u, goals.Input{Name: "Wakacje", Kind: goals.KindSave, TargetMinor: &target, StartsOn: &start,
+		Deadline: platform.MustDate(2027, 6, 30)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, m := run(ToolGoals, `{}`); m["note"] != goalsNote {
+		t.Errorf("the note of a person without an income goal changed: %v", m["note"])
+	}
+	cats, err := e.q.CategoryRefs(e.ctx, u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var salary = cats[0].ID
+	for _, c := range cats {
+		if c.Name == "Wynagrodzenie" {
+			salary = c.ID
+		}
+	}
+	monthly := int64(300_000)
+	earn, err := gs.Create(e.ctx, u, goals.Input{Name: "Pensja", Kind: goals.KindEarn, TargetMinor: &monthly, CategoryID: &salary, StartsOn: &start,
+		Deadline: platform.MustDate(2027, 6, 30)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, m := run(ToolGoals, `{"goal":"pensja"}`)
+	g := m["goals"].([]any)[0].(map[string]any)
+	if g["kind"] != "earn" || g["progress"] != "reached" || g["monthly_target"] != float64(3000) || g["received_this_month"] != float64(3000) ||
+		g["months_reached"] != float64(1) || g["months_past"] != float64(1) || g["category"] != "Wynagrodzenie" || g["currency"] != "PLN" {
+		t.Errorf("earn goal = %s", out.JSON)
+	}
+	for _, absent := range []string{"baseline_per_month", "monthly_limit", "allowed_so_far", "saved", "target", "reduce_pct", "months_kept"} {
+		if _, ok := g[absent]; ok {
+			t.Errorf("an earn goal carries %s: %s", absent, out.JSON)
+		}
+	}
+	if !strings.HasPrefix(m["note"].(string), goalsNote) || !strings.Contains(m["note"].(string), "earn:") {
+		t.Errorf("note = %v", m["note"])
+	}
+	if _, m := run(ToolGoals, `{}`); len(m["goals"].([]any)) != 2 || strings.Count(m["note"].(string), "earn:") != 1 {
+		t.Errorf("every goal = %v", m)
+	}
+
+	// update_goal changes its monthly amount; the proposal carries the kind, and changes nothing
+	out, m = run(ToolPropose, `{"action":"update_goal","goal":"pensja","amount":3500}`)
+	p := out.Proposal
+	if p == nil || p.Goal == nil || p.Goal.Kind != goals.KindEarn || *p.Goal.TargetMinor != 350_000 || *p.GoalBefore.TargetMinor != 300_000 ||
+		p.Goal.CategoryID == nil || *p.Goal.CategoryID != salary || p.Goal.ReducePct != 0 || p.Goal.AccountID != nil {
+		t.Fatalf("update_goal on an earn goal = %+v (%s)", p, out.JSON)
+	}
+	if m["goal"].(map[string]any)["target"] != float64(3500) {
+		t.Errorf("update_goal result = %s", out.JSON)
+	}
+	if out, m := run(ToolPropose, `{"action":"update_goal","goal":"pensja","amount":0}`); out.Proposal != nil || !strings.Contains(m["error"].(string), "amount") {
+		t.Errorf("no amount: %s", out.JSON)
+	}
+	if got, _ := gs.Get(e.ctx, u, earn.ID); *got.TargetMinor != 300_000 || got.Version != 1 {
+		t.Errorf("a proposal changed the goal: %+v", got)
+	}
+	// the assistant proposes no income goal: create_goal is as it was
+	if out, m := run(ToolPropose, `{"action":"create_goal","goal_kind":"earn","goal_name":"x","amount":3000,"deadline":"2027-01-01"}`); out.Proposal != nil ||
+		!strings.Contains(m["error"].(string), "goal_kind must be save") {
+		t.Errorf("create_goal earn: %s", out.JSON)
+	}
+}

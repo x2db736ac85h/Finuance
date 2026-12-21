@@ -13,7 +13,7 @@ import (
 )
 
 // Budgets and goals: read them with the pace chart, set a category's budget (often at the start
-// of a month), make, change and drop a goal.
+// of a month), make, change and drop a goal (saving, spending less, or earning an amount a month).
 func budgets() []sim.Action {
 	return []sim.Action{
 		{Name: "budgets.read", Area: "budgets", Run: budgetsRead},
@@ -97,6 +97,10 @@ func goalCreate(ctx context.Context, a *sim.Actor) error {
 		}
 		in = gen.CreateGoalJSONRequestBody{Name: "Less on " + cat.Name, Kind: gen.GoalInputKindReduce, CategoryId: &cat.Id,
 			ReducePct: ptr(10 + 5*a.IntN(5)), Deadline: openapi_types.Date{Time: deadline.Time()}}
+	} else if a.IntN(3) == 0 {
+		// an income goal (30.44): an amount a month from all income
+		in = gen.CreateGoalJSONRequestBody{Name: "Earn each month", Kind: gen.GoalInputKindEarn,
+			TargetMinor: ptr(int64(200_000 + a.IntN(30)*10_000)), Deadline: openapi_types.Date{Time: deadline.Time()}}
 	}
 	r, err := a.API.CreateGoalWithResponse(ctx, nil, in)
 	if err != nil {
