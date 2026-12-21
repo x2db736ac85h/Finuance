@@ -41,6 +41,7 @@
     "one": "<b>{n}</b> recurring payment ≈ <b>{amount}</b>/month ({yearly}/year).",
     "other": "<b>{n}</b> recurring payments ≈ <b>{amount}</b>/month ({yearly}/year)."
   },
+  "<b>{payee}</b> usually arrives by {date} and has not come.": "<b>{payee}</b> usually arrives by {date} and has not come.",
   "<b>{payee}</b> → <b>{category}</b>.": "<b>{payee}</b> → <b>{category}</b>.",
   "<c>{change}</c> vs {month}": "<c>{change}</c> vs {month}",
   "<c>{change}</c> vs {month} (same days)": "<c>{change}</c> vs {month} (same days)",
@@ -707,6 +708,7 @@
   "Enter a group name": "Enter a group name",
   "Enter a new one": "Enter a new one",
   "Enter an address that starts with https:// for “Help translate”, or leave the field empty to hide the link.": "Enter an address that starts with https:// for “Help translate”, or leave the field empty to hide the link.",
+  "Enter an amount from 0.01 to 1,000,000 for the smallest payment of an exchange, such as 0.10.": "Enter an amount from 0.01 to 1,000,000 for the smallest payment of an exchange, such as 0.10.",
   "Enter the budget as an amount, e.g. 2500, or leave it empty": "Enter the budget as an amount, e.g. 2500, or leave it empty",
   "Enter the code from your authenticator app.": "Enter the code from your authenticator app.",
   "Enter your code": "Enter your code",
@@ -997,6 +999,7 @@
   "Last migration {date}: running.": "Last migration {date}: running.",
   "Last migration {date}: stopped with an error.": "Last migration {date}: stopped with an error.",
   "Last migration {date}: waiting to start.": "Last migration {date}: waiting to start.",
+  "Last received": "Last received",
   "Last sign-in": "Last sign-in",
   "Last||the last time it was charged": "Last",
   "Latest": "Latest",
@@ -1352,6 +1355,7 @@
   "Password ({min}+ characters)": "Password ({min}+ characters)",
   "Payee": "Payee",
   "Payee contains cinema": "Payee contains cinema",
+  "Payer": "Payer",
   "Payments seen": "Payments seen",
   "People can change all of this for themselves; their own choices always win.": "People can change all of this for themselves; their own choices always win.",
   "People can use this connection": "People can use this connection",
@@ -1448,6 +1452,7 @@
   "Receipt": "Receipt",
   "Receipt added to the transaction": "Receipt added to the transaction",
   "Receipt added to “{payee}”": "Receipt added to “{payee}”",
+  "Received": "Received",
   "Received from": "Received from",
   "Recent chats": "Recent chats",
   "Recent chats · this one: {title}": "Recent chats · this one: {title}",
@@ -1460,6 +1465,7 @@
   "Recurring payments, list": "Recurring payments, list",
   "Reference": "Reference",
   "Reference / transaction ID": "Reference / transaction ID",
+  "Regular income": "Regular income",
   "Remember in {file}: “{line}”": "Remember in {file}: “{line}”",
   "Remember things by itself": "Remember things by itself",
   "Remember this mapping for files like this": "Remember this mapping for files like this",
@@ -1720,6 +1726,7 @@
   },
   "Small things that add up": "Small things that add up",
   "Smaller": "Smaller",
+  "Smallest payment that counts as an exchange": "Smallest payment that counts as an exchange",
   "So far": "So far",
   "Some colours are too hard to read.": "Some colours are too hard to read.",
   "Some of what was entered isn't valid.": "Some of what was entered isn't valid.",
@@ -1893,6 +1900,7 @@
   "The new passwords don't match. Type the same password twice.": "The new passwords don't match. Type the same password twice.",
   "The new token": "The new token",
   "The notes": "The notes",
+  "The overview lists who pays a person regularly. Someone they also paid in the last 12 months is left out: that is an exchange, not income. A payment counts from this amount, the same number in every currency (0.10 unless you change it), so that a shop’s tiny refund or test payment is not taken for an exchange. In a currency without smaller units, such as the yen, anything up to 1 means 1.": "The overview lists who pays a person regularly. Someone they also paid in the last 12 months is left out: that is an exchange, not income. A payment counts from this amount, the same number in every currency (0.10 unless you change it), so that a shop’s tiny refund or test payment is not taken for an exchange. In a currency without smaller units, such as the yen, anything up to 1 means 1.",
   "The overview needs transactions with a date and an amount.": "The overview needs transactions with a date and an amount.",
   "The question's": "The question's",
   "The rent is split with Sam half and half. Electricity is in my name.": "The rent is split with Sam half and half. Electricity is in my name.",
@@ -2814,6 +2822,10 @@
   "{n} of {rows} rows can't be imported (see the errors).": {
     "one": "{n} of {rows} rows can't be imported (see the errors).",
     "other": "{n} of {rows} rows can't be imported (see the errors)."
+  },
+  "{n} payer is left out: money also went to them in the last 12 months, so it is an exchange, not income.": {
+    "one": "{n} payer is left out: money also went to them in the last 12 months, so it is an exchange, not income.",
+    "other": "{n} payers are left out: money also went to them in the last 12 months, so it is an exchange, not income."
   },
   "{n} payment": {
     "one": "{n} payment",

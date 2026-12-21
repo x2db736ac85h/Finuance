@@ -39,6 +39,20 @@ func TestOverviewHTTP(t *testing.T) {
 	if hl := d["highlights"].([]any); len(hl) == 0 || hl[0].(map[string]any)["kind"] != "projection" {
 		t.Errorf("highlights = %v", hl)
 	}
+	// regular income (30.43): the demo's employer, under the recurring rules; nobody left out as an exchange
+	reg := d["regularIncome"].([]any)
+	if len(reg) != 1 || num(d["exchangesLeftOut"]) != 0 {
+		t.Fatalf("regularIncome = %v, exchangesLeftOut = %v", reg, d["exchangesLeftOut"])
+	}
+	if r := reg[0].(map[string]any); r["payee"] != "PRACODAWCA PRZYKŁADOWY SP. Z O.O." || r["cadence"] != "monthly" || num(r["medianMinor"]) != 943400 ||
+		num(r["yearlyMinor"]) != 12*943400 || r["active"] != true || r["last"] != "2025-03-10" || r["category"] != "Wynagrodzenie" {
+		t.Errorf("regular income = %v", r)
+	}
+	for _, r := range d["recurring"].([]any) {
+		if r.(map[string]any)["payee"] == reg[0].(map[string]any)["payee"] {
+			t.Errorf("the employer is listed as a recurring payment: %v", r)
+		}
+	}
 	inv := obj(t, d, "investment")
 	if rows := inv["rows"].([]any); len(rows) != 1 || rows[0].(map[string]any)["ppk"] != true {
 		t.Errorf("investment card without data = %v", inv)

@@ -505,10 +505,55 @@ describe('administration', () => {
         limits: { maxAccounts: 3, assistantTokensPerDay: 50000 },
         security: { adminsNeedSecondFactor: false },
         links: {},
+        income: {},
       });
     });
     // the saved version remounts the form; the confirmation still comes
     expect(await screen.findByText('Saved the instance settings')).toBeTruthy();
+  });
+
+  it('sets the smallest payment of an exchange as an amount: 0.10 unless changed (30.43)', async () => {
+    const puts: Schemas['InstanceSettingsDoc'][] = [];
+    let stored: Schemas['InstanceSettingsDoc'] = { version: 3, defaults: {}, features: {}, limits: {} };
+    server.use(
+      http.get(`${API}/admin/settings`, () => HttpResponse.json(stored)),
+      http.put(`${API}/admin/settings`, async ({ request }) => {
+        const put = (await request.json()) as Schemas['InstanceSettingsDoc'];
+        puts.push(put);
+        stored = { ...put, version: put.version + 1 };
+        return HttpResponse.json(stored);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/admin/instance');
+    const name = 'Smallest payment that counts as an exchange';
+    const field = await screen.findByRole<HTMLInputElement>('textbox', { name });
+    expect(field.value).toBe('0.10');
+    // what the amount means is written under the field, not in a tooltip
+    expect(screen.getByText(/Someone they also paid in the last 12 months is left out/)).toBeTruthy();
+    // the built-in amount is stored as none
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(puts.at(-1)?.income).toEqual({});
+    });
+    // no amount, nothing, more than two decimals, too much: refused before anything is sent
+    for (const bad of ['a lot', '0', '0.001', '-1', '10000000.00']) {
+      const again = await screen.findByRole<HTMLInputElement>('textbox', { name });
+      await user.clear(again);
+      await user.type(again, bad);
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      expect((await screen.findAllByText(/Enter an amount from 0.01 to 1,000,000/)).length).toBeGreaterThan(0);
+    }
+    expect(puts).toHaveLength(1);
+    // a comma is a decimal mark too
+    const again = await screen.findByRole<HTMLInputElement>('textbox', { name });
+    await user.clear(again);
+    await user.type(again, '2,5');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(puts.at(-1)?.income).toEqual({ exchangeMinHundredths: 250 });
+    });
+    expect((await screen.findByRole<HTMLInputElement>('textbox', { name })).value).toBe('2.50');
   });
 
   it('sets where "Help translate" leads: the project\'s guide, another address, or nowhere (30.19)', async () => {

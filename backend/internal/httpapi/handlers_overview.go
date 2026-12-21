@@ -55,7 +55,8 @@ func overviewDTO(o *insights.Overview) gen.OverviewData {
 		PrevToDateMinor: o.PrevToDateMinor, ProjectedMinor: o.ProjectedMinor, AvgMonths: o.AvgMonths,
 		Months: make([]gen.MonthTotals, len(o.Months)), Categories: make([]gen.BudgetRow, len(o.Categories)),
 		IncomeSources: make([]gen.PayeeSpend, len(o.IncomeSources)), ColorSlots: make([]gen.ColorSlot, len(o.ColorSlots)),
-		Highlights: make([]gen.Highlight, len(o.Highlights)), Recurring: make([]gen.RecurringPayment, len(o.Recurring)),
+		Highlights: make([]gen.Highlight, len(o.Highlights)), Recurring: recurringDTO(o.Recurring),
+		RegularIncome: recurringDTO(o.RegularIncome), ExchangesLeftOut: o.ExchangesLeftOut,
 		Largest: overviewRows(o.Largest), LargestIncome: overviewRows(o.LargestIncome), Weekday: make([]gen.WeekdaySpend, len(o.Weekday)),
 		IncomeWeeks: make([]gen.WeekIncome, len(o.IncomeWeeks)),
 		Balance: gen.BalanceSeries{OpeningMinor: o.Balance.OpeningMinor, NowMinor: o.Balance.NowMinor,
@@ -90,14 +91,6 @@ func overviewDTO(o *insights.Overview) gen.OverviewData {
 			d.Highlights[i].Month = &m
 		}
 	}
-	for i := range o.Recurring {
-		r := &o.Recurring[i]
-		d.Recurring[i] = gen.RecurringPayment{Payee: r.Payee, MedianMinor: r.MedianMinor, Last: *dateDTO(&r.Last), Next: *dateDTO(&r.Next),
-			Active: r.Active, YearlyMinor: r.YearlyMinor, Count: r.Count, Cadence: gen.RecurringPaymentCadence(r.Cadence)}
-		if r.Category != "" {
-			d.Recurring[i].Category = ptr(r.Category)
-		}
-	}
 	for i, w := range o.Weekday {
 		d.Weekday[i] = gen.WeekdaySpend{TotalMinor: w.TotalMinor, Days: w.Days}
 	}
@@ -108,6 +101,20 @@ func overviewDTO(o *insights.Overview) gen.OverviewData {
 		d.Balance.Points[i] = gen.BalancePoint{Date: *dateDTO(&p.Date), BalanceMinor: p.BalanceMinor}
 	}
 	return d
+}
+
+// recurringDTO are the recurring payments, or the payers of regular income.
+func recurringDTO(list []insights.Recurring) []gen.RecurringPayment {
+	out := make([]gen.RecurringPayment, len(list))
+	for i := range list {
+		r := &list[i]
+		out[i] = gen.RecurringPayment{Payee: r.Payee, MedianMinor: r.MedianMinor, Last: *dateDTO(&r.Last), Next: *dateDTO(&r.Next),
+			Active: r.Active, YearlyMinor: r.YearlyMinor, Count: r.Count, Cadence: gen.RecurringPaymentCadence(r.Cadence)}
+		if r.Category != "" {
+			out[i].Category = ptr(r.Category)
+		}
+	}
+	return out
 }
 
 // overviewRows are the overview's largest expenses, or its largest amounts of income.

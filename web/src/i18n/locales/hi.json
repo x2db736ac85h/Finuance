@@ -41,6 +41,7 @@
     "one": "<b>{n}</b> आवर्ती भुगतान ≈ <b>{amount}</b>/माह ({yearly}/वर्ष).",
     "other": "<b>{n}</b> आवर्ती भुगतान ≈ <b>{amount}</b>/माह ({yearly}/वर्ष)."
   },
+  "<b>{payee}</b> usually arrives by {date} and has not come.": "<b>{payee}</b> आम तौर पर {date} तक आ जाता है और अभी नहीं आया है.",
   "<b>{payee}</b> → <b>{category}</b>.": "<b>{payee}</b> → <b>{category}</b>.",
   "<c>{change}</c> vs {month}": "<c>{change}</c> बनाम {month}",
   "<c>{change}</c> vs {month} (same days)": "<c>{change}</c> बनाम {month} (उतने ही दिन)",
@@ -707,6 +708,7 @@
   "Enter a group name": "समूह का नाम दर्ज करें",
   "Enter a new one": "नया दर्ज करें",
   "Enter an address that starts with https:// for “Help translate”, or leave the field empty to hide the link.": "“अनुवाद में मदद करें” के लिए https:// से शुरू होने वाला पता दर्ज करें, या लिंक छिपाने के लिए फ़ील्ड खाली छोड़ें.",
+  "Enter an amount from 0.01 to 1,000,000 for the smallest payment of an exchange, such as 0.10.": "लेन-देन के सबसे छोटे भुगतान के लिए 0.01 से 10,00,000 तक की कोई रकम लिखें, जैसे 0.10.",
   "Enter the budget as an amount, e.g. 2500, or leave it empty": "बजट राशि के रूप में दर्ज करें, जैसे 2500, या खाली छोड़ें",
   "Enter the code from your authenticator app.": "अपने ऑथेंटिकेटर ऐप का कोड दर्ज करें.",
   "Enter your code": "अपना कोड दर्ज करें",
@@ -997,6 +999,7 @@
   "Last migration {date}: running.": "आख़िरी माइग्रेशन {date}: चल रहा है.",
   "Last migration {date}: stopped with an error.": "आख़िरी माइग्रेशन {date}: एरर के साथ रुक गया.",
   "Last migration {date}: waiting to start.": "आख़िरी माइग्रेशन {date}: शुरू होने का इंतज़ार है.",
+  "Last received": "आख़िरी बार मिला",
   "Last sign-in": "आख़िरी साइन-इन",
   "Last||the last time it was charged": "आख़िरी",
   "Latest": "नवीनतम",
@@ -1352,6 +1355,7 @@
   "Password ({min}+ characters)": "पासवर्ड ({min}+ अक्षर)",
   "Payee": "पाने वाला",
   "Payee contains cinema": "पाने वाला में सिनेमा हो",
+  "Payer": "भुगतान करने वाला",
   "Payments seen": "देखे गए भुगतान",
   "People can change all of this for themselves; their own choices always win.": "लोग यह सब अपने लिए बदल सकते हैं; उनकी अपनी पसंद हमेशा मानी जाती है.",
   "People can use this connection": "लोग इस कनेक्शन का इस्तेमाल कर सकते हैं",
@@ -1448,6 +1452,7 @@
   "Receipt": "रसीद",
   "Receipt added to the transaction": "रसीद लेन-देन में जोड़ी गई",
   "Receipt added to “{payee}”": "रसीद “{payee}” में जोड़ी गई",
+  "Received": "मिलता है",
   "Received from": "जिससे मिला",
   "Recent chats": "हाल की चैट",
   "Recent chats · this one: {title}": "हाल की चैट · यह वाली: {title}",
@@ -1460,6 +1465,7 @@
   "Recurring payments, list": "आवर्ती भुगतान, सूची",
   "Reference": "संदर्भ",
   "Reference / transaction ID": "संदर्भ / लेन-देन आईडी",
+  "Regular income": "नियमित आय",
   "Remember in {file}: “{line}”": "{file} में याद रखें: “{line}”",
   "Remember things by itself": "चीज़ें खुद याद रखें",
   "Remember this mapping for files like this": "ऐसी फ़ाइलों के लिए यह मैपिंग याद रखें",
@@ -1720,6 +1726,7 @@
   },
   "Small things that add up": "छोटी चीज़ें जो जुड़ती जाती हैं",
   "Smaller": "छोटा",
+  "Smallest payment that counts as an exchange": "सबसे छोटा भुगतान जो लेन-देन माना जाता है",
   "So far": "अब तक",
   "Some colours are too hard to read.": "कुछ रंग पढ़ने में बहुत मुश्किल हैं.",
   "Some of what was entered isn't valid.": "जो दर्ज किया गया उसमें से कुछ मान्य नहीं है.",
@@ -1893,6 +1900,7 @@
   "The new passwords don't match. Type the same password twice.": "नए पासवर्ड मेल नहीं खाते. वही पासवर्ड दो बार टाइप करें.",
   "The new token": "नया टोकन",
   "The notes": "नोट",
+  "The overview lists who pays a person regularly. Someone they also paid in the last 12 months is left out: that is an exchange, not income. A payment counts from this amount, the same number in every currency (0.10 unless you change it), so that a shop’s tiny refund or test payment is not taken for an exchange. In a currency without smaller units, such as the yen, anything up to 1 means 1.": "ओवरव्यू बताता है कि किसी व्यक्ति को नियमित रूप से कौन भुगतान करता है. जिसे उस व्यक्ति ने पिछले 12 महीनों में खुद भी भुगतान किया है, उसे छोड़ दिया जाता है: वह आपसी लेन-देन है, आय नहीं. भुगतान इस रकम से गिना जाता है, हर मुद्रा में यही संख्या (जब तक आप न बदलें, 0.10), ताकि किसी दुकान का छोटा-सा रिफ़ंड या टेस्ट भुगतान लेन-देन न मान लिया जाए. जिस मुद्रा में छोटी इकाई नहीं होती, जैसे येन, उसमें 1 तक की हर रकम का मतलब 1 है.",
   "The overview needs transactions with a date and an amount.": "ओवरव्यू के लिए तारीख और राशि वाले लेन-देन चाहिए.",
   "The question's": "सवाल का अपना",
   "The rent is split with Sam half and half. Electricity is in my name.": "किराया सैम के साथ आधा-आधा बाँटा जाता है. बिजली मेरे नाम पर है.",
@@ -2814,6 +2822,10 @@
   "{n} of {rows} rows can't be imported (see the errors).": {
     "one": "{rows} पंक्तियों में से {n} इम्पोर्ट नहीं हो सकती (एरर देखें).",
     "other": "{rows} पंक्तियों में से {n} इम्पोर्ट नहीं हो सकतीं (एरर देखें)."
+  },
+  "{n} payer is left out: money also went to them in the last 12 months, so it is an exchange, not income.": {
+    "one": "{n} भुगतान करने वाला छोड़ा गया है: पिछले 12 महीनों में पैसा उसे भी गया है, इसलिए यह आपसी लेन-देन है, आय नहीं.",
+    "other": "{n} भुगतान करने वाले छोड़े गए हैं: पिछले 12 महीनों में पैसा उन्हें भी गया है, इसलिए यह आपसी लेन-देन है, आय नहीं."
   },
   "{n} payment": {
     "one": "{n} भुगतान",

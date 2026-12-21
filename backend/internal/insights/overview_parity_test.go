@@ -104,7 +104,7 @@ func TestOverviewParity(t *testing.T) {
 	if len(oracle.Cases) != len(ovCases) {
 		t.Fatalf("%d oracle cases, %d here", len(oracle.Cases), len(ovCases))
 	}
-	allowed, newFacts := 0, 0
+	allowed, newFacts, regular := 0, 0, 0
 	for _, oc := range oracle.Cases {
 		t.Run(oc.Name, func(t *testing.T) {
 			v, ok := ovCases[oc.Name]
@@ -184,6 +184,14 @@ func TestOverviewParity(t *testing.T) {
 				check("o_week", size, tw, sub, ties)
 				tw, sub = balanceTwin(o)
 				check("o_balance", size, tw, sub, nil)
+				// ALLOWED_DIFFS row 18: regular income is ours alone. The frozen data has one payer, the
+				// employer, whose salary came in every month shown: no exchange, and no sentence about
+				// a late income (one would fail the comparison below, which leaves that kind in).
+				regular += len(o.RegularIncome)
+				if n := len(o.RegularIncome); n > 1 || o.ExchangesLeftOut != 0 || (n == 1 && (o.RegularIncome[0].Payee != "PRACODAWCA PRZYKŁADOWY SP. Z O.O." ||
+					o.RegularIncome[0].Cadence != insights.CadenceMonthly || o.RegularIncome[0].MedianMinor != 943400 || o.RegularIncome[0].UsualDay != 10)) {
+					t.Errorf("regular income %+v, %d left out as exchanges", o.RegularIncome, o.ExchangesLeftOut)
+				}
 				var got []string
 				for _, h := range o.Highlights {
 					if h.Kind == insights.HLIncomeVsPrev { // ALLOWED_DIFFS row 17: a sentence the legacy app never wrote
@@ -204,6 +212,10 @@ func TestOverviewParity(t *testing.T) {
 	}
 	t.Logf("half-cent ties accepted (ALLOWED_DIFFS row 13): %d", allowed)
 	t.Logf("income-against-previous-month sentences left out (ALLOWED_DIFFS row 17): %d", newFacts)
+	t.Logf("cases with the employer as regular income (ALLOWED_DIFFS row 18): %d", regular)
+	if regular == 0 {
+		t.Error("no case has a regular income: row 18 of ALLOWED_DIFFS covers nothing any more")
+	}
 	if newFacts == 0 {
 		t.Error("no case has the income sentence: row 17 of ALLOWED_DIFFS covers nothing any more")
 	}

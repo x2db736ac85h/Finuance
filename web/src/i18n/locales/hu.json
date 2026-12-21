@@ -41,6 +41,7 @@
     "one": "<b>{n}</b> ismétlődő kifizetés ≈ <b>{amount}</b>/hó ({yearly}/év).",
     "other": "<b>{n}</b> ismétlődő kifizetés ≈ <b>{amount}</b>/hó ({yearly}/év)."
   },
+  "<b>{payee}</b> usually arrives by {date} and has not come.": "<b>{payee}</b> általában {date}-ig megérkezik, de még nem jött meg.",
   "<b>{payee}</b> → <b>{category}</b>.": "<b>{payee}</b> → <b>{category}</b>.",
   "<c>{change}</c> vs {month}": "<c>{change}</c> a(z) {month} időszakhoz képest",
   "<c>{change}</c> vs {month} (same days)": "<c>{change}</c> a(z) {month} időszakhoz képest (azonos napok)",
@@ -707,6 +708,7 @@
   "Enter a group name": "Add meg a csoport nevét",
   "Enter a new one": "Add meg az újat",
   "Enter an address that starts with https:// for “Help translate”, or leave the field empty to hide the link.": "Adj meg https:// kezdetű címet a „Segíts a fordításban” hivatkozáshoz, vagy hagyd üresen a mezőt a hivatkozás elrejtéséhez.",
+  "Enter an amount from 0.01 to 1,000,000 for the smallest payment of an exchange, such as 0.10.": "Adj meg egy 0,01 és 1 000 000 közötti összeget a csere legkisebb fizetéséhez, például 0,10.",
   "Enter the budget as an amount, e.g. 2500, or leave it empty": "Add meg a költségkeretet összegként, például 2500, vagy hagyd üresen",
   "Enter the code from your authenticator app.": "Add meg a hitelesítő alkalmazásod kódját.",
   "Enter your code": "Add meg a kódodat",
@@ -997,6 +999,7 @@
   "Last migration {date}: running.": "Utolsó migráció: {date}: fut.",
   "Last migration {date}: stopped with an error.": "Utolsó migráció: {date}: hibával leállt.",
   "Last migration {date}: waiting to start.": "Utolsó migráció: {date}: indulásra vár.",
+  "Last received": "Utoljára érkezett",
   "Last sign-in": "Utolsó bejelentkezés",
   "Last||the last time it was charged": "Utolsó",
   "Latest": "Legutóbbi",
@@ -1352,6 +1355,7 @@
   "Password ({min}+ characters)": "Jelszó (legalább {min} karakter)",
   "Payee": "Kedvezményezett",
   "Payee contains cinema": "A kedvezményezett tartalmazza: mozi",
+  "Payer": "Fizető",
   "Payments seen": "Látott kifizetések",
   "People can change all of this for themselves; their own choices always win.": "Mindezt mindenki maga módosíthatja; a saját döntései mindig előnyt élveznek.",
   "People can use this connection": "Az emberek használhatják ezt a kapcsolatot",
@@ -1448,6 +1452,7 @@
   "Receipt": "Nyugta",
   "Receipt added to the transaction": "A nyugta hozzáadva a tranzakcióhoz",
   "Receipt added to “{payee}”": "A nyugta hozzáadva ehhez: „{payee}”",
+  "Received": "Érkezik",
   "Received from": "Kitől kapta",
   "Recent chats": "Legutóbbi csevegések",
   "Recent chats · this one: {title}": "Legutóbbi csevegések · ez: {title}",
@@ -1460,6 +1465,7 @@
   "Recurring payments, list": "Ismétlődő kifizetések, lista",
   "Reference": "Hivatkozás",
   "Reference / transaction ID": "Közlemény / tranzakcióazonosító",
+  "Regular income": "Rendszeres bevétel",
   "Remember in {file}: “{line}”": "Megjegyzés ide: {file}: „{line}”",
   "Remember things by itself": "Magától megjegyez dolgokat",
   "Remember this mapping for files like this": "Ennek a társításnak a megjegyzése az ilyen fájlokhoz",
@@ -1720,6 +1726,7 @@
   },
   "Small things that add up": "Apróságok, amelyek összeadódnak",
   "Smaller": "Kisebb",
+  "Smallest payment that counts as an exchange": "A legkisebb fizetés, amely cserének számít",
   "So far": "Eddig",
   "Some colours are too hard to read.": "Néhány szín túl nehezen olvasható.",
   "Some of what was entered isn't valid.": "A megadottak egy része érvénytelen.",
@@ -1893,6 +1900,7 @@
   "The new passwords don't match. Type the same password twice.": "Az új jelszavak nem egyeznek. Írd be kétszer ugyanazt a jelszót.",
   "The new token": "Az új token",
   "The notes": "A jegyzetek",
+  "The overview lists who pays a person regularly. Someone they also paid in the last 12 months is left out: that is an exchange, not income. A payment counts from this amount, the same number in every currency (0.10 unless you change it), so that a shop’s tiny refund or test payment is not taken for an exchange. In a currency without smaller units, such as the yen, anything up to 1 means 1.": "Az áttekintés felsorolja, ki fizet rendszeresen egy személynek. Akinek az illető az elmúlt 12 hónapban maga is fizetett, az kimarad: az csere, nem bevétel. Egy fizetés ettől az összegtől számít, minden pénznemben ugyanaz a szám (0,10, ha nem változtatod meg), hogy egy bolt apró visszatérítése vagy próbafizetése ne számítson cserének. Kisebb egység nélküli pénznemben, például jenben, minden 1-ig terjedő érték 1-et jelent.",
   "The overview needs transactions with a date and an amount.": "Az áttekintéshez dátummal és összeggel rendelkező tranzakciók kellenek.",
   "The question's": "A kérdésé",
   "The rent is split with Sam half and half. Electricity is in my name.": "A lakbért Sammel fele-fele arányban osztjuk. Az áram az én nevemen van.",
@@ -2814,6 +2822,10 @@
   "{n} of {rows} rows can't be imported (see the errors).": {
     "one": "{rows} sorból {n} nem importálható (lásd a hibákat).",
     "other": "{rows} sorból {n} nem importálható (lásd a hibákat)."
+  },
+  "{n} payer is left out: money also went to them in the last 12 months, so it is an exchange, not income.": {
+    "one": "{n} fizető kimaradt: az elmúlt 12 hónapban pénz ment neki is, ezért ez csere, nem bevétel.",
+    "other": "{n} fizető kimaradt: az elmúlt 12 hónapban pénz ment nekik is, ezért ez csere, nem bevétel."
   },
   "{n} payment": {
     "one": "{n} kifizetés",

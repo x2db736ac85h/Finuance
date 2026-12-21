@@ -50,11 +50,15 @@ type Overview struct {
 	ColorSlots    []query.CategorySlot
 	Highlights    []Highlight
 	Recurring     []Recurring
-	Largest       []query.ExpenseRow // the month's largest expenses, at most MaxLargest
-	LargestIncome []query.ExpenseRow // the month's largest money in, at most MaxLargest
-	Weekday       [7]WeekdaySpend    // Monday first
-	IncomeWeeks   []WeekIncome       // the weekday window's calendar weeks, oldest first
-	Balance       BalanceSeries
+	// RegularIncome are the payers that pay regularly (the recurring rules over money in, task
+	// 30.43), without those money goes back and forth with; ExchangesLeftOut counts the latter.
+	RegularIncome    []Recurring
+	ExchangesLeftOut int
+	Largest          []query.ExpenseRow // the month's largest expenses, at most MaxLargest
+	LargestIncome    []query.ExpenseRow // the month's largest money in, at most MaxLargest
+	Weekday          [7]WeekdaySpend    // Monday first
+	IncomeWeeks      []WeekIncome       // the weekday window's calendar weeks, oldest first
+	Balance          BalanceSeries
 
 	Investment  investments.Summary
 	YieldOnCost investments.Yield
@@ -194,6 +198,21 @@ func (s *Service) Overview(ctx context.Context, userID uuid.UUID, c query.Contex
 			return err
 		}
 		out.Recurring = WithCadences(FindRecurring(charges, *data.Max), others, *data.Max)
+		paid, paidOthers, err := in.IncomeCandidates()
+		if err != nil {
+			return err
+		}
+		if income := RegularIncome(paid, paidOthers, *data.Max); len(income) > 0 {
+			minMinor, err := in.ExchangeMinMinor()
+			if err != nil {
+				return err
+			}
+			exchange, err := in.ExchangePayees(Payers(income), data.Max.AddMonths(-ExchangeMonths), minMinor)
+			if err != nil {
+				return err
+			}
+			out.RegularIncome, out.ExchangesLeftOut = WithoutExchanges(income, exchange)
+		}
 		opening, totals, err := in.Balance()
 		if err != nil {
 			return err
@@ -472,7 +491,8 @@ func balanceSeries(opening int64, days []query.DayTotal, from, to platform.Date)
 	return out
 }
 
-// Recurring is a detected recurring payment (legacy findRecurring).
+// Recurring is a detected recurring payment (legacy findRecurring), or a payer of regular income:
+// the same rules over the payments received, with the amounts received in the same fields.
 type Recurring struct {
 	Payee       string
 	Category    string // the most frequent category; "" when uncategorised
@@ -482,6 +502,9 @@ type Recurring struct {
 	YearlyMinor int64
 	Count       int
 	Cadence     string // CadenceMonthly, CadenceWeekly or CadenceYearly
+	// UsualDay: regular income with a monthly cadence only, the day of the month it usually
+	// arrives by (RegularIncome); 0 for everything else and for a payer without such a day.
+	UsualDay int
 }
 
 // FindRecurring ports the legacy rules over a payee group's expenses (charges sorted by payee

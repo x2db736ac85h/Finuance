@@ -15,6 +15,7 @@ import (
 	"github.com/x2db736ac85h/finuance/backend/internal/ledger"
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/query"
+	"github.com/x2db736ac85h/finuance/backend/internal/store/db"
 )
 
 // Nine categories plus uncategorised spending: slots follow the all-time ranking of
@@ -560,5 +561,126 @@ func TestOverviewIncomeWeeks(t *testing.T) {
 	if len(w) != 14 || w[0].From.String() != "2024-11-01" || w[0].To.String() != "2024-11-03" || w[13].To.String() != "2025-01-31" ||
 		w[4].From.String() != "2024-11-25" || w[4].IncomeMinor != 888800 {
 		t.Errorf("January's window: %+v", w)
+	}
+}
+
+// setExchangeMin stores the instance's exchange minimum (hundredths of the main unit) for the test
+// and puts the document back afterwards.
+func (e *env) setExchangeMin(hundredths int64) {
+	e.t.Helper()
+	var before []byte
+	put := func(doc []byte) {
+		if err := e.st.WithoutUser(e.ctx, func(q *db.Queries, tx pgx.Tx) error {
+			if err := q.EnsureInstanceSettings(e.ctx); err != nil {
+				return err
+			}
+			if before == nil {
+				if err := tx.QueryRow(e.ctx, "SELECT doc FROM instance_settings WHERE id = 1").Scan(&before); err != nil {
+					return err
+				}
+			}
+			_, err := tx.Exec(e.ctx, "UPDATE instance_settings SET doc = $1 WHERE id = 1", doc)
+			return err
+		}); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+	put(fmt.Appendf(nil, `{"income":{"exchangeMinHundredths":%d}}`, hundredths))
+	e.t.Cleanup(func() { put(before) })
+}
+
+// Regular income from the database (task 30.43): the recurring rules over money in; a payer money
+// goes back and forth with is left out and counted, by the instance's minimum and within twelve
+// months of the data's end; an income that has not come is a highlight.
+func TestOverviewRegularIncome(t *testing.T) {
+	e := newEnv(t)
+	e.u = e.user()
+	csv := "Data;Kwota;Odbiorca;Kategoria\n"
+	add := func(day, amount, payee, cat string) { // day as 2025-03-20, written as the file has it
+		csv += day[8:] + "." + day[5:7] + "." + day[:4] + ";" + amount + ";" + payee + ";" + cat + "\n"
+	}
+	for _, m := range []string{"2024-12", "2025-01", "2025-02", "2025-03"} {
+		if m != "2025-03" {
+			add(m+"-10", "5000,00", "PRACODAWCA", "Wynagrodzenie") // the salary has not come in March
+		}
+		add(m+"-05", "100,00", "ANNA", "")       // a friend: money goes both ways
+		add(m+"-07", "20,00", "SKLEP", "Zwroty") // a shop that pays back; the person paid it 0.05 once
+		add(m+"-08", "300,00", "DAWNY", "")      // paid by the person more than twelve months ago
+	}
+	add("2025-02-20", "-40,00", "ANNA", "")
+	add("2025-01-15", "-0,05", "SKLEP", "")
+	add("2024-03-19", "-300,00", "DAWNY", "")
+	add("2025-03-20", "-10,00", "KAWA", "Jedzenie")
+	e.importFile(e.u, "Konto", []byte(csv))
+
+	list := func(c query.Context) ([]string, insights.Overview) {
+		t.Helper()
+		ov, err := e.svc.Overview(e.ctx, e.u, c, nil, 6, investments.Doc{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, r := range ov.RegularIncome {
+			got = append(got, fmt.Sprintf("%s %s %d %d active=%v", r.Payee, r.Cadence, r.MedianMinor, r.YearlyMinor, r.Active))
+		}
+		return got, ov
+	}
+	got, ov := list(query.Context{})
+	want := []string{
+		"PRACODAWCA monthly 500000 6000000 active=true",
+		"DAWNY monthly 30000 360000 active=true",
+		"SKLEP monthly 2000 24000 active=true",
+	}
+	if diff := cmp.Diff(want, got); diff != "" || ov.ExchangesLeftOut != 1 {
+		t.Errorf("regular income, %d left out (-want +got):\n%s", ov.ExchangesLeftOut, diff)
+	}
+	// the recurring payments are still the charges alone, and their highlight counts no income
+	if len(ov.Recurring) != 0 {
+		t.Errorf("recurring payments: %+v", ov.Recurring)
+	}
+	var late []insights.Highlight
+	for _, h := range ov.Highlights {
+		if h.Kind == insights.HLIncomeLate {
+			late = append(late, h)
+		}
+		if h.Kind == insights.HLRecurring {
+			t.Errorf("a recurring-payments sentence without a recurring charge: %+v", h)
+		}
+	}
+	if diff := cmp.Diff([]insights.Highlight{{Kind: insights.HLIncomeLate, Tone: insights.ToneWarn, Payee: "PRACODAWCA", Days: 10, Amount: 500000}}, late); diff != "" {
+		t.Errorf("late income (-want +got):\n%s", diff)
+	}
+	// February shown: nothing is late in a month that is over
+	feb := platform.Date{Y: 2025, M: 2, D: 1}
+	past, err := e.svc.Overview(e.ctx, e.u, query.Context{}, &feb, 6, investments.Doc{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range past.Highlights {
+		if h.Kind == insights.HLIncomeLate {
+			t.Errorf("February says an income is late: %+v", h)
+		}
+	}
+
+	// narrowing the list to income does not turn the friend into income; narrowed to spending
+	// there is no income to find
+	if got, ov := list(query.Context{Side: query.SideIncome}); len(got) != 3 || ov.ExchangesLeftOut != 1 {
+		t.Errorf("income side: %v, %d left out", got, ov.ExchangesLeftOut)
+	}
+	if got, ov := list(query.Context{Side: query.SideSpending}); len(got) != 0 || ov.ExchangesLeftOut != 0 {
+		t.Errorf("spending side: %v, %d left out", got, ov.ExchangesLeftOut)
+	}
+	if got, ov := list(query.Context{Search: "sklep"}); len(got) != 1 || ov.ExchangesLeftOut != 0 {
+		t.Errorf("a search for the shop: %v, %d left out", got, ov.ExchangesLeftOut)
+	}
+
+	// the administrator's minimum: at 0.01 the shop's 0.05 counts, at 50.00 the friend's 40.00 does not
+	e.setExchangeMin(1)
+	if got, ov := list(query.Context{}); len(got) != 2 || ov.ExchangesLeftOut != 2 || got[1] != want[1] {
+		t.Errorf("minimum 0.01: %v, %d left out", got, ov.ExchangesLeftOut)
+	}
+	e.setExchangeMin(5000)
+	if got, ov := list(query.Context{}); len(got) != 4 || ov.ExchangesLeftOut != 0 {
+		t.Errorf("minimum 50.00: %v, %d left out", got, ov.ExchangesLeftOut)
 	}
 }

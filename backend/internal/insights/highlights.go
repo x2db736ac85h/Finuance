@@ -24,11 +24,13 @@ const (
 	HLSavings     = "savings" // Pct (kept), AvgPct, Months
 	// HLIncomeVsPrev: Pct, Amount (this month's income), Other (compared with), Month, SameDays; Tone good: up, info: down
 	HLIncomeVsPrev = "incomeVsPrev"
-	HLOverspend    = "overspend"   // Amount spent beyond income
-	HLNoIncome     = "noIncome"    //
-	HLNoSpendDays  = "noSpendDays" // Days
-	HLRecurring    = "recurring"   // Count, Amount (per month), Other (per year)
-	HLLargest      = "largest"     // Amount (negative), Payee
+	// HLIncomeLate: Payee (a regular income), Days (the day of the month it usually arrives by), Amount (its typical amount)
+	HLIncomeLate  = "incomeLate"
+	HLOverspend   = "overspend"   // Amount spent beyond income
+	HLNoIncome    = "noIncome"    //
+	HLNoSpendDays = "noSpendDays" // Days
+	HLRecurring   = "recurring"   // Count, Amount (per month), Other (per year)
+	HLLargest     = "largest"     // Amount (negative), Payee
 )
 
 // Highlight tones (the legacy icon kinds; the icon always comes with the text).
@@ -74,6 +76,7 @@ func highlights(o *Overview, v *monthView, cats []query.MonthCategory, days, inc
 	add(down)
 	add(hlSavings(o))
 	add(hlIncomeVsPrev(o, incomeDays))
+	out = append(out, hlIncomeLate(o)...)
 	add(hlNoSpendDays(o, days))
 	add(hlRecurring(o))
 	add(hlLargest(o))

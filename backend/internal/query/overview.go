@@ -1,6 +1,7 @@
 package query
 
 import (
+	"errors"
 	"strconv"
 	"strings"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/x2db736ac85h/finuance/backend/internal/instance"
 	"github.com/x2db736ac85h/finuance/backend/internal/platform"
 	"github.com/x2db736ac85h/finuance/backend/internal/store"
 	"github.com/x2db736ac85h/finuance/backend/internal/store/db"
@@ -159,7 +161,8 @@ func (in *Insight) largest(pred, order string, from, to platform.Date, limit int
 	})
 }
 
-// Charge is one expense of a payee group that may be recurring.
+// Charge is one expense of a payee group that may be recurring (or, from IncomeCandidates, one
+// payment received from it).
 type Charge struct {
 	PayeeGroup string
 	BookedOn   platform.Date
@@ -175,6 +178,19 @@ type Charge struct {
 // 2 distinct years, at most 1.5 per year; PLAN 15.4). A group can be in both. The interval and
 // amount rules need every amount and run in Go.
 func (in *Insight) RecurringCandidates() (monthly, others []Charge, err error) {
+	return in.candidates("t.amount_minor < 0", "-t.amount_minor")
+}
+
+// IncomeCandidates is RecurringCandidates for money in (task 30.43): the base rows' incoming
+// payments of the payee groups that may pay regularly, under the same rules, with the amount
+// received in SpentMinor (positive).
+func (in *Insight) IncomeCandidates() (monthly, others []Charge, err error) {
+	return in.candidates("t.amount_minor > 0", "t.amount_minor")
+}
+
+// candidates lists one side of the money (pred) with its amount made positive (amount); both are
+// fixed text, never input.
+func (in *Insight) candidates(pred, amount string) (monthly, others []Charge, err error) {
 	c, w, err := in.r.sums(false)
 	if err != nil {
 		return nil, nil, err
@@ -189,10 +205,10 @@ func (in *Insight) RecurringCandidates() (monthly, others []Charge, err error) {
 		" (sum(n) >= 6 AND sum(n) <= 1.5 * " + weeks + " AND " + weeks + " >= 0.5 * ((max(d1) - min(d0)) / 7 + 1))" +
 		" OR (sum(n) >= 2 AND " + years + " >= 2 AND sum(n) <= 1.5 * " + years + ") AS ot" +
 		" FROM (SELECT t.payee_group AS p, date_trunc('month', t.booked_on::timestamp) AS m, date_trunc('week', t.booked_on::timestamp) AS wk," +
-		" count(*) AS n, min(t.booked_on) AS d0, max(t.booked_on) AS d1 FROM " + src + " WHERE " + w + " AND t.amount_minor < 0 GROUP BY 1, 2, 3) x" +
+		" count(*) AS n, min(t.booked_on) AS d0, max(t.booked_on) AS d1 FROM " + src + " WHERE " + w + " AND " + pred + " GROUP BY 1, 2, 3) x" +
 		" GROUP BY 1)" +
-		" SELECT t.payee_group, t.booked_on, -t.amount_minor, c.name, g.mo, g.ot FROM " + src + " JOIN g ON g.p = t.payee_group WHERE " + w +
-		" AND t.amount_minor < 0 AND (g.mo OR g.ot) ORDER BY t.payee_group, t.booked_on, t.seq"
+		" SELECT t.payee_group, t.booked_on, " + amount + ", c.name, g.mo, g.ot FROM " + src + " JOIN g ON g.p = t.payee_group WHERE " + w +
+		" AND " + pred + " AND (g.mo OR g.ot) ORDER BY t.payee_group, t.booked_on, t.seq"
 	// The rows join an aggregate of themselves: without nested loops, also for a person the
 	// statistics don't know yet (store.WithoutNestedLoops).
 	err = store.WithoutNestedLoops(in.ctx, db.New(in.tx), func() error {
@@ -318,4 +334,59 @@ func (in *Insight) DividendIncome(from, to platform.Date) (int64, error) {
 		" AND t.amount_minor > 0 AND t.booked_on >= "+c.Add(from.String())+"::date AND t.booked_on < "+c.Add(to.String())+"::date"+
 		" AND t.search_text ~ "+c.Add(dividendPattern), c.Args...).Scan(&s)
 	return s, err
+}
+
+// ExchangePayees reports which of payers (payee groups) money went back and forth with since from
+// (task 30.43): at least one payment to them and at least one from them, each of at least minMinor.
+// It looks at the context's accounts in the view's currency, whatever the filters, the search and
+// the side are, so narrowing the list never turns an exchange into income; transfers between the
+// person's own accounts count only when the context includes them.
+func (in *Insight) ExchangePayees(payers []string, from platform.Date, minMinor int64) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(payers) == 0 {
+		return out, nil
+	}
+	c, err := Compile(in.r.userID, Context{AccountIDs: in.r.ctx.AccountIDs, IncludeTransfers: in.r.ctx.IncludeTransfers})
+	if err != nil {
+		return nil, err
+	}
+	w := where(c.Where)
+	if in.r.currency != "" {
+		w += " AND " + in.r.counted(c)
+	}
+	m := c.Add(max(minMinor, 1))
+	rows, err := in.tx.Query(in.ctx, "SELECT t.payee_group FROM transactions t WHERE "+w+" AND t.payee_group = ANY("+c.Add(payers)+
+		"::text[]) AND t.booked_on >= "+c.Add(from.String())+"::date GROUP BY 1 HAVING bool_or(t.amount_minor <= -"+m+
+		"::bigint) AND bool_or(t.amount_minor >= "+m+"::bigint)", c.Args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out[p] = true
+	}
+	return out, rows.Err()
+}
+
+// ExchangeMinMinor is the smallest payment, in the view's currency, that counts as money going to
+// or coming from a counterparty: the administrator's value, else the built-in one
+// (instance.Settings.ExchangeMinMinor). A settings document that is missing or no longer parses
+// gives the built-in value.
+func (in *Insight) ExchangeMinMinor() (int64, error) {
+	var set instance.Settings
+	row, err := db.New(in.tx).GetInstanceSettings(in.ctx)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+	case err != nil:
+		return 0, err
+	default:
+		if parsed, err := instance.ParseSettings(row.Doc); err == nil {
+			set = parsed
+		}
+	}
+	return set.ExchangeMinMinor(in.r.currency), nil
 }
