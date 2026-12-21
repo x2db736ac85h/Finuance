@@ -3,19 +3,7 @@
 # again. Only a finding without any fix may be listed, and it is fixed as soon as a fix exists
 # (docs/security-scan.md; PLAN task 22.15). The Phase 23 gate requires this file to be empty.
 #
-# It was empty from 2026-11-19 (its first entry, picomatch 4.0.7, CVE-2026-112366 /
-# GHSA-fc5q-39xc-vjpf, was withdrawn by the advisory itself) to 2026-12-20.
-
-# BusyBox 1.37.0-r32 in the ARM64 web image (busybox, busybox-binsh, ssl_client; both HIGH):
-# CVE-2026-38754, a heap overflow in the shell's ifsbreakup(), fixed in 1.37.0-r33, and
-# CVE-2026-124747, a heap overflow in wget's FTP resume, fixed in 1.37.0-r35. Alpine 3.24 has
-# r35 for x86_64 since 2026-12-19 17:15 UTC, and the web image's build upgrades to it, so the amd64
-# image is fixed; Alpine's aarch64 index has not changed since 2026-12-15 and offers r32, so the
-# arm64 image cannot be fixed yet. The release of v0.10.1 stopped on it (run 50525043090). The web
-# image runs nginx as an unprivileged user and serves static files: nothing in it calls wget on
-# FTP (the health check is `wget` on local HTTP) or gives the shell text from outside. Accepted by
-# the maintainer on 2026-12-20 so that both platforms get v0.10.1. Remove these two lines as soon
-# as Alpine's aarch64 index has busybox 1.37.0-r35 or later, and release again (the first task of
-# v0.10.2); do not extend the date without trying that.
-CVE-2026-38754 exp:2027-01-05
-CVE-2026-124747 exp:2027-01-05
+# Empty since 2026-12-21. Its two entries so far: picomatch 4.0.7 (CVE-2026-112366 /
+# GHSA-fc5q-39xc-vjpf, withdrawn by the advisory itself; removed 2026-11-19), and BusyBox
+# 1.37.0-r32 in the arm64 web image (CVE-2026-38754, CVE-2026-124747; 2026-12-20 to 2026-12-21,
+# removed when Alpine published 1.37.0-r35 for aarch64; docs/security-scan.md).

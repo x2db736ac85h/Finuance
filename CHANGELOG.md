@@ -28,6 +28,18 @@ notes of their version.
 - For API clients: `regularIncome` and `exchangesLeftOut` in the overview's answer, the highlight
   kind `incomeLate`, and `income.exchangeMinHundredths` in the instance settings.
 
+## [0.10.2] - 2026-12-21
+
+A rebuild for one fix: the arm64 web image now has BusyBox 1.37.0-r35. Nothing else changes for
+people using the app, and there is no database migration.
+
+### Security
+
+- **BusyBox 1.37.0-r35 in the arm64 web image** (CVE-2026-124747, CVE-2026-38754, both high).
+  Alpine published the fixed package for arm64 on 2026-12-21, two days after amd64; 0.10.1's arm64
+  web image carried 1.37.0-r32 under an accepted finding, which is removed, so `.trivyignore` is
+  empty again. The amd64 image already had the fix.
+
 ## [0.10.1] - 2026-12-20
 
 Phase 30, continued: the import takes its currency from the file and a first import needs no account
