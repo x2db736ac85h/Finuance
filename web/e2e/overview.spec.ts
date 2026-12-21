@@ -164,6 +164,55 @@ test('regular income: an exchange is left out and counted in words, and a salary
   await expect(late).toHaveClass(/warn/);
 });
 
+test('an income goal: made in the Goals card, reached this month, and in progress after its amount is raised', async ({
+  page,
+}) => {
+  await signUp(page);
+  const acc = await page.request.post('/api/v1/accounts', { headers: API_HEADERS, data: { name: 'Main' } });
+  expect(acc.status()).toBe(201);
+  const accountId = ((await acc.json()) as { id: string }).id;
+  // an invented salary of 3,200 on the first day of this month (the goal measures the month of today)
+  const first = `${new Date().toISOString().slice(0, 7)}-01`;
+  const paid = await page.request.post('/api/v1/transactions', {
+    headers: API_HEADERS,
+    data: { accountId, bookedOn: first, amountMinor: 320000, payee: 'Northwind' },
+  });
+  expect(paid.status()).toBe(201);
+  await page.goto(`/overview/${accountId}`);
+  const goals = card(page, 'Goals');
+  await goals.getByRole('button', { name: 'New goal' }).click();
+  let dialog = page.getByRole('dialog', { name: 'New goal' });
+  await dialog.getByLabel('Earn an amount a month').check();
+  await dialog.getByLabel('Name').fill('Steady pay');
+  await dialog.getByLabel(/^Amount a month/).fill('3000');
+  await expect(dialog.getByLabel('Income from')).toHaveValue('');
+  await dialog.getByLabel('Deadline').fill(`${String(new Date().getUTCFullYear() + 2)}-12-31`);
+  await dialog.getByRole('button', { name: 'Add' }).click();
+  await expect(dialog).toBeHidden();
+
+  const row = goals.locator('.gr', { hasText: 'Steady pay' });
+  await expect(row).toContainText('from all income');
+  await expect(row).toContainText('3,200 / 3,000 received this month');
+  await expect(row.locator('.bst')).toHaveText('✓ Reached'); // a sign and a word, not a colour alone
+  await expect(row.locator('.bpace')).toHaveCount(0);
+
+  // the goal month by month, and a higher amount: under it is in progress, never behind or missed
+  await goals.getByRole('button', { name: 'Change Steady pay' }).click();
+  dialog = page.getByRole('dialog', { name: 'Change the goal' });
+  const months = dialog.getByRole('table', { name: 'Month by month' });
+  await expect(months.locator('tbody tr')).toHaveCount(1);
+  await expect(months.locator('tbody tr')).toContainText('Reached');
+  await dialog.getByLabel(/^Amount a month/).fill('4000');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText('3,200 / 4,000 received this month');
+  await expect(row.locator('.bst')).toHaveText('· In progress');
+  await page.reload();
+  await expect(card(page, 'Goals').locator('.gr', { hasText: 'Steady pay' }).locator('.bst')).toHaveText(
+    '· In progress',
+  );
+});
+
 test('a budget change updates the status and survives a reload', async ({ page }) => {
   await setup(page);
   const budgets = card(page, 'Budgets');

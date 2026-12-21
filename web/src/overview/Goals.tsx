@@ -1,5 +1,6 @@
-// Goals (Phase 20, ADR 0031): saving an amount by a deadline, or spending a percentage less on a
-// category than the months before. The server works out the progress (GET /goals); the card draws
+// Goals (Phase 20, ADR 0031): saving an amount by a deadline, spending a percentage less on a
+// category than the months before, or earning an amount a month (task 30.44; reaching it is good,
+// being under it is not a fault, so its bar has no pace marker and no warning colour). The server works out the progress (GET /goals); the card draws
 // each goal's bar with the pace marker (where a steady pace would be today) and opens the form to
 // add, change or delete one. Goals don't follow the overview's month or filters.
 
@@ -12,7 +13,7 @@ import { useCategories } from '../api/hooks/transactions';
 import { money, whole } from '../charts/lib/money';
 import { Empty, partsOf, type ChartDef, type ChartParts } from '../charts/types';
 import { msg, t, tm, tn, tx, type Msg } from '../i18n/core';
-import { fmtDayMedium, todayISO } from '../lib/dates';
+import { fmtDayMedium, fmtMonthYear, todayISO } from '../lib/dates';
 import { moneyInputText, parseMoneyInput } from '../lib/format';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
@@ -32,6 +33,10 @@ export const GOAL_STATE: Record<State, [icon: string, label: Msg, color: string]
   missed: ['▲', msg('Missed'), 'var(--st-crit)'],
   not_started: ['·', msg('Not started'), 'var(--muted)'],
   needs_attention: ['?', msg('Needs attention'), 'var(--st-warn)'],
+  // an income goal: this month's amount came in; it has not yet (no fault); its last day has passed
+  reached: ['✓', msg('Reached'), 'var(--st-good)'],
+  in_progress: ['·', msg('In progress'), 'var(--muted)'],
+  ended: ['·', msg('Ended'), 'var(--muted)'],
 };
 
 /** A goal's status as the card and its table say it: its progress while active. */
@@ -50,8 +55,13 @@ function soFar(g: Goal): [now: number, of: number, pace: number] {
   const p = g.progress;
   return g.kind === 'save'
     ? [p.savedMinor ?? 0, g.targetMinor ?? 0, p.expectedMinor ?? 0]
-    : [p.thisMonthMinor ?? 0, p.monthlyLimitMinor ?? 0, p.allowedSoFarMinor ?? 0];
+    : g.kind === 'earn'
+      ? [p.thisMonthMinor ?? 0, g.targetMinor ?? 0, 0]
+      : [p.thisMonthMinor ?? 0, p.monthlyLimitMinor ?? 0, p.allowedSoFarMinor ?? 0];
 }
+
+/** Where an income goal's money comes from, as a phrase. */
+const earnFrom = (g: Goal) => (g.category ? t('from {category}', { category: g.category.name }) : t('from all income'));
 
 /** The goal's facts, each a phrase of its own, joined by " · " as the card shows them. */
 function detail(g: Goal): string {
@@ -61,6 +71,14 @@ function detail(g: Goal): string {
       ? tn(p.daysLeft, '{n} day left', '{n} days left')
       : t('until {date}', { date: fmtDayMedium(g.deadline) });
   if (g.kind === 'save') return g.account ? [t('on {account}', { account: g.account.name }), left].join(' · ') : left;
+  if (g.kind === 'earn')
+    return [
+      earnFrom(g),
+      ...(p.monthsPast
+        ? [tn(p.monthsPast, '{kept} of {n} month reached', '{kept} of {n} months reached', { kept: p.monthsKept ?? 0 })]
+        : []),
+      left,
+    ].join(' · ');
   if (!g.category) return t('its category was deleted — pick another');
   return [
     t('{pct} % less on {category}', { pct: g.reducePct ?? 0, category: g.category.name }),
@@ -88,12 +106,20 @@ function GoalRow({ g, onEdit }: { g: Goal; onEdit: () => void }) {
       </span>
       <span className="bbar">
         <span className="bfill" style={{ width: pct(ratio(now, of)), background: col }} />
-        {started && g.status === 'active' && <span className="bpace" style={{ left: pct(ratio(pace, of)) }} />}
+        {/* an income goal has no pace to keep within a month: the salary comes on its day */}
+        {started && g.status === 'active' && g.kind !== 'earn' && (
+          <span className="bpace" style={{ left: pct(ratio(pace, of)) }} />
+        )}
       </span>
       <span className="bv">
         {g.kind === 'reduce'
           ? t('{spent} / {limit} this month', { spent: whole(now, g.currency), limit: whole(of, g.currency) })
-          : `${whole(now, g.currency)} / ${whole(of, g.currency)}`}
+          : g.kind === 'earn'
+            ? t('{received} / {target} received this month', {
+                received: whole(now, g.currency),
+                target: whole(of, g.currency),
+              })
+            : `${whole(now, g.currency)} / ${whole(of, g.currency)}`}
       </span>
       <span className="bst">
         <b style={{ color: col }}>{icon}</b> {statusOf(g)}
@@ -163,7 +189,11 @@ export function goalsParts(goals: Goal[]): ChartParts {
           g.name,
           g.kind === 'save'
             ? tx('a kind of goal: put money aside', 'Save')
-            : t('Spend {pct} % less on {category}', { pct: g.reducePct ?? 0, category: g.category?.name ?? '?' }),
+            : g.kind === 'earn'
+              ? g.category
+                ? t('Earn from {category}', { category: g.category.name })
+                : t('Earn from all income')
+              : t('Spend {pct} % less on {category}', { pct: g.reducePct ?? 0, category: g.category?.name ?? '?' }),
           money(now, g.currency),
           g.kind === 'save' ? money(of, g.currency) : t('{amount} a month', { amount: money(of, g.currency) }),
           g.deadline,
@@ -182,6 +212,58 @@ export const goalsChart: ChartDef = {
 
 const BASELINES = [1, 2, 3, 6, 12] as const;
 
+/**
+ * An income goal month by month: what came in against the amount, the latest month first. A month
+ * that reached it says so with a sign and a word; one that did not is plainly under, or still in
+ * progress when it is the month we are in.
+ */
+function EarnMonths({ goal }: { goal: Goal }) {
+  const months = [...(goal.progress.months ?? [])].reverse();
+  if (!months.length) return null;
+  const target = goal.targetMinor ?? 0;
+  const open = goal.progress.state === 'reached' || goal.progress.state === 'in_progress';
+  return (
+    <table className="otab earn-months">
+      <caption>{t('Month by month')}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{t('Month')}</th>
+          <th scope="col" className="r">
+            {tx('the money that came in during a month', 'Received')}
+          </th>
+          <th scope="col" className="r">
+            {t('Target')}
+          </th>
+          <th scope="col">{t('Status')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {months.map((m, i) => (
+          <tr key={m.month}>
+            <td>{fmtMonthYear(m.month)}</td>
+            <td className="r">{money(m.receivedMinor, goal.currency)}</td>
+            <td className="r">{money(target, goal.currency)}</td>
+            <td>
+              {m.reached ? (
+                <>
+                  <b style={{ color: 'var(--st-good)' }} aria-hidden="true">
+                    ✓
+                  </b>{' '}
+                  {tm(GOAL_STATE.reached[1])}
+                </>
+              ) : i === 0 && open ? (
+                tm(GOAL_STATE.in_progress[1])
+              ) : (
+                tx('a month whose income stayed under the goal’s amount', 'Under the amount')
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /** Add a goal, or change or delete one. */
 export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose: () => void }) {
   const accounts = useAccounts().data ?? [];
@@ -193,7 +275,14 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
   const [kind, setKind] = useState<Goal['kind']>(goal?.kind ?? 'save');
   const [name, setName] = useState(goal?.name ?? '');
   const [accountId, setAccountId] = useState(goal?.account?.id ?? '');
-  const currency = accounts.find((a) => a.id === accountId)?.currency ?? goal?.currency ?? main;
+  // an income goal is over every account of one currency: the main one unless the person, having
+  // accounts in more than one, picks another
+  const [earnCurrency, setEarnCurrency] = useState('');
+  const currencies = [...new Set([main, ...accounts.map((a) => a.currency)])];
+  const currency =
+    kind === 'earn'
+      ? (goal?.currency ?? (earnCurrency || main))
+      : (accounts.find((a) => a.id === accountId)?.currency ?? goal?.currency ?? main);
   const [target, setTarget] = useState(goal?.targetMinor ? moneyInputText(goal.targetMinor, goal.currency) : '');
   const [categoryId, setCategoryId] = useState(goal?.category?.id ?? '');
   const [reducePct, setReducePct] = useState(String(goal?.reducePct ?? 20));
@@ -212,13 +301,15 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
       ? t('Give the goal a name.')
       : kind === 'save' && (targetMinor === null || targetMinor <= 0)
         ? t('Type the amount to put aside, like 10 000.')
-        : kind === 'reduce' && !categoryId
-          ? t('Pick the category to spend less on.')
-          : kind === 'reduce' && !(Number.isInteger(pctN) && pctN >= 1 && pctN <= 100)
-            ? t('Type how much less to spend, a whole percentage from 1 to 100.')
-            : !/^\d{4}-\d{2}-\d{2}$/.test(deadline)
-              ? t('Pick the last day of the goal.')
-              : '';
+        : kind === 'earn' && (targetMinor === null || targetMinor <= 0)
+          ? t('Type the amount to earn a month, like 3 000.')
+          : kind === 'reduce' && !categoryId
+            ? t('Pick the category to spend less on.')
+            : kind === 'reduce' && !(Number.isInteger(pctN) && pctN >= 1 && pctN <= 100)
+              ? t('Type how much less to spend, a whole percentage from 1 to 100.')
+              : !/^\d{4}-\d{2}-\d{2}$/.test(deadline)
+                ? t('Pick the last day of the goal.')
+                : '';
     if (problem) {
       setError(problem);
       return;
@@ -226,13 +317,23 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
     const fields =
       kind === 'save'
         ? { targetMinor: targetMinor ?? 0, baselineMonths: 3, ...(accountId ? { accountId } : {}) }
-        : { categoryId, reducePct: pctN, baselineMonths: Number(baseline) };
+        : kind === 'earn'
+          ? { targetMinor: targetMinor ?? 0, baselineMonths: 3, ...(categoryId ? { categoryId } : {}) }
+          : { categoryId, reducePct: pctN, baselineMonths: Number(baseline) };
     const fail = (e: unknown) => {
       setError(e);
     };
     if (!goal) {
       create.mutate(
-        { name: n, kind, deadline, startsOn, ...fields, ...(kind === 'save' && !accountId ? { currency } : {}) },
+        {
+          name: n,
+          kind,
+          deadline,
+          startsOn,
+          ...fields,
+          // a goal on no account is in the person's main currency (an income goal never has an account)
+          ...((kind === 'save' && !accountId) || kind === 'earn' ? { currency } : {}),
+        },
         {
           onSuccess: () => {
             toast(t('Added the goal {name}', { name: n }));
@@ -305,7 +406,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
       >
         {!goal && (
           <div className="cash-kind" role="radiogroup" aria-label={t('Kind')}>
-            {(['save', 'reduce'] as const).map((k) => (
+            {(['save', 'reduce', 'earn'] as const).map((k) => (
               <label key={k} className={kind === k ? 'on' : undefined}>
                 <input
                   type="radio"
@@ -315,7 +416,11 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
                     setKind(k);
                   }}
                 />
-                {k === 'save' ? t('Save an amount') : t('Spend less on a category')}
+                {k === 'save'
+                  ? t('Save an amount')
+                  : k === 'reduce'
+                    ? t('Spend less on a category')
+                    : t('Earn an amount a month')}
               </label>
             ))}
           </div>
@@ -325,7 +430,9 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
           <TextInput
             autoFocus
             maxLength={80}
-            placeholder={kind === 'save' ? t('Holiday in Greece') : t('Less eating out')}
+            placeholder={
+              kind === 'save' ? t('Holiday in Greece') : kind === 'earn' ? t('A steady income') : t('Less eating out')
+            }
             value={name}
             onChange={(e) => {
               setName(e.target.value);
@@ -357,6 +464,39 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
                 onChange={setAccountId}
               />,
             )}
+          </div>
+        ) : kind === 'earn' ? (
+          <div className="form-row">
+            {field(
+              t('Amount a month ({currency})', { currency }),
+              <TextInput
+                mono
+                inputMode="decimal"
+                placeholder="3 000"
+                value={target}
+                onChange={(e) => {
+                  setTarget(e.target.value);
+                }}
+              />,
+            )}
+            {field(
+              t('Income from'),
+              <Select
+                value={categoryId}
+                options={[{ value: '', label: t('All income') }, ...cats.map((c) => ({ value: c.id, label: c.name }))]}
+                onChange={setCategoryId}
+              />,
+            )}
+            {!goal &&
+              currencies.length > 1 &&
+              field(
+                t('Currency'),
+                <Select
+                  value={currency}
+                  options={currencies.map((c) => ({ value: c, label: c }))}
+                  onChange={setEarnCurrency}
+                />,
+              )}
           </div>
         ) : (
           <>
@@ -433,6 +573,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
               />,
             )}
         </div>
+        {goal?.kind === 'earn' && <EarnMonths goal={goal} />}
         <p className="set-err" role="alert">
           {error}
           <ErrorInfo details={errorInfo} />

@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import type { Schemas } from '../api/client';
 import type { Goal } from '../api/hooks/goals';
-import { fmtDay, fmtDayLong, fmtDayMedium, fmtDayMonth, fmtMonthLong, fmtMonthShort } from '../lib/dates';
+import { fmtDay, fmtDayLong, fmtDayMedium, fmtDayMonth, fmtMonthLong, fmtMonthShort, fmtMonthYear } from '../lib/dates';
 import { useViews } from '../stores/viewStore';
 import { renderApp, warmUpApp } from '../test/render';
 import { account, API, db, problem, resetDb, server, txRow } from '../test/server';
@@ -468,6 +468,52 @@ const GOALS: Goal[] = [
     status: 'archived',
     progress: { state: 'not_started', percent: 0, daysLeft: 9 },
   }),
+  // an income goal (30.44) in each of its states, from one category and from all income
+  goal({
+    id: 'g7',
+    name: 'Steady pay',
+    kind: 'earn',
+    targetMinor: 300_000,
+    category: ref('c3', 'Leisure'),
+    progress: {
+      state: 'reached',
+      percent: 100,
+      daysLeft: 236,
+      thisMonthMinor: 300_000,
+      monthsKept: 1,
+      monthsPast: 2,
+      months: [
+        { month: '2026-09', receivedMinor: 280_000, reached: false },
+        { month: '2026-10', receivedMinor: 310_000, reached: true },
+        { month: '2026-11', receivedMinor: 300_000, reached: true },
+      ],
+    },
+  }),
+  goal({
+    id: 'g8',
+    name: 'Side jobs',
+    kind: 'earn',
+    targetMinor: 50_000,
+    progress: {
+      state: 'in_progress',
+      percent: 40,
+      daysLeft: 236,
+      thisMonthMinor: 20_000,
+      monthsKept: 0,
+      monthsPast: 1,
+      months: [
+        { month: '2026-10', receivedMinor: 10_000, reached: false },
+        { month: '2026-11', receivedMinor: 20_000, reached: false },
+      ],
+    },
+  }),
+  goal({
+    id: 'g9',
+    name: 'Autumn pay',
+    kind: 'earn',
+    targetMinor: 300_000,
+    progress: { state: 'ended', percent: 90, daysLeft: 0, thisMonthMinor: 270_000, monthsKept: 0, monthsPast: 1 },
+  }),
 ];
 const GOAL_NAMES = GOALS.map((g) => g.name);
 
@@ -635,6 +681,21 @@ describe('the overview in the long language', () => {
     });
     expect(untranslated(document.querySelector('.toast') ?? document.body, words)).toEqual([]);
 
+    // an income goal: its error, its two fields, and a goal made from all income
+    fireEvent.click(within(card).getByRole('button', { name: /Néw góál/ }));
+    dialog = await screen.findByRole('dialog', { name: /Néw góál/ });
+    fireEvent.click(within(dialog).getByLabelText(/Éárn án ámóúnt á mónth/));
+    fireEvent.change(within(dialog).getByLabelText(/Námé/), { target: { value: 'Steady pay' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Ádd/ }));
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/Typé thé ámóúnt tó éárn/);
+    expect(untranslated(dialog, words)).toEqual([]);
+    fireEvent.change(within(dialog).getByLabelText(/Ámóúnt á mónth/), { target: { value: '3000' } });
+    fireEvent.change(within(dialog).getByLabelText(/Déádlíné/), { target: { value: '2027-04-30' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Ádd/ }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
     fireEvent.click(within(card).getByRole('button', { name: /Chángé Holiday fund/ }));
     dialog = await screen.findByRole('dialog', { name: /Chángé thé góál/ });
     expect(untranslated(dialog, words)).toEqual([]);
@@ -651,6 +712,32 @@ describe('the overview in the long language', () => {
       expect(document.querySelector('.toast')?.textContent).toMatch(/Délétéd/);
     });
     expect(untranslated(document.querySelector('.toast') ?? document.body, words)).toEqual([]);
+  });
+
+  it('an income goal month by month, in each state a month can have', async () => {
+    db.goals = GOALS;
+    await shown(overviewData());
+    const card = await waitFor(() => {
+      const c = document.querySelector<HTMLElement>('.ov-card.o_goals');
+      if (!c?.textContent.includes('Side jobs')) throw new Error('goals not drawn yet');
+      return c;
+    });
+    // the months are written by Intl
+    const words = [...data(), ...GOAL_NAMES, 'Esc', ...['2026-09', '2026-10', '2026-11'].map(fmtMonthYear)];
+    for (const name of ['Steady pay', 'Side jobs']) {
+      fireEvent.click(within(card).getByRole('button', { name: new RegExp(`Chángé ${name}`) }));
+      const dialog = await screen.findByRole('dialog', { name: /Chángé thé góál/ });
+      expect(
+        within(dialog)
+          .getByRole('table', { name: /Mónth by mónth/ })
+          .querySelectorAll('tbody tr').length,
+      ).toBeGreaterThan(1);
+      expect(untranslated(dialog, words)).toEqual([]);
+      fireEvent.click(within(dialog).getByRole('button', { name: /Cáncél/ }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+    }
   });
 
   it('the opening balance of one account, and a budget or a balance that could not be saved', async () => {
