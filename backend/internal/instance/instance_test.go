@@ -322,3 +322,42 @@ func TestModelChoice(t *testing.T) {
 		t.Errorf("got %v, want 2 field errors", err)
 	}
 }
+
+// TestExchangeMin: the smallest payment that counts in an exchange (30.43) is 0.10 of any currency
+// unless an administrator set another number, and is scaled by the currency's decimals.
+func TestExchangeMin(t *testing.T) {
+	for _, c := range []struct {
+		doc, currency string
+		want          int64
+	}{
+		{`{}`, "EUR", 10},
+		{`{"income":{}}`, "PLN", 10},
+		{`{}`, "KRW", 1},
+		{`{}`, "JPY", 1},          // no minor units: 0.10 is no amount, so 1 yen
+		{`{}`, "XXX-unknown", 10}, // counts as two decimals
+		{`{"income":{"exchangeMinHundredths":1}}`, "EUR", 1},     // 0.01
+		{`{"income":{"exchangeMinHundredths":1}}`, "JPY", 1},     // never below one minor unit
+		{`{"income":{"exchangeMinHundredths":500}}`, "USD", 500}, // 5.00
+		{`{"income":{"exchangeMinHundredths":500}}`, "JPY", 5},   // 5
+		{`{"income":{"exchangeMinHundredths":101}}`, "JPY", 2},   // 1.01 rounds up
+		{`{"income":{"exchangeMinHundredths":100000000}}`, "EUR", 100000000},
+	} {
+		s, err := ParseSettings([]byte(c.doc))
+		if err != nil {
+			t.Fatalf("%s: %v", c.doc, err)
+		}
+		if got := s.ExchangeMinMinor(c.currency); got != c.want {
+			t.Errorf("%s in %s: %d, want %d", c.doc, c.currency, got, c.want)
+		}
+	}
+	for _, bad := range []int64{0, -10, MaxExchangeMinHundredths + 1} {
+		s := Settings{Income: &Income{ExchangeMinHundredths: &bad}}
+		var ve *platform.ValidationError
+		if err := s.Validate(); !errors.As(err, &ve) || len(ve.Fields) != 1 {
+			t.Errorf("%d accepted: %v", bad, err)
+		}
+	}
+	if _, err := ParseSettings([]byte(`{"income":{"exchangeMin":"0.10"}}`)); err == nil {
+		t.Error("an unknown key in income is accepted")
+	}
+}

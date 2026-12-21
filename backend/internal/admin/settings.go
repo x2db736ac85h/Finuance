@@ -112,6 +112,9 @@ func (s *Service) PutSettings(ctx context.Context, actor uuid.UUID, raw json.Raw
 		if set.Links == nil { // and for the links
 			set.Links = cur.Links
 		}
+		if set.Income == nil { // and for the regular income's rules
+			set.Income = cur.Income
+		}
 		// Only an administrator who uses two-step sign-in can require it of administrators: nobody
 		// switches it on and finds every administrator, themselves included, locked out (ADR 0040).
 		if set.AdminsNeedSecondFactor() && !cur.AdminsNeedSecondFactor() {

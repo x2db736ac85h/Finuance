@@ -281,6 +281,31 @@ func TestInstanceSettingsHTTP(t *testing.T) {
 	if got := e.browser().do("GET", "/meta", nil).body["translateUrl"]; got != "" {
 		t.Errorf("a document saved without links lost them: translateUrl = %v", got)
 	}
+	// the smallest payment of an exchange (30.43): hundredths of a currency's main unit, from 0.01
+	// to 1,000,000.00; a document saved without the section keeps it
+	for _, bad := range []any{0, -10, 100000001, "0.10"} {
+		doc["income"] = map[string]any{"exchangeMinHundredths": bad}
+		expect(t, boss.do("PUT", "/admin/settings", doc), 422, "validation_failed")
+	}
+	doc["income"] = map[string]any{"exchangeMinHundredths": 250}
+	r = boss.do("PUT", "/admin/settings", doc)
+	expect(t, r, 200, "")
+	doc["version"] = r.body["version"]
+	delete(doc, "income")
+	r = boss.do("PUT", "/admin/settings", doc)
+	expect(t, r, 200, "")
+	doc["version"] = r.body["version"]
+	if got := boss.do("GET", "/admin/settings", nil).body["income"]; got == nil || num(got.(map[string]any)["exchangeMinHundredths"]) != 250 {
+		t.Errorf("a document saved without income lost it: %v", got)
+	}
+	doc["income"] = map[string]any{}
+	r = boss.do("PUT", "/admin/settings", doc)
+	expect(t, r, 200, "")
+	doc["version"] = r.body["version"]
+	if got := boss.do("GET", "/admin/settings", nil).body["income"]; got != nil && len(got.(map[string]any)) != 0 {
+		t.Errorf("an empty income section did not clear the amount: %v", got)
+	}
+	delete(doc, "income")
 	// people may make their own themes once an administrator says so (28.33)
 	doc["defaults"] = map[string]any{"themeId": "grove"}
 	doc["features"] = map[string]any{"overview": false, "personalThemes": true}
