@@ -83,7 +83,9 @@ files with nginx as an unprivileged user, its health check is `wget` on local HT
 gives its shell text from outside. The entry covers both ids on every platform and scan, so a
 BusyBox with these two findings would also pass elsewhere until the entry goes: it is removed as
 soon as Alpine's aarch64 index has 1.37.0-r35, with a release that rebuilds the image (the first
-task of `v0.10.2`).
+task of `v0.10.2`). **Removed on 2026-12-21:** Alpine's aarch64 index of that day (12:22 UTC) has
+BusyBox 1.37.0-r35, `v0.10.2` rebuilds the image, and its release scan runs with `.trivyignore`
+empty again.
 
 **Scan at the start of Phase 22: 2026-11-19** (PLAN task 22.0), on `main` at `76b7d7a`; both images
 built from it (`make images`), Trivy 0.76.2 with that day's database at every severity, govulncheck,
