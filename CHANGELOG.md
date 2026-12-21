@@ -12,17 +12,44 @@ notes of their version.
   running simulator's `/healthz`, and the image's `HEALTHCHECK` uses it, as the api image does, so
   `docker ps` and `make sim-up` show the simulator as healthy or not. Kubernetes keeps its own probes.
 
-## [0.10.1] - 2026-12-19
+## [0.10.1] - 2026-12-20
 
 Phase 30, continued: the import takes its currency from the file and a first import needs no account
 made beforehand, spending or income in the charts, twelve more interface languages (sixteen in all,
 beta), a staging instance for operators, a comparison of fifteen model runs with a recommendation
 per kind of install, and Go 1.27.5 with nginx 1.30.9 in the images (the security fixes of both).
-No database migration. Vertex AI's first run against Google and the Cloud Run trial are not in this
-release either: they wait for a Google Cloud project and are planned with 0.10.2.
+In the overview: a *Largest income* card, *Income by week*, income against the previous month in
+Highlights, and the three investment cards removed. No database migration. Vertex AI's first run
+against Google and the Cloud Run trial are not in this release either: they wait for a Google
+Cloud project and are planned with 0.10.2.
+
+**A known finding in the arm64 web image.** Alpine published BusyBox 1.37.0-r35 (CVE-2026-124747,
+CVE-2026-38754, both high) for amd64 on 2026-12-19 and not yet for arm64, so the arm64 web image
+of this release carries BusyBox 1.37.0-r32; the amd64 image has the fix. The web image serves
+static files with nginx and does not use BusyBox's `wget` on FTP or pass outside text to its
+shell. Accepted until 2027-01-05 (`.trivyignore`, `docs/security-scan.md`); the next release
+rebuilds the arm64 image with the fix.
 
 ### Added
 
+- **An *Income by week* card in the overview.** One bar for each calendar week, Monday first, of the
+  month and the two before it (the three months *Spending by weekday* covers, which stays as it
+  is), with the week's income written above its bar where the card is wide enough; in a narrow
+  card only the best week has its amount, and the larger view and its table have every week's. A
+  week cut by the start of the three months or by the last day with data counts its own days
+  only, and the table says which. Transfers between your own accounts are not income here either.
+  For API clients: `incomeWeeks` in the overview's answer.
+- **A *Largest income* card in the overview, beside *Largest expenses*.** It lists the month's
+  largest amounts of money in, largest first: twelve in the card, forty in its larger view, where
+  it also has its table. A click on a row shows the payment in the list, as in the expenses card.
+  The same payments are left out as there: transfers between your own accounts, and payments in
+  another currency than the view's. For API clients: `largestIncome` in the overview's answer.
+- **Highlights says how the month's income compares with the previous month:** "Income is up 4% vs
+  Jan (9,580.00 PLN vs 9,213.00 PLN)." While the month is in progress it compares with the
+  previous month up to the same day, as the spending sentence does, so a salary that has not
+  arrived yet is not counted as a fall. It is left out when the change is under 1 % or when
+  nothing came in on either side (a month without income has its own sentence). For API clients:
+  the highlight kind `incomeVsPrev`.
 - **Spending or income in the charts: two dots after the period, red and blue.** With neither chosen
   everything is as before: the charts count spending and the list shows every payment. The blue dot
   makes the charts count income (*Income by category*, the month's income pace, *Top income*,
@@ -55,9 +82,8 @@ release either: they wait for a Google Cloud project and are planned with 0.10.2
   two images in `finuance-lab-s3` as well. An existing install changes nothing. Staging follows
   every release and release candidate: the release workflow opens a pull request of its own
   ("chore(deploy): staging to vX.Y.Z") with the tag and the four digests it pushed and signed
-  (`tools/bump-staging-tag.sh`), beside production's, which stays for final releases. With the
-  optional repository secret `STAGING_BUMP_TOKEN` (RUNBOOK "Staging") its CI starts by itself;
-  older staging bumps still open are closed by the new one.
+  (`tools/bump-staging-tag.sh`), beside production's, which stays for final releases. Its CI
+  starts when it is closed and reopened; older staging bumps still open are closed by the new one.
 - **For operators: the backup store inside the cluster is watched.** The observability chart gains
   two alerts about the store's containers (`backups.storeNamespace`, default `s3`; with
   `rules.backups` and `rules.kubernetes`): `FinuanceBackupStoreMemoryHigh` when a working set stays
@@ -68,6 +94,15 @@ release either: they wait for a Google Cloud project and are planned with 0.10.2
   **When upgrading:** set `backups.storeNamespace` to the store's namespace if it is not `s3`, or
   to `""` when the backups go to a store outside the cluster; a second instance's release names
   its own store, or it would watch the first one's.
+
+### Removed
+
+- **The overview's three investment cards: *Investment*, *Yield on cost* and *FI/RE number*.** They
+  showed only in views in PLN and worked from figures typed in by hand, which were entered in the
+  *Investment* card's larger view; that place is gone with the cards. Nothing is deleted: the
+  figures a person entered stay stored, the data export still holds them, and the API still
+  reads and writes them (`/investments`, and `investment`, `yieldOnCost` and `fire` in the
+  overview's answer). Goals are unchanged.
 
 ### Changed
 

@@ -127,6 +127,34 @@ export function sentence(h: Highlight, cur: string, month?: Pick<OverviewData, '
       return <T text="You spent <b>{amount}</b> more than you earned." params={{ amount: m(h.amountMinor) }} b={b} />;
     case 'noIncome':
       return over ? t('No income recorded that month.') : t('No income recorded this month.');
+    case 'incomeVsPrev': {
+      // the month's income against the previous month (task 30.41); the tone is good when more came in
+      const params = {
+        pct: pct(h.pct),
+        month: h.month ? fmtMonthShort(h.month) : '',
+        amount: m(h.amountMinor),
+        other: m(h.otherMinor),
+      };
+      if (h.tone === 'good')
+        return h.sameDays ? (
+          <T
+            text="Income is up <b>{pct}%</b> vs {month} at the same point ({amount} vs {other})."
+            params={params}
+            b={b}
+          />
+        ) : (
+          <T text="Income is up <b>{pct}%</b> vs {month} ({amount} vs {other})." params={params} b={b} />
+        );
+      return h.sameDays ? (
+        <T
+          text="Income is down <b>{pct}%</b> vs {month} at the same point ({amount} vs {other})."
+          params={params}
+          b={b}
+        />
+      ) : (
+        <T text="Income is down <b>{pct}%</b> vs {month} ({amount} vs {other})." params={params} b={b} />
+      );
+    }
     case 'noSpendDays':
       return (
         <Counted
@@ -174,7 +202,7 @@ export const highlightsChart: ChartDef = {
         <ul className="hls" tabIndex={0} aria-label={t('Highlights, list')}>
           {d.highlights.map((h, i) => (
             // the list is positional (the server's order), so the index is its identity
-            <li key={i} className={`hl ${h.tone}`}>
+            <li key={i} className={`hl ${h.tone}`} data-kind={h.kind}>
               <span className="hl-i" aria-hidden="true">
                 {ICON[h.tone]}
               </span>

@@ -1,6 +1,6 @@
 // The overview's table cards: Recurring payments (legacy CHARTS.o_recur, detected by the server's
-// findRecurring port plus weekly and yearly payments, PLAN 15.4) and Largest expenses (legacy CHARTS.o_top; a click shows the row in the
-// table, legacy gotoRow).
+// findRecurring port plus weekly and yearly payments, PLAN 15.4), Largest expenses (legacy CHARTS.o_top; a click shows the row in the
+// table, legacy gotoRow) and its counterpart, Largest income.
 
 import type { Schemas } from '../api/client';
 import { money, plain, whole } from '../charts/lib/money';
@@ -142,14 +142,24 @@ export const recurringChart: ChartDef = {
   use: (q, env) => useOverviewParts(q, env, recurringParts),
 };
 
-export function largestParts(d: OverviewData, cur: string, env: ChartEnv): ChartParts {
-  const list = d.largest.slice(0, env.big ? 40 : 12);
+/** One of the two lists of a month's largest payments: its rows and the words that differ. */
+type LargestSide = {
+  rows: OverviewData['largest'];
+  /** Says there is nothing, for a month in progress or one that is over. */
+  empty: string;
+  label: string;
+  /** The amount's colour: an expense is money out, income money in. */
+  cls: 'neg' | 'pos';
+};
+
+function largestTable(d: OverviewData, cur: string, env: ChartEnv, side: LargestSide): ChartParts {
+  const list = side.rows.slice(0, env.big ? 40 : 12);
   if (!list.length)
     return {
       loading: false,
       error: false,
       sub: '',
-      body: <Empty>{d.partial ? t('No expenses this month') : t('No expenses that month')}</Empty>,
+      body: <Empty>{side.empty}</Empty>,
       table: null,
     };
   const color = colorsOf(d);
@@ -163,7 +173,7 @@ export function largestParts(d: OverviewData, cur: string, env: ChartEnv): Chart
       rows: list.map((x) => [fmtDay(x.bookedOn), x.payee, x.category?.name ?? '', money(x.amountMinor, cur)]),
     },
     body: (
-      <div className="oscroll" tabIndex={0} role="region" aria-label={t('Largest expenses, list')}>
+      <div className="oscroll" tabIndex={0} role="region" aria-label={side.label}>
         <table className="otab">
           <colgroup>
             <col style={{ width: '17%' }} />
@@ -199,7 +209,7 @@ export function largestParts(d: OverviewData, cur: string, env: ChartEnv): Chart
                     </>
                   )}
                 </td>
-                <td className="r neg">{plain(x.amountMinor, cur)}</td>
+                <td className={`r ${side.cls}`}>{plain(x.amountMinor, cur)}</td>
               </tr>
             ))}
           </tbody>
@@ -209,8 +219,37 @@ export function largestParts(d: OverviewData, cur: string, env: ChartEnv): Chart
   };
 }
 
+export function largestParts(d: OverviewData, cur: string, env: ChartEnv): ChartParts {
+  return largestTable(d, cur, env, {
+    rows: d.largest,
+    empty: d.partial ? t('No expenses this month') : t('No expenses that month'),
+    label: t('Largest expenses, list'),
+    cls: 'neg',
+  });
+}
+
 export const largestChart: ChartDef = {
   key: 'o_top',
   title: msg('Largest expenses'),
   use: (q, env) => useOverviewParts(q, env, largestParts),
+};
+
+/**
+ * Largest income (task 30.41): the month's largest money in, the counterpart of the largest
+ * expenses, from the same rows (the list's filters, no transfers, the view's currency). A card of
+ * its own: the two lists are read side by side, and a switch in one card would hide one of them.
+ */
+export function largestIncomeParts(d: OverviewData, cur: string, env: ChartEnv): ChartParts {
+  return largestTable(d, cur, env, {
+    rows: d.largestIncome,
+    empty: d.partial ? t('No income this month') : t('No income that month'),
+    label: t('Largest income, list'),
+    cls: 'pos',
+  });
+}
+
+export const largestIncomeChart: ChartDef = {
+  key: 'o_topin',
+  title: msg('Largest income'),
+  use: (q, env) => useOverviewParts(q, env, largestIncomeParts),
 };

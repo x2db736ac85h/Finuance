@@ -19,13 +19,12 @@ export type OvKey =
   | 'o_budget'
   | 'o_goals'
   | 'o_recur'
-  | 'o_fire'
-  | 'o_yoc'
-  | 'o_inv'
   | 'o_sankey'
   | 'o_top'
+  | 'o_topin'
   | 'o_savings'
   | 'o_week'
+  | 'o_inweek'
   | 'o_balance';
 export type ChartKey = PaneKey | OvKey;
 

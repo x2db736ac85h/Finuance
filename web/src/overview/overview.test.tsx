@@ -12,12 +12,12 @@ import { account, db, resetDb, server, txRow } from '../test/server';
 import { renderApp, warmUpApp } from '../test/render';
 import { budgetsParts, inputText } from './Budgets';
 import { sentence } from './Highlights';
+import { incomeWeeksParts, labelled, LABEL_SLOT, weekRange } from './IncomeWeeks';
 import { monthsOf } from './OverviewPage';
 import { sankeyParts, sides, topN } from './Sankey';
 import { savingsRates } from './Savings';
 import { weekdayAverages } from './Weekday';
-import { fireParts, yieldParts } from './Investments';
-import { largestParts, recurringParts } from './Tables';
+import { largestIncomeParts, largestParts, recurringParts } from './Tables';
 
 type Data = Schemas['OverviewData'];
 
@@ -165,6 +165,23 @@ export function overviewData(over: Partial<Data> = {}): Data {
         amountMinor: -285000,
       },
     ],
+    largestIncome: [
+      {
+        id: txRow(1).id,
+        bookedOn: '2025-03-10',
+        payee: 'ACME SP. Z O.O. WYNAGRODZENIE 03/2025',
+        payeeGroup: 'ACME',
+        category: ref('c9', 'Wynagrodzenie'),
+        amountMinor: 900000,
+      },
+      {
+        id: '00000000-0000-4000-8000-0000000000f2',
+        bookedOn: '2025-03-04',
+        payee: 'URZĄD SKARBOWY',
+        payeeGroup: 'URZĄD SKARBOWY',
+        amountMinor: 26800,
+      },
+    ],
     weekday: [
       { totalMinor: 1001, days: 2 }, // 500.5 → 501 (half away from zero)
       { totalMinor: 900, days: 3 },
@@ -173,6 +190,21 @@ export function overviewData(over: Partial<Data> = {}): Data {
       { totalMinor: 30000, days: 2 },
       { totalMinor: 100, days: 2 },
       { totalMinor: 100, days: 2 },
+    ],
+    // January to the data's last day, Monday first: the first and the last week are cut
+    incomeWeeks: [
+      { from: '2025-01-01', to: '2025-01-05', incomeMinor: 0 },
+      { from: '2025-01-06', to: '2025-01-12', incomeMinor: 900000 },
+      { from: '2025-01-13', to: '2025-01-19', incomeMinor: 26800 },
+      { from: '2025-01-20', to: '2025-01-26', incomeMinor: 0 },
+      { from: '2025-01-27', to: '2025-02-02', incomeMinor: 0 },
+      { from: '2025-02-03', to: '2025-02-09', incomeMinor: 0 },
+      { from: '2025-02-10', to: '2025-02-16', incomeMinor: 958000 },
+      { from: '2025-02-17', to: '2025-02-23', incomeMinor: 0 },
+      { from: '2025-02-24', to: '2025-03-02', incomeMinor: 0 },
+      { from: '2025-03-03', to: '2025-03-09', incomeMinor: 26800 },
+      { from: '2025-03-10', to: '2025-03-16', incomeMinor: 900000 },
+      { from: '2025-03-17', to: '2025-03-17', incomeMinor: 0 },
     ],
     balance: {
       openingMinor: 125000,
@@ -267,7 +299,7 @@ beforeEach(() => {
 const card = (title: string) => screen.getByRole('region', { name: title });
 
 describe('overview page', () => {
-  it('asks for the view without its period and shows the KPIs and the thirteen cards', async () => {
+  it('asks for the view without its period and shows the KPIs and the twelve cards', async () => {
     renderApp('/overview/all');
     await screen.findByText('Projected spend · PLN');
     expect(db.overviewRequests.at(-1)).toEqual({ context: { includeTransfers: false }, months: 12 });
@@ -289,13 +321,12 @@ describe('overview page', () => {
       'Budgets',
       'Recurring payments',
       'Goals',
-      'FI/RE number',
-      'Yield on cost (PLN)',
-      'Investment',
       'Money flow',
       'Largest expenses',
+      'Largest income',
       'Savings rate',
       'Spending by weekday',
+      'Income by week',
       'Account balance',
     ]);
     const spending = screen.getByRole('group', { name: 'Spending · PLN' });
@@ -305,6 +336,9 @@ describe('overview page', () => {
       '17 of 31 days · avg 303/day',
     );
     expect(screen.getByText(/Month in progress — data until Mar 17, 2025/)).toBeTruthy();
+    // the investment cards are gone, though the server still sends their figures (task 30.40)
+    expect(db.overview.data?.investment.rows).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: /Investment|Yield on cost|FI\/RE/ })).toBeNull();
     // highlights have no larger view; every other card has
     expect(within(card('Highlights')).queryByTitle(/Open larger/)).toBeNull();
     expect(within(card('Budgets')).getByTitle(/Open larger/)).toBeTruthy();
@@ -314,7 +348,7 @@ describe('overview page', () => {
     expect(viewOf(useViews.getState().views, 'all').search).toBe('');
   });
 
-  it('a view in another currency has no investment cards: they are in zloty (ADR 0054)', async () => {
+  it('a view in another currency has the same cards; a budget typed there is in that currency (ADR 0054)', async () => {
     db.overview = { currency: 'EUR', data: overviewData() };
     renderApp('/overview/all');
     await screen.findByText('Projected spend · EUR');
@@ -327,8 +361,10 @@ describe('overview page', () => {
       'Goals',
       'Money flow',
       'Largest expenses',
+      'Largest income',
       'Savings rate',
       'Spending by weekday',
+      'Income by week',
       'Account balance',
     ]);
     // a budget typed here is the category's budget in euros; its budget in zloty is another one
@@ -419,6 +455,36 @@ describe('overview page', () => {
     expect(router.state.location.pathname).toBe('/transactions/all');
   });
 
+  it('a largest income opens the table at its row, as a largest expense does', async () => {
+    const { router } = renderApp('/overview/all');
+    await screen.findByText('Projected spend · PLN');
+    const income = card('Largest income');
+    // the keyboard reaches the list (it scrolls), and the amounts are money in
+    expect(within(income).getByRole('region', { name: 'Largest income, list' }).tabIndex).toBe(0);
+    expect([...income.querySelectorAll('td.r')].map((td) => [td.className, td.textContent])).toEqual([
+      ['r pos', '9,000.00'],
+      ['r pos', '268.00'],
+    ]);
+    expect(within(income).getByTitle(/Open larger/)).toBeTruthy();
+    const { http, HttpResponse } = await import('msw');
+    const located: (string | undefined)[] = [];
+    server.use(
+      http.post(`${window.location.origin}/api/v1/transactions/query`, async ({ request }) => {
+        const body = (await request.json()) as Schemas['TransactionQuery'];
+        located.push(body.locateId);
+        return HttpResponse.json({ rows: [], ...(body.locateId ? { locatedOffset: 0 } : {}) });
+      }),
+    );
+    await userEvent.click(within(income).getByText('ACME'));
+    await waitFor(() => {
+      expect(viewOf(useViews.getState().views, 'all').selectedId).toBe(txRow(1).id);
+    });
+    expect(located).toContain(txRow(1).id);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/transactions/all');
+    });
+  });
+
   it('a budget is changed in place; emptying it goes back to the default; uncategorised is read-only', async () => {
     renderApp('/overview/all');
     const input = await screen.findByRole('textbox', { name: 'Budget for Transport' });
@@ -475,63 +541,6 @@ describe('overview page', () => {
       ]);
     });
     expect(db.overviewRequests.at(-1)?.context).toEqual({ accountIds: [ACC], includeTransfers: false });
-  });
-
-  it('edits investments in the larger view and saves them after a pause', async () => {
-    renderApp('/overview/all');
-    await screen.findByText('Projected spend · PLN');
-    await userEvent.click(within(card('Investment')).getByTitle(/Open larger/));
-    const dialog = await screen.findByRole('dialog');
-    const own = await within(dialog).findByRole('textbox', { name: 'Your contributions' });
-    await userEvent.clear(own);
-    await userEvent.type(own, '1000{Enter}');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add position' }));
-    await waitFor(
-      () => {
-        expect(db.investmentPuts).toHaveLength(1);
-      },
-      { timeout: 2000 },
-    );
-    const put = db.investmentPuts[0];
-    expect(put?.version).toBe(0);
-    expect(put?.ppk.employeeMinor).toBe(100000);
-    expect(put?.positions.map((p) => p.name)).toEqual(['New position']);
-    // the next edit carries the new version
-    const name = within(dialog).getByRole('textbox', { name: 'Name' });
-    await userEvent.clear(name);
-    await userEvent.type(name, 'ETF World{Enter}');
-    await waitFor(
-      () => {
-        expect(db.investmentPuts).toHaveLength(2);
-      },
-      { timeout: 2000 },
-    );
-    expect(db.investmentPuts[1]?.version).toBe(1);
-    expect(db.investmentPuts[1]?.positions[0]?.name).toBe('ETF World');
-  });
-
-  it('a stale save shows the stored document', async () => {
-    db.investments = { ...db.investments, version: 3, swrBp: 350 };
-    renderApp('/overview/all');
-    await screen.findByText('Projected spend · PLN');
-    // the card's text can be longer than the card (a longer language), so it is a region the keyboard reaches
-    expect(within(card('FI/RE number')).getByRole('region', { name: 'FI/RE number, details' }).tabIndex).toBe(0);
-    await userEvent.click(within(card('FI/RE number')).getByTitle(/Open larger/));
-    const dialog = await screen.findByRole('dialog');
-    const swr = await within(dialog).findByRole('textbox', { name: 'Safe withdrawal rate %' });
-    expect((swr as HTMLInputElement).value).toBe('3.5');
-    db.investments = { ...db.investments, version: 4, swrBp: 300 }; // another window saved meanwhile
-    await userEvent.clear(swr);
-    await userEvent.type(swr, '4{Enter}');
-    await waitFor(
-      () => {
-        expect(within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Safe withdrawal rate %' }).value).toBe(
-          '3',
-        );
-      },
-      { timeout: 2000 },
-    );
-    expect(await screen.findByText(/changed in another window/)).toBeTruthy();
   });
 
   it('a month that is over says "that month": its highlights and Net saved, never "so far" or "this month"', async () => {
@@ -640,6 +649,50 @@ describe('overview cards (fixed data)', () => {
     );
   });
 
+  it('income against the previous month: up and down, over the whole month or to the same point, the change in bold', () => {
+    const h = (tone: 'good' | 'info', sameDays: boolean, pct: number): Schemas['Highlight'] => ({
+      ...noSpendDays(0),
+      kind: 'incomeVsPrev',
+      tone,
+      pct,
+      amountMinor: tone === 'good' ? 958000 : 921300,
+      otherMinor: tone === 'good' ? 921300 : 958000,
+      month: '2025-01',
+      sameDays,
+    });
+    const drawn = (x: Schemas['Highlight']) => render(<p>{sentence(x, 'PLN')}</p>).container;
+    expect(drawn(h('good', false, 3.98)).textContent).toBe('Income is up 4% vs Jan (9,580.00 PLN vs 9,213.00 PLN).');
+    expect(drawn(h('info', false, 3.83)).textContent).toBe('Income is down 4% vs Jan (9,213.00 PLN vs 9,580.00 PLN).');
+    expect(drawn(h('good', true, 20)).textContent).toBe(
+      'Income is up 20% vs Jan at the same point (9,580.00 PLN vs 9,213.00 PLN).',
+    );
+    expect(drawn(h('info', true, 20)).textContent).toBe(
+      'Income is down 20% vs Jan at the same point (9,213.00 PLN vs 9,580.00 PLN).',
+    );
+    expect(drawn(h('good', false, 3.98)).querySelector('b')?.textContent).toBe('4%');
+  });
+
+  it('the highlights card marks each sentence with its kind, and more income with the good sign', async () => {
+    const income: Schemas['Highlight'] = {
+      ...noSpendDays(0),
+      kind: 'incomeVsPrev',
+      tone: 'good',
+      pct: 4,
+      amountMinor: 958000,
+      otherMinor: 921300,
+      month: '2025-02',
+    };
+    db.overview = { currency: 'PLN', data: overviewData({ highlights: [noSpendDays(3), income] }) };
+    renderApp('/overview/all');
+    await screen.findByText('Projected spend · PLN');
+    const items = [...card('Highlights').querySelectorAll('li.hl')];
+    expect(items.map((li) => [li.getAttribute('data-kind'), li.className])).toEqual([
+      ['noSpendDays', 'hl good'],
+      ['incomeVsPrev', 'hl good'],
+    ]);
+    expect(items[1]?.textContent).toBe('✓Income is up 4% vs Feb (9,580.00 PLN vs 9,213.00 PLN).');
+  });
+
   it('no-spend days are "so far" only in a month in progress', () => {
     const noSpend = (days: number, month?: { partial: boolean }) =>
       render(<p>{sentence(noSpendDays(days), 'PLN', month)}</p>).container;
@@ -668,6 +721,42 @@ describe('overview cards (fixed data)', () => {
     expect(text(largestParts(overviewData(over), 'PLN', env()))).toBe('No expenses that month');
     expect(text(sankeyParts(overviewData(empty), 'PLN', env()))).toBe('No money movement this month');
     expect(text(sankeyParts(overviewData(over), 'PLN', env()))).toBe('No money movement that month');
+  });
+
+  it('largest income: the month, the table twin with the bank’s own payee, and "that month" once it is over', () => {
+    const p = largestIncomeParts(overviewData(), 'PLN', env());
+    expect(p.sub).toBe('March 2025');
+    expect(p.table).toEqual({
+      cols: ['Date', 'Payee', 'Category', 'Amount'],
+      num: [false, false, false, true],
+      rows: [
+        ['10.03.2025', 'ACME SP. Z O.O. WYNAGRODZENIE 03/2025', 'Wynagrodzenie', '9,000.00 PLN'],
+        ['04.03.2025', 'URZĄD SKARBOWY', '', '268.00 PLN'],
+      ],
+    });
+    // the card shows 12 rows, the larger view 40
+    const many = Array.from({ length: 45 }, (_, i) => ({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      bookedOn: '2025-03-05',
+      payee: `P${String(i)}`,
+      payeeGroup: `P${String(i)}`,
+      amountMinor: 100000 - i,
+    }));
+    expect(largestIncomeParts(overviewData({ largestIncome: many }), 'PLN', env()).table?.rows).toHaveLength(12);
+    expect(
+      largestIncomeParts(overviewData({ largestIncome: many }), 'PLN', env({ big: true })).table?.rows,
+    ).toHaveLength(40);
+    // the expenses card is as it was: its own rows, in red
+    const spent = render(<>{largestParts(overviewData(), 'PLN', env()).body}</>).container;
+    expect(spent.querySelector('td.r')?.className).toBe('r neg');
+    expect(spent.textContent).not.toContain('ACME');
+    const text = (x: ChartParts) => render(<>{x.body}</>).container.textContent;
+    const none = { largestIncome: [] };
+    expect(text(largestIncomeParts(overviewData(none), 'PLN', env()))).toBe('No income this month');
+    expect(text(largestIncomeParts(overviewData({ ...none, month: '2025-02', partial: false }), 'PLN', env()))).toBe(
+      'No income that month',
+    );
+    expect(largestIncomeParts(overviewData(none), 'PLN', env()).table).toBeNull();
   });
 
   it('budget twin, total row and statuses', () => {
@@ -775,6 +864,69 @@ describe('overview cards (fixed data)', () => {
     expect(weekdayAverages(overviewData())).toEqual([501, 300, 0, 0, 15000, 50, 50]);
   });
 
+  it('income by week: one bar per week with its amount, the cut weeks as their own days, and the table twin', () => {
+    const d = overviewData();
+    const p = incomeWeeksParts(d, 'PLN', env());
+    expect(p.sub).toBe('per week · 3 months');
+    expect(p.table?.cols).toEqual(['Week', 'Income']);
+    expect(p.table?.rows).toHaveLength(13);
+    expect(p.table?.rows.slice(0, 3)).toEqual([
+      ['Jan 1, 2025 – Jan 5, 2025', '0.00 PLN'],
+      ['Jan 6, 2025 – Jan 12, 2025', '9,000.00 PLN'],
+      ['Jan 13, 2025 – Jan 19, 2025', '268.00 PLN'],
+    ]);
+    // the last week is the data's last day alone, and the total closes the table
+    expect(p.table?.rows.slice(-2)).toEqual([
+      ['Mar 17, 2025', '0.00 PLN'],
+      ['Total', '28,116.00 PLN'],
+    ]);
+    expect(weekRange({ from: '2025-03-17', to: '2025-03-17' })).toBe('Mar 17, 2025');
+
+    // the card (500 wide: 40 per week): every week with income has its amount above its bar
+    const { container } = render(<>{p.body}</>);
+    const svg = container.querySelector('svg');
+    expect(svg?.getAttribute('role')).toBe('img');
+    expect(svg?.getAttribute('aria-label')).toBe('Income per calendar week');
+    expect(container.querySelectorAll('path[d^="M"]')).toHaveLength(5); // no bar for a week without income
+    const texts = [...container.querySelectorAll('text')].map((x) => x.textContent);
+    expect(texts.filter((x) => /K$/.test(x))).toEqual(['9K', '9.6K', '9K']);
+    expect(texts.filter((x) => x === '268')).toHaveLength(2);
+    // under the bars: the day each week starts on, and the month under its first week
+    expect(texts.filter((x) => /^\d+$/.test(x) && x !== '268')).toEqual([
+      '1',
+      '6',
+      '13',
+      '20',
+      '27',
+      '3',
+      '10',
+      '17',
+      '24',
+      '3',
+      '10',
+      '17',
+    ]);
+    expect(texts.filter((x) => /^[A-Z][a-z]{2}$/.test(x))).toEqual(['Jan', 'Feb', 'Mar']);
+
+    // a card too narrow for every amount keeps the best week's; the larger view has them all again
+    const slim = render(<>{incomeWeeksParts(d, 'PLN', env({ w: 240 })).body}</>).container;
+    expect([...slim.querySelectorAll('text')].map((x) => x.textContent).filter((x) => /K$|^268$/.test(x))).toEqual([
+      '9.6K',
+    ]);
+    const weeks = d.incomeWeeks;
+    expect(labelled(weeks, LABEL_SLOT - 1).filter(Boolean)).toHaveLength(1);
+    expect(labelled(weeks, LABEL_SLOT)).toEqual(weeks.map((w) => w.incomeMinor > 0));
+
+    // nothing came in over the three months
+    const none = incomeWeeksParts(
+      overviewData({ incomeWeeks: weeks.map((w) => ({ ...w, incomeMinor: 0 })) }),
+      'PLN',
+      env(),
+    );
+    expect(none.table).toBeNull();
+    expect(render(<>{none.body}</>).container.textContent).toBe('No income in these 3 months');
+  });
+
   it('months of the selector, newest first', () => {
     expect(monthsOf({ firstMonth: '2024-11', lastMonth: '2025-02' })).toEqual([
       '2025-02',
@@ -782,41 +934,5 @@ describe('overview cards (fixed data)', () => {
       '2024-12',
       '2024-11',
     ]);
-  });
-
-  it('yield on cost: empty, detected income, positions', () => {
-    const empty = yieldParts(
-      overviewData({
-        yieldOnCost: { positions: [], investedMinor: 0, incomeMinor: 0, detectedMinor: 97755, usesDetected: true },
-      }),
-    );
-    expect(empty.table?.rows).toEqual([['Total', '0.00 PLN', '0.00 PLN', '–']]);
-    expect(render(<>{empty.body}</>).container.textContent).toContain('(12 months): 977.55 PLN — used as income');
-    const y = yieldParts(
-      overviewData({
-        yieldOnCost: {
-          positions: [{ id: 'p1', name: 'Bonds', investedMinor: 2000000, incomeMinor: 136000, yield: 0.068 }],
-          investedMinor: 2000000,
-          incomeMinor: 136000,
-          detectedMinor: 0,
-          usesDetected: false,
-          total: 0.068,
-        },
-      }),
-    );
-    expect(y.sub).toBe('6.80% total');
-    expect(y.table?.rows.at(-1)).toEqual(['Total', '20,000.00 PLN', '1,360.00 PLN', '6.80%']);
-  });
-
-  it('FI/RE: progress, years and the unreachable case', () => {
-    const f = fireParts(overviewData(), 'PLN', env());
-    expect(f.sub).toBe('25 × annual expenses');
-    expect(f.table?.rows).toContainEqual(['Years to FI', '27']);
-    const text = render(<>{f.body}</>).container.textContent;
-    expect(text).toContain('≈ 27 years to FI saving 30,000.00 PLN/year at 5.0% real return.');
-    expect(text).toContain('(annualised from 4 months)');
-    const u = fireParts(overviewData({ fire: { ...overviewData().fire, reachable: false, years: 100 } }), 'PLN', env());
-    expect(u.table?.rows).toContainEqual(['Years to FI', '–']);
-    expect(render(<>{u.body}</>).container.textContent).toContain('Not reachable at the current savings rate.');
   });
 });

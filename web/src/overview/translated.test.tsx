@@ -16,7 +16,6 @@ import { useViews } from '../stores/viewStore';
 import { renderApp, warmUpApp } from '../test/render';
 import { account, API, db, problem, resetDb, server, txRow } from '../test/server';
 import { inLongLanguage, untranslated } from '../test/untranslated';
-import { PPK_NAME } from './Investments';
 import { Delta } from './Kpis';
 import { weekdays } from './Weekday';
 
@@ -103,6 +102,19 @@ const HIGHLIGHTS = [
   highlight({ kind: 'savings', pct: 44.7, avgPct: 33.2, months: 12 }),
   highlight({ kind: 'overspend', amountMinor: 5000 }),
   highlight({ kind: 'noIncome' }),
+  ...([true, false] as const).flatMap((sameDays) =>
+    (['good', 'info'] as const).map((tone) =>
+      highlight({
+        kind: 'incomeVsPrev',
+        tone,
+        pct: 4,
+        amountMinor: 958000,
+        otherMinor: 921300,
+        month: '2025-02',
+        sameDays,
+      }),
+    ),
+  ),
   highlight({ kind: 'noSpendDays', days: 4 }),
   highlight({ kind: 'recurring', count: 3, amountMinor: 319028, otherMinor: 3828336 }),
   highlight({ kind: 'largest', amountMinor: -285000, payee: 'Landlord' }),
@@ -209,6 +221,16 @@ function overviewData(over: Partial<Data> = {}): Data {
         amountMinor: -285000,
       },
     ],
+    largestIncome: [
+      {
+        id: txRow(1).id,
+        bookedOn: '2025-03-14',
+        payee: 'Employer',
+        payeeGroup: 'Employer',
+        category: ref('c1', 'Housing'),
+        amountMinor: 958000,
+      },
+    ],
     weekday: [
       { totalMinor: 1001, days: 2 },
       { totalMinor: 900, days: 3 },
@@ -217,6 +239,21 @@ function overviewData(over: Partial<Data> = {}): Data {
       { totalMinor: 30000, days: 2 },
       { totalMinor: 100, days: 2 },
       { totalMinor: 100, days: 2 },
+    ],
+    // January to the data's last day, Monday first: the first and the last week are cut
+    incomeWeeks: [
+      { from: '2025-01-01', to: '2025-01-05', incomeMinor: 0 },
+      { from: '2025-01-06', to: '2025-01-12', incomeMinor: 900000 },
+      { from: '2025-01-13', to: '2025-01-19', incomeMinor: 26800 },
+      { from: '2025-01-20', to: '2025-01-26', incomeMinor: 0 },
+      { from: '2025-01-27', to: '2025-02-02', incomeMinor: 0 },
+      { from: '2025-02-03', to: '2025-02-09', incomeMinor: 0 },
+      { from: '2025-02-10', to: '2025-02-16', incomeMinor: 958000 },
+      { from: '2025-02-17', to: '2025-02-23', incomeMinor: 0 },
+      { from: '2025-02-24', to: '2025-03-02', incomeMinor: 0 },
+      { from: '2025-03-03', to: '2025-03-09', incomeMinor: 26800 },
+      { from: '2025-03-10', to: '2025-03-16', incomeMinor: 900000 },
+      { from: '2025-03-17', to: '2025-03-17', incomeMinor: 0 },
     ],
     balance: {
       openingMinor: 125000,
@@ -304,6 +341,11 @@ function emptyData(): Data {
     highlights: [highlight({ kind: 'noSpendDays', days: 28 })],
     recurring: [],
     largest: [],
+    largestIncome: [],
+    incomeWeeks: [
+      { from: '2024-12-01', to: '2024-12-01', incomeMinor: 0 },
+      { from: '2024-12-02', to: '2024-12-08', incomeMinor: 0 },
+    ],
     balance: { openingMinor: 0, nowMinor: 0, points: [] },
     investment: {
       rows: [],
@@ -340,7 +382,7 @@ function written(): string[] {
 }
 
 /** The names, the codes and the dates of the fixture. */
-const data = () => [...NAMES, 'PLN', 'PPK', 'ETF', PPK_NAME, 'Main account', ...written()];
+const data = () => [...NAMES, 'PLN', 'Main account', ...written()];
 
 /** The weekday card abbreviates the names to two or three letters: data too, there only. */
 const weekdayData = () => [...data(), ...weekdays().flatMap((d) => [d, d.slice(0, 2), d.slice(0, 3)])];
@@ -443,7 +485,7 @@ describe('the overview in the long language', () => {
     expect(document.querySelectorAll('.ovk')).toHaveLength(4);
     for (const kpi of document.querySelectorAll('.ovk')) expect(untranslated(kpi, words)).toEqual([]);
     const cards = [...document.querySelectorAll('.ov-card')];
-    expect(cards).toHaveLength(13);
+    expect(cards).toHaveLength(12);
     for (const card of cards) {
       const own = card.classList.contains('o_week') ? weekdayData() : [...words, ...GOAL_NAMES];
       expect({ card: card.className, found: cardProblems(card, own) }).toEqual({ card: card.className, found: [] });
@@ -453,7 +495,7 @@ describe('the overview in the long language', () => {
   it('a month that is over, with nothing on most cards', async () => {
     await shown(emptyData());
     await screen.findByText(/Nó góáls yét/);
-    expect(document.querySelectorAll('.ov-card')).toHaveLength(13);
+    expect(document.querySelectorAll('.ov-card')).toHaveLength(12);
     expect(untranslated(overview(), weekdayData())).toEqual([]);
     // the month is over: "that month" wherever a month in progress says "this month"
     for (const said of [
@@ -461,6 +503,8 @@ describe('the overview in the long language', () => {
       /nó-spénd dáys thát mónth/,
       /Nó mónéy móvémént thát mónth/,
       /Nó éxpénsés thát mónth/,
+      /Nó íncómé thát mónth/,
+      /Nó íncómé ín thésé 3 mónths/,
     ])
       expect(screen.getByText(said)).toBeTruthy();
     expect(overview().textContent).not.toMatch(/thís mónth/);
@@ -478,23 +522,10 @@ describe('the overview in the long language', () => {
     expect(untranslated(document.body, ['Feb'])).toEqual([]);
   });
 
-  // One test per way of showing a card: drawing the twelve cards larger twice took 4 s alone, and
+  // One test per way of showing a card: drawing every card larger twice took 4 s alone, and
   // on a machine busy with other builds it ran out of the 20 s a test has (2026-12-17).
   it.each(['chart', 'table'] as const)('every card larger, as a %s', async (mode) => {
     db.goals = GOALS;
-    db.investments = {
-      ...db.investments,
-      positions: [
-        {
-          id: 'p1',
-          name: 'World fund',
-          type: 'ETF',
-          investedMinor: 1000000,
-          valueMinor: 1100000,
-          annualIncomeMinor: 20000,
-        },
-      ],
-    };
     await shown(overviewData());
     await screen.findByText('Holiday fund');
     openLarger('o_flow');
@@ -504,7 +535,7 @@ describe('the overview in the long language', () => {
     const words = [...weekdayData(), ...GOAL_NAMES];
     if (mode === 'table') fireEvent.click(within(dialog()).getByRole('button', { name: /^\[?T[aá]bl[eé]/ }));
     const seen = new Set<string | null>();
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 11; i++) {
       await waitFor(() => {
         expect(dialog().querySelector('.modal-chart')?.childElementCount).toBeGreaterThan(0);
       });
@@ -514,7 +545,7 @@ describe('the overview in the long language', () => {
       fireEvent.click(within(dialog()).getByRole('button', { name: /N[eé]xt ch[aá]rt/ }));
     }
     // every card but the highlights, which has no larger view
-    expect(seen.size).toBe(12);
+    expect(seen.size).toBe(11);
   });
 
   it('a card whose data went away while it was open larger', async () => {
@@ -527,67 +558,6 @@ describe('the overview in the long language', () => {
     });
     await within(dialog).findByText(/Nót énóúgh dátá fór thís chárt/);
     expect(untranslated(dialog.querySelector('.modal-chart') ?? dialog, data())).toEqual([]);
-  });
-
-  it('the investments larger: the editors, a removed position and saves that fail', async () => {
-    db.investments = {
-      ...db.investments,
-      positions: [
-        {
-          id: 'p1',
-          name: 'World fund',
-          type: 'ETF',
-          investedMinor: 1000000,
-          valueMinor: 1100000,
-          annualIncomeMinor: 20000,
-        },
-      ],
-    };
-    await shown(overviewData());
-    openLarger('o_inv');
-    const dialog = await screen.findByRole('dialog');
-    await within(dialog).findByRole('textbox', { name: /World fund ínvéstéd/ });
-    expect(untranslated(dialog.querySelector('.modal-chart') ?? dialog, data())).toEqual([]);
-
-    // removed: the toast offers Undo, and the empty list says what to add
-    fireEvent.click(within(dialog).getByRole('button', { name: /Rémóvé World fund/ }));
-    const toast = () => document.querySelector('.toast') ?? document.body;
-    await waitFor(() => {
-      expect(toast().textContent).toMatch(/Rémóvéd/);
-    });
-    expect(untranslated(toast(), data())).toEqual([]);
-    expect(untranslated(dialog.querySelector('.modal-chart') ?? dialog, data())).toEqual([]);
-
-    // a save the server refuses, and one it can't take
-    for (const [answer, value, said] of [
-      [() => problem(422, 'invalid_investments', 'Too many positions.'), '1000', /Nót sávéd/],
-      [() => problem(500, 'internal', 'Boom.'), '2000', /Cóúld nót sávé yóúr ínvéstménts/],
-    ] as const) {
-      server.use(http.put(`${API}/investments`, answer));
-      const own = await within(dialog).findByRole('textbox', { name: /Yóúr cóntríbútíóns/ });
-      fireEvent.change(own, { target: { value } });
-      fireEvent.blur(own);
-      await waitFor(() => {
-        expect(document.querySelector('.toast.err')?.textContent).toMatch(said);
-      });
-      // the server's own reason is task 30.16's
-      const toastErr = document.querySelector('.toast.err') ?? document.body;
-      expect(untranslated(toastErr, [...data(), 'Too many positions'])).toEqual([]);
-    }
-  });
-
-  it('investments changed in another window', async () => {
-    await shown(overviewData());
-    openLarger('o_fire');
-    const dialog = await screen.findByRole('dialog');
-    const swr = await within(dialog).findByRole('textbox', { name: /Sáfé wíthdráwál/ });
-    db.investments = { ...db.investments, version: 4 };
-    fireEvent.change(swr, { target: { value: '5' } });
-    fireEvent.blur(swr);
-    await waitFor(() => {
-      expect(document.querySelector('.toast.err')?.textContent).toMatch(/ánóthér wíndów/);
-    });
-    expect(untranslated(document.querySelector('.toast.err') ?? document.body, data())).toEqual([]);
   });
 
   it('the goals: a new goal of each kind, its errors, a change and a deletion', async () => {

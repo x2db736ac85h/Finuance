@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
@@ -266,5 +267,119 @@ func TestHighlightThresholds(t *testing.T) {
 	}
 	if h := hlProjection(&Overview{}); h != nil {
 		t.Errorf("projection without a partial month: %+v", h)
+	}
+}
+
+// TestIncomeWeeks: money in per calendar week, Monday first, over the weekday window; the first
+// and last week are cut at the window's ends, and a week without income is listed with 0.
+func TestIncomeWeeks(t *testing.T) {
+	day := func(date string, v int64) query.DaySpend {
+		return query.DaySpend{Date: d(date), SpentMinor: v, Count: 1}
+	}
+	// 2025-01-01 is a Wednesday; the window ends with Tuesday 2025-01-21 (the data's end)
+	days := []query.DaySpend{
+		day("2024-12-31", 9999),                       // before the window
+		day("2025-01-01", 100), day("2025-01-05", 20), // Wednesday and Sunday of the cut first week
+		day("2025-01-06", 3000),                       // Monday: the next week
+		day("2025-01-20", 400), day("2025-01-21", 50), // the last week, cut after two days
+		day("2025-01-22", 9999), // after the window
+	}
+	got := incomeWeeks(days, d("2025-01-01"), d("2025-01-22"))
+	want := []WeekIncome{
+		{d("2025-01-01"), d("2025-01-05"), 120},
+		{d("2025-01-06"), d("2025-01-12"), 3000},
+		{d("2025-01-13"), d("2025-01-19"), 0},
+		{d("2025-01-20"), d("2025-01-21"), 450},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("income weeks (-want +got):\n%s", diff)
+	}
+	// a window that starts on a Monday and ends with a Sunday has whole weeks only
+	whole := incomeWeeks(nil, d("2025-09-01"), d("2025-09-29"))
+	if len(whole) != 4 || whole[0] != (WeekIncome{From: d("2025-09-01"), To: d("2025-09-07")}) || whole[3].To != d("2025-09-28") {
+		t.Errorf("whole weeks = %+v", whole)
+	}
+	// three whole months are fourteen weeks at most, and every day of the window is in exactly one
+	for _, from := range []string{"2025-03-01", "2025-06-01", "2025-12-01", "2024-01-01", "2026-06-01"} {
+		f := d(from)
+		w := incomeWeeks(nil, f, f.AddMonths(3))
+		n := 0
+		for i, x := range w {
+			n += x.From.DaysUntil(x.To) + 1
+			if i > 0 && (x.From != w[i-1].To.AddDays(1) || x.From.Weekday() != time.Monday) {
+				t.Errorf("%s: week %d starts on %s after %s", from, i, x.From, w[i-1].To)
+			}
+		}
+		if len(w) < 13 || len(w) > 14 || n != f.DaysUntil(f.AddMonths(3)) || w[0].From != f || w[len(w)-1].To != f.AddMonths(3).AddDays(-1) {
+			t.Errorf("%s: %d weeks over %d days: %+v", from, len(w), n, w)
+		}
+	}
+	if w := incomeWeeks(nil, d("2025-01-01"), d("2025-01-01")); len(w) != 0 {
+		t.Errorf("an empty window = %+v", w)
+	}
+}
+
+// TestIncomeVsPrevHighlight: the month's income against the previous month (task 30.41): up and
+// down with their tones, up to the same day while the month is in progress, and held back when
+// either side is 0 or the change is under 1 %.
+func TestIncomeVsPrevHighlight(t *testing.T) {
+	feb, jan := d("2025-02-01"), d("2025-01-01")
+	over := func(cur, prev int64) *Overview {
+		return &Overview{Month: feb, Prev: jan, Elapsed: 28, DaysInMonth: 28,
+			Cur: query.MonthFlow{Month: feb, IncomeMinor: cur}, PrevFlow: query.MonthFlow{Month: jan, IncomeMinor: prev}}
+	}
+	up := hlIncomeVsPrev(over(110_000, 100_000), nil)
+	if up == nil || *up != (Highlight{Kind: HLIncomeVsPrev, Tone: ToneGood, Pct: 10, Amount: 110_000, Other: 100_000, Month: jan}) {
+		t.Errorf("up: %+v", up)
+	}
+	down := hlIncomeVsPrev(over(75_000, 100_000), nil)
+	if down == nil || *down != (Highlight{Kind: HLIncomeVsPrev, Tone: ToneInfo, Pct: 25, Amount: 75_000, Other: 100_000, Month: jan}) {
+		t.Errorf("down: %+v", down)
+	}
+	for name, o := range map[string]*Overview{
+		"nothing came in the month before": over(100_000, 0),
+		"nothing came in this month":       over(0, 100_000),
+		"a change under 1 %":               over(100_999, 100_000),
+		"a fall under 1 %":                 over(99_001, 100_000),
+		"no change":                        over(100_000, 100_000),
+	} {
+		if h := hlIncomeVsPrev(o, nil); h != nil {
+			t.Errorf("%s: %+v, want no sentence", name, h)
+		}
+	}
+	if h := hlIncomeVsPrev(over(101_000, 100_000), nil); h == nil || h.Pct != 1 {
+		t.Errorf("exactly 1 %% is said: %+v", h)
+	}
+
+	// A month in progress (10 days in) compares with the previous month up to its 10th: the salary
+	// of the 25th is not counted against it.
+	day := func(date string, v int64) query.DaySpend {
+		return query.DaySpend{Date: d(date), SpentMinor: v, Count: 1}
+	}
+	days := []query.DaySpend{day("2024-12-09", 777), day("2025-01-05", 40_000), day("2025-01-10", 10_000), day("2025-01-25", 500_000),
+		day("2025-02-03", 60_000)}
+	part := over(60_000, 550_000)
+	part.Partial, part.Elapsed = true, 10
+	h := hlIncomeVsPrev(part, days)
+	if h == nil || *h != (Highlight{Kind: HLIncomeVsPrev, Tone: ToneGood, Pct: 20, Amount: 60_000, Other: 50_000, Month: jan, SameDays: true}) {
+		t.Errorf("a month in progress: %+v", h)
+	}
+	part.Cur.IncomeMinor = 50_400 // under 1 % against the same days
+	if h := hlIncomeVsPrev(part, days); h != nil {
+		t.Errorf("a month in progress, under 1 %%: %+v", h)
+	}
+	if h := hlIncomeVsPrev(part, days[3:]); h != nil { // nothing by the 10th of the month before
+		t.Errorf("a month in progress, nothing to compare with: %+v", h)
+	}
+
+	// its place in the list: after the savings sentence, before the no-spend days
+	full := over(110_000, 100_000)
+	full.Cur.ExpenseMinor, full.Months = 50_000, []query.MonthFlow{full.Cur}
+	var kinds []string
+	for _, x := range highlights(full, &monthView{m: feb, p: jan, dim: 28, elapsed: 28}, nil, nil, nil, 100) {
+		kinds = append(kinds, x.Kind)
+	}
+	if diff := cmp.Diff([]string{HLSavings, HLIncomeVsPrev, HLNoSpendDays}, kinds); diff != "" {
+		t.Errorf("order (-want +got):\n%s", diff)
 	}
 }

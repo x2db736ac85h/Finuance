@@ -4533,8 +4533,12 @@ export interface components {
             recurring: components["schemas"]["RecurringPayment"][];
             /** @description The month's largest expenses, largest first. */
             largest: components["schemas"]["OverviewExpense"][];
+            /** @description The month's largest amounts of money in, largest first: the rows `largest` is picked from (the same filters, no transfers, only the view's currency), on the other side of zero. */
+            largestIncome: components["schemas"]["OverviewExpense"][];
             /** @description Spending per weekday over the month and the two before it, Monday first. */
             weekday: components["schemas"]["WeekdaySpend"][];
+            /** @description Money in per calendar week (Monday first) over the window of `weekday` (the month and the two before it, up to the last day with data), oldest first; weeks without income are listed with 0. */
+            incomeWeeks: components["schemas"]["WeekIncome"][];
             balance: components["schemas"]["BalanceSeries"];
             investment: components["schemas"]["InvestmentSummary"];
             yieldOnCost: components["schemas"]["YieldOnCost"];
@@ -4567,7 +4571,7 @@ export interface components {
         /** @description One highlight sentence's facts; the client writes the sentence. Fields a kind doesn't use are 0 or empty. */
         Highlight: {
             /** @enum {string} */
-            kind: "projection" | "vsPrev" | "vsAverage" | "topCategory" | "categoryUp" | "categoryDown" | "savings" | "overspend" | "noIncome" | "noSpendDays" | "recurring" | "largest";
+            kind: "projection" | "vsPrev" | "vsAverage" | "topCategory" | "categoryUp" | "categoryDown" | "savings" | "overspend" | "noIncome" | "incomeVsPrev" | "noSpendDays" | "recurring" | "largest";
             /** @enum {string} */
             tone: "info" | "up" | "down" | "good" | "warn";
             /** Format: int64 */
@@ -4584,9 +4588,9 @@ export interface components {
             count: number;
             category: string;
             payee: string;
-            /** @description vsPrev only - the month compared with. */
+            /** @description vsPrev and incomeVsPrev - the month compared with. */
             month?: string;
-            /** @description vsPrev only - compared over the same days of month (partial months). */
+            /** @description vsPrev and incomeVsPrev - compared over the same days of month (partial months). */
             sameDays: boolean;
         };
         RecurringPayment: {
@@ -4627,7 +4631,7 @@ export interface components {
             category?: components["schemas"]["NamedRef"];
             /**
              * Format: int64
-             * @description Negative.
+             * @description Negative in `largest` (an expense), positive in `largestIncome`.
              */
             amountMinor: number;
         };
@@ -4636,6 +4640,24 @@ export interface components {
             totalMinor: number;
             /** @description How many of these weekdays the window has (for the average). */
             days: number;
+        };
+        /** @description The money in of one calendar week of the overview's weekday window. A week the window cuts (at its first day, or at the data's or the month's end) has only its days inside it. */
+        WeekIncome: {
+            /**
+             * Format: date
+             * @description The first day counted (a Monday, or the window's first day).
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The last day counted (a Sunday, or the window's last day).
+             */
+            to: string;
+            /**
+             * Format: int64
+             * @description Money in, 0 or more; transfers and rows outside the view's currency are left out.
+             */
+            incomeMinor: number;
         };
         /** @description The accounts' balance (opening balances plus every transaction, filters ignored). */
         BalanceSeries: {

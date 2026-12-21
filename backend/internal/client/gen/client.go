@@ -1164,6 +1164,7 @@ func (e GoalUpdateStatus) Valid() bool {
 const (
 	CategoryDown HighlightKind = "categoryDown"
 	CategoryUp   HighlightKind = "categoryUp"
+	IncomeVsPrev HighlightKind = "incomeVsPrev"
 	Largest      HighlightKind = "largest"
 	NoIncome     HighlightKind = "noIncome"
 	NoSpendDays  HighlightKind = "noSpendDays"
@@ -1182,6 +1183,8 @@ func (e HighlightKind) Valid() bool {
 	case CategoryDown:
 		return true
 	case CategoryUp:
+		return true
+	case IncomeVsPrev:
 		return true
 	case Largest:
 		return true
@@ -4215,7 +4218,7 @@ type Highlight struct {
 	Days        int           `json:"days"`
 	Kind        HighlightKind `json:"kind"`
 
-	// Month vsPrev only - the month compared with.
+	// Month vsPrev and incomeVsPrev - the month compared with.
 	Month      *string `json:"month,omitempty"`
 	Months     int     `json:"months"`
 	Of         int     `json:"of"`
@@ -4223,7 +4226,7 @@ type Highlight struct {
 	Payee      string  `json:"payee"`
 	Pct        float64 `json:"pct"`
 
-	// SameDays vsPrev only - compared over the same days of month (partial months).
+	// SameDays vsPrev and incomeVsPrev - compared over the same days of month (partial months).
 	SameDays bool          `json:"sameDays"`
 	Tone     HighlightTone `json:"tone"`
 }
@@ -5014,13 +5017,19 @@ type OverviewData struct {
 	Highlights []Highlight `json:"highlights"`
 
 	// IncomeSources The month's income per payee group, largest first.
-	IncomeSources []PayeeSpend      `json:"incomeSources"`
-	Investment    InvestmentSummary `json:"investment"`
+	IncomeSources []PayeeSpend `json:"incomeSources"`
+
+	// IncomeWeeks Money in per calendar week (Monday first) over the window of `weekday` (the month and the two before it, up to the last day with data), oldest first; weeks without income are listed with 0.
+	IncomeWeeks []WeekIncome      `json:"incomeWeeks"`
+	Investment  InvestmentSummary `json:"investment"`
 
 	// Largest The month's largest expenses, largest first.
-	Largest   []OverviewExpense `json:"largest"`
-	LastMonth string            `json:"lastMonth"`
-	Month     string            `json:"month"`
+	Largest []OverviewExpense `json:"largest"`
+
+	// LargestIncome The month's largest amounts of money in, largest first: the rows `largest` is picked from (the same filters, no transfers, only the view's currency), on the other side of zero.
+	LargestIncome []OverviewExpense `json:"largestIncome"`
+	LastMonth     string            `json:"lastMonth"`
+	Month         string            `json:"month"`
 
 	// Months The `months` setting's range ending at `month` (from the first month with data on), oldest first, every month listed.
 	Months []MonthTotals `json:"months"`
@@ -5046,7 +5055,7 @@ type OverviewData struct {
 
 // OverviewExpense defines model for OverviewExpense.
 type OverviewExpense struct {
-	// AmountMinor Negative.
+	// AmountMinor Negative in `largest` (an expense), positive in `largestIncome`.
 	AmountMinor int64              `json:"amountMinor"`
 	BookedOn    openapi_types.Date `json:"bookedOn"`
 	Category    *NamedRef          `json:"category,omitempty"`
@@ -6192,6 +6201,18 @@ type ViewDefaultsTheme string
 
 // ViewDefaultsUi defines model for ViewDefaults.Ui.
 type ViewDefaultsUi string
+
+// WeekIncome The money in of one calendar week of the overview's weekday window. A week the window cuts (at its first day, or at the data's or the month's end) has only its days inside it.
+type WeekIncome struct {
+	// From The first day counted (a Monday, or the window's first day).
+	From openapi_types.Date `json:"from"`
+
+	// IncomeMinor Money in, 0 or more; transfers and rows outside the view's currency are left out.
+	IncomeMinor int64 `json:"incomeMinor"`
+
+	// To The last day counted (a Sunday, or the window's last day).
+	To openapi_types.Date `json:"to"`
+}
 
 // WeekdaySpend defines model for WeekdaySpend.
 type WeekdaySpend struct {

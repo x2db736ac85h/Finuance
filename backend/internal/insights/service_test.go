@@ -407,3 +407,158 @@ func TestOverviewBudgetsInViewCurrency(t *testing.T) {
 		t.Errorf("the zloty budget removed: zloty %+v, euros %+v (the euro one stays)", z, eu)
 	}
 }
+
+// TestOverviewLargestIncome: the month's largest money in is the counterpart of its largest
+// expenses (task 30.41): largest first with the table's ties, positive amounts, only the selected
+// month, and the rows the expenses are picked from: no transfers, only the view's currency.
+func TestOverviewLargestIncome(t *testing.T) {
+	e := zlotyAndEuros(t) // a salary of 5000 zloty and of 500 euros on 2025-02-03
+	e.importFile(e.u, "Drugie", []byte("Data;Kwota;Kontrahent;Kategoria\n"+
+		"28.01.2025;9999,00;Styczeń;\n"+ // another month
+		"05.02.2025;300,00;Sąsiad;\n"+
+		"06.02.2025;300,00;Urząd;Zwroty\n"+ // a tie: the later day first, as in the table
+		"07.02.2025;7000,00;Własne konto;\n"+ // marked as a transfer below
+		"08.02.2025;-450,00;Sklep;Jedzenie\n"))
+	type row struct {
+		Payee, Category string
+		Minor           int64
+	}
+	rows := func(list []query.ExpenseRow) []row {
+		var out []row
+		for _, x := range list {
+			r := row{Payee: x.PayeeGroup, Minor: x.AmountMinor}
+			if x.Category != nil {
+				r.Category = x.Category.Name
+			}
+			out = append(out, r)
+		}
+		return out
+	}
+	overview := func(c query.Context) insights.Overview {
+		t.Helper()
+		ov, err := e.svc.Overview(e.ctx, e.u, c, nil, 12, investments.Empty())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ov
+	}
+
+	ov := overview(query.Context{Currency: "PLN"})
+	want := []row{{"Własne konto", "", 700_000}, {"Pracodawca", "Wynagrodzenie", 500_000}, {"Urząd", "Zwroty", 30_000}, {"Sąsiad", "", 30_000}}
+	if d := cmp.Diff(want, rows(ov.LargestIncome)); d != "" || ov.Month.String() != "2025-02-01" {
+		t.Errorf("largest income of %s (-want +got):\n%s", ov.Month, d)
+	}
+	if d := cmp.Diff([]row{{"Sklep", "Jedzenie", -45_000}}, rows(ov.Largest)); d != "" {
+		t.Errorf("largest expenses are unchanged (-want +got):\n%s", d)
+	}
+
+	// a transfer between own accounts is neither an expense nor income
+	yes := true
+	if n, err := e.l.SetTransfer(e.ctx, e.u, []uuid.UUID{ov.LargestIncome[0].ID}, &yes); err != nil || n != 1 {
+		t.Fatalf("SetTransfer = %d, %v", n, err)
+	}
+	if d := cmp.Diff(want[1:], rows(overview(query.Context{Currency: "PLN"}).LargestIncome)); d != "" {
+		t.Errorf("without the transfer (-want +got):\n%s", d)
+	}
+	if d := cmp.Diff(want, rows(overview(query.Context{Currency: "PLN", IncludeTransfers: true}).LargestIncome)); d != "" {
+		t.Errorf("a context that asks for transfers (-want +got):\n%s", d)
+	}
+
+	// the view in euros lists euros only (ADR 0054), and the list's filters apply as to the expenses
+	if d := cmp.Diff([]row{{"Arbeitgeber", "Wynagrodzenie", 50_000}}, rows(overview(query.Context{Currency: "EUR"}).LargestIncome)); d != "" {
+		t.Errorf("the euro view (-want +got):\n%s", d)
+	}
+	filtered := overview(query.Context{Currency: "PLN", Filters: []query.Filter{{Column: "category", Cond: "=Zwroty"}}})
+	if d := cmp.Diff([]row{{"Urząd", "Zwroty", 30_000}}, rows(filtered.LargestIncome)); d != "" {
+		t.Errorf("filtered by category (-want +got):\n%s", d)
+	}
+
+	// a month without income has an empty list
+	jan := platform.Date{Y: 2025, M: 1, D: 1}
+	if ov, err := e.svc.Overview(e.ctx, e.u, query.Context{Currency: "EUR"}, &jan, 12, investments.Empty()); err != nil || len(ov.LargestIncome) != 0 {
+		t.Errorf("January in euros: %+v, %v", ov.LargestIncome, err)
+	}
+}
+
+// TestOverviewIncomeWeeks: money in per calendar week over the weekday card's window (task 30.42),
+// from the rows the other income figures count: no transfers, only the view's currency, cut at the
+// data's last day.
+func TestOverviewIncomeWeeks(t *testing.T) {
+	e := zlotyAndEuros(t) // a salary of 5000 zloty and of 500 euros on Monday 2025-02-03
+	e.importFile(e.u, "Drugie", []byte("Data;Kwota;Kontrahent;Kategoria\n"+
+		"29.11.2024;8888,00;Przed oknem;\n"+ // before the window (December to February)
+		"30.12.2024;100,00;A;\n"+ // a Monday: the week that crosses the year
+		"06.01.2025;250,00;B;\n"+
+		"07.01.2025;50,00;C;\n"+ // the same week
+		"20.01.2025;-70,00;Sklep;\n"+ // an expense is not income
+		"03.02.2025;7000,00;Własne konto;\n"+ // marked as a transfer below
+		"08.02.2025;-1,00;Sklep;\n")) // the data's last day, a Saturday
+	weeks := func(c query.Context) (insights.Overview, []string) {
+		t.Helper()
+		ov, err := e.svc.Overview(e.ctx, e.u, c, nil, 12, investments.Empty())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, w := range ov.IncomeWeeks {
+			out = append(out, fmt.Sprintf("%s..%s %d", w.From, w.To, w.IncomeMinor))
+		}
+		return ov, out
+	}
+	want := []string{
+		"2024-12-01..2024-12-01 0", // the window starts on a Sunday: a week of one day
+		"2024-12-02..2024-12-08 0",
+		"2024-12-09..2024-12-15 0",
+		"2024-12-16..2024-12-22 0",
+		"2024-12-23..2024-12-29 0",
+		"2024-12-30..2025-01-05 10000",
+		"2025-01-06..2025-01-12 30000",
+		"2025-01-13..2025-01-19 0",
+		"2025-01-20..2025-01-26 0",
+		"2025-01-27..2025-02-02 0",
+		"2025-02-03..2025-02-08 1200000", // cut at the data's last day
+	}
+	ov, got := weeks(query.Context{Currency: "PLN"})
+	if d := cmp.Diff(want, got); d != "" {
+		t.Errorf("income weeks (-want +got):\n%s", d)
+	}
+	// the weekday card's window is the same one: its days add up to the weeks' days
+	days := 0
+	for _, w := range ov.Weekday {
+		days += w.Days
+	}
+	if days != 70 {
+		t.Errorf("the weekday window has %d days, the weeks 70", days)
+	}
+
+	yes := true
+	if n, err := e.l.SetTransfer(e.ctx, e.u, []uuid.UUID{ov.LargestIncome[0].ID}, &yes); err != nil || n != 1 {
+		t.Fatalf("SetTransfer = %d, %v", n, err)
+	}
+	want[10] = "2025-02-03..2025-02-08 500000"
+	if _, got := weeks(query.Context{Currency: "PLN"}); cmp.Diff(want, got) != "" {
+		t.Errorf("without the transfer: %s", cmp.Diff(want, got))
+	}
+	// a context narrowed to spending has no income, and the weeks are still listed
+	if _, got := weeks(query.Context{Currency: "PLN", Side: query.SideSpending}); len(got) != 11 || got[10] != "2025-02-03..2025-02-08 0" {
+		t.Errorf("narrowed to spending: %v", got)
+	}
+
+	// euros: only the euro account's rows and its own last day (ADR 0054)
+	_, euros := weeks(query.Context{Currency: "EUR"})
+	if len(euros) != 11 || euros[10] != "2025-02-03..2025-02-03 50000" || euros[6] != "2025-01-06..2025-01-12 0" {
+		t.Errorf("the euro view: %v", euros)
+	}
+
+	// an earlier month: its own three months, whole
+	jan := platform.Date{Y: 2025, M: 1, D: 1}
+	early, err := e.svc.Overview(e.ctx, e.u, query.Context{Currency: "PLN"}, &jan, 12, investments.Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := early.IncomeWeeks
+	if len(w) != 14 || w[0].From.String() != "2024-11-01" || w[0].To.String() != "2024-11-03" || w[13].To.String() != "2025-01-31" ||
+		w[4].From.String() != "2024-11-25" || w[4].IncomeMinor != 888800 {
+		t.Errorf("January's window: %+v", w)
+	}
+}

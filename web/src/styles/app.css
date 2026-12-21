@@ -1699,7 +1699,8 @@ table.mt {
 .o_sankey .card-b {
   height: 20rem;
 }
-.o_top {
+.o_top,
+.o_topin {
   grid-column: span 6;
 }
 .o_savings {
@@ -1707,6 +1708,9 @@ table.mt {
 }
 .o_week {
   grid-column: span 3;
+}
+.o_inweek {
+  grid-column: span 6;
 }
 .o_balance {
   grid-column: span 12;
@@ -1726,9 +1730,7 @@ table.mt {
     grid-column: span 12;
   }
   .ov-grid > .o_savings,
-  .ov-grid > .o_week,
-  .ov-grid > .o_fire,
-  .ov-grid > .o_yoc {
+  .ov-grid > .o_week {
     grid-column: span 6;
   }
   .ovk {
@@ -1958,6 +1960,9 @@ table.mt {
 }
 .otab td.neg {
   color: var(--neg);
+}
+.otab td.pos {
+  color: var(--pos);
 }
 .otab tr[data-a] {
   cursor: pointer;
@@ -2607,7 +2612,7 @@ body.has-qbar .toast {
 .vt-title .ib {
   margin-left: 0.125rem;
 }
-/* settings, shortcuts, chart order, duplicates, investments */
+/* settings, shortcuts, chart order, duplicates */
 .pop-scroll {
   flex: 1;
   min-height: 0;
@@ -2832,166 +2837,6 @@ body.has-qbar .toast {
 }
 .dg-t td.act {
   text-align: right;
-}
-.inv {
-  height: 100%;
-  overflow: auto;
-  padding: 0.375rem 0.625rem 0.625rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.inv.big {
-  padding: 0.25rem 0.25rem 1rem;
-  gap: 1rem;
-}
-.alloc {
-  display: flex;
-  height: 0.625rem;
-  border-radius: 0.3rem;
-  overflow: hidden;
-  gap: 2px;
-  flex: none;
-}
-.alloc i {
-  min-width: 2px;
-}
-.inv-t .sub2 {
-  font-size: 0.65rem;
-  color: var(--muted);
-  margin-top: 0.1rem;
-  white-space: normal;
-}
-.inv-t td.pos {
-  color: var(--pos);
-}
-.inv-t tr.tot td {
-  font-weight: 600;
-  border-top: 1px solid var(--border-2);
-}
-.inv-t.edit td {
-  padding: 0.25rem 0.375rem;
-}
-.inv-hint {
-  margin-top: auto;
-}
-.inv-sec {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.inv-sec .lbl {
-  display: flex;
-  align-items: center;
-  padding: 0;
-}
-.inv-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
-  gap: 0.625rem;
-}
-.inv-grid.sm {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 0.5rem;
-}
-.inv-grid label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.72rem;
-  color: var(--text-2);
-}
-.inv-in {
-  width: 100%;
-  height: 1.8rem;
-  border: 1px solid var(--border-2) !important;
-  background: var(--input);
-  border-radius: 0.375rem;
-  padding: 0 0.5rem;
-  font: 0.78rem var(--mono);
-  color: var(--text);
-  text-align: right;
-}
-.inv-in.txt {
-  font-family: var(--sans);
-  text-align: left;
-}
-.inv-in:focus {
-  outline: 0;
-  border-color: var(--accent) !important;
-}
-.inv-tot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.5rem;
-  font-size: 0.78rem;
-  color: var(--text-2);
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border);
-}
-.inv-tot b {
-  font-family: var(--mono);
-  font-weight: 600;
-  color: var(--text);
-}
-.inv-tot b.neg {
-  color: var(--neg);
-}
-.inv-tot b.pos {
-  color: var(--pos);
-}
-.fire {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.375rem 0.875rem 0.75rem;
-  height: 100%;
-  overflow: auto;
-}
-.fire-n {
-  font-size: 1.6rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--text);
-}
-.fire .hint b {
-  color: var(--text);
-}
-.meter {
-  height: 0.5rem;
-  border-radius: 0.25rem;
-  background: var(--hover-strong);
-  overflow: hidden;
-  flex: none;
-}
-.meter i {
-  display: block;
-  height: 100%;
-  background: var(--s1);
-  border-radius: 0.25rem;
-}
-.fire-p {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.75rem;
-  color: var(--text-2);
-}
-.fire-p b {
-  color: var(--text);
-}
-.o_fire {
-  grid-column: span 3;
-}
-.o_yoc {
-  grid-column: span 3;
-}
-.o_inv {
-  grid-column: span 6;
-}
-.o_fire .card-b,
-.o_yoc .card-b,
-.o_inv .card-b {
-  height: 17rem;
 }
 /* AI assistant panel */
 .aibtn {

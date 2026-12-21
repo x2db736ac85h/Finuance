@@ -209,11 +209,16 @@ type DaySpend struct {
 // DailySpend aggregates the expenses (the income, for a context narrowed to it) of the scoped (or base) rows booked in [from, to) per day,
 // oldest first; days without expenses are left out.
 func (in *Insight) DailySpend(scoped bool, from, to platform.Date) ([]DaySpend, error) {
+	amount, pred := in.side()
+	return in.daily(scoped, amount, pred, from, to)
+}
+
+// daily sums one side of the money per day: amount and pred are fixed text, never input.
+func (in *Insight) daily(scoped bool, amount, pred string, from, to platform.Date) ([]DaySpend, error) {
 	c, w, err := in.r.sums(scoped)
 	if err != nil {
 		return nil, err
 	}
-	amount, pred := in.side()
 	rows, err := in.tx.Query(in.ctx, "SELECT t.booked_on, sum("+amount+")::bigint, count(*) FROM "+source(c.joins()...)+
 		" WHERE "+w+" AND "+pred+" AND t.booked_on >= "+c.Add(from.String())+"::date AND t.booked_on < "+
 		c.Add(to.String())+"::date GROUP BY 1 ORDER BY 1", c.Args...)

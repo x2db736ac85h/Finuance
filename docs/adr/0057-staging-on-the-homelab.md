@@ -246,3 +246,24 @@ by itself; production's bump stays a pull request that waits for the maintainer.
   decided when it arrives.
 - Who merges the staging pull request is the merging rule in `CLAUDE.md` and
   `docs/PROGRESS.md`, not this document.
+
+## Addendum, 2026-12-19: no token for the staging bump (task 30.48)
+
+The maintainer decided against `STAGING_BUMP_TOKEN` before it was ever created, and its path is
+removed from `release.yml`, `tools/staging-bump-pr.sh` and the RUNBOOK.
+
+- **Why.** The addendum above says a leaked token "cannot change `main`". That holds only as long
+  as something besides the token stands between a pull request and `main`, and nothing does: the
+  ruleset asks for a pull request with green checks and for no approving review, and a token with
+  Contents and Pull requests read and write may merge a pull request. Whoever held it could open a
+  pull request, wait for CI and merge it. A long-lived secret with that reach is too much for
+  what it buys.
+- **What it bought.** Staging's pull request started its CI alone. Without it the pull request is
+  closed and reopened once, as production's always was; the agent does that when it merges the
+  bump (the merging rule's exception of 2026-12-10 is unchanged), and with nobody in a session
+  the pull request waits.
+- **What changed.** `staging-bump` is one job again, with the workflow's token (contents and
+  pull requests write, for that job only), and `staging-bump-fallback` is gone. The pull request
+  and the run's summary always say "CI was not started: close and reopen".
+- **Still open:** the GitHub App considered above (short-lived tokens, tied to no person) would
+  start CI without this risk; not worth it for one pull request per release today.

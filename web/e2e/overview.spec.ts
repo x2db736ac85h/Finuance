@@ -61,7 +61,9 @@ test('every card shows the legacy numbers for the latest month', async ({ page }
   await setup(page);
   await expect(page.getByRole('group', { name: 'Projected spend · PLN' })).toContainText('9,394.50');
   await expect(page.getByText('Month in progress — data until Mar 17, 2025')).toBeVisible();
-  await expect(card(page, 'Highlights').locator('.hl-t')).toHaveText(
+  // ALLOWED_DIFFS row 17: the sentence about income against the previous month is ours alone (task
+  // 30.41); it is left out by its kind, and every sentence the legacy app wrote is compared as before
+  await expect(card(page, 'Highlights').locator('.hl:not([data-kind="incomeVsPrev"]) .hl-t')).toHaveText(
     (oracle.cards['o_high']?.card.lines ?? []).map((l) => l.text),
   );
   for (const [key, title] of Object.entries(TITLES)) {
@@ -135,4 +137,76 @@ test('a largest expense opens the table at its row; a bar picks the month', asyn
   await card(page, 'Largest expenses').locator('tbody tr').first().click();
   await expect(page.locator('tr[data-i].sel')).toBeVisible();
   await expect(page.locator('.inspector')).toContainText('WSPÓLNOTA MIESZKANIOWA');
+});
+
+test('the largest income of a month is listed, largest first, and opens the table at its row', async ({ page }) => {
+  const accountId = await setup(page);
+  await card(page, 'Cash flow').locator('rect[data-month="2025-02"]').click();
+  await expect(page.getByRole('combobox', { name: 'Month' })).toHaveValue('2025-02');
+  const want = (
+    (await (
+      await page.request.post('/api/v1/overview', {
+        headers: API_HEADERS,
+        data: { context: { accountIds: [accountId] }, month: '2025-02', months: 12 },
+      })
+    ).json()) as Schemas['Overview']
+  ).data;
+  const rows = want?.largestIncome ?? [];
+  expect(rows.length).toBeGreaterThan(0);
+  // money in only, largest first, and no more than the month's income (958,000 minor units in the demo file)
+  expect(rows.every((r, i) => r.amountMinor > 0 && (i === 0 || r.amountMinor <= (rows[i - 1]?.amountMinor ?? 0)))).toBe(
+    true,
+  );
+  expect(rows.reduce((a, r) => a + r.amountMinor, 0)).toBe(want?.current.incomeMinor);
+  const income = card(page, 'Largest income');
+  await expect(income.locator('.card-h .sub')).toHaveText('February 2025');
+  await expect(income.locator('tbody tr')).toHaveCount(Math.min(rows.length, 12));
+  await expect(income.locator('tbody tr').first()).toContainText(rows[0]?.payeeGroup ?? '');
+  await expect(income.locator('tbody tr td.pos')).toHaveCount(Math.min(rows.length, 12));
+  // the expenses card beside it keeps its own rows
+  await expect(card(page, 'Largest expenses').locator('tbody tr').first()).toContainText('WSPÓLNOTA MIESZKANIOWA');
+  await income.locator('tbody tr').first().click();
+  await expect(page.locator('tr[data-i].sel')).toBeVisible();
+  await expect(page.locator('.inspector')).toContainText(rows[0]?.payee ?? '');
+});
+
+test('income by week: a bar per calendar week of the three months, and the same weeks in its table', async ({
+  page,
+}) => {
+  const accountId = await setup(page);
+  const want =
+    (
+      (await (
+        await page.request.post('/api/v1/overview', {
+          headers: API_HEADERS,
+          data: { context: { accountIds: [accountId] }, months: 12 },
+        })
+      ).json()) as Schemas['Overview']
+    ).data?.incomeWeeks ?? [];
+  // March 2025 in progress: January 1 (a Wednesday) to the data's last day, Monday March 17
+  expect(want).toHaveLength(12);
+  expect([want[0]?.from, want[0]?.to, want[11]?.from, want[11]?.to]).toEqual([
+    '2025-01-01',
+    '2025-01-05',
+    '2025-03-17',
+    '2025-03-17',
+  ]);
+  const weeks = card(page, 'Income by week');
+  await expect(weeks.locator('.card-h .sub')).toHaveText('per week · 3 months');
+  await expect(weeks.getByRole('img', { name: 'Income per calendar week' })).toBeVisible();
+  // the spending card beside it is still there
+  await expect(
+    card(page, 'Spending by weekday').getByRole('img', { name: 'Average spending by weekday' }),
+  ).toBeVisible();
+  await weeks.getByTitle(/^Open larger/).click();
+  const dialog = page.getByRole('dialog', { name: 'Income by week' });
+  await dialog.getByRole('button', { name: 'Table' }).click();
+  await expect(dialog.locator('table.mt thead th')).toHaveText(['Week', 'Income']);
+  const got = await tableOf(dialog);
+  expect(got).toHaveLength(13); // the weeks and the total
+  expect(got[0]?.[0]).toBe('Jan 1, 2025 – Jan 5, 2025');
+  expect(got[11]?.[0]).toBe('Mar 17, 2025');
+  const minor = (s: string | undefined) => Math.round(Number((s ?? '').replace(/[^\d.-]/g, '')) * 100);
+  expect(got.slice(0, 12).map((r) => minor(r[1]))).toEqual(want.map((w) => w.incomeMinor));
+  expect(minor(got[12]?.[1])).toBe(want.reduce((a, w) => a + w.incomeMinor, 0));
 });
