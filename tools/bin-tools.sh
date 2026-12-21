@@ -13,7 +13,7 @@ SQLC_VERSION=1.31.1
 # renovate: datasource=github-releases depName=golangci/golangci-lint
 GOLANGCI_VERSION=2.15.0
 # renovate: datasource=github-releases depName=aquasecurity/trivy
-TRIVY_VERSION=0.76.2
+TRIVY_VERSION=0.77.0
 # renovate: datasource=github-releases depName=rhysd/actionlint
 ACTIONLINT_VERSION=1.7.12
 # renovate: datasource=github-releases depName=zizmorcore/zizmor
@@ -50,10 +50,10 @@ checksum() {
     golangci-lint:linux_arm64)   echo b4d8f17068b35ee6060cc2f69a16fb48740d706fbba81661c318649c114a6998 ;;
     golangci-lint:darwin_amd64)  echo 767b899a28285e88ded2823d5dcc4bc5ef681173eb2d80f029a7b17ee4ece3b8 ;;
     golangci-lint:darwin_arm64)  echo d1e409481a8ca846c4bc97e781eb5cb1bd5c23353a0b3977a1cbda1b1b6447d5 ;;
-    trivy:linux_amd64)           echo bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf ;;
-    trivy:linux_arm64)           echo ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3 ;;
-    trivy:darwin_amd64)          echo e08bb9ea449ecf66c6bfb03cbb8697c503ff33d35fc585c9747e3eaeb7ed4c7b ;;
-    trivy:darwin_arm64)          echo ae7ea358326960406b703c77b2ac490190797d80b306b5b50c2a27221da0a5b8 ;;
+    trivy:linux_amd64)           echo c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 ;;
+    trivy:linux_arm64)           echo fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595 ;;
+    trivy:darwin_amd64)          echo 80418b41b3371b2013a28d438f6051e0d430ba6619a71efb4bcb423b367fdfd7 ;;
+    trivy:darwin_arm64)          echo 83a0ed9b360e31c07b9bdfed3dadea01136f83fbe3b7f6f57112b2aa033783c5 ;;
     actionlint:linux_amd64)      echo 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 ;;
     actionlint:linux_arm64)      echo 325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6 ;;
     actionlint:darwin_amd64)     echo 5b44c3bc2255115c9b69e30efc0fecdf498fdb63c5d58e17084fd5f16324c644 ;;
