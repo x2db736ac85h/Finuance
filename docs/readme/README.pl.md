@@ -24,26 +24,30 @@ Pobierz pliki CSV, które Twój bank już udostępnia, upuść je w Finuance i z
 
 ## Co potrafi Finuance
 
-- 📥 **Czyta plik z Twojego banku.** Rozpoznaje kolumny, daty, walutę i znak dziesiętny, a przed zapisaniem czegokolwiek pokazuje podgląd.
-- 🧹 **Każdą transakcję przechowuje raz.** Zaimportuj okres od stycznia do marca, a potem od lutego do kwietnia: część wspólna zostanie tylko raz, z Twoimi kategoriami i notatkami.
-- 🔎 **Znajduje każdą transakcję.** Filtruj kolumnę, wpisując `>100`, `2025-03` albo `!kino`.
-- ✨ **Odpowiada na pytania.** „Ile w marcu poszło na restauracje?” Opcjonalny asystent to sprawdzi i pokaże, skąd wzięła się liczba.
-- 🔒 **Chroni prywatność.** Sama baza danych oddziela od siebie dane różnych osób. Administratorzy widzą liczbę wpisów, nigdy cudze pieniądze.
+- **Czyta plik z Twojego banku.** Rozpoznaje kolumny, daty, walutę i znak dziesiętny, a przed zapisaniem czegokolwiek pokazuje podgląd.
+- **Każdą transakcję przechowuje raz.** Zaimportuj okres od stycznia do marca, a potem od lutego do kwietnia: część wspólna zostanie tylko raz, z Twoimi kategoriami i notatkami.
+- **Znajduje każdą transakcję.** Filtruj kolumnę, wpisując `>100`, `2025-03` albo `!kino`.
+- **Odpowiada na pytania.** „Ile w marcu poszło na restauracje?” Opcjonalny asystent to sprawdzi i pokaże, skąd wzięła się liczba.
+- **Chroni prywatność.** Sama baza danych oddziela od siebie dane różnych osób. Administratorzy widzą liczbę wpisów, nigdy cudze pieniądze.
 
 ## Na własnym serwerze, z Dockerem
 
 Potrzebujesz 64-bitowego Linuksa lub Maca z Docker Compose 2.23.1 albo nowszym.
 
 ```bash
-mkdir finuance && cd finuance
-curl -fLO https://github.com/x2db736ac85h/Finuance/releases/latest/download/compose.prod.yaml
-curl -fL -o .env https://github.com/x2db736ac85h/Finuance/releases/latest/download/finuance.env.example
-sed -n 's/^#> //p' .env | sh     # wpisuje losowe hasła
-docker compose up -d --wait
-openssl rand -base64 18 | tee /dev/stderr | docker compose exec -T api /finuance admin create-user -email=you@example.com -admin -password-stdin
+# Pobierz skrypt instalacyjny i przeczytaj go przed uruchomieniem
+curl -fLO https://github.com/x2db736ac85h/Finuance/releases/latest/download/setup.sh
+less setup.sh
+
+# Utwórz .env z losowymi hasłami, uruchom całość, dodaj pierwszego administratora
+sh setup.sh docker --host localhost --admin you@example.com
 ```
 
-W ostatnim poleceniu wpisz swój adres e-mail; polecenie wypisze Twoje hasło. Potem otwórz https://localhost i zaloguj się. Przeglądarka będzie ostrzegać o certyfikacie, dopóki [nie oznaczysz go jako zaufanego](../../deploy/docker/README.md#stop-the-certificate-warning).
+Wpisz swój adres e-mail. Potem otwórz https://localhost i zaloguj się hasłem, które wypisze skrypt. Przeglądarka będzie ostrzegać o certyfikacie, dopóki [nie oznaczysz go jako zaufanego](../../deploy/docker/README.md#stop-the-certificate-warning).
+
+## Technologia
+
+Finuance to API i worker w Go, PostgreSQL oraz aplikacja w React. Działa w Docker Compose albo na Kubernetesie, gdzie Argo CD wdraża je z repozytorium. Obrazy są podpisane, dostępność i czas odpowiedzi mają mierzone cele (SLO), a odtwarzanie z kopii zapasowej jest przećwiczone: 71 sekund. Szczegóły są po angielsku: [Architecture](../../README.md#architecture) i [Operations](../../README.md#operations).
 
 ## Więcej
 
