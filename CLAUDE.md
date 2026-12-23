@@ -4,16 +4,36 @@ Finuance is a self-hosted personal-finance app for bank CSV exports: Go API + wo
 It began as a rebuild of a single-file app, which was retired in Phase 28 (its files are in the git history; parity with it is no longer a requirement).
 
 ## Start of every session
-1. Read `docs/PROGRESS.md` (current phase, open tasks, decisions) — imported below. It is kept short on purpose;
+1. Read `docs/PROGRESS.md` (current phase, decisions, what was released) — imported below. It is kept short on purpose;
    the task-by-task record of closed phases is in `docs/archive/`: search it when needed, never load it whole.
+   Open work is not in it: read the board ("The board", below).
 2. Decide which kind of work this is:
    - **A phase** (`/phase-start NN`, or continuing the current one): read the phase in `docs/PLAN.md` §9 and the
      sections it lists under "Read first"; start in plan mode, propose tasks and wait for approval before editing code.
    - **A small change between phases** (a fix, a small improvement, a question the maintainer asks for directly):
      no plan mode and no phase. Its own branch, tests, a changelog line if users would notice it, one pull request,
-     one line in PROGRESS's session log. If it grows, or needs a decision, stop and propose a phase or a Backlog item.
+     its item on the board (made with the `propose` skill if it has none), one line in PROGRESS's session log.
+     If it grows, or needs a decision, stop and propose a phase or a Backlog item.
 
 @docs/PROGRESS.md
+
+## The board
+Tasks, follow-ups, bugs and ideas are issues in the private environment repository (`finuance-env`), shown on the
+maintainer's private project board: one item per feature, bug or idea, with its phase, status and kind.
+- **Reaching it:** the scripts are in `finuance-env`, folder `board/` (`list.sh`, `add.sh`, `set.sh`; each file's
+  header says how). They use the maintainer's own `gh` login, which needs the `project` scope. If `finuance-env` is
+  not attached to the session, or the scope is missing, say so and ask; never keep the list of open work in this
+  repository instead.
+- **A new request from the maintainer** (an idea, a bug, a change, at any moment): the `propose` skill makes it an
+  item and reports where it went. Nothing asked for is left only in the conversation.
+- **Taking work:** when working on a phase, read the phase's items at the start and again after every finished task
+  (`board/list.sh --phase NN`). Take the `Planned` ones, bugs first. An item marked *Needs decision* is not built:
+  ask the maintainer its question. The rules on merging and on asking at a real fork apply as before.
+- **Status:** *In progress* when you start, *In review* with the pull request's number when it is open; when it is
+  merged, close the item with one comment: what, the pull request, the proof (`board/set.sh N --done …`).
+- **Nothing of it in this repository.** A commit, a pull request and a document here cite an item as
+  `finuance-env#N` and say in their own words what changed; they never copy an item's title or text, and never
+  the board's address or ids. No token for it exists in this repository or its CI.
 
 ## Sources of truth
 - Plan and specs: `docs/PLAN.md` (§4 domain rules, §5 schema, §6 API, §7 frontend; these describe Phases 0–18).
@@ -23,9 +43,9 @@ It began as a rebuild of a single-file app, which was retired in Phase 28 (its f
 - `testdata/oracle/` holds the old app's recorded results as frozen expectations for the importer, de-duplication, filters, charts and the overview. They are test data now: not regenerated, and changed only with a reason in `testdata/oracle/ALLOWED_DIFFS.md`.
 
 ## Hard rules
-- Stay in scope: the current phase, or the one small change asked for. Other ideas go to the Backlog in PROGRESS.md.
+- Stay in scope: the current phase, or the one small change asked for. Other ideas become items on the board (the `propose` skill).
 - Every change ships with tests. Never skip, delete or weaken a failing test; ask instead. A test that fails once
-  and passes on a re-run is a finding: find the cause or record it in Follow-ups, don't re-run it away.
+  and passes on a re-run is a finding: find the cause or record it as an item on the board, don't re-run it away.
 - Run `make check` before every push (not every commit). It fails when one of its checks could not run;
   `ALLOW_SKIP=1` accepts that for one run and is said in the pull request. CI runs the integration and E2E suites
   on every pull request: locally, run the ones of the area you changed; all of `make test-integration` before closing a phase.
@@ -38,8 +58,9 @@ It began as a rebuild of a single-file app, which was retired in Phase 28 (its f
 - Never open, print or commit anything under `testdata/private/`.
 - Conventional Commits. Branch `phase/NN-name` (a small change: `fix/…`, `feat/…`, `docs/…`, `chore/…`).
   CI runs on pull requests, so open one (a draft is enough) to get it.
-- Update `docs/PROGRESS.md` after each task with **one line**: what, the pull request, the proof. The detail belongs
-  to the pull request, the changelog and the ADR. Remove a follow-up when it is done.
+- After each task: its item on the board is closed with one line (what, the pull request, the proof). `docs/PROGRESS.md`
+  gets a line in the session log for a session's work, a decision the maintainer made, and a release; no task lists.
+  The detail belongs to the pull request, the changelog and the ADR.
 - Merging: a green pull request that touches nothing under `deploy/` is merged without asking and reported. Ask the
   maintainer first for anything under `deploy/`, release tags and the `gitops-bump` pull request, Renovate's pull
   requests, and a change that settles a high-stakes design, security or interface decision. One exception (the maintainer,
