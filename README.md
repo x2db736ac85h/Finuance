@@ -9,6 +9,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-2a78d6?labelColor=22232c)](LICENSE)
 [![Interface in 17 languages](https://img.shields.io/badge/interface-17%20languages-d55181?labelColor=22232c)](docs/translating.md)
 
+**English** · [Deutsch](docs/readme/README.de.md) · [Français](docs/readme/README.fr.md) · [Polski](docs/readme/README.pl.md) · [Українська](docs/readme/README.uk.md)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.svg">
   <img alt="Three CSV files from two banks flow into Finuance and come out as one tidy table. A transaction that was in two of the files appears once." src="docs/readme/hero-light.svg" width="880">
