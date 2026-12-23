@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="392" viewBox="0 0 1000 392" role="img" aria-labelledby="t d">
+<title id="t">From bank exports to one table</title>
+<desc id="d">Three CSV files from two banks, two of them overlapping, flow into Finuance and come out as one tidy table. The transaction that was in both files appears once.</desc>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a191ff"/><stop offset="1" stop-color="#6d5ce7"/></linearGradient></defs>
+<style>
+.m{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#a9abb7}
+.f{font:600 12.5px -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif;fill:#9a9ca8}
+.p{font:600 15px -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif;fill:#ececf1}
+.s{font:12.5px -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif;fill:#9a9ca8}
+.a{font:600 15px ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace;text-anchor:end}
+.flow{fill:none;stroke:#7d6ee0;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:2 9;animation:go 1.4s linear infinite}
+.row{animation:in .5s ease-out both}
+@keyframes go{to{stroke-dashoffset:-22}}
+@keyframes in{from{opacity:0;transform:translateX(-14px)}}
+@media (prefers-reduced-motion:reduce){.flow,.row{animation:none}}
+</style>
+<path class="flow" d="M370 70C425 70 425 196 462 196"/>
+<path class="flow" d="M386 196C425 196 425 196 462 196"/>
+<path class="flow" d="M370 318C425 318 425 196 462 196"/>
+<path class="flow" d="M552 196H598"/>
+<g transform="translate(14 18) rotate(-1.6 175 54)">
+<rect x="0" y="3" width="350" height="108" rx="9" fill="#00000055"/><rect width="350" height="108" rx="9" fill="#191a21" stroke="#34363f"/>
+<path d="M.5 9a8.5 8.5 0 0 1 8.5-8.5h332a8.5 8.5 0 0 1 8.5 8.5v18H.5z" fill="#22232c"/><text class="f" x="13" y="18.5">lindenbank.csv</text>
+<rect x="7" y="31.5" width="336" height="20" rx="4" fill="#8b7cf638"/>
+<text class="m" x="13" y="46" textLength="324" lengthAdjust="spacingAndGlyphs">30.11.2026;30.11.2026;Café Mohnblume;Kartenz…</text>
+<text class="m" x="13" y="67" textLength="324" lengthAdjust="spacingAndGlyphs">29.11.2026;29.11.2026;Frischmarkt Kern;Karte…</text>
+<text class="m" x="13" y="88" textLength="324" lengthAdjust="spacingAndGlyphs">27.11.2026;26.11.2026;Nordlicht Software Gmb…</text>
+</g>
+<g transform="translate(30 142) rotate(1.1 175 54)">
+<rect x="0" y="3" width="350" height="108" rx="9" fill="#00000055"/><rect width="350" height="108" rx="9" fill="#191a21" stroke="#34363f"/>
+<path d="M.5 9a8.5 8.5 0 0 1 8.5-8.5h332a8.5 8.5 0 0 1 8.5 8.5v18H.5z" fill="#22232c"/><text class="f" x="13" y="18.5">banque-des-tilleuls.csv</text>
+<text class="m" x="13" y="46" textLength="324" lengthAdjust="spacingAndGlyphs">30/11/2026;30/11/2026;Primeur Les Saisons;Ca…</text>
+<text class="m" x="13" y="67" textLength="324" lengthAdjust="spacingAndGlyphs">29/11/2026;29/11/2026;Café des Arts;Carte;Re…</text>
+<text class="m" x="13" y="88" textLength="324" lengthAdjust="spacingAndGlyphs">28/11/2026;28/11/2026;Atelier Hirondelle;Vir…</text>
+</g>
+<g transform="translate(14 266) rotate(-0.9 175 44)">
+<rect x="0" y="3" width="350" height="87" rx="9" fill="#00000055"/><rect width="350" height="87" rx="9" fill="#191a21" stroke="#34363f"/>
+<path d="M.5 9a8.5 8.5 0 0 1 8.5-8.5h332a8.5 8.5 0 0 1 8.5 8.5v18H.5z" fill="#22232c"/><text class="f" x="13" y="18.5">lindenbank (1).csv</text>
+<rect x="7" y="31.5" width="336" height="20" rx="4" fill="#8b7cf638"/>
+<text class="m" x="13" y="46" textLength="324" lengthAdjust="spacingAndGlyphs">30.11.2026;30.11.2026;Café Mohnblume;Kartenz…</text>
+<text class="m" x="13" y="67" textLength="324" lengthAdjust="spacingAndGlyphs">26.11.2026;25.11.2026;Tankstelle Blitzblank;…</text>
+</g>
+<g transform="translate(464 152) scale(2.75)"><rect width="32" height="32" rx="8" fill="url(#g)"/><g transform="translate(4 4)" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M15.4 7.3a2.3 2.3 0 0 0-2.1-1.2c-1.2 0-2.1.7-2.1 1.6 0 2.2 4.4 1.3 4.4 3.6 0 1-.9 1.8-2.3 1.8a2.5 2.5 0 0 1-2.2-1.3M13.3 4.8v1.3M13.3 13.1v1.3"/></g></g>
+<rect x="606" y="22" width="384" height="350" rx="14" fill="#00000055"/><rect x="606" y="18" width="384" height="350" rx="14" fill="#191a21" stroke="#34363f"/>
+<text class="p" x="624" y="46">All accounts · EUR</text>
+<path d="M606.5 62h383" stroke="#282a33"/>
+<g class="row" style="animation-delay:0.30s"><rect x="624" y="80" width="13" height="13" rx="3.5" fill="#d55181"/><text class="p" x="650" y="84">Café Mohnblume</text><text class="s" x="650" y="102">30 Nov · Restaurants</text>
+<rect x="800" y="75" width="76" height="23" rx="11.5" fill="#2f2a55"/><text x="838" y="91" text-anchor="middle" style="font:600 12px -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif" fill="#c3b9ff">kept once</text>
+<text class="a" x="972" y="93" fill="#ececf1">−4.94</text></g>
+<path d="M606.5 112h383" stroke="#282a33"/>
+<g class="row" style="animation-delay:0.52s"><rect x="624" y="130" width="13" height="13" rx="3.5" fill="#eb6834"/><text class="p" x="650" y="134">Primeur Les Saisons</text><text class="s" x="650" y="152">30 Nov · Groceries</text>
+<text class="a" x="972" y="143" fill="#ececf1">−7.02</text></g>
+<path d="M606.5 162h383" stroke="#282a33"/>
+<g class="row" style="animation-delay:0.74s"><rect x="624" y="180" width="13" height="13" rx="3.5" fill="#eb6834"/><text class="p" x="650" y="184">Frischmarkt Kern</text><text class="s" x="650" y="202">29 Nov · Groceries</text>
+<text class="a" x="972" y="193" fill="#ececf1">−25.27</text></g>
+<path d="M606.5 212h383" stroke="#282a33"/>
+<g class="row" style="animation-delay:0.96s"><rect x="624" y="230" width="13" height="13" rx="3.5" fill="#d55181"/><text class="p" x="650" y="234">Café des Arts</text><text class="s" x="650" y="252">29 Nov · Restaurants</text>
+<text class="a" x="972" y="243" fill="#ececf1">−36.72</text></g>
+<path d="M606.5 262h383" stroke="#282a33"/>
+<g class="row" style="animation-delay:1.18s"><rect x="624" y="280" width="13" height="13" rx="3.5" fill="#2a78d6"/><text class="p" x="650" y="284">Atelier Hirondelle</text><text class="s" x="650" y="302">28 Nov · Income</text>
+<text class="a" x="972" y="293" fill="#81c995">+2,640.00</text></g>
+<path d="M606.5 312h383" stroke="#282a33"/>
+<g class="row" style="animation-delay:1.40s"><rect x="624" y="330" width="13" height="13" rx="3.5" fill="#2a78d6"/><text class="p" x="650" y="334">Nordlicht Software</text><text class="s" x="650" y="352">27 Nov · Income</text>
+<text class="a" x="972" y="343" fill="#81c995">+3,410.00</text></g>
+</svg>
