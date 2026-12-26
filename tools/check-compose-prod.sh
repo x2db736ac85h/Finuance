@@ -67,7 +67,7 @@ for wf in .github/workflows/daily-scan.yml .github/workflows/release.yml; do
 done
 pinned=$(grep -oE "$pattern" "$f" | awk '{print $2}' | sort -u)
 for image in caddy postgres; do
-  grep -qE "^$image:[^@]+@sha256:" <<<"$pinned" || { echo "check-compose-prod: the daily scan's pattern finds no pinned $image image in $f"; status=1; }
+  grep -qE "(^|/)$image:[^@]+@sha256:" <<<"$pinned" || { echo "check-compose-prod: the daily scan's pattern finds no pinned $image image in $f"; status=1; }
 done
 
 # Renders with Caddy, with a proxy of your own, and without an address to an origin the api refuses.
