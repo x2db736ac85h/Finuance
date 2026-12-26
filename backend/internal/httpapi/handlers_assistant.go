@@ -403,8 +403,8 @@ func proposalGoalDTO(g *assistant.ProposalGoal) *gen.ProposalGoal {
 	}
 	out := &gen.ProposalGoal{Id: g.ID, Name: g.Name, Kind: gen.ProposalGoalKind(g.Kind), TargetMinor: g.TargetMinor, Currency: g.Currency,
 		AccountId: g.AccountID, CategoryId: g.CategoryID, BaselineMonths: g.BaselineMonths}
-	if d, err := platform.ParseDate(g.Deadline); err == nil {
-		out.Deadline = *dateDTO(&d)
+	if d, err := platform.ParseDate(g.Deadline); err == nil { // "": an earn goal without an end date
+		out.Deadline = dateDTO(&d)
 	}
 	if g.AccountName != "" {
 		out.AccountName = &g.AccountName

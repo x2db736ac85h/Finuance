@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -34,6 +35,93 @@ func TestGoalsHTTP(t *testing.T) {
 		num(cut.body["baselineMonths"]) != 3 {
 		t.Errorf("reduce goal = %s", cut.raw)
 	}
+	// an income goal (30.44): an amount a month from all income of the demo's year, each month
+	// measured whole, never behind or missed
+	earn := b.do("POST", "/goals", map[string]any{"name": "Income", "kind": "earn", "targetMinor": 100, "startsOn": "2025-01-15",
+		"deadline": "2025-03-31"})
+	expect(t, earn, 201, "")
+	ep := obj(t, earn.body, "progress")
+	months := ep["months"].([]any)
+	if earn.body["kind"] != "earn" || earn.body["currency"] != "PLN" || num(earn.body["targetMinor"]) != 100 || earn.body["account"] != nil ||
+		earn.body["category"] != nil || ep["state"] != "done" || num(ep["monthsPast"]) != 3 || num(ep["monthsKept"]) != 3 || len(months) != 3 ||
+		ep["savedMinor"] != nil || ep["baselineMinor"] != nil || ep["monthlyLimitMinor"] != nil {
+		t.Errorf("earn goal = %s", earn.raw)
+	}
+	if m := months[0].(map[string]any); m["month"] != "2025-01" || num(m["receivedMinor"]) <= 0 || m["reached"] != true {
+		t.Errorf("earn goal's first month = %v", m)
+	}
+	earnID := earn.body["id"].(string)
+	// far more than ever came in: the same months, none reached, and the goal ended (not missed)
+	more := b.do("PATCH", "/goals/"+earnID, map[string]any{"name": "Income", "targetMinor": 900000000, "categoryId": food,
+		"deadline": "2025-03-31", "version": 1})
+	expect(t, more, 200, "")
+	if mp := obj(t, more.body, "progress"); mp["state"] != "ended" || num(mp["monthsKept"]) != 0 || obj(t, more.body, "category")["id"] != food {
+		t.Errorf("earn goal after the change = %s", more.raw)
+	}
+	for name, body := range map[string]map[string]any{
+		"earn without an amount": {"name": "x", "kind": "earn", "deadline": "2030-01-01"},
+		"earn on an account":     {"name": "x", "kind": "earn", "targetMinor": 1, "accountId": accID, "deadline": "2030-01-01"},
+		"earn with a percentage": {"name": "x", "kind": "earn", "targetMinor": 1, "reducePct": 10, "deadline": "2030-01-01"},
+	} {
+		if r := b.do("POST", "/goals", body); r.code != 422 {
+			t.Errorf("%s: %d %s", name, r.code, r.raw)
+		}
+	}
+	expect(t, b.do("DELETE", "/goals/"+earnID, nil), 204, "")
+
+	// an income goal's end date is optional (the maintainer, 2026-12-26): without one the goal
+	// carries neither deadline nor daysLeft and, a year after the data's last month, still runs
+	open := b.do("POST", "/goals", map[string]any{"name": "Open", "kind": "earn", "targetMinor": 100, "startsOn": "2025-01-15"})
+	expect(t, open, 201, "")
+	absent := func(when string, r resp) {
+		t.Helper()
+		_, deadline := r.body["deadline"]
+		_, days := obj(t, r.body, "progress")["daysLeft"]
+		if st := obj(t, r.body, "progress")["state"]; deadline || days || (st != "reached" && st != "in_progress") {
+			t.Errorf("%s: an income goal without an end date = %s", when, r.raw)
+		}
+	}
+	absent("created", open)
+	if op := obj(t, open.body, "progress"); len(op["months"].([]any)) != 12 || num(op["monthsPast"]) < 12 {
+		t.Errorf("its months = %s", open.raw)
+	}
+	openID := open.body["id"].(string)
+	// the date is set, moved and taken away through the update, whose body is the goal as it is to be
+	set := b.do("PATCH", "/goals/"+openID, map[string]any{"name": "Open", "targetMinor": 100, "deadline": "2025-03-31", "version": 1})
+	expect(t, set, 200, "")
+	if sp := obj(t, set.body, "progress"); set.body["deadline"] != "2025-03-31" || sp["state"] != "done" || num(sp["daysLeft"]) != 0 || sp["daysLeft"] == nil {
+		t.Errorf("an end date set = %s", set.raw)
+	}
+	moved := b.do("PATCH", "/goals/"+openID, map[string]any{"name": "Open", "targetMinor": 100, "deadline": "2034-12-31", "version": 2})
+	expect(t, moved, 200, "")
+	if moved.body["deadline"] != "2034-12-31" || num(obj(t, moved.body, "progress")["daysLeft"]) <= 0 {
+		t.Errorf("an end date moved = %s", moved.raw)
+	}
+	cleared := b.do("PATCH", "/goals/"+openID, map[string]any{"name": "Open", "targetMinor": 100, "version": 3})
+	expect(t, cleared, 200, "")
+	absent("cleared", cleared)
+	if num(cleared.body["version"]) != 4 {
+		t.Errorf("cleared = %s", cleared.raw)
+	}
+	// only an income goal: the other kinds are refused without their deadline, in words, on
+	// create and on update, and the goal that was there keeps its date
+	for name, r := range map[string]resp{
+		"save, created":   b.do("POST", "/goals", map[string]any{"name": "x", "kind": "save", "targetMinor": 1}),
+		"reduce, created": b.do("POST", "/goals", map[string]any{"name": "x", "kind": "reduce", "categoryId": food, "reducePct": 10}),
+		"save, updated":   b.do("PATCH", "/goals/"+save.body["id"].(string), map[string]any{"name": "Holiday", "targetMinor": 500000, "accountId": accID, "version": 1}),
+		"reduce, updated": b.do("PATCH", "/goals/"+cut.body["id"].(string), map[string]any{"name": "x", "categoryId": food, "reducePct": 20, "version": 1}),
+	} {
+		if r.code != 422 || r.body["code"] != "validation_failed" || !strings.Contains(r.raw, "needs a deadline") {
+			t.Errorf("%s without a deadline: %d %s", name, r.code, r.raw)
+		}
+	}
+	// the list: the open goals that have a deadline first, the one without after them
+	if gs := b.do("GET", "/goals", nil).body["goals"].([]any); len(gs) != 3 || gs[2].(map[string]any)["id"] != openID ||
+		gs[0].(map[string]any)["deadline"] != "2025-12-31" || gs[1].(map[string]any)["deadline"] != "2025-12-31" {
+		t.Errorf("the list with a goal without an end date = %v", gs)
+	}
+	expect(t, b.do("DELETE", "/goals/"+openID, nil), 204, "")
+
 	all := b.do("GET", "/goals", nil)
 	expect(t, all, 200, "")
 	if gs := all.body["goals"].([]any); len(gs) != 2 {

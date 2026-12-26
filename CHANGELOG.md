@@ -27,6 +27,28 @@ notes of their version.
   part of the instance's settings document.
 - For API clients: `regularIncome` and `exchangesLeftOut` in the overview's answer, the highlight
   kind `incomeLate`, and `income.exchangeMinHundredths` in the instance settings.
+- **An income goal.** *Goals* has a third kind beside saving and spending less: **earn an amount a
+  month**, from all income or from one category ("3,000 a month from Salary"), in one currency
+  like every goal. The card shows what came in this month against the amount, and the goal's
+  window lists each month with what was received, the target and whether it was reached. Reaching
+  it is good (a green check mark with the word "Reached"); being under it is not a fault, so
+  there is no warning, no "behind" and no pace marker: the month is "In progress", and a goal
+  whose last day has passed with a month under the amount has "Ended". A month counts whole,
+  including the one the goal starts in. **Its end date is optional:** leave *Deadline (optional)*
+  empty and the goal runs until you close it; the card then says "no end date" where the others
+  count their days, and such a goal never becomes "Done" or "Ended". A date can be given later
+  and taken away again. Saving and spending-less goals still need their deadline. The assistant
+  reads an income goal and can change one (it can give one an end date, not take it away); it
+  does not propose new ones yet.
+- **Upgrade note:** database migration 00046 (the `goals` table accepts the kind `earn`, and a
+  goal of that kind may have no deadline; applied by itself at start, nothing to do by hand).
+  Going back to an earlier version removes income goals, which that version cannot read.
+- For API clients: the goal kind `earn`, the progress states `reached`, `in_progress` and `ended`,
+  and `progress.months`. A goal's `deadline` and its `progress.daysLeft` are no longer in every
+  answer: an income goal without an end date has neither (every save and reduce goal still has
+  both). `deadline` is optional in `POST /goals` and `PATCH /goals/{id}` for the kind `earn`; a
+  `PATCH` that leaves it out takes an income goal's end date away, and for the other kinds it is
+  `422 validation_failed`. `fin goals` prints `-` for such a goal.
 
 ### Changed
 

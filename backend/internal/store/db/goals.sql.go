@@ -211,6 +211,58 @@ func (q *Queries) GoalCategoryMonths(ctx context.Context, arg GoalCategoryMonths
 	return items, nil
 }
 
+const goalIncomeMonths = `-- name: GoalIncomeMonths :many
+SELECT date_trunc('month', t.booked_on)::date AS month, coalesce(sum(t.amount_minor), 0)::bigint AS received_minor
+FROM transactions t
+WHERE t.user_id = $1 AND t.amount_minor > 0 AND NOT t.is_transfer
+  AND ($2::uuid IS NULL OR t.category_id = $2::uuid)
+  AND t.booked_on BETWEEN $3 AND $4 AND t.currency = $5
+  AND t.account_id IN (SELECT a.id FROM accounts a WHERE a.user_id = $1 AND a.currency = $5)
+GROUP BY 1 ORDER BY 1
+`
+
+type GoalIncomeMonthsParams struct {
+	UserID     uuid.UUID
+	CategoryID *uuid.UUID
+	FromOn     platform.Date
+	ToOn       platform.Date
+	Currency   string
+}
+
+type GoalIncomeMonthsRow struct {
+	Month         platform.Date
+	ReceivedMinor int64
+}
+
+// An earn goal: money in per month between two days (inclusive), from one category or, without
+// one, from everywhere, in the accounts of the goal's currency; transfers between the user's own
+// accounts left out.
+func (q *Queries) GoalIncomeMonths(ctx context.Context, arg GoalIncomeMonthsParams) ([]GoalIncomeMonthsRow, error) {
+	rows, err := q.db.Query(ctx, goalIncomeMonths,
+		arg.UserID,
+		arg.CategoryID,
+		arg.FromOn,
+		arg.ToOn,
+		arg.Currency,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GoalIncomeMonthsRow
+	for rows.Next() {
+		var i GoalIncomeMonthsRow
+		if err := rows.Scan(&i.Month, &i.ReceivedMinor); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const goalNet = `-- name: GoalNet :one
 SELECT coalesce(sum(t.amount_minor), 0)::bigint FROM transactions t
 WHERE t.user_id = $1 AND t.currency = $2 AND NOT t.is_transfer AND t.booked_on BETWEEN $3 AND $4
@@ -260,7 +312,7 @@ type InsertGoalParams struct {
 	ReducePct      *int16
 	BaselineMonths int16
 	StartsOn       platform.Date
-	Deadline       platform.Date
+	Deadline       *platform.Date
 	Now            time.Time
 }
 
@@ -304,9 +356,10 @@ func (q *Queries) InsertGoal(ctx context.Context, arg InsertGoalParams) (Goal, e
 }
 
 const listGoals = `-- name: ListGoals :many
-SELECT id, user_id, name, kind, target_minor, currency, account_id, category_id, reduce_pct, baseline_months, starts_on, deadline, status, version, created_at, updated_at FROM goals WHERE user_id = $1 ORDER BY (status = 'active') DESC, deadline, name COLLATE pl_natural, id
+SELECT id, user_id, name, kind, target_minor, currency, account_id, category_id, reduce_pct, baseline_months, starts_on, deadline, status, version, created_at, updated_at FROM goals WHERE user_id = $1 ORDER BY (status = 'active') DESC, deadline NULLS LAST, name COLLATE pl_natural, id
 `
 
+// Open ones first, by deadline; a goal without one (earn only) comes after those that have one.
 func (q *Queries) ListGoals(ctx context.Context, userID uuid.UUID) ([]Goal, error) {
 	rows, err := q.db.Query(ctx, listGoals, userID)
 	if err != nil {
@@ -374,7 +427,7 @@ type UpdateGoalParams struct {
 	CategoryID     *uuid.UUID
 	ReducePct      *int16
 	BaselineMonths int16
-	Deadline       platform.Date
+	Deadline       *platform.Date
 	Status         string
 	Now            time.Time
 	UserID         uuid.UUID
@@ -382,7 +435,8 @@ type UpdateGoalParams struct {
 	Version        int32
 }
 
-// The kind, currency and start stay; version must be the one the caller read.
+// The kind, currency and start stay; version must be the one the caller read. A deadline of
+// NULL is an earn goal without an end date (the schema refuses it for the other kinds).
 func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, error) {
 	row := q.db.QueryRow(ctx, updateGoal,
 		arg.Name,

@@ -61,3 +61,58 @@ are imported, recategorised or deleted later, and be undoable when the assistant
   keep right, for a value that is cheap to compute.
 - **Balance-based savings for every goal**: most accounts have no reliable balance column, and
   opening balances are optional.
+
+## Addendum (2026-12-21, task 30.44): a third kind, `earn`
+
+An income goal is not a budget and not a saving: the person sets an amount a month and earns
+towards it. It is a third kind in the same table (migration 00046 widens the `kind` constraint and
+requires an amount, no account and no percentage for it), with the rules of the other two where
+they apply (one currency, progress on read, versioned edits, the kind never changes).
+
+- **What counts:** money in (`amount_minor > 0`, transfers between the person's accounts left out)
+  on the accounts of the goal's currency, from one category when `category_id` is set and from all
+  income otherwise. `target_minor` is the amount **a month**.
+- **Months are calendar months and count whole**, the start's month included (a salary of the 10th
+  counts for a goal made on the 15th). A month is reached when what came in is at least the amount.
+- **States of its own:** `reached` (this month's amount came in), `in_progress` (it has not yet),
+  after the deadline `done` when every month reached the amount and `ended` otherwise. An income
+  goal is never `behind`, `missed` or `needs_attention`: being under the amount is not a fault,
+  so the interface shows it plainly, without a warning colour, and draws no pace marker. A
+  category deleted later leaves the goal measuring all income (`ON DELETE SET NULL`, as a save
+  goal's account).
+- **The answer carries the months** (`progress.months`, the latest twelve, oldest first) so that
+  each month's received amount can be shown against the target; `monthsKept` of `monthsPast` count
+  every past month.
+- **The assistant** reads an income goal with `goal_status` (its own fields, and one more sentence
+  in the tool's note only when such a goal is listed) and can change one with `update_goal`;
+  `create_goal` still makes save and reduce goals only, so the model's instructions and the evals
+  are as they were.
+
+### The end date is optional (the maintainer, 2026-12-26)
+
+"Earn 3,000 a month" has no natural last day, so an income goal may have none; a saving and a
+reduction are defined by theirs and keep it.
+
+- **Schema:** `goals.deadline` is nullable, with `CHECK (deadline IS NOT NULL OR kind = 'earn')`,
+  in the same migration 00046 (it was not released). Going down, the earn goals are deleted
+  first, so `NOT NULL` returns without a row in its way.
+- **Rules:** without a deadline the goal's months run on to today. It is `not_started`, `reached`
+  or `in_progress` and never `done` or `ended` (nothing has passed), and it has no days left. The
+  person closes it with its status when they want to. The list sorts open goals by deadline and
+  puts those without one after them.
+- **API:** `deadline` is optional in `Goal`, `GoalInput`, `GoalUpdate` and `ProposalGoal`, and
+  `progress.daysLeft` in `GoalProgress`; both are absent (not `null`) for such a goal, as every
+  other optional field of a goal is. The service, not the schema, says in words that a save or a
+  reduce goal needs its deadline (`422 validation_failed`, the code of every other goal rule).
+  **Clearing:** `PATCH /goals/{id}` already takes the goal as it is to be (a `categoryId` or an
+  `accountId` left out is cleared), so a `deadline` left out takes an income goal's end date
+  away. Considered and not taken: `deadline: null` beside "left out keeps it", which would make
+  one field of the body a patch and the others a replacement; and a flag `noDeadline`, a second
+  way to say what the field's absence says.
+- **The assistant:** `goal_status` gives such a goal `no_end_date: true` in place of `deadline`
+  and `days_left`, and the earn sentence of its note says what that means. `update_goal` keeps a
+  goal without an end date without one, and can give it one or move it; it cannot take one away
+  (that is done in the Goals card), so the tool's parameters are as they were.
+- **The interface:** for an income goal the field is "Deadline (optional)" with a line under the
+  form that says what leaving it empty does; the card says "no end date" where it counts days.
+

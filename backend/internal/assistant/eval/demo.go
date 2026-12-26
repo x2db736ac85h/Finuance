@@ -137,7 +137,7 @@ func SetupDemo(ctx context.Context, st *store.Store, csvPath string) (uuid.UUID,
 	// a savings goal of the year (goal_status, update_goal)
 	target, start := int64(500_000), platform.MustDate(2025, 1, 1)
 	if _, err := goals.New(st, platform.SystemClock{}).Create(ctx, u, goals.Input{Name: "Wakacje", Kind: goals.KindSave,
-		TargetMinor: &target, StartsOn: &start, Deadline: platform.MustDate(2025, 8, 31)}); err != nil {
+		TargetMinor: &target, StartsOn: &start, Deadline: new(platform.MustDate(2025, 8, 31))}); err != nil {
 		return uuid.Nil, err
 	}
 	// a card in a second currency (ADR 0054): the demo year stays the person's main currency, and

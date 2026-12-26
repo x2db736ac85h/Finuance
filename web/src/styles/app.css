@@ -1916,6 +1916,12 @@ table.mt {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.earn-months {
+  margin-top: 0.25rem;
+}
+.earn-months th {
+  position: static;
+}
 .goals-add {
   padding-top: 0.5rem;
 }

@@ -817,7 +817,7 @@ func fillEveryTable(t *testing.T, st *store.Store, u uuid.UUID) {
 	// a goal (ADR 0031)
 	target := int64(100_000)
 	if _, err := goals.New(st, platform.SystemClock{}).Create(ctx, u, goals.Input{Name: "Holiday", Kind: goals.KindSave,
-		TargetMinor: &target, Deadline: platform.DateOf(time.Now().AddDate(1, 0, 0), time.UTC)}); err != nil {
+		TargetMinor: &target, Deadline: new(platform.DateOf(time.Now().AddDate(1, 0, 0), time.UTC))}); err != nil {
 		t.Fatal(err)
 	}
 	if err := notify.New(st, platform.SystemClock{}).Send(ctx, u, notify.FriendAdded, map[string]string{"name": "Bo"}); err != nil {

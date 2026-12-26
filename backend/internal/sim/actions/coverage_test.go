@@ -507,3 +507,96 @@ func TestMonthFirstStatement(t *testing.T) {
 		t.Errorf("the transactions:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// TestGoalsWithAndWithoutEndDate (30.44): the personas make income goals with an end date and
+// without one, never a saving or a reduction goal without its deadline, and changing a goal
+// leaves an income goal without an end date as it is.
+func TestGoalsWithAndWithoutEndDate(t *testing.T) {
+	l := startLab(t)
+	ctx := context.Background()
+	e, err := sim.New(sim.Options{Target: l.url, Seed: []byte(seed), Version: "test", Actions: actions.All(), Config: repeatable()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otter, err := e.Actor(ctx, identity.Nth(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := actions.Import(ctx, otter, statements.Current, platform.MustDate(2026, time.January, 1), platform.MustDate(2026, time.January, 31)); err != nil {
+		t.Fatal(err)
+	}
+	var create, update sim.Action
+	for _, act := range actions.All() {
+		switch act.Name {
+		case "budgets.goal":
+			create = act
+		case "budgets.goal-update":
+			update = act
+		}
+	}
+	goals := func() []gen.Goal {
+		t.Helper()
+		r, err := otter.API.ListGoalsWithResponse(ctx)
+		if err != nil || r.JSON200 == nil {
+			t.Fatalf("goals: %v %v", err, r.StatusCode())
+		}
+		return r.JSON200.Goals
+	}
+	dated, open := 0, 0
+	seen := map[string]bool{}
+	// the personas draw from a seeded stream, so the number of goals this takes is the same every
+	// run (59 on 2026-12-26). The bound is there for a change of the draws, and keeps the test
+	// under the 600 requests a minute one access token may make
+	for range 150 {
+		if dated > 0 && open > 0 {
+			break
+		}
+		if ev := e.Do(ctx, otter, create); ev.Result != sim.ResultOK && ev.Result != sim.ResultSkipped {
+			t.Fatalf("budgets.goal: %+v", ev)
+		}
+		for _, g := range goals() {
+			if seen[g.Id.String()] {
+				continue
+			}
+			seen[g.Id.String()] = true
+			switch {
+			case g.Kind != gen.GoalKindEarn && (g.Deadline == nil || g.Progress.DaysLeft == nil):
+				t.Fatalf("a %s goal without a deadline: %+v", g.Kind, g)
+			case g.Kind == gen.GoalKindEarn && g.Deadline == nil:
+				open++
+				if g.Progress.DaysLeft != nil {
+					t.Errorf("an income goal without an end date has days left: %+v", g)
+				}
+			case g.Kind == gen.GoalKindEarn:
+				dated++
+			}
+		}
+	}
+	if dated == 0 || open == 0 {
+		t.Fatalf("after %d goals: %d income goals with an end date, %d without", len(seen), dated, open)
+	}
+	// the last goal made is the one without an end date, or one after it: change goals until
+	// every goal there has a new version, and the ones without a date still have none
+	before := map[string]gen.Goal{}
+	for _, g := range goals() {
+		before[g.Id.String()] = g
+	}
+	for range 24 {
+		if ev := e.Do(ctx, otter, update); ev.Result != sim.ResultOK {
+			t.Fatalf("budgets.goal-update: %+v", ev)
+		}
+	}
+	changed := 0
+	for _, g := range goals() {
+		was := before[g.Id.String()]
+		if g.Version > was.Version && was.Deadline == nil {
+			changed++
+		}
+		if (g.Deadline == nil) != (was.Deadline == nil) {
+			t.Errorf("a change moved the goal's end date: %+v, was %+v", g, was)
+		}
+	}
+	if changed == 0 {
+		t.Errorf("no income goal without an end date was changed: %+v", goals())
+	}
+}

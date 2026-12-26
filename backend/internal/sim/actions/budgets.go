@@ -13,7 +13,7 @@ import (
 )
 
 // Budgets and goals: read them with the pace chart, set a category's budget (often at the start
-// of a month), make, change and drop a goal.
+// of a month), make, change and drop a goal (saving, spending less, or earning an amount a month).
 func budgets() []sim.Action {
 	return []sim.Action{
 		{Name: "budgets.read", Area: "budgets", Run: budgetsRead},
@@ -88,15 +88,24 @@ func goalCreate(ctx context.Context, a *sim.Actor) error {
 		return sim.Expect("drop a goal", d.HTTPResponse, http.StatusNoContent)
 	}
 	deadline := platform.DateOf(a.Now().AddDate(0, 3+a.IntN(9), 0), time.UTC)
+	last := &openapi_types.Date{Time: deadline.Time()}
 	in := gen.CreateGoalJSONRequestBody{Name: sim.Pick(a, places...) + " fund", Kind: gen.GoalInputKindSave,
-		TargetMinor: ptr(int64(100_000 + a.IntN(50)*10_000)), Deadline: openapi_types.Date{Time: deadline.Time()}}
+		TargetMinor: ptr(int64(100_000 + a.IntN(50)*10_000)), Deadline: last}
 	if a.IntN(2) == 0 {
 		cat, err := someCategory(ctx, a)
 		if err != nil {
 			return err
 		}
 		in = gen.CreateGoalJSONRequestBody{Name: "Less on " + cat.Name, Kind: gen.GoalInputKindReduce, CategoryId: &cat.Id,
-			ReducePct: ptr(10 + 5*a.IntN(5)), Deadline: openapi_types.Date{Time: deadline.Time()}}
+			ReducePct: ptr(10 + 5*a.IntN(5)), Deadline: last}
+	} else if a.IntN(3) == 0 {
+		// an income goal (30.44): an amount a month from all income, half of them without an end
+		// date (only this kind may have none)
+		in = gen.CreateGoalJSONRequestBody{Name: "Earn each month", Kind: gen.GoalInputKindEarn,
+			TargetMinor: ptr(int64(200_000 + a.IntN(30)*10_000)), Deadline: last}
+		if a.IntN(2) == 0 {
+			in.Deadline = nil
+		}
 	}
 	r, err := a.API.CreateGoalWithResponse(ctx, nil, in)
 	if err != nil {

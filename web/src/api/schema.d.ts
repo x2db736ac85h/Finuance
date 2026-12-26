@@ -1864,13 +1864,13 @@ export interface paths {
         };
         /**
          * Goals with their progress
-         * @description Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start.
+         * @description Every goal (ADR 0031), open ones first by deadline (one without a deadline after those), with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start; an earn goal compares each month's income (from its category, or all of it) in the accounts of its currency with its monthly target, from the month it starts in.
          */
         get: operations["listGoals"];
         put?: never;
         /**
          * Create a goal
-         * @description `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`. Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, or the first account's. At most 50 goals (`422 limit_reached`).
+         * @description `save` needs `targetMinor` (and takes an optional `accountId`); `reduce` needs `categoryId` and `reducePct`; `earn` needs `targetMinor`, the amount a month, and takes an optional `categoryId` (without one it counts all income; no `accountId`, no `reducePct`). Without `startsOn` the goal starts today; without `currency` a save goal takes its account's, and any goal else the person's main currency. At most 50 goals (`422 limit_reached`).
          */
         post: operations["createGoal"];
         delete?: never;
@@ -4803,11 +4803,14 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
-            /** @enum {string} */
-            kind: "save" | "reduce";
+            /**
+             * @description save: put an amount aside by the deadline; reduce: spend a percentage less on a category; earn: receive an amount a month, from all income or from `category`, until the deadline or, without one, with no end.
+             * @enum {string}
+             */
+            kind: "save" | "reduce" | "earn";
             /**
              * Format: int64
-             * @description save only, in the goal's currency.
+             * @description save - the amount to put aside; earn - the amount to receive a month. In the goal's currency.
              */
             targetMinor?: number;
             currency: string;
@@ -4817,8 +4820,11 @@ export interface components {
             baselineMonths: number;
             /** Format: date */
             startsOn: string;
-            /** Format: date */
-            deadline: string;
+            /**
+             * Format: date
+             * @description The goal's last day. A save and a reduce goal always have one; an earn goal may have none, and the field is then absent.
+             */
+            deadline?: string;
             /** @enum {string} */
             status: "active" | "done" | "archived";
             version: number;
@@ -4826,12 +4832,13 @@ export interface components {
             ai: boolean;
             progress: components["schemas"]["GoalProgress"];
         };
-        /** @description How the goal is doing today. `percent` is of the target (save) or of this month's limit (reduce). A goal whose category is gone, or a reduce goal without spending in its baseline, `needs_attention`. */
+        /** @description How the goal is doing today. `percent` is of the target (save), of this month's limit (reduce) or of this month's target (earn). A goal whose category is gone, or a reduce goal without spending in its baseline, `needs_attention`. An earn goal is never `behind` or `missed`: it is `reached` (this month's income has reached the target) or `in_progress`, and after its deadline `done` (every month reached it) or `ended`; without a deadline it never becomes `done` or `ended`. */
         GoalProgress: {
             /** @enum {string} */
-            state: "not_started" | "on_track" | "behind" | "done" | "missed" | "needs_attention";
+            state: "not_started" | "on_track" | "behind" | "done" | "missed" | "needs_attention" | "reached" | "in_progress" | "ended";
             percent: number;
-            daysLeft: number;
+            /** @description Days until the deadline, 0 once it has passed; absent for a goal without a deadline. */
+            daysLeft?: number;
             /** Format: int64 */
             savedMinor?: number;
             /**
@@ -4851,21 +4858,37 @@ export interface components {
             baselineMinor?: number;
             /** Format: int64 */
             monthlyLimitMinor?: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description reduce - spent in the category this month; earn - received this month (the deadline's month once it has passed).
+             */
             thisMonthMinor?: number;
             /**
              * Format: int64
              * @description This month's limit up to today.
              */
             allowedSoFarMinor?: number;
+            /** @description reduce - full months within the limit; earn - full months that reached the target. */
             monthsKept?: number;
             monthsPast?: number;
+            /** @description earn only - the goal's months up to today, oldest first (the latest twelve): each calendar month from the one the goal starts in, measured whole against `targetMinor`. */
+            months?: components["schemas"]["GoalMonth"][];
+        };
+        GoalMonth: {
+            month: string;
+            /** Format: int64 */
+            receivedMinor: number;
+            /** @description The month's income reached the target. */
+            reached: boolean;
         };
         GoalInput: {
             name: string;
             /** @enum {string} */
-            kind: "save" | "reduce";
-            /** Format: int64 */
+            kind: "save" | "reduce" | "earn";
+            /**
+             * Format: int64
+             * @description save - the amount to put aside; earn - the amount to receive a month.
+             */
             targetMinor?: number;
             currency?: string;
             /** Format: uuid */
@@ -4877,9 +4900,13 @@ export interface components {
             baselineMonths: number;
             /** Format: date */
             startsOn?: string;
-            /** Format: date */
-            deadline: string;
+            /**
+             * Format: date
+             * @description The goal's last day, after `startsOn`. Needed for save and reduce (without it 422 `validation_failed`); an earn goal may leave it out and then has no end date.
+             */
+            deadline?: string;
         };
+        /** @description The goal as it is to be: a field left out is cleared (the category of an earn goal, the account of a save goal), and so is `deadline`. */
         GoalUpdate: {
             name: string;
             /** Format: int64 */
@@ -4891,8 +4918,11 @@ export interface components {
             reducePct?: number;
             /** @default 3 */
             baselineMonths: number;
-            /** Format: date */
-            deadline: string;
+            /**
+             * Format: date
+             * @description The goal's last day. Left out, the goal has no end date: an earn goal's is cleared that way, and for a save or a reduce goal it is 422 `validation_failed`.
+             */
+            deadline?: string;
             /**
              * @default active
              * @enum {string}
@@ -6148,13 +6178,13 @@ export interface components {
             /** @default false */
             keepApart: boolean;
         };
-        /** @description create_goal: the new goal (POST /goals); update_goal: the goal after the change, sent as PATCH /goals/{id} with its version, and in goalBefore as it was when proposed. */
+        /** @description create_goal: the new goal (POST /goals); update_goal: the goal after the change, sent as PATCH /goals/{id} with its version, and in goalBefore as it was when proposed. `deadline` is absent for an earn goal without an end date. */
         ProposalGoal: {
             /** Format: uuid */
             id?: string;
             name: string;
             /** @enum {string} */
-            kind: "save" | "reduce";
+            kind: "save" | "reduce" | "earn";
             /** Format: int64 */
             targetMinor?: number;
             currency: string;
@@ -6167,7 +6197,7 @@ export interface components {
             reducePct?: number;
             baselineMonths: number;
             /** Format: date */
-            deadline: string;
+            deadline?: string;
             /** @enum {string} */
             status?: "active" | "done" | "archived";
             version?: number;

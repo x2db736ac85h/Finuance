@@ -435,7 +435,7 @@ func TestQuestionSetHash(t *testing.T) {
 }
 
 // demoGoHash is the content of demo.go as it was when SetupVersion was last looked at.
-const demoGoHash = "e2953277cf41861750638b4d004f902dcb73a95192f08b1048879b22762ce5db"
+const demoGoHash = "46f79713122ca0e3bd7db0bbbd86c6098331ca90692c8eb76bb118017d8887c7"
 
 // TestSetupVersionIsReviewed fails when demo.go changes. Then decide: if the change gives the
 // eval user other data (an account, a group, a row, a goal, a setting), raise SetupVersion, so

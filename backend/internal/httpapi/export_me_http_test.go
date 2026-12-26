@@ -45,6 +45,8 @@ func TestExportMeHTTP(t *testing.T) {
 		"setCategoryId": rachunki}), 201, "")
 	expect(t, b.do("POST", "/groups", map[string]any{"name": "Trip", "budgetMinor": 50000}), 201, "")
 	expect(t, b.do("POST", "/goals", map[string]any{"name": "Holiday", "kind": "save", "targetMinor": 500000, "deadline": "2030-06-30"}), 201, "")
+	// an income goal without an end date (30.44): the export carries it as the API does, with no deadline
+	expect(t, b.do("POST", "/goals", map[string]any{"name": "Income", "kind": "earn", "targetMinor": 300000}), 201, "")
 
 	// Phase 28: the profile picture is a file of its own
 	expect(t, b.raw("PUT", "/me/picture", "image/jpeg", bytes.NewReader(squareJPEG(t, 64, 64, 9))), 200, "")
@@ -88,9 +90,17 @@ func TestExportMeHTTP(t *testing.T) {
 		t.Errorf("rules %s\naliases %s\ngroups %s", files["rules.json"], files["category-aliases.json"], files["groups.json"])
 	}
 	var goalDocs []map[string]any
-	if err := json.Unmarshal(files["goals.json"], &goalDocs); err != nil || len(goalDocs) != 1 || goalDocs[0]["name"] != "Holiday" ||
-		num(goalDocs[0]["targetMinor"]) != 500000 || obj(t, goalDocs[0], "progress")["state"] == nil {
+	if err := json.Unmarshal(files["goals.json"], &goalDocs); err != nil || len(goalDocs) != 2 || goalDocs[0]["name"] != "Holiday" ||
+		num(goalDocs[0]["targetMinor"]) != 500000 || obj(t, goalDocs[0], "progress")["state"] == nil || goalDocs[0]["deadline"] != "2030-06-30" {
 		t.Errorf("goals %s", files["goals.json"])
+	}
+	if len(goalDocs) == 2 {
+		g := goalDocs[1]
+		_, deadline := g["deadline"]
+		_, days := obj(t, g, "progress")["daysLeft"]
+		if g["name"] != "Income" || g["kind"] != "earn" || num(g["targetMinor"]) != 300000 || deadline || days {
+			t.Errorf("the income goal without an end date in the export: %s", files["goals.json"])
+		}
 	}
 	// Phase 17: the activity log; this export is recorded after its documents were read
 	var act []map[string]any

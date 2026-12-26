@@ -38,6 +38,7 @@ type fakeAPI struct {
 	requests []seen
 	polls    int
 	answer   string // the SSE stream of POST …/messages
+	goals    string // the answer of GET /goals; empty: 404
 }
 
 func (f *fakeAPI) last(method, path string) seen {
@@ -114,6 +115,15 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "GET /api/v1/budgets":
 		js(200, `{"budgets":[{"category":{"id":"0f000000-0000-4000-8000-0000000000c1","name":"Rozrywka"},"currency":"EUR","amountMinor":4000},`+
 			`{"category":{"id":"0f000000-0000-4000-8000-0000000000c1","name":"Rozrywka"},"currency":"PLN","amountMinor":30000}]}`)
+	case "GET /api/v1/goals":
+		f.mu.Lock()
+		goals := f.goals
+		f.mu.Unlock()
+		if goals == "" { // the fake has no goals until a test gives it some
+			js(404, `{"type":"about:blank","title":"Not found","status":404,"code":"not_found"}`)
+			return
+		}
+		js(200, goals)
 	default:
 		js(404, `{"type":"about:blank","title":"Not found","status":404,"code":"not_found"}`)
 	}
@@ -314,6 +324,25 @@ func TestAsk(t *testing.T) {
 	}
 	if r := runFin(t, dir, "", env, "ask"); r.code != 2 {
 		t.Errorf("no question = %+v", r)
+	}
+}
+
+// TestGoalsWithoutEndDate (30.44): an income goal may have no deadline and then no days left; the
+// list prints a dash for it and the dated goal's day as before.
+func TestGoalsWithoutEndDate(t *testing.T) {
+	f, dir, env := signedIn(t)
+	f.mu.Lock()
+	f.goals = `{"goals":[
+		{"id":"0f000000-0000-4000-8000-0000000000a1","name":"Holiday","kind":"save","targetMinor":500000,"currency":"EUR","baselineMonths":3,
+		"startsOn":"2026-11-01","deadline":"2027-06-30","status":"active","version":1,"ai":false,
+		"progress":{"state":"on_track","percent":25,"daysLeft":236,"savedMinor":125000,"expectedMinor":0,"projectedMinor":0}},
+		{"id":"0f000000-0000-4000-8000-0000000000a2","name":"Pay","kind":"earn","targetMinor":300000,"currency":"EUR","baselineMonths":3,
+		"startsOn":"2026-11-01","status":"active","version":1,"ai":false,
+		"progress":{"state":"reached","percent":100,"thisMonthMinor":300000,"monthsKept":1,"monthsPast":1,"months":[]}}]}`
+	f.mu.Unlock()
+	want := "NAME     KIND  STATE     PROGRESS  DEADLINE    STATUS\nHoliday  save  on_track  25%       2027-06-30  active\nPay      earn  reached   100%      -           active\n"
+	if r := runFin(t, dir, "", env, "goals"); r.code != 0 || r.stdout != want {
+		t.Errorf("goals = %+v", r)
 	}
 }
 

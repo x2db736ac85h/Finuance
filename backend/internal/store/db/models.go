@@ -295,7 +295,7 @@ type Goal struct {
 	ReducePct      *int16
 	BaselineMonths int16
 	StartsOn       platform.Date
-	Deadline       platform.Date
+	Deadline       *platform.Date
 	Status         string
 	Version        int32
 	CreatedAt      time.Time
