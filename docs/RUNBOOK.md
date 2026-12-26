@@ -697,8 +697,8 @@ tools/publish-public.sh [--history] main git@github.com:<owner>/<repository>.git
 Without `--history` the tree becomes a single root commit. With it, the history of the ref goes
 along with every author or committer address that is not a no-reply address replaced by the given
 one (names and messages stay; tags, other branches and pull-request refs stay behind). Either way
-the script runs the tree's own guards (and gitleaks when installed), fails on any term of the
-patterns file without printing it, and refuses a remote that has any ref. Give the new repository
+the script runs the tree's own guards and gitleaks (without gitleaks it refuses at once:
+`tools/bin-tools.sh gitleaks` installs the pinned one), fails on any term of the patterns file without printing it, and refuses a remote that has any ref. Give the new repository
 the old one's name (rename the old one first) and move Argo CD's read-only deploy key to it, and
 the applications, the module path and the image names stay as they are.
 
