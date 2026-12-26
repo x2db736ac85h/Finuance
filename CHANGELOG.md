@@ -28,6 +28,12 @@ notes of their version.
 - For API clients: `regularIncome` and `exchangesLeftOut` in the overview's answer, the highlight
   kind `incomeLate`, and `income.exchangeMinHundredths` in the instance settings.
 
+### Changed
+
+- **For operators: the simulator's image reports its health.** `finuance-sim healthcheck` asks the
+  running simulator's `/healthz`, and the image's `HEALTHCHECK` uses it, as the api image does, so
+  `docker ps` and `make sim-up` show the simulator as healthy or not. Kubernetes keeps its own probes.
+
 ### Security
 
 - **`parse5` 8.1.1**, a tool used only by the web interface's tests (through `jsdom`), not a part of

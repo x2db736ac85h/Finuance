@@ -319,6 +319,10 @@ jobs:
         with:
           sarif_file: trivy-repo.sarif
           category: trivy-repository
+      # Trivy up to 0.76.2 reported every object for not being a LimitRange and a ResourceQuota
+      # (151 alerts); this fails if a later version does so again (docs/security-scan.md).
+      - name: The manifest scan judges an object by the checks of its own kind
+        run: tools/check-scan-kinds.sh
       # A second database (OSV) over the three lockfiles; any finding fails, there is no ignore list.
       - name: osv-scanner
         run: |

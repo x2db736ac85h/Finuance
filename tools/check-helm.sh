@@ -686,6 +686,15 @@ done
   { echo "check-helm: staging does not trace one request in ten"; exit 1; }
 echo ok
 
+# The rehearsal's stand-ins (a bucket and the mock model on kind) are held to what the scan asks of
+# a workload: every container names its CPU and memory requests and limits.
+echo "== the rehearsal's stand-ins"
+validate deploy/k8s/rehearsal/stand-ins.yaml
+standins=$("$YQ" -N 'select(.kind == "Deployment") | .spec.template.spec.containers[] | .name + " " + (.resources | [.requests.cpu, .requests.memory, .limits.cpu, .limits.memory] | map(select(. != null)) | length | tostring)' deploy/k8s/rehearsal/stand-ins.yaml)
+[ "$(wc -l <<<"$standins")" = 2 ] && ! grep -qv ' 4$' <<<"$standins" ||
+  { echo "check-helm: a stand-in's container lacks a CPU or memory request or limit: $standins"; exit 1; }
+echo ok
+
 echo "== RustFS (in-cluster backup bucket)"
 validate deploy/k8s/rustfs/
 

@@ -41,5 +41,9 @@ LABEL org.opencontainers.image.source="https://github.com/x2db736ac85h/Finuance"
 COPY --from=build /out/finuance-sim /finuance-sim
 USER nonroot:nonroot
 EXPOSE 8090
+# For Docker and Compose (Kubernetes has its own probes, deploy/helm/finuance-sim): the control
+# API's /healthz, asked by the binary itself because the image has no shell. It describes `run`;
+# the one-off commands (seed, users, password) end before the first check.
+HEALTHCHECK --interval=10s --timeout=4s --start-period=5s --retries=3 CMD ["/finuance-sim", "healthcheck"]
 ENTRYPOINT ["/finuance-sim"]
 CMD ["run"]
