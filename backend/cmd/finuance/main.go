@@ -51,7 +51,7 @@ commands:
   admin synthetic-users [-count=N] -seed-stdin|-seed-env=NAME
                          make the traffic simulator's users on a lab (FINUANCE_SIMULATION),
                          with passwords derived from the seed on stdin; safe to run again
-  setup [-profiles=…] [-caddy=host:port] [-web=host:port] [-wait=1m]
+  setup [-profiles=…] [-caddy=host:port] [-caddy-http=host:port] [-web=host:port] [-wait=1m]
                          finish a Docker install (docker compose run --rm setup): create the
                          first administrator from FINUANCE_ADMIN_EMAIL while there is none, check
                          that the public address answers, and say where Finuance is served
@@ -89,7 +89,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	var setup app.SetupInput
 	if cmd == "setup" {
 		fs.StringVar(&setup.Profiles, "profiles", "", "the install's COMPOSE_PROFILES: with caddy among them the address is checked through Caddy")
-		fs.StringVar(&setup.Caddy, "caddy", "caddy:443", "where Caddy listens inside the stack")
+		fs.StringVar(&setup.Caddy, "caddy", "caddy:443", "where Caddy listens for https inside the stack")
+		fs.StringVar(&setup.CaddyHTTP, "caddy-http", "caddy:80", "where Caddy listens for plain http inside the stack")
 		fs.StringVar(&setup.Web, "web", "web:8080", "where the web container listens inside the stack (checked without Caddy)")
 		fs.DurationVar(&setup.Wait, "wait", time.Minute, "how long the address may take to answer")
 	}
@@ -166,7 +167,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return fail(app.SeedDemo(ctx, cfg, seed, func(f string, a ...any) { fmt.Fprintf(stdout, f+"\n", a...) }))
 	case "setup":
 		if fs.NArg() != 0 {
-			fmt.Fprintln(stderr, "usage: finuance setup [-profiles=…] [-caddy=host:port] [-web=host:port] [-wait=1m]")
+			fmt.Fprintln(stderr, "usage: finuance setup [-profiles=…] [-caddy=host:port] [-caddy-http=host:port] [-web=host:port] [-wait=1m]")
 			return 2
 		}
 		cfg, ok := load(config.ForServe) // the public origin and the database, as the api has them

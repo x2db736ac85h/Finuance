@@ -139,7 +139,7 @@ Prefer to write the account into the settings file? Skip steps 7 and 8: in `.env
 docker compose run --rm setup
 ```
 
-It asks for your address the way a browser does and answers `Finuance … is deployed successfully and served on https://…` with the address to open. It can take up to a minute the first time, and you can run it again whenever you want to check. If it ends with an error instead, the error says what to look at; see also [When something goes wrong](#when-something-goes-wrong).
+It asks for your address the way a browser does and answers `Finuance … is deployed successfully and served on https://…` with the address to open. With `localhost` or an address on your network it adds that the certificate is Caddy's own and that it did not verify it: that is expected, and step 10 says what the browser does about it. It can take up to a minute the first time, and you can run it again whenever you want to check. If it ends with an error instead, the error says what to look at; see also [When something goes wrong](#when-something-goes-wrong).
 
 **Step 10. Open Finuance** in a browser: `https://` followed by your address, for example `https://192.168.1.50` (or `https://localhost` on this computer).
 

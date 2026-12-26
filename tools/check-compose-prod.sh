@@ -91,7 +91,7 @@ if docker compose version >/dev/null 2>&1; then
   if grep -q 'check-compose-prod-marker' <<<"$out"; then echo "check-compose-prod: FINUANCE_ADMIN_PASSWORD reaches a service that keeps running"; status=1; fi
   out=$(render COMPOSE_PROFILES=caddy,setup FINUANCE_HOST=192.168.1.50 FINUANCE_HTTPS_PORT=8443 FINUANCE_ADMIN_EMAIL=a@example.com FINUANCE_ADMIN_PASSWORD=check-compose-prod-marker 2>&1) || { echo "check-compose-prod: does not render with the setup profile: $out"; status=1; }
   setup=$(service setup "$out")
-  for want in '- setup$' '- -profiles=caddy,setup$' '- -caddy=caddy:8443$' 'FINUANCE_PUBLIC_ORIGIN: https://192.168.1.50:8443$' \
+  for want in '- setup$' '- -profiles=caddy,setup$' '- -caddy=caddy:8443$' '- -caddy-http=caddy:80$' 'FINUANCE_PUBLIC_ORIGIN: https://192.168.1.50:8443$' \
     'FINUANCE_ADMIN_EMAIL: a@example.com$' 'FINUANCE_ADMIN_PASSWORD: check-compose-prod-marker$' 'restart: "no"$' 'read_only: true$'; do
     grep -q -- "$want" <<<"$setup" || { echo "check-compose-prod: the setup service lacks '$want'"; status=1; }
   done

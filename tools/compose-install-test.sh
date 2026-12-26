@@ -87,7 +87,10 @@ out=$(dc run --rm setup 2>&1) || fail "setup failed: ${out//$setup_password/<pas
 if grep -qF -e "$setup_password" -e "$setup_email" <<<"$out"; then fail "setup printed the administrator's password or address"; fi
 grep -qF 'The first administrator is created from FINUANCE_ADMIN_EMAIL' <<<"$out" || fail "setup did not say it created the administrator: $out"
 grep -qE "^Finuance [^ ]+ is deployed successfully and served on $origin\$" <<<"$out" || fail "setup did not say where Finuance is served: $out"
-grep -qF "Caddy's own" <<<"$out" || fail "setup did not say the certificate is Caddy's own: $out"
+# Caddy's certificate for an IP address is its own: setup does not trust it, checks the app and
+# Caddy's redirect instead, and says that it did not verify the certificate.
+grep -qF "The certificate is Caddy's own, which this check does not trust and did not verify" <<<"$out" || fail "setup did not say that Caddy's own certificate was not verified: $out"
+if grep -qF 'browsers trust.' <<<"$out"; then fail "setup called Caddy's own certificate trusted: $out"; fi
 # A second run with other values adds nobody and changes no password (the sign-in below proves it).
 sed -i.bak -e "s/^FINUANCE_ADMIN_EMAIL=.*/FINUANCE_ADMIN_EMAIL=other@example.com/" -e "s/^FINUANCE_ADMIN_PASSWORD=.*/FINUANCE_ADMIN_PASSWORD='another long password'/" "$dir/.env" && rm -f "$dir/.env.bak"
 out=$(dc run --rm setup 2>&1) || fail "the second setup failed: $out"
