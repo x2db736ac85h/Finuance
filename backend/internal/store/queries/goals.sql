@@ -4,14 +4,15 @@
 INSERT INTO goals (id, user_id, name, kind, target_minor, currency, account_id, category_id, reduce_pct,
                    baseline_months, starts_on, deadline, created_at, updated_at)
 VALUES (@id, @user_id, @name, @kind, sqlc.narg(target_minor), @currency, sqlc.narg(account_id), sqlc.narg(category_id),
-        sqlc.narg(reduce_pct), @baseline_months, @starts_on, @deadline, @now, @now)
+        sqlc.narg(reduce_pct), @baseline_months, @starts_on, sqlc.narg(deadline), @now, @now)
 RETURNING *;
 
 -- name: UpdateGoal :one
--- The kind, currency and start stay; version must be the one the caller read.
+-- The kind, currency and start stay; version must be the one the caller read. A deadline of
+-- NULL is an earn goal without an end date (the schema refuses it for the other kinds).
 UPDATE goals SET name = @name, target_minor = sqlc.narg(target_minor), account_id = sqlc.narg(account_id),
        category_id = sqlc.narg(category_id), reduce_pct = sqlc.narg(reduce_pct), baseline_months = @baseline_months,
-       deadline = @deadline, status = @status, version = version + 1, updated_at = @now
+       deadline = sqlc.narg(deadline), status = @status, version = version + 1, updated_at = @now
 WHERE user_id = @user_id AND id = @id AND version = @version
 RETURNING *;
 
@@ -22,7 +23,8 @@ SELECT * FROM goals WHERE user_id = @user_id AND id = @id;
 SELECT * FROM goals WHERE user_id = @user_id AND id = @id FOR UPDATE;
 
 -- name: ListGoals :many
-SELECT * FROM goals WHERE user_id = @user_id ORDER BY (status = 'active') DESC, deadline, name COLLATE pl_natural, id;
+-- Open ones first, by deadline; a goal without one (earn only) comes after those that have one.
+SELECT * FROM goals WHERE user_id = @user_id ORDER BY (status = 'active') DESC, deadline NULLS LAST, name COLLATE pl_natural, id;
 
 -- name: DeleteGoal :execrows
 DELETE FROM goals WHERE user_id = @user_id AND id = @id;

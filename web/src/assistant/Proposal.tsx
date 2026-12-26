@@ -59,7 +59,7 @@ function splitTitle(p: Proposal): string {
 function newGoalTitle(p: Proposal): string {
   const g = p.goal;
   if (!g) return t('New goal');
-  const deadline = fmtDay(g.deadline);
+  const deadline = fmtDay(g.deadline ?? ''); // the assistant makes save and reduce goals, which have one
   if (g.kind === 'save') {
     const amount = fmtMoney({ amountMinor: g.targetMinor ?? 0, currency: g.currency });
     return g.accountName
@@ -87,7 +87,8 @@ function goalChanges(g: NonNullable<Proposal['goal']>, b: NonNullable<Proposal['
     changes.push(t('target {amount}', { amount: fmtMoney({ amountMinor: g.targetMinor, currency: g.currency }) }));
   if (g.reducePct !== b.reducePct) changes.push(t('{pct} % less', { pct: String(g.reducePct ?? 0) }));
   if (g.categoryName !== b.categoryName) changes.push(t('on {category}', { category: g.categoryName ?? '' }));
-  if (g.deadline !== b.deadline) changes.push(t('deadline {date}', { date: fmtDay(g.deadline) }));
+  // an income goal may have no deadline; the assistant can give it one or move it, not take it away
+  if (g.deadline !== b.deadline && g.deadline) changes.push(t('deadline {date}', { date: fmtDay(g.deadline) }));
   if (g.status !== b.status)
     changes.push(g.status === 'active' ? t('reopen it') : g.status === 'done' ? t('close it') : t('archive it'));
   return changes.join(', ');

@@ -433,6 +433,12 @@ const goal = (over: Partial<Goal>): Goal => ({
   ...over,
 });
 
+/** The goal without its deadline: an income goal that has no end date. */
+function openEnded(g: Goal): Goal {
+  delete g.deadline;
+  return g;
+}
+
 /** A goal of every kind and status, with each fact its line can say. */
 const GOALS: Goal[] = [
   goal({ account: ref(ACC, 'Main account') }),
@@ -514,6 +520,16 @@ const GOALS: Goal[] = [
     targetMinor: 300_000,
     progress: { state: 'ended', percent: 90, daysLeft: 0, thisMonthMinor: 270_000, monthsKept: 0, monthsPast: 1 },
   }),
+  // an income goal without an end date: the card says so in place of the days left
+  openEnded(
+    goal({
+      id: 'g10',
+      name: 'Open pay',
+      kind: 'earn',
+      targetMinor: 300_000,
+      progress: { state: 'reached', percent: 100, thisMonthMinor: 300_000, monthsKept: 2, monthsPast: 2 },
+    }),
+  ),
 ];
 const GOAL_NAMES = GOALS.map((g) => g.name);
 
@@ -690,11 +706,15 @@ describe('the overview in the long language', () => {
     expect(within(dialog).getByRole('alert').textContent).toMatch(/Typé thé ámóúnt tó éárn/);
     expect(untranslated(dialog, words)).toEqual([]);
     fireEvent.change(within(dialog).getByLabelText(/Ámóúnt á mónth/), { target: { value: '3000' } });
-    fireEvent.change(within(dialog).getByLabelText(/Déádlíné/), { target: { value: '2027-04-30' } });
+    // its deadline is optional, which the label and a line under the fields say; it is left empty here
+    expect(within(dialog).getByLabelText(/Déádlíné \(óptíónál\)/)).toBeTruthy();
+    expect(within(dialog).getByText(/Léávé thé déádlíné émpty/)).toBeTruthy();
+    expect(untranslated(dialog, words)).toEqual([]);
     fireEvent.click(within(dialog).getByRole('button', { name: /Ádd/ }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
+    expect(db.goalWrites.at(-1)?.body).not.toHaveProperty('deadline');
 
     fireEvent.click(within(card).getByRole('button', { name: /Chángé Holiday fund/ }));
     dialog = await screen.findByRole('dialog', { name: /Chángé thé góál/ });

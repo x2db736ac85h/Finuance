@@ -2,7 +2,8 @@
 // category than the months before, or earning an amount a month (task 30.44; reaching it is good,
 // being under it is not a fault, so its bar has no pace marker and no warning colour). The server works out the progress (GET /goals); the card draws
 // each goal's bar with the pace marker (where a steady pace would be today) and opens the form to
-// add, change or delete one. Goals don't follow the overview's month or filters.
+// add, change or delete one. Goals don't follow the overview's month or filters. An income goal's
+// deadline is optional (and only an income goal's): without one the card says "no end date".
 
 import { useState, type ReactNode } from 'react';
 
@@ -66,10 +67,13 @@ const earnFrom = (g: Goal) => (g.category ? t('from {category}', { category: g.c
 /** The goal's facts, each a phrase of its own, joined by " · " as the card shows them. */
 function detail(g: Goal): string {
   const p = g.progress;
+  const days = p.daysLeft ?? 0;
   const left =
-    p.daysLeft > 0
-      ? tn(p.daysLeft, '{n} day left', '{n} days left')
-      : t('until {date}', { date: fmtDayMedium(g.deadline) });
+    g.deadline === undefined
+      ? t('no end date') // an income goal that runs on
+      : days > 0
+        ? tn(days, '{n} day left', '{n} days left')
+        : t('until {date}', { date: fmtDayMedium(g.deadline) });
   if (g.kind === 'save') return g.account ? [t('on {account}', { account: g.account.name }), left].join(' · ') : left;
   if (g.kind === 'earn')
     return [
@@ -196,7 +200,7 @@ export function goalsParts(goals: Goal[]): ChartParts {
               : t('Spend {pct} % less on {category}', { pct: g.reducePct ?? 0, category: g.category?.name ?? '?' }),
           money(now, g.currency),
           g.kind === 'save' ? money(of, g.currency) : t('{amount} a month', { amount: money(of, g.currency) }),
-          g.deadline,
+          g.deadline ?? t('no end date'),
           statusOf(g),
         ];
       }),
@@ -307,7 +311,8 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
             ? t('Pick the category to spend less on.')
             : kind === 'reduce' && !(Number.isInteger(pctN) && pctN >= 1 && pctN <= 100)
               ? t('Type how much less to spend, a whole percentage from 1 to 100.')
-              : !/^\d{4}-\d{2}-\d{2}$/.test(deadline)
+              : // an income goal may run without an end date; the other kinds need their last day
+                !(kind === 'earn' && deadline === '') && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)
                 ? t('Pick the last day of the goal.')
                 : '';
     if (problem) {
@@ -320,6 +325,8 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
         : kind === 'earn'
           ? { targetMinor: targetMinor ?? 0, baselineMonths: 3, ...(categoryId ? { categoryId } : {}) }
           : { categoryId, reducePct: pctN, baselineMonths: Number(baseline) };
+    // left out, an income goal has no end date: a new one is made without, and a change takes the date away
+    const until = deadline ? { deadline } : {};
     const fail = (e: unknown) => {
       setError(e);
     };
@@ -328,7 +335,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
         {
           name: n,
           kind,
-          deadline,
+          ...until,
           startsOn,
           ...fields,
           // a goal on no account is in the person's main currency (an income goal never has an account)
@@ -345,7 +352,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
       return;
     }
     update.mutate(
-      { id: goal.id, body: { name: n, deadline, status, version: goal.version, ...fields } },
+      { id: goal.id, body: { name: n, ...until, status, version: goal.version, ...fields } },
       {
         onSuccess: () => {
           toast(t('Saved {name}', { name: n }));
@@ -550,7 +557,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
               />,
             )}
           {field(
-            t('Deadline'),
+            kind === 'earn' ? t('Deadline (optional)') : t('Deadline'),
             <TextInput
               type="date"
               value={deadline}
@@ -573,6 +580,7 @@ export function GoalDialog({ goal, onClose }: { goal?: Goal | undefined; onClose
               />,
             )}
         </div>
+        {kind === 'earn' && <p className="hint">{t('Leave the deadline empty for a goal with no end date.')}</p>}
         {goal?.kind === 'earn' && <EarnMonths goal={goal} />}
         <p className="set-err" role="alert">
           {error}

@@ -2741,10 +2741,10 @@ type ActionProposal struct {
 	// ExpenseId split_expense: the shared expense (date, amount, payee, note are its values).
 	ExpenseId *openapi_types.UUID `json:"expenseId,omitempty"`
 
-	// Goal create_goal: the new goal (POST /goals); update_goal: the goal after the change, sent as PATCH /goals/{id} with its version, and in goalBefore as it was when proposed.
+	// Goal create_goal: the new goal (POST /goals); update_goal: the goal after the change, sent as PATCH /goals/{id} with its version, and in goalBefore as it was when proposed. `deadline` is absent for an earn goal without an end date.
 	Goal *ProposalGoal `json:"goal,omitempty"`
 
-	// GoalBefore create_goal: the new goal (POST /goals); update_goal: the goal after the change, sent as PATCH /goals/{id} with its version, and in goalBefore as it was when proposed.
+	// GoalBefore create_goal: the new goal (POST /goals); update_goal: the goal after the change, sent as PATCH /goals/{id} with its version, and in goalBefore as it was when proposed. `deadline` is absent for an earn goal without an end date.
 	GoalBefore *ProposalGoal       `json:"goalBefore,omitempty"`
 	GroupId    *openapi_types.UUID `json:"groupId,omitempty"`
 	GroupName  *string             `json:"groupName,omitempty"`
@@ -4060,18 +4060,20 @@ type Goal struct {
 	Account *NamedRef `json:"account,omitempty"`
 
 	// Ai An assistant change set the goal and nobody undid it (ADR 0030).
-	Ai             bool               `json:"ai"`
-	BaselineMonths int                `json:"baselineMonths"`
-	Category       *NamedRef          `json:"category,omitempty"`
-	Currency       string             `json:"currency"`
-	Deadline       openapi_types.Date `json:"deadline"`
-	Id             openapi_types.UUID `json:"id"`
+	Ai             bool      `json:"ai"`
+	BaselineMonths int       `json:"baselineMonths"`
+	Category       *NamedRef `json:"category,omitempty"`
+	Currency       string    `json:"currency"`
 
-	// Kind save: put an amount aside by the deadline; reduce: spend a percentage less on a category; earn: receive an amount a month, from all income or from `category`.
+	// Deadline The goal's last day. A save and a reduce goal always have one; an earn goal may have none, and the field is then absent.
+	Deadline *openapi_types.Date `json:"deadline,omitempty"`
+	Id       openapi_types.UUID  `json:"id"`
+
+	// Kind save: put an amount aside by the deadline; reduce: spend a percentage less on a category; earn: receive an amount a month, from all income or from `category`, until the deadline or, without one, with no end.
 	Kind GoalKind `json:"kind"`
 	Name string   `json:"name"`
 
-	// Progress How the goal is doing today. `percent` is of the target (save), of this month's limit (reduce) or of this month's target (earn). A goal whose category is gone, or a reduce goal without spending in its baseline, `needs_attention`. An earn goal is never `behind` or `missed`: it is `reached` (this month's income has reached the target) or `in_progress`, and after its deadline `done` (every month reached it) or `ended`.
+	// Progress How the goal is doing today. `percent` is of the target (save), of this month's limit (reduce) or of this month's target (earn). A goal whose category is gone, or a reduce goal without spending in its baseline, `needs_attention`. An earn goal is never `behind` or `missed`: it is `reached` (this month's income has reached the target) or `in_progress`, and after its deadline `done` (every month reached it) or `ended`; without a deadline it never becomes `done` or `ended`.
 	Progress  GoalProgress       `json:"progress"`
 	ReducePct *int               `json:"reducePct,omitempty"`
 	StartsOn  openapi_types.Date `json:"startsOn"`
@@ -4082,7 +4084,7 @@ type Goal struct {
 	Version     int    `json:"version"`
 }
 
-// GoalKind save: put an amount aside by the deadline; reduce: spend a percentage less on a category; earn: receive an amount a month, from all income or from `category`.
+// GoalKind save: put an amount aside by the deadline; reduce: spend a percentage less on a category; earn: receive an amount a month, from all income or from `category`, until the deadline or, without one, with no end.
 type GoalKind string
 
 // GoalStatus defines model for Goal.Status.
@@ -4094,11 +4096,13 @@ type GoalInput struct {
 	BaselineMonths *int                `json:"baselineMonths,omitempty"`
 	CategoryId     *openapi_types.UUID `json:"categoryId,omitempty"`
 	Currency       *string             `json:"currency,omitempty"`
-	Deadline       openapi_types.Date  `json:"deadline"`
-	Kind           GoalInputKind       `json:"kind"`
-	Name           string              `json:"name"`
-	ReducePct      *int                `json:"reducePct,omitempty"`
-	StartsOn       *openapi_types.Date `json:"startsOn,omitempty"`
+
+	// Deadline The goal's last day, after `startsOn`. Needed for save and reduce (without it 422 `validation_failed`); an earn goal may leave it out and then has no end date.
+	Deadline  *openapi_types.Date `json:"deadline,omitempty"`
+	Kind      GoalInputKind       `json:"kind"`
+	Name      string              `json:"name"`
+	ReducePct *int                `json:"reducePct,omitempty"`
+	StartsOn  *openapi_types.Date `json:"startsOn,omitempty"`
 
 	// TargetMinor save - the amount to put aside; earn - the amount to receive a month.
 	TargetMinor *int64 `json:"targetMinor,omitempty"`
@@ -4121,14 +4125,16 @@ type GoalMonth struct {
 	ReceivedMinor int64 `json:"receivedMinor"`
 }
 
-// GoalProgress How the goal is doing today. `percent` is of the target (save), of this month's limit (reduce) or of this month's target (earn). A goal whose category is gone, or a reduce goal without spending in its baseline, `needs_attention`. An earn goal is never `behind` or `missed`: it is `reached` (this month's income has reached the target) or `in_progress`, and after its deadline `done` (every month reached it) or `ended`.
+// GoalProgress How the goal is doing today. `percent` is of the target (save), of this month's limit (reduce) or of this month's target (earn). A goal whose category is gone, or a reduce goal without spending in its baseline, `needs_attention`. An earn goal is never `behind` or `missed`: it is `reached` (this month's income has reached the target) or `in_progress`, and after its deadline `done` (every month reached it) or `ended`; without a deadline it never becomes `done` or `ended`.
 type GoalProgress struct {
 	// AllowedSoFarMinor This month's limit up to today.
 	AllowedSoFarMinor *int64 `json:"allowedSoFarMinor,omitempty"`
 
 	// BaselineMinor The average month of the baseline.
 	BaselineMinor *int64 `json:"baselineMinor,omitempty"`
-	DaysLeft      int    `json:"daysLeft"`
+
+	// DaysLeft Days until the deadline, 0 once it has passed; absent for a goal without a deadline.
+	DaysLeft *int `json:"daysLeft,omitempty"`
 
 	// ExpectedMinor What a steady pace would have put aside by today.
 	ExpectedMinor     *int64 `json:"expectedMinor,omitempty"`
@@ -4154,17 +4160,19 @@ type GoalProgress struct {
 // GoalProgressState defines model for GoalProgress.State.
 type GoalProgressState string
 
-// GoalUpdate defines model for GoalUpdate.
+// GoalUpdate The goal as it is to be: a field left out is cleared (the category of an earn goal, the account of a save goal), and so is `deadline`.
 type GoalUpdate struct {
 	AccountId      *openapi_types.UUID `json:"accountId,omitempty"`
 	BaselineMonths *int                `json:"baselineMonths,omitempty"`
 	CategoryId     *openapi_types.UUID `json:"categoryId,omitempty"`
-	Deadline       openapi_types.Date  `json:"deadline"`
-	Name           string              `json:"name"`
-	ReducePct      *int                `json:"reducePct,omitempty"`
-	Status         *GoalUpdateStatus   `json:"status,omitempty"`
-	TargetMinor    *int64              `json:"targetMinor,omitempty"`
-	Version        int                 `json:"version"`
+
+	// Deadline The goal's last day. Left out, the goal has no end date: an earn goal's is cleared that way, and for a save or a reduce goal it is 422 `validation_failed`.
+	Deadline    *openapi_types.Date `json:"deadline,omitempty"`
+	Name        string              `json:"name"`
+	ReducePct   *int                `json:"reducePct,omitempty"`
+	Status      *GoalUpdateStatus   `json:"status,omitempty"`
+	TargetMinor *int64              `json:"targetMinor,omitempty"`
+	Version     int                 `json:"version"`
 }
 
 // GoalUpdateStatus defines model for GoalUpdate.Status.
@@ -5264,7 +5272,7 @@ type ProjectLinks struct {
 	Translate string `json:"translate"`
 }
 
-// ProposalGoal create_goal: the new goal (POST /goals); update_goal: the goal after the change, sent as PATCH /goals/{id} with its version, and in goalBefore as it was when proposed.
+// ProposalGoal create_goal: the new goal (POST /goals); update_goal: the goal after the change, sent as PATCH /goals/{id} with its version, and in goalBefore as it was when proposed. `deadline` is absent for an earn goal without an end date.
 type ProposalGoal struct {
 	AccountId      *openapi_types.UUID `json:"accountId,omitempty"`
 	AccountName    *string             `json:"accountName,omitempty"`
@@ -5272,7 +5280,7 @@ type ProposalGoal struct {
 	CategoryId     *openapi_types.UUID `json:"categoryId,omitempty"`
 	CategoryName   *string             `json:"categoryName,omitempty"`
 	Currency       string              `json:"currency"`
-	Deadline       openapi_types.Date  `json:"deadline"`
+	Deadline       *openapi_types.Date `json:"deadline,omitempty"`
 	Id             *openapi_types.UUID `json:"id,omitempty"`
 	Kind           ProposalGoalKind    `json:"kind"`
 	Name           string              `json:"name"`
@@ -7863,7 +7871,7 @@ type ClientInterface interface {
 
 	// ListGoals Goals with their progress
 	//
-	// Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start; an earn goal compares each month's income (from its category, or all of it) in the accounts of its currency with its monthly target, from the month it starts in.
+	// Every goal (ADR 0031), open ones first by deadline (one without a deadline after those), with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start; an earn goal compares each month's income (from its category, or all of it) in the accounts of its currency with its monthly target, from the month it starts in.
 	//
 	// Corresponds with GET /goals (the `ListGoals` operationId).
 	ListGoals(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11074,7 +11082,7 @@ func (c *Client) RemoveFriend(ctx context.Context, id Id, reqEditors ...RequestE
 
 // ListGoals Goals with their progress
 //
-// Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start; an earn goal compares each month's income (from its category, or all of it) in the accounts of its currency with its monthly target, from the month it starts in.
+// Every goal (ADR 0031), open ones first by deadline (one without a deadline after those), with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start; an earn goal compares each month's income (from its category, or all of it) in the accounts of its currency with its monthly target, from the month it starts in.
 //
 // Corresponds with GET /goals (the `ListGoals` operationId).
 func (c *Client) ListGoals(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -22235,7 +22243,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListGoalsWithResponse Goals with their progress
 	//
-	// Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start; an earn goal compares each month's income (from its category, or all of it) in the accounts of its currency with its monthly target, from the month it starts in.
+	// Every goal (ADR 0031), open ones first by deadline (one without a deadline after those), with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start; an earn goal compares each month's income (from its category, or all of it) in the accounts of its currency with its monthly target, from the month it starts in.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -33985,7 +33993,7 @@ func (c *ClientWithResponses) RemoveFriendWithResponse(ctx context.Context, id I
 
 // ListGoalsWithResponse Goals with their progress
 //
-// Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start; an earn goal compares each month's income (from its category, or all of it) in the accounts of its currency with its monthly target, from the month it starts in.
+// Every goal (ADR 0031), open ones first by deadline (one without a deadline after those), with its progress today. A save goal counts income minus spending of every account in its currency since its start (transfers between the user's accounts left out), or the growth of its one account; a reduce goal compares each month's spending in its category with the average of the baseline months before its start; an earn goal compares each month's income (from its category, or all of it) in the accounts of its currency with its monthly target, from the month it starts in.
 //
 // Returns a wrapper object for the known response body format(s).
 //

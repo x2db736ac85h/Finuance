@@ -213,6 +213,67 @@ test('an income goal: made in the Goals card, reached this month, and in progres
   );
 });
 
+test('an income goal without an end date: made with the deadline left empty, given one, and without one again', async ({
+  page,
+}) => {
+  await signUp(page);
+  const acc = await page.request.post('/api/v1/accounts', { headers: API_HEADERS, data: { name: 'Main' } });
+  expect(acc.status()).toBe(201);
+  const accountId = ((await acc.json()) as { id: string }).id;
+  // an invented salary of 3,200 this month, under the goal's 4,000 (the overview draws its cards once there is a payment)
+  const paid = await page.request.post('/api/v1/transactions', {
+    headers: API_HEADERS,
+    data: {
+      accountId,
+      bookedOn: `${new Date().toISOString().slice(0, 7)}-01`,
+      amountMinor: 320000,
+      payee: 'Northwind',
+    },
+  });
+  expect(paid.status()).toBe(201);
+  await page.goto(`/overview/${accountId}`);
+  const goals = card(page, 'Goals');
+  await goals.getByRole('button', { name: 'New goal' }).click();
+  let dialog = page.getByRole('dialog', { name: 'New goal' });
+  // a saving needs its deadline, and nothing calls it optional
+  await expect(dialog.getByLabel('Deadline', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('optional')).toHaveCount(0);
+  await dialog.getByText('Earn an amount a month').click();
+  // an income goal: the label and a line under the fields say the deadline can stay empty
+  const deadline = dialog.getByLabel('Deadline (optional)', { exact: true });
+  await expect(deadline).toHaveValue('');
+  await expect(dialog.getByText('Leave the deadline empty for a goal with no end date.')).toBeVisible();
+  await dialog.getByLabel('Name').fill('Open pay');
+  await dialog.getByLabel(/^Amount a month/).fill('4000');
+  await dialog.getByRole('button', { name: 'Add' }).click();
+  await expect(dialog).toBeHidden();
+
+  const row = goals.locator('.gr', { hasText: 'Open pay' });
+  await expect(row.locator('.gd-t')).toHaveText('from all income · no end date');
+  await expect(row.locator('.bst')).toHaveText('· In progress');
+  const stored = (await (await page.request.get('/api/v1/goals')).json()) as { goals: Schemas['Goal'][] };
+  expect(stored.goals).toHaveLength(1);
+  expect(stored.goals[0]).not.toHaveProperty('deadline');
+  expect(stored.goals[0]?.progress).not.toHaveProperty('daysLeft');
+
+  // given an end date, the card counts the days; the date taken away, it has no end date again
+  const change = async (value: string) => {
+    await goals.getByRole('button', { name: 'Change Open pay' }).click();
+    dialog = page.getByRole('dialog', { name: 'Change the goal' });
+    await dialog.getByLabel('Deadline (optional)', { exact: true }).fill(value);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await change(`${String(new Date().getUTCFullYear() + 2)}-12-31`);
+  await expect(row.locator('.gd-t')).toHaveText(/^from all income · \d+ days left$/);
+  await change('');
+  await expect(row.locator('.gd-t')).toHaveText('from all income · no end date');
+  await page.reload();
+  await expect(card(page, 'Goals').locator('.gr', { hasText: 'Open pay' }).locator('.gd-t')).toHaveText(
+    'from all income · no end date',
+  );
+});
+
 test('a budget change updates the status and survives a reload', async ({ page }) => {
   await setup(page);
   const budgets = card(page, 'Budgets');

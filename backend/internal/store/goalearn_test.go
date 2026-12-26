@@ -15,6 +15,8 @@ import (
 // TestGoalEarnMigration: migration 00046 lets a goal be of the kind earn (30.44), with an amount
 // and without an account or a percentage; the goals that were there are untouched. Going down
 // takes the earn goals away, because the older schema has no kind for them, and leaves the rest.
+// An earn goal, and no other, may be without a deadline (the maintainer, 2026-12-26): going down
+// such a goal goes with the other earn goals and the column is NOT NULL again.
 func TestGoalEarnMigration(t *testing.T) {
 	tdb := testutil.Require(t, testDB)
 	ctx := context.Background()
@@ -39,6 +41,7 @@ func TestGoalEarnMigration(t *testing.T) {
 		}
 	})
 	// insert tries one goal as the person (the force on row-level security binds the owner too)
+	var deadline *string // what insert stores as the goal's last day; nil is no end date
 	insert := func(kind string, target *int64, account *uuid.UUID, pct *int) error {
 		tx, err := tdb.Owner.Begin(ctx)
 		if err != nil {
@@ -49,7 +52,7 @@ func TestGoalEarnMigration(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO goals (id, user_id, name, kind, target_minor, currency, account_id, reduce_pct, starts_on, deadline, created_at, updated_at)
-			VALUES ($1, $2, $3, $3, $4, 'EUR', $5, $6, '2026-11-01', '2027-06-30', now(), now())`, platform.NewID(), user, kind, target, account, pct); err != nil {
+			VALUES ($1, $2, $3, $3, $4, 'EUR', $5, $6, '2026-11-01', $7::date, now(), now())`, platform.NewID(), user, kind, target, account, pct, deadline); err != nil {
 			return err
 		}
 		return tx.Commit(ctx)
@@ -81,7 +84,20 @@ func TestGoalEarnMigration(t *testing.T) {
 			}
 		}
 	}
+	nullable := func(when string, want bool) {
+		t.Helper()
+		var got string
+		if err := tdb.Owner.QueryRow(ctx, `SELECT is_nullable FROM information_schema.columns
+			WHERE table_schema = current_schema() AND table_name = 'goals' AND column_name = 'deadline'`).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if (got == "YES") != want {
+			t.Errorf("%s: goals.deadline is_nullable = %s", when, got)
+		}
+	}
 	amount, pct := int64(300_000), 20
+	dated := "2027-06-30"
+	deadline = &dated
 	account := platform.NewID()
 	func() {
 		tx, err := tdb.Owner.Begin(ctx)
@@ -116,7 +132,22 @@ func TestGoalEarnMigration(t *testing.T) {
 			t.Errorf("%s was stored", name)
 		}
 	}
-	kinds("up", "earn", "reduce", "save")
+	// without a deadline: an earn goal is taken, the other kinds are not
+	deadline = nil
+	nullable("up", true)
+	if err := insert("earn", &amount, nil, nil); err != nil {
+		t.Fatalf("an earn goal without a deadline: %v", err)
+	}
+	for name, err := range map[string]error{
+		"a save goal without a deadline":   insert("save", &amount, &account, nil),
+		"a reduce goal without a deadline": insert("reduce", nil, nil, &pct),
+	} {
+		if err == nil {
+			t.Errorf("%s was stored", name)
+		}
+	}
+	deadline = &dated
+	kinds("up", "earn", "earn", "reduce", "save")
 
 	for {
 		v, err := mig.Version(ctx)
@@ -131,6 +162,7 @@ func TestGoalEarnMigration(t *testing.T) {
 		}
 	}
 	kinds("down", "reduce", "save")
+	nullable("down", false)
 	if err := insert("earn", &amount, nil, nil); err == nil {
 		t.Error("down: the older schema took an earn goal")
 	}
@@ -138,7 +170,12 @@ func TestGoalEarnMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 	kinds("up again", "reduce", "save")
+	nullable("up again", true)
 	if err := insert("earn", &amount, nil, nil); err != nil {
 		t.Errorf("up again: %v", err)
+	}
+	deadline = nil
+	if err := insert("earn", &amount, nil, nil); err != nil {
+		t.Errorf("up again, without a deadline: %v", err)
 	}
 }

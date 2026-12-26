@@ -28,6 +28,7 @@ const (
 	StateReached    = "reached"     // this month's income has reached the target
 	StateInProgress = "in_progress" // this month's income is under the target so far
 	StateEnded      = "ended"       // the deadline passed and not every month reached the target
+	// An earn goal without a deadline is not_started, reached or in_progress, never done or ended.
 )
 
 // SaveFacts are what a save goal's progress needs: the amount put aside since the start.
@@ -46,7 +47,7 @@ type ReduceFacts struct {
 type Progress struct {
 	State    string
 	Percent  int
-	DaysLeft int
+	DaysLeft int // 0 once the deadline has passed, and for a goal without one
 	// save
 	SavedMinor     int64
 	ExpectedMinor  int64 // what the steady pace would have put aside by today
@@ -84,24 +85,29 @@ const MaxEarnMonths = 12
 // counts the salary of the 10th). A month counts as past once it is over, or once the deadline
 // in it has passed. Percent is of this month's target; reaching it is good, being under is not a
 // fault: the states are reached and in_progress, and after the deadline done (every month
-// reached) or ended.
-func EarnProgress(start, deadline, today platform.Date, targetMinor int64, f EarnFacts) Progress {
-	p := Progress{DaysLeft: max(0, today.DaysUntil(deadline))}
+// reached) or ended. A nil deadline is a goal without an end date: its months run on to today, it
+// never becomes done or ended, and it has no days left (DaysLeft stays 0; ask the goal's Deadline).
+func EarnProgress(start platform.Date, deadline *platform.Date, today platform.Date, targetMinor int64, f EarnFacts) Progress {
+	var p Progress
+	if deadline != nil {
+		p.DaysLeft = max(0, today.DaysUntil(*deadline))
+	}
 	if today.Before(start) {
 		p.State = StateNotStarted
 		return p
 	}
 	last := today
-	if deadline.Before(today) {
-		last = deadline
+	if deadline != nil && deadline.Before(today) {
+		last = *deadline
 	}
+	over := deadline != nil && today.After(*deadline)
 	for m := start.FirstOfMonth(); !m.After(last); m = m.AddMonths(1) {
 		got := f.Months[m]
 		reached := targetMinor > 0 && got >= targetMinor
 		p.Months = append(p.Months, EarnMonth{Month: m, ReceivedMinor: got, Reached: reached})
 		end := m.AddMonths(1).AddDays(-1)
-		if deadline.Before(end) {
-			end = deadline
+		if deadline != nil && deadline.Before(end) {
+			end = *deadline
 		}
 		if end.Before(today) {
 			p.MonthsPast++
@@ -116,9 +122,9 @@ func EarnProgress(start, deadline, today platform.Date, targetMinor int64, f Ear
 		p.Percent = int(max(0, p.ThisMonthMinor) * 100 / targetMinor)
 	}
 	switch {
-	case today.After(deadline) && p.MonthsKept == p.MonthsPast:
+	case over && p.MonthsKept == p.MonthsPast:
 		p.State = StateDone
-	case today.After(deadline):
+	case over:
 		p.State = StateEnded
 	case targetMinor > 0 && p.ThisMonthMinor >= targetMinor:
 		p.State = StateReached

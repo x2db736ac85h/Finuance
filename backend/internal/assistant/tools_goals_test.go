@@ -1,6 +1,7 @@
 package assistant
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -35,7 +36,7 @@ func TestGoalTools(t *testing.T) {
 	start := platform.MustDate(2026, 11, 1)
 	target := int64(1_000_000)
 	holiday, err := gs.Create(e.ctx, u, goals.Input{Name: "Wakacje w Grecji", Kind: goals.KindSave, TargetMinor: &target, StartsOn: &start,
-		Deadline: platform.MustDate(2027, 6, 30)})
+		Deadline: new(platform.MustDate(2027, 6, 30))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,14 +52,14 @@ func TestGoalTools(t *testing.T) {
 	}
 	pct := 20
 	if _, err := gs.Create(e.ctx, u, goals.Input{Name: "Mniej na jedzenie", Kind: goals.KindReduce, CategoryID: &food, ReducePct: &pct,
-		StartsOn: &start, Deadline: platform.MustDate(2027, 4, 30)}); err != nil {
+		StartsOn: &start, Deadline: new(platform.MustDate(2027, 4, 30))}); err != nil {
 		t.Fatal(err)
 	}
-	closed, err := gs.Create(e.ctx, u, goals.Input{Name: "Old", Kind: goals.KindSave, TargetMinor: &target, Deadline: platform.MustDate(2027, 1, 1)})
+	closed, err := gs.Create(e.ctx, u, goals.Input{Name: "Old", Kind: goals.KindSave, TargetMinor: &target, Deadline: new(platform.MustDate(2027, 1, 1))})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := gs.Update(e.ctx, u, closed.ID, goals.Input{Name: "Old", TargetMinor: &target, Deadline: platform.MustDate(2027, 1, 1),
+	if _, err := gs.Update(e.ctx, u, closed.ID, goals.Input{Name: "Old", TargetMinor: &target, Deadline: new(platform.MustDate(2027, 1, 1)),
 		Status: goals.StatusShelf, Version: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,7 @@ func TestGoalToolsEarn(t *testing.T) {
 	}
 	start, target := platform.MustDate(2026, 10, 1), int64(1_000_000)
 	if _, err := gs.Create(e.ctx, u, goals.Input{Name: "Wakacje", Kind: goals.KindSave, TargetMinor: &target, StartsOn: &start,
-		Deadline: platform.MustDate(2027, 6, 30)}); err != nil {
+		Deadline: new(platform.MustDate(2027, 6, 30))}); err != nil {
 		t.Fatal(err)
 	}
 	if _, m := run(ToolGoals, `{}`); m["note"] != goalsNote {
@@ -182,7 +183,7 @@ func TestGoalToolsEarn(t *testing.T) {
 	}
 	monthly := int64(300_000)
 	earn, err := gs.Create(e.ctx, u, goals.Input{Name: "Pensja", Kind: goals.KindEarn, TargetMinor: &monthly, CategoryID: &salary, StartsOn: &start,
-		Deadline: platform.MustDate(2027, 6, 30)})
+		Deadline: new(platform.MustDate(2027, 6, 30))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,5 +225,53 @@ func TestGoalToolsEarn(t *testing.T) {
 	if out, m := run(ToolPropose, `{"action":"create_goal","goal_kind":"earn","goal_name":"x","amount":3000,"deadline":"2027-01-01"}`); out.Proposal != nil ||
 		!strings.Contains(m["error"].(string), "goal_kind must be save") {
 		t.Errorf("create_goal earn: %s", out.JSON)
+	}
+
+	// an income goal without an end date (the maintainer, 2026-12-26): goal_status says so in a
+	// field of its own and carries neither a deadline nor days left; a goal with one is as before
+	open, err := gs.Create(e.ctx, u, goals.Input{Name: "Bez końca", Kind: goals.KindEarn, TargetMinor: &monthly, StartsOn: &start})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, m = run(ToolGoals, `{"goal":"bez końca"}`)
+	g = m["goals"].([]any)[0].(map[string]any)
+	_, hasDeadline := g["deadline"]
+	_, hasDays := g["days_left"]
+	if g["no_end_date"] != true || hasDeadline || hasDays || g["progress"] != "reached" || g["months_past"] != float64(1) ||
+		!strings.Contains(m["note"].(string), "no_end_date") {
+		t.Errorf("an income goal without an end date = %s", out.JSON)
+	}
+	out, m = run(ToolGoals, `{"goal":"pensja"}`)
+	g = m["goals"].([]any)[0].(map[string]any)
+	if _, no := g["no_end_date"]; no || g["deadline"] != "2027-06-30" || g["days_left"] != float64(236) {
+		t.Errorf("an income goal with an end date = %s", out.JSON)
+	}
+	out, m = run(ToolGoals, `{"goal":"wakacje"}`)
+	g = m["goals"].([]any)[0].(map[string]any)
+	if _, no := g["no_end_date"]; no || g["deadline"] != "2027-06-30" || g["days_left"] != float64(236) {
+		t.Errorf("a save goal = %s", out.JSON)
+	}
+	// update_goal does not break on it: another amount keeps it without a date, in the proposal
+	// and in what the model reads; a deadline gives it one
+	out, m = run(ToolPropose, `{"action":"update_goal","goal":"bez końca","amount":3200}`)
+	if p := out.Proposal; p == nil || p.Goal == nil || *p.Goal.ID != open.ID || *p.Goal.TargetMinor != 320_000 || p.Goal.Deadline != "" ||
+		p.GoalBefore.Deadline != "" || p.Goal.Version != 1 {
+		t.Fatalf("update_goal on a goal without an end date = %+v (%s)", p, out.JSON)
+	}
+	if _, has := m["goal"].(map[string]any)["deadline"]; has {
+		t.Errorf("the proposal the model reads names a deadline: %s", out.JSON)
+	}
+	if raw, err := json.Marshal(out.Proposal.Goal); err != nil || strings.Contains(string(raw), "deadline") {
+		t.Errorf("the stored proposal names a deadline: %s %v", raw, err)
+	}
+	out, _ = run(ToolPropose, `{"action":"update_goal","goal":"bez końca","deadline":"2027-12-31"}`)
+	if p := out.Proposal; p == nil || p.Goal.Deadline != "2027-12-31" || p.GoalBefore.Deadline != "" {
+		t.Fatalf("update_goal with a deadline = %+v (%s)", p, out.JSON)
+	}
+	if out, m := run(ToolPropose, `{"action":"update_goal","goal":"bez końca"}`); out.Proposal != nil || !strings.Contains(m["error"].(string), "Nothing to change") {
+		t.Errorf("nothing to change: %s", out.JSON)
+	}
+	if got, _ := gs.Get(e.ctx, u, open.ID); got.Deadline != nil || got.Version != 1 {
+		t.Errorf("a proposal changed the goal: %+v", got)
 	}
 }

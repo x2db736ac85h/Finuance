@@ -2570,7 +2570,7 @@ paths:
       operationId: listGoals
       summary: Goals with their progress
       description: >-
-        Every goal (ADR 0031), open ones first by deadline, with its progress today. A save goal
+        Every goal (ADR 0031), open ones first by deadline (one without a deadline after those), with its progress today. A save goal
         counts income minus spending of every account in its currency since its start (transfers
         between the user's accounts left out), or the growth of its one account; a reduce goal
         compares each month's spending in its category with the average of the baseline months
@@ -7585,7 +7585,7 @@ components:
     Goal:
       type: object
       additionalProperties: false
-      required: [id, name, kind, currency, baselineMonths, startsOn, deadline, status, version, ai, progress]
+      required: [id, name, kind, currency, baselineMonths, startsOn, status, version, ai, progress]
       properties:
         id:
           type: string
@@ -7597,7 +7597,8 @@ components:
           enum: [save, reduce, earn]
           description: >-
             save: put an amount aside by the deadline; reduce: spend a percentage less on a
-            category; earn: receive an amount a month, from all income or from `category`.
+            category; earn: receive an amount a month, from all income or from `category`, until
+            the deadline or, without one, with no end.
         targetMinor:
           type: integer
           format: int64
@@ -7618,6 +7619,9 @@ components:
         deadline:
           type: string
           format: date
+          description: >-
+            The goal's last day. A save and a reduce goal always have one; an earn goal may have
+            none, and the field is then absent.
         status:
           type: string
           enum: [active, done, archived]
@@ -7631,13 +7635,14 @@ components:
     GoalProgress:
       type: object
       additionalProperties: false
-      required: [state, percent, daysLeft]
+      required: [state, percent]
       description: >-
         How the goal is doing today. `percent` is of the target (save), of this month's limit
         (reduce) or of this month's target (earn). A goal whose category is gone, or a reduce goal
         without spending in its baseline, `needs_attention`. An earn goal is never `behind` or
         `missed`: it is `reached` (this month's income has reached the target) or `in_progress`,
-        and after its deadline `done` (every month reached it) or `ended`.
+        and after its deadline `done` (every month reached it) or `ended`; without a deadline
+        it never becomes `done` or `ended`.
       properties:
         state:
           type: string
@@ -7646,6 +7651,7 @@ components:
           type: integer
         daysLeft:
           type: integer
+          description: Days until the deadline, 0 once it has passed; absent for a goal without a deadline.
         savedMinor:
           type: integer
           format: int64
@@ -7702,7 +7708,7 @@ components:
     GoalInput:
       type: object
       additionalProperties: false
-      required: [name, kind, deadline]
+      required: [name, kind]
       properties:
         name:
           type: string
@@ -7741,10 +7747,16 @@ components:
         deadline:
           type: string
           format: date
+          description: >-
+            The goal's last day, after `startsOn`. Needed for save and reduce (without it 422
+            `validation_failed`); an earn goal may leave it out and then has no end date.
     GoalUpdate:
       type: object
       additionalProperties: false
-      required: [name, deadline, version]
+      required: [name, version]
+      description: >-
+        The goal as it is to be: a field left out is cleared (the category of an earn goal, the
+        account of a save goal), and so is `deadline`.
       properties:
         name:
           type: string
@@ -7773,6 +7785,9 @@ components:
         deadline:
           type: string
           format: date
+          description: >-
+            The goal's last day. Left out, the goal has no end date: an earn goal's is cleared
+            that way, and for a save or a reduce goal it is 422 `validation_failed`.
         status:
           type: string
           enum: [active, done, archived]
@@ -9991,10 +10006,11 @@ components:
     ProposalGoal:
       type: object
       additionalProperties: false
-      required: [name, kind, currency, baselineMonths, deadline]
+      required: [name, kind, currency, baselineMonths]
       description: >-
         create_goal: the new goal (POST /goals); update_goal: the goal after the change, sent as
-        PATCH /goals/{id} with its version, and in goalBefore as it was when proposed.
+        PATCH /goals/{id} with its version, and in goalBefore as it was when proposed. `deadline`
+        is absent for an earn goal without an end date.
       properties:
         id: { type: string, format: uuid }
         name: { type: string }

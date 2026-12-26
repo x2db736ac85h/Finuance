@@ -228,7 +228,7 @@ describe('goals card', () => {
     const dialog = await screen.findByRole('dialog', { name: 'New goal' });
     await user.click(within(dialog).getByLabelText('Earn an amount a month'));
     await user.type(within(dialog).getByLabelText('Name'), 'Pensja');
-    fireEvent.change(within(dialog).getByLabelText('Deadline'), { target: { value: '2027-06-30' } });
+    fireEvent.change(within(dialog).getByLabelText('Deadline (optional)'), { target: { value: '2027-06-30' } });
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
     expect(within(dialog).getByRole('alert').textContent).toBe('Type the amount to earn a month, like 3 000.');
     await user.type(within(dialog).getByLabelText('Amount a month (PLN)'), '3 000');
@@ -257,7 +257,7 @@ describe('goals card', () => {
     await user.type(within(d2).getByLabelText('Name'), 'Z jedzenia');
     await user.type(within(d2).getByLabelText('Amount a month (PLN)'), '150,50');
     await user.selectOptions(await within(d2).findByLabelText('Income from'), 'c1');
-    fireEvent.change(within(d2).getByLabelText('Deadline'), { target: { value: '2027-04-30' } });
+    fireEvent.change(within(d2).getByLabelText('Deadline (optional)'), { target: { value: '2027-04-30' } });
     await user.click(within(d2).getByRole('button', { name: 'Add' }));
     await waitFor(() => {
       expect(db.goalWrites).toHaveLength(2);
@@ -285,7 +285,7 @@ describe('goals card', () => {
     await user.selectOptions(within(dialog).getByLabelText('Currency'), 'USD');
     await user.type(within(dialog).getByLabelText('Name'), 'Dollars in');
     await user.type(within(dialog).getByLabelText('Amount a month (USD)'), '500');
-    fireEvent.change(within(dialog).getByLabelText('Deadline'), { target: { value: '2027-06-30' } });
+    fireEvent.change(within(dialog).getByLabelText('Deadline (optional)'), { target: { value: '2027-06-30' } });
     await user.click(within(dialog).getByRole('button', { name: 'Add' }));
     await waitFor(() => {
       expect(db.goalWrites).toHaveLength(1);
@@ -370,5 +370,144 @@ describe('goals card', () => {
       id: 'g1',
       body: { version: 1, deadline: '2027-08-31' },
     });
+  });
+
+  // The maintainer, 2026-12-26: an income goal's end date is optional, and only an income goal's.
+  const openEnded = (): Goal => {
+    const g = goal({
+      id: 'e9',
+      name: 'Bez końca',
+      kind: 'earn',
+      targetMinor: 300_000,
+      progress: { state: 'reached', percent: 100, thisMonthMinor: 300_000, monthsKept: 1, monthsPast: 2 },
+    });
+    delete g.deadline;
+    return g;
+  };
+
+  it('an income goal without an end date says so on the card and in the table, in place of the days left', () => {
+    const dated = goal({
+      id: 'e1',
+      name: 'Pensja',
+      kind: 'earn',
+      targetMinor: 300_000,
+      progress: {
+        state: 'reached',
+        percent: 100,
+        daysLeft: 236,
+        thisMonthMinor: 300_000,
+        monthsKept: 1,
+        monthsPast: 2,
+      },
+    });
+    const p = goalsParts([dated, openEnded()]);
+    expect(p.table?.rows).toEqual([
+      ['Pensja', 'Earn from all income', '3,000.00 PLN', '3,000.00 PLN a month', '2027-06-30', 'Reached'],
+      ['Bez końca', 'Earn from all income', '3,000.00 PLN', '3,000.00 PLN a month', 'no end date', 'Reached'],
+    ]);
+    const [a, b] = [...show(p.body).container.querySelectorAll<HTMLElement>('.gr')] as [HTMLElement, HTMLElement];
+    expect(a.querySelector('.gd-t')?.textContent).toBe('from all income · 1 of 2 months reached · 236 days left');
+    expect(b.querySelector('.gd-t')?.textContent).toBe('from all income · 1 of 2 months reached · no end date');
+    expect(b.textContent).not.toMatch(/until|days? left/);
+    expect(b.querySelector('.bst')?.textContent).toBe('✓ Reached');
+  });
+
+  it('the form: an income goal may leave the deadline empty and says so in words; the other kinds may not', async () => {
+    const user = userEvent.setup();
+    show(<Card />);
+    await user.click(await screen.findByRole('button', { name: 'New goal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New goal' });
+    const hint = 'Leave the deadline empty for a goal with no end date.';
+    // a saving: the field is "Deadline", nothing says optional, and an empty one is refused
+    expect(within(dialog).getByLabelText('Deadline')).toBeTruthy();
+    expect(within(dialog).queryByText(hint)).toBeNull();
+    expect(dialog.textContent).not.toContain('optional');
+    await user.type(within(dialog).getByLabelText('Name'), 'Pensja');
+    await user.type(within(dialog).getByLabelText('Amount (PLN)'), '10 000');
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe('Pick the last day of the goal.');
+    // a reduction: the same
+    await user.click(within(dialog).getByLabelText('Spend less on a category'));
+    await user.selectOptions(await within(dialog).findByLabelText('Category'), 'c1');
+    expect(within(dialog).getByLabelText('Deadline')).toBeTruthy();
+    expect(within(dialog).queryByText(hint)).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe('Pick the last day of the goal.');
+    expect(db.goalWrites).toHaveLength(0);
+    // an income goal: the label and a line under the fields say it, visibly (no tooltip)
+    await user.click(within(dialog).getByLabelText('Earn an amount a month'));
+    const field = within(dialog).getByLabelText<HTMLInputElement>('Deadline (optional)');
+    expect(field.value).toBe('');
+    expect(within(dialog).queryByLabelText('Deadline')).toBeNull();
+    expect(within(dialog).getByText(hint).getAttribute('title')).toBeNull();
+    // (the form keeps what was typed for the other kinds: the amount and the category are set again)
+    const amount = within(dialog).getByLabelText('Amount a month (PLN)');
+    await user.clear(amount);
+    await user.type(amount, '3 000');
+    await user.selectOptions(within(dialog).getByLabelText('Income from'), '');
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await waitFor(() => {
+      expect(db.goalWrites).toHaveLength(1);
+    });
+    expect(db.goalWrites[0]?.body).toEqual({
+      name: 'Pensja',
+      kind: 'earn',
+      targetMinor: 300_000,
+      currency: 'PLN',
+      baselineMonths: 3,
+      startsOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as string,
+    });
+    expect(db.goalWrites[0]?.body).not.toHaveProperty('deadline');
+  });
+
+  it('changing an income goal: no end date stays none, one can be given, and one can be taken away', async () => {
+    const user = userEvent.setup();
+    db.goals = [openEnded()];
+    show(<Card />);
+    await user.click(await screen.findByRole('button', { name: 'Change Bez końca' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Change the goal' });
+    expect(within(dialog).getByLabelText<HTMLInputElement>('Deadline (optional)').value).toBe('');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(db.goalWrites).toHaveLength(1);
+    });
+    expect(db.goalWrites[0]).toMatchObject({
+      method: 'PATCH',
+      id: 'e9',
+      body: { name: 'Bez końca', targetMinor: 300_000 },
+    });
+    expect(db.goalWrites[0]?.body).not.toHaveProperty('deadline');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    // given a date
+    await user.click(await screen.findByRole('button', { name: 'Change Bez końca' }));
+    dialog = await screen.findByRole('dialog', { name: 'Change the goal' });
+    fireEvent.change(within(dialog).getByLabelText('Deadline (optional)'), { target: { value: '2027-08-31' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(db.goalWrites).toHaveLength(2);
+    });
+    expect(db.goalWrites[1]?.body).toMatchObject({ deadline: '2027-08-31' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    // the date taken away again: the change leaves the deadline out, which the server reads as none
+    await user.click(await screen.findByRole('button', { name: 'Change Bez końca' }));
+    dialog = await screen.findByRole('dialog', { name: 'Change the goal' });
+    const field = within(dialog).getByLabelText<HTMLInputElement>('Deadline (optional)');
+    expect(field.value).toBe('2027-08-31');
+    fireEvent.change(field, { target: { value: '' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(db.goalWrites).toHaveLength(3);
+    });
+    expect(db.goalWrites[2]?.body).not.toHaveProperty('deadline');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(await screen.findByText(/no end date/)).toBeTruthy();
   });
 });

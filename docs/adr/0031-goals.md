@@ -88,3 +88,31 @@ they apply (one currency, progress on read, versioned edits, the kind never chan
   `create_goal` still makes save and reduce goals only, so the model's instructions and the evals
   are as they were.
 
+### The end date is optional (the maintainer, 2026-12-26)
+
+"Earn 3,000 a month" has no natural last day, so an income goal may have none; a saving and a
+reduction are defined by theirs and keep it.
+
+- **Schema:** `goals.deadline` is nullable, with `CHECK (deadline IS NOT NULL OR kind = 'earn')`,
+  in the same migration 00046 (it was not released). Going down, the earn goals are deleted
+  first, so `NOT NULL` returns without a row in its way.
+- **Rules:** without a deadline the goal's months run on to today. It is `not_started`, `reached`
+  or `in_progress` and never `done` or `ended` (nothing has passed), and it has no days left. The
+  person closes it with its status when they want to. The list sorts open goals by deadline and
+  puts those without one after them.
+- **API:** `deadline` is optional in `Goal`, `GoalInput`, `GoalUpdate` and `ProposalGoal`, and
+  `progress.daysLeft` in `GoalProgress`; both are absent (not `null`) for such a goal, as every
+  other optional field of a goal is. The service, not the schema, says in words that a save or a
+  reduce goal needs its deadline (`422 validation_failed`, the code of every other goal rule).
+  **Clearing:** `PATCH /goals/{id}` already takes the goal as it is to be (a `categoryId` or an
+  `accountId` left out is cleared), so a `deadline` left out takes an income goal's end date
+  away. Considered and not taken: `deadline: null` beside "left out keeps it", which would make
+  one field of the body a patch and the others a replacement; and a flag `noDeadline`, a second
+  way to say what the field's absence says.
+- **The assistant:** `goal_status` gives such a goal `no_end_date: true` in place of `deadline`
+  and `days_left`, and the earn sentence of its note says what that means. `update_goal` keeps a
+  goal without an end date without one, and can give it one or move it; it cannot take one away
+  (that is done in the Goals card), so the tool's parameters are as they were.
+- **The interface:** for an income goal the field is "Deadline (optional)" with a line under the
+  form that says what leaving it empty does; the card says "no end date" where it counts days.
+

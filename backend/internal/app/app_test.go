@@ -470,7 +470,7 @@ func TestServeFirstStart(t *testing.T) {
 		done := make(chan error, 1)
 		go func() { done <- Serve(ctx, cfg, Build{Version: "v-test"}, slog.New(slog.DiscardHandler)) }()
 		base = "http://127.0.0.1:" + port
-		// A first start migrates before it listens: 45 migrations take seconds under -race (CI's
+		// A first start migrates before it listens: the migrations take seconds under -race (CI's
 		// first run gave up after get's 2.5 s). Wait for it, and stop at once if Serve ends instead.
 		for deadline := time.Now().Add(2 * time.Minute); ; {
 			select {

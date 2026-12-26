@@ -532,8 +532,12 @@ func cmdGoals(ctx context.Context, c *cli, _ []string) error {
 	t := table{head: []string{"NAME", "KIND", "STATE", "PROGRESS", "DEADLINE", "STATUS"}, raw: r.JSON200}
 	for i := range r.JSON200.Goals {
 		g := &r.JSON200.Goals[i]
+		deadline := "-" // an income goal without an end date
+		if g.Deadline != nil {
+			deadline = g.Deadline.String()
+		}
 		t.rows = append(t.rows, []string{g.Name, string(g.Kind), string(g.Progress.State), fmt.Sprintf("%d%%", g.Progress.Percent),
-			g.Deadline.String(), string(g.Status)})
+			deadline, string(g.Status)})
 	}
 	return c.print(t)
 }

@@ -478,7 +478,7 @@ export async function applyProposal(p: Proposal, chatId: string, auto = false): 
       if (!g) return 0;
       const fields = {
         name: g.name,
-        deadline: g.deadline,
+        ...(g.deadline ? { deadline: g.deadline } : {}), // none: an income goal without an end date keeps none
         baselineMonths: g.baselineMonths,
         ...(g.targetMinor !== undefined ? { targetMinor: g.targetMinor } : {}),
         ...(g.accountId ? { accountId: g.accountId } : {}),

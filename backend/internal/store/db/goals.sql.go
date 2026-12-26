@@ -312,7 +312,7 @@ type InsertGoalParams struct {
 	ReducePct      *int16
 	BaselineMonths int16
 	StartsOn       platform.Date
-	Deadline       platform.Date
+	Deadline       *platform.Date
 	Now            time.Time
 }
 
@@ -356,9 +356,10 @@ func (q *Queries) InsertGoal(ctx context.Context, arg InsertGoalParams) (Goal, e
 }
 
 const listGoals = `-- name: ListGoals :many
-SELECT id, user_id, name, kind, target_minor, currency, account_id, category_id, reduce_pct, baseline_months, starts_on, deadline, status, version, created_at, updated_at FROM goals WHERE user_id = $1 ORDER BY (status = 'active') DESC, deadline, name COLLATE pl_natural, id
+SELECT id, user_id, name, kind, target_minor, currency, account_id, category_id, reduce_pct, baseline_months, starts_on, deadline, status, version, created_at, updated_at FROM goals WHERE user_id = $1 ORDER BY (status = 'active') DESC, deadline NULLS LAST, name COLLATE pl_natural, id
 `
 
+// Open ones first, by deadline; a goal without one (earn only) comes after those that have one.
 func (q *Queries) ListGoals(ctx context.Context, userID uuid.UUID) ([]Goal, error) {
 	rows, err := q.db.Query(ctx, listGoals, userID)
 	if err != nil {
@@ -426,7 +427,7 @@ type UpdateGoalParams struct {
 	CategoryID     *uuid.UUID
 	ReducePct      *int16
 	BaselineMonths int16
-	Deadline       platform.Date
+	Deadline       *platform.Date
 	Status         string
 	Now            time.Time
 	UserID         uuid.UUID
@@ -434,7 +435,8 @@ type UpdateGoalParams struct {
 	Version        int32
 }
 
-// The kind, currency and start stay; version must be the one the caller read.
+// The kind, currency and start stay; version must be the one the caller read. A deadline of
+// NULL is an earn goal without an end date (the schema refuses it for the other kinds).
 func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, error) {
 	row := q.db.QueryRow(ctx, updateGoal,
 		arg.Name,

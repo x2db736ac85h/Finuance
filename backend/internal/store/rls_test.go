@@ -192,7 +192,7 @@ func seed(t *testing.T, s *store.Store, u uuid.UUID) tenantData {
 		}
 		target := int64(100_000)
 		if _, err := q.InsertGoal(ctx, db.InsertGoalParams{ID: platform.NewID(), UserID: u, Name: "Holiday", Kind: "save", TargetMinor: &target,
-			Currency: "PLN", BaselineMonths: 3, StartsOn: platform.MustDate(2026, 1, 1), Deadline: platform.MustDate(2026, 12, 31), Now: now}); err != nil {
+			Currency: "PLN", BaselineMonths: 3, StartsOn: platform.MustDate(2026, 1, 1), Deadline: new(platform.MustDate(2026, 12, 31)), Now: now}); err != nil {
 			return fmt.Errorf("goal: %w", err)
 		}
 		if err := seedSharedLink(ctx, tx, u, d.account); err != nil {

@@ -459,6 +459,7 @@ type Querier interface {
 	ListDedupeOverridesFor(ctx context.Context, arg ListDedupeOverridesForParams) ([]DedupeOverride, error)
 	// The user's friends with their display names, newest first.
 	ListFriends(ctx context.Context, userID uuid.UUID) ([]ListFriendsRow, error)
+	// Open ones first, by deadline; a goal without one (earn only) comes after those that have one.
 	ListGoals(ctx context.Context, userID uuid.UUID) ([]Goal, error)
 	ListGroups(ctx context.Context, userID uuid.UUID) ([]Group, error)
 	ListImportProfiles(ctx context.Context, userID uuid.UUID) ([]ImportProfile, error)
@@ -765,7 +766,8 @@ type Querier interface {
 	UpdateAssistantMemory(ctx context.Context, arg UpdateAssistantMemoryParams) (AssistantMemory, error)
 	// Versioned: no row when the version read is no longer the stored one.
 	UpdateConnectionControls(ctx context.Context, arg UpdateConnectionControlsParams) (AssistantConnectionControl, error)
-	// The kind, currency and start stay; version must be the one the caller read.
+	// The kind, currency and start stay; version must be the one the caller read. A deadline of
+	// NULL is an earn goal without an end date (the schema refuses it for the other kinds).
 	UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, error)
 	UpdateGroup(ctx context.Context, arg UpdateGroupParams) (Group, error)
 	// A new mapping/options and the re-parse results: PATCH while previewed, reprocess when committed

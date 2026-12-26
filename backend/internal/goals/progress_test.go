@@ -122,7 +122,7 @@ func TestEarnProgress(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			p := EarnProgress(start, deadline, tc.today, target, tc.facts)
+			p := EarnProgress(start, &deadline, tc.today, target, tc.facts)
 			if p.State != tc.state || p.Percent != tc.percent || p.ThisMonthMinor != tc.thisMonth || p.MonthsKept != tc.kept ||
 				p.MonthsPast != tc.past || len(p.Months) != tc.n {
 				t.Errorf("%+v", p)
@@ -133,13 +133,13 @@ func TestEarnProgress(t *testing.T) {
 		})
 	}
 	// the months, oldest first, each with what came in and whether that reached the target
-	p := EarnProgress(start, deadline, d(2026, 11, 6), target, months(280_000, 310_000, 150_000))
+	p := EarnProgress(start, &deadline, d(2026, 11, 6), target, months(280_000, 310_000, 150_000))
 	want := []EarnMonth{{d(2026, 9, 1), 280_000, false}, {d(2026, 10, 1), 310_000, true}, {d(2026, 11, 1), 150_000, false}}
 	if len(p.Months) != 3 || p.Months[0] != want[0] || p.Months[1] != want[1] || p.Months[2] != want[2] {
 		t.Errorf("months %+v", p.Months)
 	}
 	// a deadline in the middle of a month: that month is past once the deadline is
-	mid := EarnProgress(d(2026, 9, 1), d(2026, 10, 15), d(2026, 10, 20), target, months(300_000, 300_000))
+	mid := EarnProgress(d(2026, 9, 1), new(d(2026, 10, 15)), d(2026, 10, 20), target, months(300_000, 300_000))
 	if mid.State != StateDone || mid.MonthsPast != 2 || mid.MonthsKept != 2 {
 		t.Errorf("deadline mid-month: %+v", mid)
 	}
@@ -148,8 +148,43 @@ func TestEarnProgress(t *testing.T) {
 	for i := range 20 {
 		long.Months[d(2025, 1, 1).AddMonths(i)] = target
 	}
-	lp := EarnProgress(d(2025, 1, 1), d(2027, 12, 31), d(2026, 8, 10), target, long)
+	lp := EarnProgress(d(2025, 1, 1), new(d(2027, 12, 31)), d(2026, 8, 10), target, long)
 	if len(lp.Months) != MaxEarnMonths || lp.Months[0].Month != d(2025, 9, 1) || lp.MonthsPast != 19 || lp.MonthsKept != 19 || lp.State != StateReached {
 		t.Errorf("a long goal: %d months from %s, %d of %d, %s", len(lp.Months), lp.Months[0].Month, lp.MonthsKept, lp.MonthsPast, lp.State)
+	}
+	// without an end date (the maintainer, 2026-12-26): the same months and counts as with one
+	// while it runs, and long after any deadline would have passed it is still reached or in
+	// progress, never done or ended, with no days left to count
+	open := []struct {
+		name       string
+		today      platform.Date
+		facts      EarnFacts
+		state      string
+		kept, past int
+	}{
+		{"before the start", d(2026, 9, 1), months(500_000), StateNotStarted, 0, 0},
+		{"the first month", d(2026, 9, 20), months(300_000), StateReached, 0, 0},
+		{"a month under stays past, not kept", d(2026, 11, 6), months(280_000, 310_000, 150_000), StateInProgress, 1, 2},
+		{"where the dated goal is done, this one goes on", d(2027, 1, 5), months(300_000, 300_000, 300_000, 300_000, 300_000), StateReached, 4, 4},
+		{"where the dated goal has ended, this one goes on", d(2027, 1, 5), months(300_000, 300_000, 299_000, 300_000), StateInProgress, 3, 4},
+		{"years later", d(2031, 3, 10), months(300_000), StateInProgress, 1, 54},
+	}
+	for _, tc := range open {
+		t.Run("no end date, "+tc.name, func(t *testing.T) {
+			p := EarnProgress(start, nil, tc.today, target, tc.facts)
+			if p.State != tc.state || p.MonthsKept != tc.kept || p.MonthsPast != tc.past || p.DaysLeft != 0 {
+				t.Errorf("%+v", p)
+			}
+			if p.State == StateDone || p.State == StateEnded || p.State == StateBehind || p.State == StateMissed {
+				t.Errorf("an income goal without an end date is never %s", p.State)
+			}
+		})
+	}
+	// while both run, the end date changes nothing but the days left
+	with, without := EarnProgress(start, &deadline, d(2026, 11, 6), target, months(280_000, 310_000, 150_000)),
+		EarnProgress(start, nil, d(2026, 11, 6), target, months(280_000, 310_000, 150_000))
+	if with.DaysLeft != 55 || without.DaysLeft != 0 || with.State != without.State || with.MonthsKept != without.MonthsKept ||
+		with.MonthsPast != without.MonthsPast || with.ThisMonthMinor != without.ThisMonthMinor || len(with.Months) != len(without.Months) {
+		t.Errorf("with %+v, without %+v", with, without)
 	}
 }

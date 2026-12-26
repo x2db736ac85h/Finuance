@@ -13,7 +13,7 @@ The model never gets a dump of your data. It gets a short description (date rang
 | `recurring_payments` | Subscriptions and regular bills found in the data (weekly, monthly or yearly; `cadence` on each payment) |
 | `budget_status` | One month's budgets: spent, budget and what is left per category, over budget or ahead of pace first |
 | `group_summary` | One transaction group (e.g. a trip): totals, days, spending per day, the group budget, categories and top payees |
-| `goal_status` | The user's goals: saved so far against a steady pace, this month's spending against a reduction goal's limit, or what came in this month against an income goal's amount (ADR 0031) |
+| `goal_status` | The user's goals: saved so far against a steady pace, this month's spending against a reduction goal's limit, or what came in this month against an income goal's amount; an income goal without an end date is reported with `no_end_date` in place of a deadline and days left (ADR 0031) |
 | `find_receipt_match` | The payments a receipt may belong to: the exact amount, within 3 days, ranked by the day and the shop's name (ADR 0032) |
 | `search_advice` | Finds published articles of the instance's advice library for a general money question (ADR 0034) |
 | `propose_action` | Proposes a change (a category or group, a rule, a budget, an expense, sharing or a split, a goal, a receipt in a note); it changes nothing by itself |

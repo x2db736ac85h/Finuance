@@ -445,7 +445,10 @@ export const server = setupServer(
     const cur = db.goals.find((g) => g.id === id);
     if (!cur) return problem(404, 'not_found', 'No such goal.');
     if (cur.version !== body.version) return problem(409, 'stale_version', 'The goal was changed meanwhile.');
-    const g = { ...cur, ...body, version: cur.version + 1 };
+    // as the server: the body is the goal as it is to be, so a deadline left out is taken away
+    const kept = { ...cur };
+    delete kept.deadline;
+    const g = { ...kept, ...body, version: cur.version + 1 };
     db.goals = db.goals.map((x) => (x.id === id ? g : x));
     return HttpResponse.json(g);
   }),

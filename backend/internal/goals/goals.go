@@ -50,7 +50,7 @@ type Goal struct {
 	ReducePct      *int
 	BaselineMonths int
 	StartsOn       platform.Date
-	Deadline       platform.Date
+	Deadline       *platform.Date // nil: an earn goal without an end date
 	Status         string
 	Version        int
 	AI             bool // an assistant change set it and nobody undid it (ADR 0030)
@@ -68,23 +68,23 @@ type Input struct {
 	ReducePct      *int
 	BaselineMonths int // default 3
 	StartsOn       *platform.Date
-	Deadline       platform.Date
-	Status         string // update only; default active
-	Version        int    // update only: the version read
+	Deadline       *platform.Date // needed for save and reduce; nil gives an earn goal no end date
+	Status         string         // update only; default active
+	Version        int            // update only: the version read
 }
 
 // State is a goal in an AI change (ADR 0030): what an update sets, or Created for a new goal.
 type State struct {
-	Created        bool          `json:"created,omitempty"`
-	Name           string        `json:"name"`
-	TargetMinor    *int64        `json:"targetMinor,omitempty"`
-	AccountID      *uuid.UUID    `json:"accountId,omitempty"`
-	CategoryID     *uuid.UUID    `json:"categoryId,omitempty"`
-	ReducePct      *int16        `json:"reducePct,omitempty"`
-	BaselineMonths int16         `json:"baselineMonths"`
-	Deadline       platform.Date `json:"deadline"`
-	Status         string        `json:"status"`
-	Version        int32         `json:"version"`
+	Created        bool           `json:"created,omitempty"`
+	Name           string         `json:"name"`
+	TargetMinor    *int64         `json:"targetMinor,omitempty"`
+	AccountID      *uuid.UUID     `json:"accountId,omitempty"`
+	CategoryID     *uuid.UUID     `json:"categoryId,omitempty"`
+	ReducePct      *int16         `json:"reducePct,omitempty"`
+	BaselineMonths int16          `json:"baselineMonths"`
+	Deadline       *platform.Date `json:"deadline,omitempty"` // nil: an earn goal without an end date
+	Status         string         `json:"status"`
+	Version        int32          `json:"version"`
 	// What a goal never changes, kept so that one an undo deleted can be made again (Reapply,
 	// Phase 28). Records from before carry none of it.
 	Kind     string         `json:"kind,omitempty"`
@@ -106,8 +106,9 @@ func (s State) SameContent(o State) bool {
 	ptr := func(a, b *int64) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 	id := func(a, b *uuid.UUID) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 	pct := func(a, b *int16) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+	day := func(a, b *platform.Date) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 	return s.Name == o.Name && ptr(s.TargetMinor, o.TargetMinor) && id(s.AccountID, o.AccountID) && id(s.CategoryID, o.CategoryID) &&
-		pct(s.ReducePct, o.ReducePct) && s.BaselineMonths == o.BaselineMonths && s.Deadline == o.Deadline && s.Status == o.Status
+		pct(s.ReducePct, o.ReducePct) && s.BaselineMonths == o.BaselineMonths && day(s.Deadline, o.Deadline) && s.Status == o.Status
 }
 
 // RecreateTx makes again, under its old id, a goal an AI change had created and its undo deleted
@@ -158,9 +159,13 @@ func (s *Service) clean(in *Input, create bool) error {
 
 func checkKind(kind string, in *Input, start platform.Date) error {
 	switch {
-	case !in.Deadline.After(start):
+	case in.Deadline == nil && kind == KindSave:
+		return invalidf("a savings goal needs a deadline; only an income goal can be without an end date")
+	case in.Deadline == nil && kind != KindEarn:
+		return invalidf("a reduction goal needs a deadline; only an income goal can be without an end date")
+	case in.Deadline != nil && !in.Deadline.After(start):
 		return invalidf("the deadline must be after the start (%s)", start)
-	case in.Deadline.After(start.AddMonths(12 * maxYears)):
+	case in.Deadline != nil && in.Deadline.After(start.AddMonths(12*maxYears)):
 		return invalidf("the deadline must be within %d years", maxYears)
 	case kind == KindSave && (in.TargetMinor == nil || *in.TargetMinor <= 0):
 		return invalidf("a savings goal needs a positive target")
@@ -344,7 +349,8 @@ func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (Goal, error) {
 	return list[0], nil
 }
 
-// List returns every goal with its progress, open ones first, by deadline.
+// List returns every goal with its progress, open ones first, by deadline; a goal without one
+// comes after the open ones that have one.
 func (s *Service) List(ctx context.Context, userID uuid.UUID) ([]Goal, error) {
 	return s.list(ctx, userID, nil)
 }
@@ -412,8 +418,11 @@ func (s *Service) list(ctx context.Context, userID uuid.UUID, only *uuid.UUID) (
 // progress reads what a goal's rules need and applies them.
 func progress(ctx context.Context, q *db.Queries, userID uuid.UUID, g *db.Goal, today platform.Date) (Progress, error) {
 	to := today
-	if g.Deadline.Before(today) {
-		to = g.Deadline
+	if g.Deadline != nil && g.Deadline.Before(today) {
+		to = *g.Deadline
+	}
+	if g.Deadline == nil && g.Kind != KindEarn { // the schema refuses it; never dereference a nil
+		return Progress{State: StateNeedsAttention}, nil
 	}
 	switch g.Kind {
 	case KindSave:
@@ -431,7 +440,7 @@ func progress(ctx context.Context, q *db.Queries, userID uuid.UUID, g *db.Goal, 
 		if g.TargetMinor != nil {
 			target = *g.TargetMinor
 		}
-		return SaveProgress(g.StartsOn, g.Deadline, today, target, SaveFacts{SavedMinor: saved}), nil
+		return SaveProgress(g.StartsOn, *g.Deadline, today, target, SaveFacts{SavedMinor: saved}), nil
 	case KindEarn:
 		if g.TargetMinor == nil {
 			return Progress{State: StateNeedsAttention}, nil
@@ -461,6 +470,6 @@ func progress(ctx context.Context, q *db.Queries, userID uuid.UUID, g *db.Goal, 
 		for _, r := range rows {
 			f.Months[r.Month] = r.SpentMinor
 		}
-		return ReduceProgress(g.StartsOn, g.Deadline, today, int(*g.ReducePct), int(g.BaselineMonths), f), nil
+		return ReduceProgress(g.StartsOn, *g.Deadline, today, int(*g.ReducePct), int(g.BaselineMonths), f), nil
 	}
 }
