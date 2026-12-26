@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -82,4 +85,40 @@ func TestCommands(t *testing.T) {
 			t.Errorf("%v printed the seed or a password", c.args)
 		}
 	}
+}
+
+// TestHealthcheck: the image's HEALTHCHECK asks the simulator's own port for /healthz, takes the
+// port from -listen or FINUANCE_SIM_LISTEN as run does, and fails when nothing answers or the
+// answer is not 200.
+func TestHealthcheck(t *testing.T) {
+	status := http.StatusOK
+	var path string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		w.WriteHeader(status)
+	}))
+	_, port, err := net.SplitHostPort(srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	none := func(string) string { return "" }
+	byEnv := func(k string) string { return map[string]string{"FINUANCE_SIM_LISTEN": ":" + port}[k] }
+	check := func(name string, want int, getenv func(string) string, args ...string) {
+		t.Helper()
+		var errb bytes.Buffer
+		if code := run(context.Background(), append([]string{"healthcheck"}, args...), getenv, io.Discard, &errb); code != want {
+			t.Errorf("%s: exit %d, want %d (%s)", name, code, want, errb.String())
+		}
+	}
+	check("the flag", 0, none, "-listen=:"+port)
+	if path != "/healthz" {
+		t.Errorf("asked for %q", path)
+	}
+	check("the environment", 0, byEnv)
+	check("an address without a port", 2, none, "-listen=nowhere")
+	check("an argument too many", 2, byEnv, "extra")
+	status = http.StatusServiceUnavailable
+	check("an answer that is not 200", 1, byEnv)
+	srv.Close()
+	check("nothing listens", 1, byEnv)
 }

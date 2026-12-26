@@ -42,6 +42,18 @@ notes of their version.
 - For API clients: the goal kind `earn`, the progress states `reached`, `in_progress` and `ended`,
   and `progress.months`.
 
+### Changed
+
+- **For operators: the simulator's image reports its health.** `finuance-sim healthcheck` asks the
+  running simulator's `/healthz`, and the image's `HEALTHCHECK` uses it, as the api image does, so
+  `docker ps` and `make sim-up` show the simulator as healthy or not. Kubernetes keeps its own probes.
+
+### Security
+
+- **`parse5` 8.1.1**, a tool used only by the web interface's tests (through `jsdom`), not a part of
+  what the images serve: a denial of service on crafted HTML (CVE-2026-133245, GHSA-wp8c-jm64-5g84,
+  high; found by CI's scan on 2026-12-21). Its own dependency `entities` moves to 9.0.0 with it.
+
 ## [0.10.2] - 2026-12-21
 
 A rebuild for one fix: the arm64 web image now has BusyBox 1.37.0-r35. Nothing else changes for

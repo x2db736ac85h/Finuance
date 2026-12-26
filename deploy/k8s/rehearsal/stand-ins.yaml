@@ -1,7 +1,9 @@
 # Stand-ins for what the homelab has outside the app: an S3-compatible store for the backups
 # (RustFS, as in the Barman Cloud plugin's docs) and the mock model server instead of LM Studio.
-# Both run like the app's pods (non-root, read-only root, no capabilities, RuntimeDefault seccomp),
-# so the repository's Trivy scan has no exceptions for them (Phase 17).
+# Both run like the app's pods (non-root, read-only root, no capabilities, RuntimeDefault seccomp)
+# and name their requests and limits, so the repository's Trivy scan has no finding about how they
+# run (Phase 17; tools/check-helm.sh keeps the four values on every container). The limits are far
+# above what a rehearsal uses: they are there to be set, not to hold the run back.
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -47,6 +49,9 @@ spec:
           readinessProbe:
             tcpSocket: { port: s3 }
             periodSeconds: 2
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "1", memory: 1Gi }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -103,6 +108,9 @@ spec:
           readinessProbe:
             tcpSocket: { port: http }
             periodSeconds: 2
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { cpu: 500m, memory: 128Mi }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

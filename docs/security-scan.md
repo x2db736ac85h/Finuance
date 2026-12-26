@@ -105,7 +105,7 @@ audit's table of 2026-11-16, row by row, with the newest release on the day:
 | `picomatch` 4.0.7 (development tools) | GHSA-fc5q-39xc-vjpf | 4.0.7 | **Gone:** the advisory was withdrawn (above) |
 | nginx 1.30.6 (web image base) | CVE-2026-113425, CVE-2026-121810, CVE-2026-123007, CVE-2026-123633, CVE-2026-123634 (HIGH; nginx 1.30.7 of 2026-11-18), found by CI's image scan on this phase's first pull request at 03:03 UTC, after the scan above | 1.30.7 (`ghcr.io/nginx/nginx-unprivileged:1.30.7-alpine`; Docker Hub did not have it yet) | **Fixed** 2026-11-19: the base from NGINX's GHCR by digest (the same digest as on their ECR); the web image scans with 0 findings at every severity |
 | OpenSSL 3.5.9-r0 (`libssl3`, `libcrypto3`, the nginx 1.30.7 base) | CVE-2026-107496, CVE-2026-88822, CVE-2026-88823, CVE-2026-95691, CVE-2026-95692 (MEDIUM), found by the first SARIF upload to code scanning (pull request 41) | 3.5.9-r1 | **Fixed** 2026-11-19: the Dockerfile upgrades OpenSSL from the Alpine mirror with zlib and musl; the web image scans with 0 findings at every severity |
-| Trivy 0.76.0 (CI, release) | none | 0.76.2 | **Updated** 2026-11-19 to 0.76.2 (CI, release); a binary checked by checksum instead of the image in task 22.5 |
+| Trivy 0.76.0 (CI, release) | none | 0.76.2 | **Updated** 2026-11-19 to 0.76.2 (CI, release); a binary checked by checksum instead of the image in task 22.5. 0.77.0 since 2026-12-21 ("KSV-0039 and KSV-0040", below) |
 
 Nothing new: web image 0 findings; api image only GO-2026-5932; repository only `minimatch` and
 GO-2026-5932, and the misconfigurations documented below (the same files and checks); `npm audit
@@ -218,14 +218,46 @@ with their real values and scans instead.
 | Finding | Severity | Decision |
 |---|---|---|
 | GO-2026-5932 in `backend/go.mod` | UNKNOWN | As in the api image. |
-| `deploy/k8s/rehearsal/stand-ins.yaml`: KSV-0011, -0015, -0016, -0018 (no CPU/memory requests or limits) | LOW | **Deliberate:** the bucket and mock model of the CI rehearsal on kind, never deployed elsewhere; they are hardened like the app (non-root, read-only, no capabilities; Phase 17 push 1). |
+| `deploy/k8s/rehearsal/stand-ins.yaml`: KSV-0011, -0015, -0016, -0018 (no CPU/memory requests or limits) | LOW | **Fixed 2026-12-19:** the bucket and the mock model of the CI rehearsal name their requests and limits, which `tools/check-helm.sh` keeps. Before that deliberate: on kind only, never deployed elsewhere, hardened like the app (non-root, read-only, no capabilities; Phase 17 push 1). |
 | same file: KSV-0125 (image not from an allow-listed registry) | MEDIUM | **Deliberate:** Docker Hub images pinned by digest, in a throwaway kind cluster. |
 | `deploy/k8s/rustfs/rustfs.yaml` (Phase 18): KSV-0011 (CPU not limited) for RustFS and the bucket job | LOW | **Deliberate:** as for the app's pods: CPU requests set, memory limited. Otherwise hardened like the app (non-root, read-only root, no capabilities, RuntimeDefault seccomp, default-deny NetworkPolicies). |
 | same file: KSV-0125 (image not from an allow-listed registry) | MEDIUM | **Deliberate:** Docker Hub images (`rustfs/rustfs`, `amazon/aws-cli`) pinned by digest; on the homelab the admission policy (`deploy/k8s/admission`, 18.8) admits only these two, and only by digest, in `s3`. |
 | `deploy/k8s/tempo/tempo.yaml` (Phase 18.6): KSV-0011 (CPU not limited) | LOW | **Deliberate:** as for the app's pods and RustFS: CPU request set, memory limited; non-root, read-only root, no capabilities, RuntimeDefault seccomp, default-deny NetworkPolicy (OTLP only from the app, queries only from Grafana). |
 | same file: KSV-0125 (image not from an allow-listed registry) | MEDIUM | **Deliberate:** `grafana/tempo` pinned by digest; the admission policy (18.8) requires its digest in `monitoring`. |
+| `deploy/environments/homelab-lab/backup-store/rustfs.yaml` (staging's store, 2026-12-09): KSV-0125 for RustFS and the bucket job | MEDIUM | **Deliberate:** the same two images by the same digests as production's store; the admission policy admits only them, by digest, in `finuance-lab-s3` (`tools/check-helm.sh` checks that line). The file has no KSV-0011: staging's containers have CPU limits (ADR 0057). |
+| `deploy/docker/Dockerfile.sim`: DS-0026 (no `HEALTHCHECK`) | LOW | **Fixed 2026-12-19:** `finuance-sim healthcheck` asks the simulator's own `/healthz`, as the api image does. |
+| `deploy/environments/homelab-lab/platform/limits.yaml` (two) and `backup-store/rustfs.yaml` (one): KSV-0039, staging's three limit ranges name no `min` | LOW | **Deliberate:** each names `type`, `max`, `default` and `defaultRequest`; a smallest request guards nothing in staging, where the quotas and `max` bound what it may take (ADR 0057), and a `min` could only refuse a pod. Their quotas pass KSV-0040. |
+| KSV-0039 and KSV-0040 on every other object with a `spec` under `deploy/`: 77 and 74 findings on 2026-12-19 | LOW | **A fault of Trivy 0.76.2, fixed 2026-12-21 with Trivy 0.77.0** (below); `tools/check-scan-kinds.sh` keeps it. |
 | `deploy/environments/homelab/host/traefik-config.yaml` (Phase 18): KSV-0037 (resource in `kube-system`) | MEDIUM | **Deliberate:** a k3s `HelmChartConfig` for its bundled Traefik; k3s reads it only in `kube-system`. It holds chart values, no workload. |
 | `web/package-lock.json`: CVE-2026-118764 / GHSA-g3hv-75wg-m249 in `minimatch` 10.2.6 and 5.1.9 (new 2026-11-02) | MEDIUM | **Fixed 2026-11-19** (Phase 22): ESLint 10.15.0 and typescript-eslint 8.73.0 require `minimatch` 11, now 11.0.9 throughout; `npm audit` reports 0 at every severity. The 5.1.9 copy under openapi-typescript's `@redocly/openapi-core` stays: the advisory covers ≥ 7.0.0 only. Before that, **not reachable:** development tools only (ESLint, and openapi-typescript's `@redocly/openapi-core`), nothing in the built app (`npm audit --omit=dev`: 0); the denial of service needs crafted glob patterns, and only our own lint and codegen configuration supplies them. The fix (11.0.1) is a major version that ESLint 10 and openapi-typescript 7 don't accept yet; re-check when they release, before the gate's "nothing above LOW". Re-checked 2026-11-03 (Phase 19 PR 1): ESLint 10.14.0 still asks for `minimatch ^10.2.6`, openapi-typescript 7.13.0 is the latest; no upgrade possible yet. |
+
+**KSV-0039 and KSV-0040 (2026-12-19, fixed 2026-12-21).** The two checks read one object: KSV-0039
+passes a LimitRange that names `type`, `min`, `max`, `default` and `defaultRequest`, KSV-0040 a
+ResourceQuota that bounds `requests.cpu`, `requests.memory`, `limits.cpu` and `limits.memory`. Their
+metadata selects those two kinds, but Trivy up to 0.76.2 behaved as if it said "run the check when
+the scan holds such an object": it then ran it on every object with a `spec`. So nothing was
+reported until 2026-12-09, when staging's quotas and limit ranges arrived (ADR 0057), and from that
+day every Deployment, Service, Argo CD Application, AppProject and image policy under `deploy/` was
+reported twice, for not being a LimitRange and for not being a ResourceQuota: 151 alerts in code
+scanning, two more with each new object, and none that a manifest could answer (a quota added
+beside a workload added its own findings and closed none). Trivy's issue 11499 describes it, and
+its pull request 11501 ("apply checks with subtypes only to matching inputs") is in **Trivy
+0.77.0** of 2026-12-01, which CI, the release and the daily scan use since 2026-12-21
+(`tools/bin-tools.sh`). The same tree, misconfigurations only: 161 findings with 0.76.2 (77
+KSV-0039, 74 KSV-0040, 10 others), 13 with 0.77.0 (3 KSV-0039, no KSV-0040, the same 10 others in
+the same files and lines). The two ids were in `.trivyignore` for two days on this branch only and
+never on `main`; nothing is switched off. The three findings left are true ones, in the table
+above: staging's limit ranges name no `min`. `tools/check-scan-kinds.sh` (CI's `security` job) runs
+the pinned Trivy on a small example and fails when a Deployment or Service beside a complete quota
+and limit range is reported by either check, or when an incomplete quota or limit range is not.
+Production's namespaces have neither object; whether they should is the maintainer's decision, and
+no check says so either way: both judge an object that exists.
+
+Before the new version was taken (2026-12-21): the archive's checksum matches the release's
+checksum file (its four values are the new pins), GitHub's build attestation of the Linux archive names `aquasecurity/trivy`'s own release workflow at the
+tag `v0.77.0` on a GitHub-hosted runner, the release is immutable, and the project's advisories
+list nothing for 0.77.0 (the compromised release of March 2026 was 0.69.4 only,
+GHSA-69fq-xp46-6x23; the three advisories since are fixed by 0.72.0).
 
 A local checkout may hold `backend/vendor/` (gitignored, for offline image builds). Trivy finds
 dozens of npm and Python advisories in it: testcontainers' documentation `Pipfile.lock` and
