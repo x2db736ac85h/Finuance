@@ -457,6 +457,11 @@ describe('colour themes', () => {
         body: { title: 'Household', whenToUse: 'rent, bills', body: 'The rent is split with Kasia.', pinned: true },
       });
     });
+    // said in a toast; looked for here, while it is in the queue (a toast leaves after 2.2 s, so a look at
+    // the test's end missed it when the steps after this one were slow)
+    await waitFor(() => {
+      expect(useToasts.getState().queue.map((t) => t.msg)).toContain('Saved Household');
+    });
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
@@ -480,8 +485,6 @@ describe('colour themes', () => {
     await waitFor(async () => {
       expect((await card()).textContent).toContain('1 of 2 files');
     });
-    // General has no memory card any more
-    expect(useToasts.getState().queue.map((t) => t.msg)).toContain('Saved Household');
   });
 
   it('starts from the instance default theme', async () => {
