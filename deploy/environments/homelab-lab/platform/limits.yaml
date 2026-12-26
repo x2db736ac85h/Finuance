@@ -49,6 +49,9 @@ spec:
       defaultRequest: { cpu: 25m, memory: 64Mi }
       # nothing in staging asks for more than a database instance has
       max: { cpu: "1", memory: 4Gi }
+      # a floor far under the smallest request here (20m and 32 Mi): it refuses nothing of ours and
+      # is named because the manifest scan asks every limit range for one (KSV-0039)
+      min: { cpu: 1m, memory: 1Mi }
 ---
 # The simulator alone, and exactly one of it (its Deployment stops the old pod before it starts
 # the new one): 500m and 512 Mi, as sim-values.yaml says. A larger simulator needs this changed too.
@@ -88,3 +91,4 @@ spec:
       default: { cpu: 250m, memory: 256Mi }
       defaultRequest: { cpu: 25m, memory: 64Mi }
       max: { cpu: 500m, memory: 512Mi }
+      min: { cpu: 1m, memory: 1Mi }

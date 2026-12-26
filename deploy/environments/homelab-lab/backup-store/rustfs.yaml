@@ -227,3 +227,5 @@ spec:
       default: { cpu: 100m, memory: 256Mi }
       defaultRequest: { cpu: 10m, memory: 64Mi }
       max: { cpu: 200m, memory: 512Mi }
+      # far under the store's own request; named for the manifest scan (KSV-0039)
+      min: { cpu: 1m, memory: 1Mi }
