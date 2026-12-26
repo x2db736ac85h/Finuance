@@ -16,7 +16,8 @@ const storageState = {
 // - e2e/demo needs a demo-mode stack (compose.demo.yaml, make test-e2e-demo); the rest needs sign-ups.
 // - e2e/sim needs the lab and its simulator (make sim-up, make test-e2e-sim).
 // - e2e/admin changes instance-wide settings (defaults, switches, themes), so it runs on its own
-//   after every other spec has finished (project dependency), and puts the settings back.
+//   after every other spec has finished (project dependency), and puts the settings back. Each of
+//   its files works as an administrator of its own (e2e/helpers.ts, newAdministrator).
 export default defineConfig({
   testDir: 'e2e',
   timeout: 30_000,

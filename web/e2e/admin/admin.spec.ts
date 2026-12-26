@@ -1,5 +1,5 @@
-// Administration end to end (PLAN Phase 19, 19.3 and 19.5): an administrator (created with
-// `finuance admin create-user -admin` by make test-e2e) creates an account with a one-time
+// Administration end to end (PLAN Phase 19, 19.3 and 19.5): an administrator (this file's own,
+// created by the first one, which make test-e2e makes with `finuance admin create-user -admin`) creates an account with a one-time
 // password, limits it, changes where new users start and approves a colour theme; the new user
 // changes the password, starts from those defaults, hits the limit and picks the theme. A non-admin
 // can't see /admin. This project runs after every other spec (playwright.config.ts) and puts the
@@ -8,10 +8,13 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 import { check } from '../axe';
-import { API_HEADERS, signUp } from '../helpers';
+import { API_HEADERS, newAdministrator, signUp, type Administrator } from '../helpers';
 
-const ADMIN_EMAIL = process.env['E2E_ADMIN_EMAIL'] ?? 'admin@example.test';
-const ADMIN_PASSWORD = process.env['E2E_ADMIN_PASSWORD'] ?? 'e2e admin password long enough';
+// this file's own administrator (helpers.ts, newAdministrator)
+let admin: Administrator;
+test.beforeAll(async ({ request }) => {
+  admin = await newAdministrator(request);
+});
 
 test.describe.configure({ mode: 'serial' });
 
@@ -27,7 +30,7 @@ async function signIn(page: Page, email: string, password: string): Promise<void
 async function restore(request: APIRequestContext): Promise<void> {
   const login = await request.post('/api/v1/auth/login', {
     headers: API_HEADERS,
-    data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+    data: { email: admin.email, password: admin.password },
   });
   expect(login.ok()).toBe(true);
   const settings = (await (await request.get('/api/v1/admin/settings')).json()) as { version: number };
@@ -54,7 +57,7 @@ test.afterAll(async ({ request }) => {
 
 test('an administrator runs the instance; a new user follows it', async ({ page, browser }) => {
   const userEmail = `e2e-admin-${String(Date.now())}@example.test`;
-  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await signIn(page, admin.email, admin.password);
   // Administration is reached from the settings (the account menu has only Profile and Sign out)
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'All settings' }).click();
@@ -141,7 +144,7 @@ test('an administrator runs the instance; a new user follows it', async ({ page,
 test('the Developer section is for administrators only', async ({ page, browser }) => {
   // compose.ci.yaml turns developer mode on with deploy/developer/links.example.json
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await signIn(page, admin.email, admin.password);
   await page.goto('/settings/profile');
   await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Administration' }).click();
   await page.getByRole('navigation', { name: 'Administration' }).getByRole('link', { name: 'Developer' }).click();
@@ -173,7 +176,7 @@ test('the Developer section is for administrators only', async ({ page, browser 
 
 test('the administration pages are accessible in both modes', async ({ page }) => {
   test.setTimeout(120_000);
-  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await signIn(page, admin.email, admin.password);
   for (const [path, heading] of [
     ['/admin/users', 'Users'],
     ['/admin/instance', 'Defaults and features'],
