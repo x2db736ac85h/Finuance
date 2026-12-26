@@ -41,6 +41,7 @@
     "one": "<b>{n}</b> gjentakende betaling ≈ <b>{amount}</b>/måned ({yearly}/år).",
     "other": "<b>{n}</b> gjentakende betalinger ≈ <b>{amount}</b>/måned ({yearly}/år)."
   },
+  "<b>{payee}</b> usually arrives by {date} and has not come.": "<b>{payee}</b> kommer vanligvis innen {date} og har ikke kommet.",
   "<b>{payee}</b> → <b>{category}</b>.": "<b>{payee}</b> → <b>{category}</b>.",
   "<c>{change}</c> vs {month}": "<c>{change}</c> mot {month}",
   "<c>{change}</c> vs {month} (same days)": "<c>{change}</c> mot {month} (samme dager)",
@@ -707,6 +708,7 @@
   "Enter a group name": "Skriv inn et gruppenavn",
   "Enter a new one": "Skriv inn et nytt",
   "Enter an address that starts with https:// for “Help translate”, or leave the field empty to hide the link.": "Skriv inn en adresse som starter med https:// for «Hjelp til med oversettelsen», eller la feltet stå tomt for å skjule lenken.",
+  "Enter an amount from 0.01 to 1,000,000 for the smallest payment of an exchange, such as 0.10.": "Skriv inn et beløp fra 0,01 til 1 000 000 for den minste betalingen i en utveksling, for eksempel 0,10.",
   "Enter the budget as an amount, e.g. 2500, or leave it empty": "Skriv inn budsjettet som et beløp, for eksempel 2500, eller la feltet stå tomt",
   "Enter the code from your authenticator app.": "Skriv inn koden fra autentiseringsappen din.",
   "Enter your code": "Skriv inn koden din",
@@ -997,6 +999,7 @@
   "Last migration {date}: running.": "Siste migrering {date}: kjører.",
   "Last migration {date}: stopped with an error.": "Siste migrering {date}: stoppet med en feil.",
   "Last migration {date}: waiting to start.": "Siste migrering {date}: venter på å starte.",
+  "Last received": "Sist mottatt",
   "Last sign-in": "Siste innlogging",
   "Last||the last time it was charged": "Sist",
   "Latest": "Nyeste",
@@ -1352,6 +1355,7 @@
   "Password ({min}+ characters)": "Passord (minst {min} tegn)",
   "Payee": "Mottaker",
   "Payee contains cinema": "Mottaker inneholder kino",
+  "Payer": "Betaler",
   "Payments seen": "Betalinger sett",
   "People can change all of this for themselves; their own choices always win.": "Folk kan endre alt dette selv; deres egne valg vinner alltid.",
   "People can use this connection": "Folk kan bruke denne tilkoblingen",
@@ -1448,6 +1452,7 @@
   "Receipt": "Kvittering",
   "Receipt added to the transaction": "Kvittering lagt til transaksjonen",
   "Receipt added to “{payee}”": "Kvittering lagt til «{payee}»",
+  "Received": "Mottatt",
   "Received from": "Mottatt fra",
   "Recent chats": "Siste chatter",
   "Recent chats · this one: {title}": "Siste chatter · denne: {title}",
@@ -1460,6 +1465,7 @@
   "Recurring payments, list": "Gjentakende betalinger, liste",
   "Reference": "Referanse",
   "Reference / transaction ID": "Referanse / transaksjons-ID",
+  "Regular income": "Fast inntekt",
   "Remember in {file}: “{line}”": "Husk i {file}: «{line}»",
   "Remember things by itself": "Husk ting selv",
   "Remember this mapping for files like this": "Husk denne tilordningen for filer som denne",
@@ -1720,6 +1726,7 @@
   },
   "Small things that add up": "Småting som summerer seg",
   "Smaller": "Mindre",
+  "Smallest payment that counts as an exchange": "Minste betaling som teller som en utveksling",
   "So far": "Så langt",
   "Some colours are too hard to read.": "Noen farger er for vanskelige å lese.",
   "Some of what was entered isn't valid.": "Noe av det som ble skrevet inn, er ikke gyldig.",
@@ -1893,6 +1900,7 @@
   "The new passwords don't match. Type the same password twice.": "De nye passordene er ikke like. Skriv det samme passordet to ganger.",
   "The new token": "Det nye tokenet",
   "The notes": "Notatene",
+  "The overview lists who pays a person regularly. Someone they also paid in the last 12 months is left out: that is an exchange, not income. A payment counts from this amount, the same number in every currency (0.10 unless you change it), so that a shop’s tiny refund or test payment is not taken for an exchange. In a currency without smaller units, such as the yen, anything up to 1 means 1.": "Oversikten viser hvem som betaler en person regelmessig. En som personen også har betalt til de siste 12 månedene, utelates: det er en utveksling, ikke inntekt. En betaling teller fra dette beløpet, samme tall i alle valutaer (0,10 hvis du ikke endrer det), slik at en butikks lille refusjon eller testbetaling ikke regnes som en utveksling. I en valuta uten mindre enheter, som yen, betyr alt opp til 1 beløpet 1.",
   "The overview needs transactions with a date and an amount.": "Oversikten trenger transaksjoner med dato og beløp.",
   "The question's": "Spørsmålets",
   "The rent is split with Sam half and half. Electricity is in my name.": "Husleien deles halvt om halvt med Sam. Strømmen står i mitt navn.",
@@ -2814,6 +2822,10 @@
   "{n} of {rows} rows can't be imported (see the errors).": {
     "one": "{n} av {rows} rader kan ikke importeres (se feilene).",
     "other": "{n} av {rows} rader kan ikke importeres (se feilene)."
+  },
+  "{n} payer is left out: money also went to them in the last 12 months, so it is an exchange, not income.": {
+    "one": "{n} betaler er utelatt: det har også gått penger til dem de siste 12 månedene, så det er en utveksling, ikke inntekt.",
+    "other": "{n} betalere er utelatt: det har også gått penger til dem de siste 12 månedene, så det er en utveksling, ikke inntekt."
   },
   "{n} payment": {
     "one": "{n} betaling",

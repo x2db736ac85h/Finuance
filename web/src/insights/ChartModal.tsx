@@ -95,7 +95,16 @@ function useModalChart(def: ChartDef, viewId: string, q: ViewQuery, mode: ModalS
       <div className="modal-b">
         <div className="modal-chart" ref={box}>
           {mode === 'table' ? (
-            parts.table ? (
+            parts.extra ? (
+              <div className="mt-stack">
+                {parts.table && <TwinTable t={parts.table} />}
+                <section className="mt-extra" aria-label={parts.extra.title}>
+                  <h3 className="mt-extra-h">{parts.extra.title}</h3>
+                  {parts.extra.table && <TwinTable t={parts.extra.table} />}
+                  {parts.extra.note && <p className="onote">{parts.extra.note}</p>}
+                </section>
+              </div>
+            ) : parts.table ? (
               <TwinTable t={parts.table} />
             ) : (
               <Empty>{t('No table view for this card')}</Empty>

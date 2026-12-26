@@ -1164,6 +1164,7 @@ func (e GoalUpdateStatus) Valid() bool {
 const (
 	CategoryDown HighlightKind = "categoryDown"
 	CategoryUp   HighlightKind = "categoryUp"
+	IncomeLate   HighlightKind = "incomeLate"
 	IncomeVsPrev HighlightKind = "incomeVsPrev"
 	Largest      HighlightKind = "largest"
 	NoIncome     HighlightKind = "noIncome"
@@ -1183,6 +1184,8 @@ func (e HighlightKind) Valid() bool {
 	case CategoryDown:
 		return true
 	case CategoryUp:
+		return true
+	case IncomeLate:
 		return true
 	case IncomeVsPrev:
 		return true
@@ -4545,6 +4548,12 @@ type InstanceAssistant struct {
 // InstanceAssistantModelChoice Who picks the connection and model; absent = admin (the administrator's defaults).
 type InstanceAssistantModelChoice string
 
+// InstanceIncome The rules of the overview's regular income (30.43). Left out of a saved document, the stored ones stay.
+type InstanceIncome struct {
+	// ExchangeMinHundredths The smallest payment that counts as money going to or coming from a counterparty when an exchange is told from income, in hundredths of a currency's main unit: 10 is 0.10, the same number for every currency (the minor units of a currency with two decimals; × 10 for one with three; for one without minor units divided by 100 and rounded up, so anything up to 100 is 1). Missing means 10.
+	ExchangeMinHundredths *int64 `json:"exchangeMinHundredths,omitempty"`
+}
+
 // InstanceLinks Addresses the interface links to that an administrator may change (30.19). Left out of a saved document, the stored ones stay.
 type InstanceLinks struct {
 	// Translate Where "Help translate" in the language settings leads: an http or https address. Missing means the project's guide (`projectLinks.translate`); empty hides the link.
@@ -4580,6 +4589,9 @@ type InstanceSettingsDoc struct {
 		PersonalThemes   *bool `json:"personalThemes,omitempty"`
 		SharedGroups     *bool `json:"sharedGroups,omitempty"`
 	} `json:"features"`
+
+	// Income The rules of the overview's regular income (30.43). Left out of a saved document, the stored ones stay.
+	Income *InstanceIncome `json:"income,omitempty"`
 
 	// Limits Limits; a missing value means the next level decides (user → instance → the server's bound or none).
 	Limits LimitOverrides `json:"limits"`
@@ -5009,8 +5021,11 @@ type OverviewData struct {
 	DaysInMonth int                `json:"daysInMonth"`
 
 	// ElapsedDays Days of the month with data (all of them unless partial).
-	ElapsedDays int  `json:"elapsedDays"`
-	Fire        Fire `json:"fire"`
+	ElapsedDays int `json:"elapsedDays"`
+
+	// ExchangesLeftOut How many payers the rules found and `regularIncome` leaves out as exchanges: in the twelve months before the data's end there is a payment to them and a payment from them, each of at least the instance's minimum (`income.exchangeMinHundredths` of the instance settings; 0.10 of the currency unless an administrator changed it).
+	ExchangesLeftOut int  `json:"exchangesLeftOut"`
+	Fire             Fire `json:"fire"`
 
 	// FirstMonth The first month with data (for the month selector).
 	FirstMonth string      `json:"firstMonth"`
@@ -5047,6 +5062,9 @@ type OverviewData struct {
 
 	// Recurring Detected recurring payments, active first, then by yearly cost.
 	Recurring []RecurringPayment `json:"recurring"`
+
+	// RegularIncome The payers that pay regularly: the rules of `recurring` over the payments received (the amounts are what was received, `yearlyMinor` the income of a year), active first, then by yearly income. A payer money goes back and forth with is left out (`exchangesLeftOut`).
+	RegularIncome []RecurringPayment `json:"regularIncome"`
 
 	// Weekday Spending per weekday over the month and the two before it, Monday first.
 	Weekday     []WeekdaySpend `json:"weekday"`
@@ -5326,7 +5344,7 @@ type RecurringPayment struct {
 	// Payee The payee group.
 	Payee string `json:"payee"`
 
-	// YearlyMinor The cost per year (12, 52 or 1 × the typical amount).
+	// YearlyMinor The cost per year (12, 52 or 1 × the typical amount); in `regularIncome`, the income per year.
 	YearlyMinor int64 `json:"yearlyMinor"`
 }
 

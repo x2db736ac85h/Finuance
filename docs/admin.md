@@ -109,6 +109,15 @@ reload (`409`).
   project's guide for translators ([translating.md](translating.md)) until you set your own page (an
   `http` or `https` address), or nowhere when the field is empty. *Use the project's guide* puts the
   guide back; it is stored as no address, so a later move of the guide still reaches the instance.
+- **Regular income** (task 30.43): the overview lists who pays a person regularly, and leaves out
+  anyone that person also paid in the last 12 months, because money going back and forth is an
+  exchange, not income. *Smallest payment that counts as an exchange* is the amount from which a
+  payment, in either direction, counts for that: 0.10 unless you change it, the same number in every
+  currency (stored in hundredths of the main unit; in a currency without smaller units, such as the
+  yen, the amount is rounded up to whole units, so anything up to 1 means 1). Raise it when shops or
+  services send people very small amounts (a refund of a few cents, a test payment) and a regular
+  payer is wrongly left out; from 0.01 to 1,000,000. The card says how many payers it left out. The
+  built-in amount is stored as none, so a later change of it in the app reaches the instance.
 - **Features**: switching Overview or the Assistant off hides it for everyone and its API answers
   `404`. Switching **Assistant digests** off (or the Assistant) stops every digest and hides the
   setting (ADR 0033). Switching **Friends** off hides Friends on the Shared page and its routes (ADR 0027); switching

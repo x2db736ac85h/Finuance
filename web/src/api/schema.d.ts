@@ -4531,6 +4531,10 @@ export interface components {
             highlights: components["schemas"]["Highlight"][];
             /** @description Detected recurring payments, active first, then by yearly cost. */
             recurring: components["schemas"]["RecurringPayment"][];
+            /** @description The payers that pay regularly: the rules of `recurring` over the payments received (the amounts are what was received, `yearlyMinor` the income of a year), active first, then by yearly income. A payer money goes back and forth with is left out (`exchangesLeftOut`). */
+            regularIncome: components["schemas"]["RecurringPayment"][];
+            /** @description How many payers the rules found and `regularIncome` leaves out as exchanges: in the twelve months before the data's end there is a payment to them and a payment from them, each of at least the instance's minimum (`income.exchangeMinHundredths` of the instance settings; 0.10 of the currency unless an administrator changed it). */
+            exchangesLeftOut: number;
             /** @description The month's largest expenses, largest first. */
             largest: components["schemas"]["OverviewExpense"][];
             /** @description The month's largest amounts of money in, largest first: the rows `largest` is picked from (the same filters, no transfers, only the view's currency), on the other side of zero. */
@@ -4571,7 +4575,7 @@ export interface components {
         /** @description One highlight sentence's facts; the client writes the sentence. Fields a kind doesn't use are 0 or empty. */
         Highlight: {
             /** @enum {string} */
-            kind: "projection" | "vsPrev" | "vsAverage" | "topCategory" | "categoryUp" | "categoryDown" | "savings" | "overspend" | "noIncome" | "incomeVsPrev" | "noSpendDays" | "recurring" | "largest";
+            kind: "projection" | "vsPrev" | "vsAverage" | "topCategory" | "categoryUp" | "categoryDown" | "savings" | "overspend" | "noIncome" | "incomeVsPrev" | "incomeLate" | "noSpendDays" | "recurring" | "largest";
             /** @enum {string} */
             tone: "info" | "up" | "down" | "good" | "warn";
             /** Format: int64 */
@@ -4615,7 +4619,7 @@ export interface components {
             active: boolean;
             /**
              * Format: int64
-             * @description The cost per year (12, 52 or 1 × the typical amount).
+             * @description The cost per year (12, 52 or 1 × the typical amount); in `regularIncome`, the income per year.
              */
             yearlyMinor: number;
             count: number;
@@ -5561,6 +5565,7 @@ export interface components {
             assistant?: components["schemas"]["InstanceAssistant"];
             security?: components["schemas"]["InstanceSecurity"];
             links?: components["schemas"]["InstanceLinks"];
+            income?: components["schemas"]["InstanceIncome"];
             projectLinks?: components["schemas"]["ProjectLinks"];
             /** Format: date-time */
             updatedAt?: string;
@@ -5569,6 +5574,14 @@ export interface components {
         InstanceLinks: {
             /** @description Where "Help translate" in the language settings leads: an http or https address. Missing means the project's guide (`projectLinks.translate`); empty hides the link. */
             translate?: string;
+        };
+        /** @description The rules of the overview's regular income (30.43). Left out of a saved document, the stored ones stay. */
+        InstanceIncome: {
+            /**
+             * Format: int64
+             * @description The smallest payment that counts as money going to or coming from a counterparty when an exchange is told from income, in hundredths of a currency's main unit: 10 is 0.10, the same number for every currency (the minor units of a currency with two decimals; × 10 for one with three; for one without minor units divided by 100 and rounded up, so anything up to 100 is 1). Missing means 10.
+             */
+            exchangeMinHundredths?: number;
         };
         /** @description The project's own addresses, for the page to say what a missing link means (in answers only; ignored when sent). */
         ProjectLinks: {

@@ -228,7 +228,8 @@ func (a *api) AdminPutSettings(ctx context.Context, req gen.AdminPutSettingsRequ
 		Assistant *gen.InstanceAssistant `json:"assistant,omitempty"` // left out: the stored one stays
 		Security  *gen.InstanceSecurity  `json:"security,omitempty"`  // the same
 		Links     *gen.InstanceLinks     `json:"links,omitempty"`     // the same
-	}{body.Defaults, body.Features, body.Limits, body.Assistant, body.Security, body.Links})
+		Income    *gen.InstanceIncome    `json:"income,omitempty"`    // the same
+	}{body.Defaults, body.Features, body.Limits, body.Assistant, body.Security, body.Links, body.Income})
 	s, v, err := a.admin.PutSettings(ctx, identity(ctx).User.ID, raw, version)
 	if err != nil {
 		return nil, err

@@ -8,7 +8,7 @@ import { money } from '../charts/lib/money';
 import type { ChartDef } from '../charts/types';
 import { msg, t, tn } from '../i18n/core';
 import { Counted, T } from '../i18n/T';
-import { fmtMonthLong, fmtMonthShort } from '../lib/dates';
+import { fmtDayMonth, fmtMonthLong, fmtMonthShort } from '../lib/dates';
 import { Bold, categoryName, useOverviewParts, type OverviewData } from './data';
 
 type Highlight = Schemas['Highlight'];
@@ -20,7 +20,11 @@ const ICON: Record<Highlight['tone'], string> = { up: '▲', down: '▼', info: 
  * a month that is over says "that month" (its no-spend days are not "so far", its missing income is
  * not "this month"); without it, the month is in progress.
  */
-export function sentence(h: Highlight, cur: string, month?: Pick<OverviewData, 'partial'>): ReactNode {
+export function sentence(
+  h: Highlight,
+  cur: string,
+  month?: Pick<OverviewData, 'partial'> & Partial<Pick<OverviewData, 'month'>>,
+): ReactNode {
   const m = (x: number) => money(x, cur);
   const b = <b />;
   const pct = (x: number) => x.toFixed(0);
@@ -153,6 +157,17 @@ export function sentence(h: Highlight, cur: string, month?: Pick<OverviewData, '
         />
       ) : (
         <T text="Income is down <b>{pct}%</b> vs {month} ({amount} vs {other})." params={params} b={b} />
+      );
+    }
+    case 'incomeLate': {
+      // a regular income that has not come (task 30.43): the day it usually arrives by, as a date of the month shown
+      const day = `${month?.month ?? '1970-01'}-${String(h.days).padStart(2, '0')}`;
+      return (
+        <T
+          text="<b>{payee}</b> usually arrives by {date} and has not come."
+          params={{ payee: h.payee, date: fmtDayMonth(day) }}
+          b={b}
+        />
       );
     }
     case 'noSpendDays':

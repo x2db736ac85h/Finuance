@@ -155,6 +155,8 @@ export function overviewData(over: Partial<Data> = {}): Data {
         cadence: 'monthly',
       },
     ],
+    regularIncome: [],
+    exchangesLeftOut: 0,
     largest: [
       {
         id: txRow(7).id,
@@ -821,6 +823,117 @@ describe('overview cards (fixed data)', () => {
     ]);
     const { container } = render(<>{p.body}</>);
     expect([...container.querySelectorAll('.tag.cad')].map((t) => t.textContent)).toEqual(['weekly', 'yearly']);
+  });
+
+  it('regular income: a second list in the recurring card, with its own table and the payers left out said in words', () => {
+    const salary: Schemas['RecurringPayment'] = {
+      payee: 'ACME',
+      category: 'Wynagrodzenie',
+      medianMinor: 900000,
+      last: '2025-03-10',
+      next: '2025-04-10',
+      active: true,
+      yearlyMinor: 10800000,
+      count: 15,
+      cadence: 'monthly',
+    };
+    const p = recurringParts(
+      overviewData({
+        regularIncome: [
+          salary,
+          { ...salary, payee: 'TUTORING', medianMinor: 8000, yearlyMinor: 416000, cadence: 'weekly', active: false },
+        ],
+        exchangesLeftOut: 2,
+      }),
+      'PLN',
+    );
+    // the payments' side is as it was: its sub and its table name no income
+    expect(p.sub).toBe('1 active · ≈ 2,850.00 PLN/mo');
+    expect(p.table?.rows).toHaveLength(1);
+    expect(p.extra?.title).toBe('Regular income');
+    expect(p.extra?.table?.cols).toEqual([
+      'Payer',
+      'Category',
+      'Cadence',
+      'Typical',
+      'Last received',
+      'Next expected',
+      'Per year',
+      'Status',
+    ]);
+    expect(p.extra?.table?.rows).toEqual([
+      ['ACME', 'Wynagrodzenie', 'monthly', '9,000.00 PLN', 'Mar 10, 2025', 'Apr 10, 2025', '108,000.00 PLN', 'active'],
+      ['TUTORING', 'Wynagrodzenie', 'weekly', '80.00 PLN', 'Mar 10, 2025', '–', '4,160.00 PLN', 'stopped?'],
+    ]);
+    const note =
+      '2 payers are left out: money also went to them in the last 12 months, so it is an exchange, not income.';
+    expect(p.extra?.note).toBe(note);
+    const { container } = render(<>{p.body}</>);
+    const income = within(container).getByRole('table', { name: 'Regular income' });
+    expect([...income.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('td')?.textContent)).toEqual([
+      'ACME',
+      'TUTORINGweekly',
+    ]);
+    // the count of payers left out is a sentence on the card, not a tooltip
+    expect(within(container).getByText(note).tagName).toBe('P');
+    expect(container.querySelectorAll('table')).toHaveLength(2);
+
+    // one payer left out, nobody kept: the sentence alone, under the list's name
+    const only = recurringParts(overviewData({ recurring: [], exchangesLeftOut: 1 }), 'PLN');
+    expect(only.table).toBeNull();
+    expect(only.sub).toBe('');
+    expect(render(<>{only.body}</>).container.textContent).toBe(
+      'Regular income1 payer is left out: money also went to them in the last 12 months, so it is an exchange, not income.',
+    );
+    // income without a recurring charge: the income's table alone
+    const noCharges = recurringParts(overviewData({ recurring: [], regularIncome: [salary] }), 'PLN');
+    expect(render(<>{noCharges.body}</>).container.querySelectorAll('table')).toHaveLength(1);
+    expect(noCharges.extra?.note).toBeUndefined();
+    // nothing of either kind: the card's empty text, and no second list
+    const none = recurringParts(overviewData({ recurring: [] }), 'PLN');
+    expect(none.extra).toBeUndefined();
+    expect(render(<>{none.body}</>).container.textContent).toMatch(/^No repeating payments detected yet/);
+    // the card as it was has no second list
+    expect(recurringParts(overviewData(), 'PLN').extra).toBeUndefined();
+  });
+
+  it('the recurring card in its window: the payments table, then Regular income with its table and its sentence', async () => {
+    const d = overviewData();
+    const first = d.recurring[0];
+    if (!first) throw new Error('the fixture has a recurring payment');
+    db.overview = {
+      currency: 'PLN',
+      data: { ...d, regularIncome: [{ ...first, payee: 'ACME', category: 'Wynagrodzenie' }], exchangesLeftOut: 1 },
+    };
+    renderApp('/overview/all');
+    await screen.findByText('Projected spend · PLN');
+    await userEvent.click(within(card('Recurring payments')).getByTitle(/Open larger/));
+    const dialog = await screen.findByRole('dialog', { name: 'Recurring payments' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Table' }));
+    const tables = dialog.querySelectorAll('table.mt');
+    expect(tables).toHaveLength(2);
+    // the first table is the payments' twin, as before
+    expect(tables[0]?.querySelector('tbody td')?.textContent).toBe('WSPÓLNOTA MIESZKANIOWA');
+    const income = within(dialog).getByRole('region', { name: 'Regular income' });
+    expect(within(income).getByRole('heading', { name: 'Regular income' })).toBeTruthy();
+    expect(income.querySelector('tbody td')?.textContent).toBe('ACME');
+    expect(income.querySelector('p')?.textContent).toBe(
+      '1 payer is left out: money also went to them in the last 12 months, so it is an exchange, not income.',
+    );
+  });
+
+  it('an income that has not come: the payer in bold and the day as a date of the month shown', () => {
+    const late: Schemas['Highlight'] = {
+      ...noSpendDays(0),
+      kind: 'incomeLate',
+      tone: 'warn',
+      payee: 'ACME',
+      days: 25,
+      amountMinor: 900000,
+    };
+    const p = render(<p>{sentence(late, 'PLN', { partial: true, month: '2025-03' })}</p>).container;
+    expect(p.textContent).toBe('ACME usually arrives by Mar 25 and has not come.');
+    expect(p.querySelector('b')?.textContent).toBe('ACME');
   });
 
   it('input text of an amount', () => {

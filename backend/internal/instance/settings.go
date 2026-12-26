@@ -28,6 +28,44 @@ type Settings struct {
 	Security *Security `json:"security,omitempty"`
 	// Links is nil in a document saved without it (the stored one stays).
 	Links *Links `json:"links,omitempty"`
+	// Income is nil in a document saved without it (the stored one stays).
+	Income *Income `json:"income,omitempty"`
+}
+
+// Income holds the instance's rules for the overview's regular income (task 30.43).
+type Income struct {
+	// ExchangeMinHundredths is the smallest payment that counts as money going to or coming from
+	// a counterparty when the app tells an exchange from income, in hundredths of the currency's
+	// main unit (10 is 0.10; the minor units of a currency with two decimals). Missing (nil)
+	// means DefaultExchangeMinHundredths.
+	ExchangeMinHundredths *int64 `json:"exchangeMinHundredths,omitempty"`
+}
+
+// The exchange minimum: its built-in value (0.10 of any currency; the maintainer, 2026-12-21) and
+// the largest an administrator may set (1,000,000.00).
+const (
+	DefaultExchangeMinHundredths int64 = 10
+	MaxExchangeMinHundredths     int64 = 100_000_000
+)
+
+// ExchangeMinMinor is the exchange minimum in the minor units of currency. The setting is one
+// number for every currency, in hundredths of the main unit, so it is scaled by the currency's
+// decimals: as it is for two (10 → 0.10 EUR), × 10 for three (0.100 KWD), and for a currency
+// without minor units divided by 100 and rounded up (0.10 JPY is no amount, so 1 yen: every
+// payment counts). Never below one minor unit. An unknown currency counts as one with two decimals.
+func (s Settings) ExchangeMinMinor(currency string) int64 {
+	h := DefaultExchangeMinHundredths
+	if s.Income != nil && s.Income.ExchangeMinHundredths != nil {
+		h = *s.Income.ExchangeMinHundredths
+	}
+	exp, _ := money.Exponent(currency)
+	for ; exp > 2; exp-- {
+		h *= 10
+	}
+	for ; exp < 2; exp++ {
+		h = (h + 9) / 10
+	}
+	return max(h, 1)
 }
 
 // ProjectTranslateGuide is the project's guide for translators: where "Help translate" in the
@@ -234,6 +272,11 @@ func (s Settings) Validate() error {
 	s.Limits.validate("limits", ve)
 	if s.Links != nil && s.Links.Translate != nil && *s.Links.Translate != "" && !validLink(*s.Links.Translate) {
 		ve.Add("links.translate", fmt.Sprintf("must be an http or https address of at most %d characters, or empty to hide the link", MaxLink))
+	}
+	if s.Income != nil && s.Income.ExchangeMinHundredths != nil {
+		if v := *s.Income.ExchangeMinHundredths; v < 1 || v > MaxExchangeMinHundredths {
+			ve.Add("income.exchangeMinHundredths", fmt.Sprintf("must be from 1 (0.01) to %d (1,000,000.00)", MaxExchangeMinHundredths))
+		}
 	}
 	if a := s.Assistant; a != nil {
 		if utf8.RuneCountInString(a.Instructions) > MaxInstructions || strings.ContainsRune(a.Instructions, 0) {

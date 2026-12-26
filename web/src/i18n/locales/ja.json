@@ -38,6 +38,7 @@
   "<b>{n}</b> recurring payment ≈ <b>{amount}</b>/month ({yearly}/year).": {
     "other": "定期的な支払い<b>{n}</b>件 ≈ 月<b>{amount}</b>（年{yearly}）。"
   },
+  "<b>{payee}</b> usually arrives by {date} and has not come.": "<b>{payee}</b>は通常{date}までに入金されますが、まだ入金されていません。",
   "<b>{payee}</b> → <b>{category}</b>.": "<b>{payee}</b> → <b>{category}</b>。",
   "<c>{change}</c> vs {month}": "{month}比 <c>{change}</c>",
   "<c>{change}</c> vs {month} (same days)": "{month}比 <c>{change}</c>（同じ日数）",
@@ -690,6 +691,7 @@
   "Enter a group name": "グループ名を入力してください",
   "Enter a new one": "新しいものを入力",
   "Enter an address that starts with https:// for “Help translate”, or leave the field empty to hide the link.": "「翻訳に協力」には https:// で始まるアドレスを入力してください。リンクを非表示にするには空欄にします。",
+  "Enter an amount from 0.01 to 1,000,000 for the smallest payment of an exchange, such as 0.10.": "やり取りとみなす最小の支払い額を0.01～1,000,000の範囲で入力してください（例: 0.10）。",
   "Enter the budget as an amount, e.g. 2500, or leave it empty": "予算を2500のような金額で入力するか、空欄にしてください",
   "Enter the code from your authenticator app.": "認証アプリのコードを入力してください。",
   "Enter your code": "コードを入力",
@@ -969,6 +971,7 @@
   "Last migration {date}: running.": "最後のマイグレーション {date}：実行中。",
   "Last migration {date}: stopped with an error.": "最後のマイグレーション {date}：エラーで停止しました。",
   "Last migration {date}: waiting to start.": "最後のマイグレーション {date}：開始待ち。",
+  "Last received": "最終入金",
   "Last sign-in": "最終ログイン",
   "Last||the last time it was charged": "最終",
   "Latest": "最新",
@@ -1316,6 +1319,7 @@
   "Password ({min}+ characters)": "パスワード（{min}文字以上）",
   "Payee": "取引先",
   "Payee contains cinema": "取引先に「cinema」を含む",
+  "Payer": "支払元",
   "Payments seen": "確認された支払い",
   "People can change all of this for themselves; their own choices always win.": "ユーザーはこれらすべてを自分で変更できます。ユーザー自身の選択が常に優先されます。",
   "People can use this connection": "ユーザーがこの接続を使用できる",
@@ -1407,6 +1411,7 @@
   "Receipt": "レシート",
   "Receipt added to the transaction": "レシートを取引に追加しました",
   "Receipt added to “{payee}”": "レシートを「{payee}」に追加しました",
+  "Received": "入金",
   "Received from": "受取元",
   "Recent chats": "最近のチャット",
   "Recent chats · this one: {title}": "最近のチャット · このチャット：{title}",
@@ -1419,6 +1424,7 @@
   "Recurring payments, list": "定期的な支払い、一覧",
   "Reference": "参照",
   "Reference / transaction ID": "参照 / 取引ID",
+  "Regular income": "定期的な収入",
   "Remember in {file}: “{line}”": "{file}に記憶：「{line}」",
   "Remember things by itself": "自動で記憶",
   "Remember this mapping for files like this": "このような形式のファイルでこの割り当てを記憶",
@@ -1666,6 +1672,7 @@
   },
   "Small things that add up": "積み重なる小さな出費",
   "Smaller": "小さく",
+  "Smallest payment that counts as an exchange": "やり取りとみなす最小の支払い額",
   "So far": "ここまで",
   "Some colours are too hard to read.": "読みにくい色があります。",
   "Some of what was entered isn't valid.": "入力内容に無効なものがあります。",
@@ -1834,6 +1841,7 @@
   "The new passwords don't match. Type the same password twice.": "新しいパスワードが一致しません。同じパスワードを2回入力してください。",
   "The new token": "新しいトークン",
   "The notes": "メモ",
+  "The overview lists who pays a person regularly. Someone they also paid in the last 12 months is left out: that is an exchange, not income. A payment counts from this amount, the same number in every currency (0.10 unless you change it), so that a shop’s tiny refund or test payment is not taken for an exchange. In a currency without smaller units, such as the yen, anything up to 1 means 1.": "概要には、定期的に支払ってくれる相手が表示されます。過去12か月の間にこちらからも支払った相手は除外されます。それはお金のやり取りであり、収入ではないためです。支払いはこの金額以上の場合に数えられ、どの通貨でも同じ数値です（変更しない限り0.10）。店舗からのごく少額の返金やテスト入金がやり取りとみなされないようにするためです。円のように補助単位のない通貨では、1以下の値はすべて1として扱われます。",
   "The overview needs transactions with a date and an amount.": "概要には、日付と金額のある取引が必要です。",
   "The question's": "質問のもの",
   "The rent is split with Sam half and half. Electricity is in my name.": "家賃はサムと半分ずつ。電気代は私の名義です。",
@@ -2664,6 +2672,9 @@
   },
   "{n} of {rows} rows can't be imported (see the errors).": {
     "other": "{rows}行中{n}行はインポートできません（エラーを参照）。"
+  },
+  "{n} payer is left out: money also went to them in the last 12 months, so it is an exchange, not income.": {
+    "other": "支払元{n}件を除外しました: 過去12か月の間にこちらからも支払っているため、収入ではなくお金のやり取りです。"
   },
   "{n} payment": {
     "other": "支払い{n}件"

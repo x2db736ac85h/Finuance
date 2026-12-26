@@ -6,11 +6,39 @@ notes of their version.
 
 ## [Unreleased]
 
+### Added
+
+- **Regular income in the overview.** The *Recurring payments* card has a second list, *Regular
+  income*: who pays you regularly, found by the rules that find a recurring payment, applied to
+  money in (three months or more, a steady amount, most months covered; weekly and yearly payers
+  too). Each payer has its typical amount, when it is next expected and what it adds up to in a
+  year, and the card's table view has the list as a table of its own. Money that goes back and
+  forth with the same counterparty is not income: a payer you also paid in the last 12 months is
+  left out, and the card says in a sentence how many were ("2 payers are left out: …"), so nothing
+  disappears silently. A counterparty is a payee as the app groups it, so the same person under two
+  different names in the bank's text counts as two.
+- **Highlights says when a regular income has not come:** "Northwind usually arrives by Nov 25 and
+  has not come." For a monthly payer whose last payments arrived within ten days of each other in
+  the month, in the latest month of your data, once the data goes three days past its usual day.
+- **For administrators:** *Defaults and features* has *Smallest payment that counts as an
+  exchange*, 0.10 unless changed and the same number in every currency (in a currency without
+  smaller units, such as the yen, anything up to 1 means 1). Raise it when shops send small
+  amounts that are mistaken for an exchange with a person. No database migration: the number is
+  part of the instance's settings document.
+- For API clients: `regularIncome` and `exchangesLeftOut` in the overview's answer, the highlight
+  kind `incomeLate`, and `income.exchangeMinHundredths` in the instance settings.
+
 ### Changed
 
 - **For operators: the simulator's image reports its health.** `finuance-sim healthcheck` asks the
   running simulator's `/healthz`, and the image's `HEALTHCHECK` uses it, as the api image does, so
   `docker ps` and `make sim-up` show the simulator as healthy or not. Kubernetes keeps its own probes.
+
+### Security
+
+- **`parse5` 8.1.1**, a tool used only by the web interface's tests (through `jsdom`), not a part of
+  what the images serve: a denial of service on crafted HTML (CVE-2026-133245, GHSA-wp8c-jm64-5g84,
+  high; found by CI's scan on 2026-12-21). Its own dependency `entities` moves to 9.0.0 with it.
 
 ## [0.10.2] - 2026-12-21
 
