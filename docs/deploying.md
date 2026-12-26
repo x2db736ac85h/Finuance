@@ -16,7 +16,10 @@ A release carries two files: [`compose.prod.yaml`](../deploy/compose/compose.pro
 4. `docker compose up -d --wait`;
 5. create the first account with the admin CLI (sign-up is off):
    `docker compose exec -T api /finuance admin create-user -email=you@example.com -admin -password-stdin` (it reads the password from standard input);
-6. open `https://<FINUANCE_HOST>`.
+6. `docker compose run --rm setup` checks the address and prints `Finuance … is deployed successfully and served on https://…`;
+7. open `https://<FINUANCE_HOST>`.
+
+**The setup command** (`docker compose run --rm setup`, a one-shot container of the api image that `up` never starts) does two things and can be run again at any time. It asks for the public address at the Caddy container from inside the stack, under the name and port a browser uses, and waits up to a minute for an answer (Caddy gets its certificate first); it says when the certificate is Caddy's own. Without `COMPOSE_PROFILES=caddy` it checks the app itself and says that your proxy is yours to check. It fails, without the line of success, when the address does not answer or the instance has no administrator. And it can make the first account in place of step 5: uncomment `FINUANCE_ADMIN_EMAIL` and `FINUANCE_ADMIN_PASSWORD` in `.env` (the password in single quotes, at least 12 characters) before running it. That is the api's own first-administrator step ([admin.md](admin.md#the-first-administrator)): it creates the account only while the instance has no administrator at all, and afterwards the two lines do nothing, so delete the password line once you have signed in and changed the password. The password is in that one container's environment while it runs, not in the api's; it is in `.env` until you delete it, which step 5 avoids.
 
 `FINUANCE_VERSION=latest` runs the newest release; a number stays on that release ([Upgrading](#upgrading)).
 

@@ -2,6 +2,7 @@
 # (finuance.env.example in the release); deploy/docker/README.md is the step-by-step guide.
 #
 #   docker compose up -d --wait
+#   docker compose run --rm setup     # the first administrator from .env, and a check of the address
 #
 # (The template's COMPOSE_FILE=compose.prod.yaml lets Compose find this file; without it, add
 # `--env-file .env -f compose.prod.yaml`.)
@@ -199,6 +200,30 @@ services:
       web:
         condition: service_healthy
     restart: unless-stopped
+
+  # The install's last step, run by hand: `docker compose run --rm setup` (profile "setup", so
+  # `up` never starts it). It creates the first administrator from FINUANCE_ADMIN_EMAIL and
+  # FINUANCE_ADMIN_PASSWORD in .env while the instance has none (afterwards the two do nothing),
+  # asks for the address through Caddy from inside the stack, and prints where Finuance is served.
+  # Without the caddy profile it checks the app itself and says that your proxy is yours to check.
+  # The password is in this one-shot container's environment only, never in the api's.
+  setup:
+    <<: [*backend, *hardening]
+    profiles: [setup]
+    command: ["setup", "-profiles=${COMPOSE_PROFILES:-}", "-caddy=caddy:${FINUANCE_HTTPS_PORT:-443}", "-web=web:8080"]
+    environment:
+      FINUANCE_ENV: prod
+      FINUANCE_PUBLIC_ORIGIN: *public-origin
+      FINUANCE_DATABASE_URL: postgres://finuance_app:${FINUANCE_APP_PASSWORD}@db:5432/finuance?sslmode=disable
+      FINUANCE_ADMIN_EMAIL: ${FINUANCE_ADMIN_EMAIL:-}
+      FINUANCE_ADMIN_PASSWORD: ${FINUANCE_ADMIN_PASSWORD:-}
+    depends_on:
+      web:
+        condition: service_healthy
+      caddy:
+        condition: service_started
+        required: false # only with the caddy profile
+    restart: "no"
 
 networks:
   default:

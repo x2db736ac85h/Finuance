@@ -86,9 +86,10 @@ curl -fL -o .env https://github.com/x2db736ac85h/Finuance/releases/latest/downlo
 sed -n 's/^#> //p' .env | sh     # fills the passwords in .env with random ones
 docker compose up -d --wait
 openssl rand -base64 18 | tee /dev/stderr | docker compose exec -T api /finuance admin create-user -email=you@example.com -admin -password-stdin
+docker compose run --rm setup    # checks the address and says where Finuance is served
 ```
 
-Open https://localhost and sign in with the password the last command printed; you can change it in Settings → Profile. To open Finuance from other devices, set `FINUANCE_HOST` in `.env` to the computer's address (`192.168.1.50`) or your domain, then run `docker compose up -d --wait` again. More details on certificate warning, your own reverse proxy, upgrades and backups: [Install Finuance with Docker](deploy/docker/README.md).
+Open https://localhost and sign in with the password the fifth command printed; you can change it in Settings → Profile. To open Finuance from other devices, set `FINUANCE_HOST` in `.env` to the computer's address (`192.168.1.50`) or your domain, then run `docker compose up -d --wait` again. More details on certificate warning, your own reverse proxy, upgrades and backups: [Install Finuance with Docker](deploy/docker/README.md).
 
 ### Kubernetes, with Helm
 

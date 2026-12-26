@@ -25,6 +25,9 @@ address, the api stops at start and says so; it never promotes it, since with si
 could have taken the address first. Change the password after the first sign-in and take the
 secret away.
 
+The Docker install's `docker compose run --rm setup` runs the same step from the two variables in
+`.env`, outside the api ([deploying.md](deploying.md#install)).
+
 Or make an existing account an administrator, and take the role away again:
 
 ```bash
