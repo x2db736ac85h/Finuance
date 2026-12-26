@@ -298,6 +298,12 @@ for n in finuance-lab finuance-sim finuance-lab-s3; do
       { echo "check-helm: $n has not one $k"; exit 1; }
   done
 done
+# every limit range names a floor, as the manifest scan asks (KSV-0039), and a floor that can refuse
+# nothing: 1m and 1Mi, under any request a container can name
+for n in finuance-lab finuance-sim finuance-lab-s3; do
+  "$YQ" -e "select(.kind == \"LimitRange\" and .metadata.namespace == \"$n\") | .spec.limits[0].min | (.cpu == \"1m\" and .memory == \"1Mi\")" "$hl"/platform/*.yaml "$store" >/dev/null ||
+    { echo "check-helm: $n's limit range does not name a min of 1m and 1Mi"; exit 1; }
+done
 # The backup sidecar archives WAL in bursts and was held back in nearly every period at 100m
 # (staging's first hour, 2026-12-09), and at 250m a bulk import outran it: it keeps a limit, of 500m or more, and production's sidecar
 # stays without any.
