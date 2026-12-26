@@ -96,4 +96,28 @@ KSV-0040 limits.yaml"
 [ "$got" = "$want" ] || fail "an incomplete limit range and quota beside a workload: expected one finding each, in limits.yaml only, got:
 ${got:-nothing}"
 
+# The registries of tools/trivy-data (KSV-0125): an image of a listed registry passes, an image of
+# another registry is reported, and so is a Docker Hub image written without "docker.io/".
+data="$(cd "$(dirname "$0")" && pwd)/trivy-data"
+mkdir -p "$tmp/registries"
+for name in listed:docker.io/example/app other:registry.example/example/app short:example/app; do
+  cat >"$tmp/registries/${name%%:*}.yaml" <<YAML
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: ${name%%:*}, namespace: example }
+spec:
+  selector: { matchLabels: { app: example } }
+  template:
+    metadata: { labels: { app: example } }
+    spec:
+      containers:
+        - name: app
+          image: ${name#*:}:1.0.0
+YAML
+done
+"$trivy" config --config-data "$data" --ignorefile "$tmp/ignore" --format json --output "$tmp/reg.json" --disable-telemetry --skip-version-check --quiet "$tmp/registries" ||
+  fail "trivy could not scan the registries example"
+got="$(jq -r '.Results[]? | .Target as $t | .Misconfigurations[]? | select(.ID == "KSV-0125") | $t' "$tmp/reg.json" | sort | tr '\n' ' ')"
+[ "$got" = "other.yaml short.yaml " ] || fail "the trusted registries of tools/trivy-data: expected a finding for other.yaml and short.yaml only, got: ${got:-nothing}"
+
 echo "check-scan-kinds: ok"

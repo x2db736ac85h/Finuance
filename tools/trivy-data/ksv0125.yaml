@@ -1,0 +1,11 @@
+# The registries the manifest scan accepts (Trivy's KSV-0125, "trusted registries"), given to it
+# with --config-data. Without a list of ours the check knows only Azure's, Amazon's and Google's
+# registries, and it reads the first part of an image's name as the registry, so a manifest names
+# a Docker Hub image in full: docker.io/<account>/<image>.
+#
+# The check can only be told a registry, not an image. Which images a namespace may run, and that
+# each is pinned by digest, is the cluster's own rule: deploy/k8s/admission/image-policy.yaml.
+# tools/check-scan-kinds.sh keeps this file working: a listed registry passes, another is reported.
+ksv0125:
+  trusted_registries:
+    - docker.io
