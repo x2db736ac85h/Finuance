@@ -6,6 +6,14 @@ notes of their version.
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-26
+
+Income in the overview, continued: regular income and an income goal. `v0.10.3-rc.2` is the first
+build of it (`rc.1`'s release run stopped before building anything: this heading was missing). One
+database migration (00046: the `goals` table accepts the kind `earn`, and a goal of that kind may
+have no deadline), applied by itself at start. **Changed for API clients:** a goal's `deadline` and
+`progress.daysLeft` are no longer in every answer (the last line under *Added*); nothing is removed.
+
 ### Added
 
 - **Regular income in the overview.** The *Recurring payments* card has a second list, *Regular
