@@ -17,6 +17,11 @@
 #   - image signatures (Sigstore policy-controller with the homelab's policies): the released
 #     images are admitted in a labelled namespace, an image without the release workflow's
 #     signature and an image no policy names are refused (needs ghcr.io and Sigstore's services).
+#   - a database instance recreated under the signature check (the fault of 2026-12-03, RUNBOOK
+#     "A database instance recreated without end"): the database's namespace is labelled, the
+#     standby's pod deleted, and the cluster must be healthy again with one new pod and no second
+#     rollout. The operator is installed with the values of its Argo CD application for that
+#     reason: the homelab's pins are what is tried.
 #   - the lab (PLAN 25.9): a second instance, its mock model and the simulator in its own namespace,
 #     five minutes at 3x through Traefik with no 5xx and every persona's request counted synthetic;
 #   - image admission: each namespace admits only the image repositories it runs (the lab's
@@ -29,7 +34,7 @@
 # Timings go to $SUMMARY (and the GitHub job summary). Needs docker, kind, kubectl, helm, kubeseal,
 # mikefarah's yq ($YQ), curl, openssl and python3.
 #
-#   tools/rehearsal.sh [all|images|cluster|platform|deploy|smoke|logs|netpol|egress|sse|podkill|restore|limits|gateway|signatures|summary|diagnostics|report|down]
+#   tools/rehearsal.sh [all|images|cluster|platform|deploy|smoke|logs|netpol|egress|sse|podkill|restore|limits|gateway|signatures|dbrecreate|lab|admission|summary|diagnostics|report|down]
 #
 # Target mode (PLAN 27.9): against a cluster this script didn't make, such as the Google Cloud lab
 # after `make gcp-up` and its install (docs/gcp.md), with the caller's kubeconfig:
@@ -84,6 +89,11 @@ timing() { printf '%s\t%s\n' "$1" "$2" >>"$WORK/timings.tsv"; echo "   $1: $2 s"
 fact() { printf '%s\t%s\n' "$1" "$2" >>"$WORK/facts.tsv"; echo "   $1: $2"; }
 # chart version pinned in an Argo CD application (one source of truth for the homelab and here)
 argo_version() { "$YQ" '(.spec.source // .spec.sources[0]).targetRevision' "deploy/k8s/argocd/apps/$1.yaml"; }
+# argo_values <app>: the chart values written in that application, as a file for helm's -f
+argo_values() {
+  "$YQ" '(.spec.source // .spec.sources[0]).helm.valuesObject // {}' "deploy/k8s/argocd/apps/$1.yaml" >"$WORK/argo-values-$1.yaml"
+  echo "$WORK/argo-values-$1.yaml"
+}
 # wait_for <timeout s> <description> <command…>
 wait_for() {
   local limit=$1 what=$2; shift 2
@@ -157,7 +167,10 @@ platform() {
   helm upgrade --install traefik traefik/traefik --version "$TRAEFIK_CHART" -n kube-system -f "$R/traefik-values.yaml" --wait
   helm upgrade --install cert-manager jetstack/cert-manager --version "$CERT_MANAGER_CHART" -n cert-manager --create-namespace \
     --set crds.enabled=true --wait
-  helm upgrade --install cnpg cnpg/cloudnative-pg --version "$(argo_version cnpg-operator)" -n cnpg-system --create-namespace --wait
+  # with the application's own values: the operator's image by tag and digest, which the dbrecreate
+  # step depends on (the operator compares a pod's images with its own by text)
+  helm upgrade --install cnpg cnpg/cloudnative-pg --version "$(argo_version cnpg-operator)" -n cnpg-system --create-namespace \
+    -f "$(argo_values cnpg-operator)" --wait
   helm upgrade --install plugin-barman-cloud cnpg/plugin-barman-cloud --version "$(argo_version barman-cloud-plugin)" -n cnpg-system --wait
   helm upgrade --install sealed-secrets-controller sealed-secrets/sealed-secrets --version "$(argo_version sealed-secrets)" -n kube-system \
     --set fullnameOverride=sealed-secrets-controller --wait
@@ -594,6 +607,16 @@ gateway() {
 # through admission and creates nothing); prints the API server's answer
 try_image() { kubectl -n "$1" run signature-probe --image "$2" --restart=Never --dry-run=server -o name 2>&1; }
 
+# try_admitted <namespace> <image>: the same for a namespace with "restricted" Pod Security. The
+# probe pod meets it, so that only an image policy can refuse it (a bare pod is refused by Pod
+# Security first, which says nothing of the image).
+try_admitted() {
+  local o
+  o=$(jq -cn --arg img "$2" '{spec: {securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: "RuntimeDefault"}},
+    containers: [{name: "admission-probe", image: $img, securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}}]}}')
+  kubectl -n "$1" run admission-probe --image "$2" --restart=Never --overrides "$o" --dry-run=server -o name 2>&1
+}
+
 signatures() {
   log "image signatures: Sigstore policy-controller (PLAN 23.2)"
   local t0; t0=$(date +%s)
@@ -629,6 +652,124 @@ signatures() {
   try_image default "$PAUSE_IMAGE" >/dev/null || { echo "a namespace without the label was checked" >&2; return 1; }
   kubectl delete namespace signed --wait=false >/dev/null
   fact "Image signatures" "released api and web admitted by digest; refused: an image without the release workflow's signature, the unsigned local build, an image no policy names; unlabelled namespace not checked"
+}
+
+# A database instance recreated under the signature check. On 2026-12-03 the homelab's standby was
+# recreated without end: policy-controller rewrites an image given by tag to tag@digest when the pod
+# is admitted, and CloudNativePG recreates a pod whose images differ, as text, from the cluster's
+# imageName and from the operator's own image (docs/RUNBOOK.md, "A database instance recreated
+# without end"). The signatures step alone can't see that: it labels a namespace of its own, and
+# the database's pods were admitted before any label. Here the database's namespace gets the label,
+# the standby's pod is deleted, and then:
+#   - the operator makes one new pod for it, and the cluster is healthy again within 10 minutes;
+#   - for DBRECREATE_SETTLE seconds after that no pod of the cluster is replaced again (the
+#     primary's pod is the one from before, the standby's is the first new one), the primary is
+#     the same instance, and the operator logs no "Pod rollout required" from the deletion on.
+# The label comes off again at the end, passed or failed: the app's pods here are this checkout's
+# unsigned builds, which the later steps must be able to start.
+DBRECREATE_SETTLE=${DBRECREATE_SETTLE:-150}
+db_field() { kubectl -n finuance get cluster finuance-db -o jsonpath="{$1}"; }
+# db_pods: "name uid" of every instance pod of the database cluster (not a job's), sorted
+db_pods() { kubectl -n finuance get pods -l cnpg.io/cluster=finuance-db,cnpg.io/podRole=instance -o jsonpath='{range .items[*]}{.metadata.name} {.metadata.uid}{"\n"}{end}' | sort; }
+db_pod_uid() { kubectl -n finuance get pod "$1" -o jsonpath='{.metadata.uid}'; }
+db_healthy() { # every instance ready, and the operator says so
+  [ "$(db_field .status.phase)" = "Cluster in healthy state" ] && [ "$(db_field .status.readyInstances)" = "$(db_field .spec.instances)" ] &&
+    [ "$(db_pods | wc -l)" -eq "$(db_field .spec.instances)" ]
+}
+# db_rollouts <since, RFC 3339>: the operator's "Pod rollout required" lines since then (each has its reason)
+db_rollouts() {
+  local lines
+  lines=$(kubectl -n cnpg-system logs deploy/cnpg-cloudnative-pg --since-time="$1") || return 1
+  grep -F 'Pod rollout required' <<<"$lines" || true
+}
+db_state() { # what a failure shows
+  {
+    echo "--- the database cluster and its pods:"
+    kubectl -n finuance get cluster finuance-db -o wide || true
+    kubectl -n finuance get pods -l cnpg.io/cluster=finuance-db -o wide || true
+    echo "--- the images of its pods (the operator compares them, as text, with spec.imageName and its own image):"
+    kubectl -n finuance get pods -l cnpg.io/cluster=finuance-db \
+      -o jsonpath='{range .items[*]}{.metadata.name}{": "}{.spec.initContainers[*].image}{" "}{.spec.containers[*].image}{"\n"}{end}' || true
+    echo "    spec.imageName: $(db_field .spec.imageName || true)"
+    echo "    the operator's: $(kubectl -n cnpg-system get deploy cnpg-cloudnative-pg -o jsonpath='{.spec.template.spec.containers[0].image}' || true)"
+    echo "--- the last warnings in finuance:"
+    kubectl -n finuance get events --field-selector type=Warning --sort-by=.lastTimestamp 2>/dev/null | tail -8 || true
+  } >&2
+}
+
+# The checks themselves. Called with `||`, where `set -e` does not hold: every step that can fail
+# returns by itself.
+dbrecreate_checks() {
+  local instances primary standby primary_uid old_uid new_uid since t0 out expected now rollouts end
+  db_fail() { echo "dbrecreate: $*" >&2; db_state; return 1; }
+
+  db_healthy || { db_fail "the database cluster is not healthy before the step starts"; return 1; }
+  instances=$(db_field .spec.instances) && primary=$(db_field .status.currentPrimary) || return 1
+  [ "$instances" -ge 2 ] || { db_fail "the step needs a standby; the cluster has $instances instance(s)"; return 1; }
+  standby=$(db_pods | awk -v p="$primary" '$1 != p { print $1; exit }')
+  [ -n "$standby" ] || { db_fail "no standby pod found beside the primary $primary"; return 1; }
+  primary_uid=$(db_pod_uid "$primary") && old_uid=$(db_pod_uid "$standby") || return 1
+
+  # the check must be in force in this namespace before the pod goes, or the step proves nothing
+  kubectl label namespace finuance --overwrite policy.sigstore.dev/include=true >/dev/null || return 1
+  in_force() { ! out=$(try_admitted finuance "$PAUSE_IMAGE") && grep -F 'rehearsal-not-ours' <<<"$out" >/dev/null; }
+  wait_for 120 "the signature check is in force in finuance" in_force ||
+    { db_fail "the signature check does not refuse an unsigned image in finuance; the probe's answer: $(try_admitted finuance "$PAUSE_IMAGE")"; return 1; }
+  out=$(try_admitted finuance "$(db_field .spec.imageName)") ||
+    { db_fail "the cluster's own PostgreSQL image is refused in the labelled namespace: $out"; return 1; }
+
+  since=$(date -u +%Y-%m-%dT%H:%M:%SZ) t0=$(date +%s)
+  echo "   primary $primary ($primary_uid) stays; delete the standby $standby ($old_uid)"
+  kubectl -n finuance delete pod "$standby" --wait=false >/dev/null || return 1
+  recreated() { new_uid=$(db_pod_uid "$standby") && [ -n "$new_uid" ] && [ "$new_uid" != "$old_uid" ]; }
+  wait_for 300 "the operator recreates $standby" recreated ||
+    { db_fail "$standby was not recreated within 300 s under the signature check (a refused pod is a FailedCreate warning below)"; return 1; }
+  new_uid=$(db_pod_uid "$standby") || return 1
+  back() { db_healthy && [ "$(kubectl -n finuance get pod "$standby" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')" = True ]; }
+  if ! wait_for 600 "the cluster is healthy again with $instances instances" back; then
+    echo "--- the operator's rollouts since the deletion:" >&2; db_rollouts "$since" | tail -5 >&2
+    db_fail "the cluster was not healthy again within 600 s of deleting $standby under the signature check (phase: $(db_field .status.phase))"; return 1
+  fi
+  timing "database standby recreated under the signature check, cluster healthy" $(($(date +%s) - t0))
+
+  # no second rollout: the same two pods for the whole settle window, and no rollout in the operator's log
+  expected=$(printf '%s %s\n%s %s\n' "$primary" "$primary_uid" "$standby" "$new_uid" | sort)
+  if [ "$instances" -gt 2 ]; then expected=; fi # more than two: compared with the first reading below
+  end=$(($(date +%s) + DBRECREATE_SETTLE))
+  while [ "$(date +%s)" -lt "$end" ]; do
+    now=$(db_pods) || return 1
+    [ -n "$expected" ] || expected=$now
+    if [ "$now" != "$expected" ]; then
+      echo "--- pods expected (name uid):" >&2; echo "$expected" >&2; echo "--- pods now:" >&2; echo "$now" >&2
+      echo "--- the operator's rollouts since the deletion (the reason names the cause):" >&2; db_rollouts "$since" | tail -5 >&2
+      db_fail "a second rollout: a pod of the database was replaced again $(($(date +%s) - t0)) s after the standby was deleted under the signature check"; return 1
+    fi
+    sleep 5
+  done
+  rollouts=$(db_rollouts "$since") || { db_fail "the operator's log could not be read, so a rollout can't be ruled out"; return 1; }
+  if [ -n "$rollouts" ]; then
+    echo "--- the operator's rollouts since the deletion (the reason names the cause):" >&2; tail -5 <<<"$rollouts" >&2
+    db_fail "the operator asked for $(grep -c . <<<"$rollouts") pod rollout(s) after the standby was recreated under the signature check"; return 1
+  fi
+  db_healthy || { db_fail "the cluster is not healthy at the end of the settle window (phase: $(db_field .status.phase))"; return 1; }
+  [ "$(db_field .status.currentPrimary)" = "$primary" ] || { db_fail "the primary changed from $primary to $(db_field .status.currentPrimary)"; return 1; }
+  [ "$(db_field .spec.instances)" = "$instances" ] || { db_fail "the number of instances changed"; return 1; }
+  # still under the check at the end: everything above happened with it in force
+  in_force || { db_fail "the signature check was no longer in force in finuance at the end of the step"; return 1; }
+  [ "$(psql_in finuance "SELECT count(*) FROM pg_stat_replication WHERE state = 'streaming'")" = "$((instances - 1))" ] ||
+    { db_fail "the recreated standby is not streaming from the primary"; return 1; }
+  fact "Database instance recreated under the signature check" "standby $standby deleted in the labelled namespace: one new pod, $instances instances healthy again, the primary's pod untouched, no pod replaced and no rollout asked for in ${DBRECREATE_SETTLE} s"
+}
+
+dbrecreate() {
+  log "a database instance recreated under the signature check (RUNBOOK: recreated without end)"
+  kubectl get clusterimagepolicy cloudnative-pg-images rehearsal-not-ours >/dev/null ||
+    { echo "dbrecreate needs the signatures step first (policy-controller and its policies)" >&2; return 1; }
+  local status=0
+  dbrecreate_checks || status=$?
+  # off again whatever happened: the later steps start this checkout's unsigned images here
+  kubectl label namespace finuance policy.sigstore.dev/include- >/dev/null
+  return "$status"
 }
 
 summary() {
@@ -789,14 +930,6 @@ admission() {
   for ns in finuance finuance-lab finuance-sim; do kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f -; done
   kubectl apply -f deploy/k8s/admission/image-policy.yaml
   local repo=ghcr.io/x2db736ac85h status=0
-  # A probe pod that meets the namespaces' "restricted" Pod Security, so that only the image policy
-  # can refuse it (a bare pod is refused by Pod Security first, which says nothing of the image).
-  try_admitted() {
-    local o
-    o=$(jq -cn --arg img "$2" '{spec: {securityContext: {runAsNonRoot: true, runAsUser: 65532, seccompProfile: {type: "RuntimeDefault"}},
-      containers: [{name: "admission-probe", image: $img, securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}}]}}')
-    kubectl -n "$1" run admission-probe --image "$2" --restart=Never --overrides "$o" --dry-run=server -o name 2>&1
-  }
   # admitted <namespace> <image> / refused <namespace> <image>
   admitted() { wait_for 60 "$2 is admitted in $1" try_admitted "$1" "$2" >/dev/null || { try_admitted "$1" "$2" >&2; status=1; }; }
   refused() {
@@ -851,10 +984,10 @@ target() {
 case ${1:-all} in
   all)
     rm -f "$WORK/timings.tsv" "$WORK/facts.tsv"
-    images; cluster; platform; deploy; smoke; logs; netpol; egress; sse; podkill; restore; limits; gateway; signatures; lab; admission; summary
+    images; cluster; platform; deploy; smoke; logs; netpol; egress; sse; podkill; restore; limits; gateway; signatures; dbrecreate; lab; admission; summary
     ;;
   target) target ;;
-  images | cluster | platform | deploy | smoke | logs | netpol | egress | sse | podkill | restore | limits | gateway | signatures | lab | admission)
+  images | cluster | platform | deploy | smoke | logs | netpol | egress | sse | podkill | restore | limits | gateway | signatures | dbrecreate | lab | admission)
     mkdir -p "$WORK/logs"
     "$1" 2>&1 | tee "$WORK/logs/$1.log"
     ;;

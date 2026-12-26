@@ -92,6 +92,8 @@ jobs:
         run: tools/rehearsal.sh gateway
       - name: Image signatures (policy-controller admits the released images, refuses the rest)
         run: tools/rehearsal.sh signatures
+      - name: A database instance recreated under the signature check (healthy again, no second rollout)
+        run: tools/rehearsal.sh dbrecreate
       - name: The lab (the simulator at 3x for five minutes, no 5xx, its traffic synthetic)
         run: tools/rehearsal.sh lab
       - name: Image admission (each namespace runs only its own images)
