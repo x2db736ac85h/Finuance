@@ -5295,7 +5295,7 @@ follows as `v0.10.1` if the account is not ready. **`v0.10.0` went out on 2026-1
 30.22, 30.24 and 30.25 (the maintainer's choice of that day); they are `v0.10.1`, and with them the
 two acceptance criteria and the gate's line about Vertex AI and Cloud Run. `v0.10.1` went out on
 2026-12-19 without them as well (the maintainer's choice of that day: the Google Cloud project is not
-ready); `v0.10.2` of 2026-12-21 is a rebuild for one fix, so they are the last items of `v0.10.3`.**
+ready); `v0.10.2` of 2026-12-21 is a rebuild for one fix. On 2026-12-26 the maintainer moved the three tasks, the two criteria and the gate's line to Phase 31: Phase 30 closes with `v0.10.3` without them.**
 
 **Read first:** ADR 0004 (money), ADR 0014 (export formats), ADR 0025 (instance defaults), ADR 0045
 (cloud model providers), ADR 0051 (the frozen oracle), `web/CLAUDE.md` (formatting, the fit rule,
@@ -5507,6 +5507,13 @@ screen without offline data) inside the new design.
 **E — Prove.** The E2E suite at phone and desk sizes, touch included; axe on every screen, theme
 and mode; the performance budgets of §7.12 on a mid-range phone profile; screenshots; release
 **`v0.11.0`**.
+
+**Moved here from Phase 30** (the maintainer, 2026-12-26): the Google batch, tasks 30.22 (Vertex AI's
+first real run), 30.24 (the Cloud Run trial) and 30.25 (a lasting install, only if the trial goes
+well), as they are written under Phase 30 and with their numbers; with them the acceptance criteria
+"Vertex AI answers a question with a tool call" and "the Cloud Run button followed from the README to
+a signed-in page in a fresh project", and the gate's "the Cloud Run trial opened from the README".
+They need the maintainer's Google Cloud project and login, and do not wait for the design stages.
 
 **Backlog items that belong here:** a thinking toggle next to the question field; the duplicates
 window's first render of many groups; a cheaper first render for the Vitest files that time out.
