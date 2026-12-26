@@ -6,7 +6,13 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
 import { check } from '../axe';
-import { ADMIN_EMAIL, ADMIN_PASSWORD, API_HEADERS, signUpViaApi } from '../helpers';
+import { API_HEADERS, newAdministrator, signUpViaApi, type Administrator } from '../helpers';
+
+// this file's own administrator (helpers.ts, newAdministrator)
+let admin: Administrator;
+test.beforeAll(async ({ request }) => {
+  admin = await newAdministrator(request);
+});
 
 async function signIn(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/login');
@@ -20,7 +26,7 @@ async function signIn(page: Page, email: string, password: string): Promise<void
 async function restore(request: APIRequestContext): Promise<void> {
   const login = await request.post('/api/v1/auth/login', {
     headers: API_HEADERS,
-    data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+    data: { email: admin.email, password: admin.password },
   });
   expect(login.ok()).toBe(true);
   const doc = (await (await request.get('/api/v1/admin/settings')).json()) as {
@@ -62,7 +68,7 @@ test("with Show error details on, a person's error message has an (i) with its r
   await expect(member.getByRole('button', { name: 'Error details' })).toHaveCount(0);
 
   // the administrator switches it on
-  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await signIn(page, admin.email, admin.password);
   await page.goto('/admin/instance');
   const on = page.getByRole('switch', { name: /Show error details/ });
   await expect(on).toHaveAttribute('aria-checked', 'false');
@@ -121,8 +127,7 @@ test("with Show error details on, a person's error message has an (i) with its r
 
 /**
  * Asks the mock model something it fails (a question with "fail" in it) and returns what the
- * failed answer's (i) shows. Leaves the assistant's panel as it found it: the administrator specs
- * share one person's saved panel state.
+ * failed answer's (i) shows. Leaves the assistant's panel as it found it.
  */
 async function failedAnswer(page: Page): Promise<string> {
   await page.goto('/transactions/all');

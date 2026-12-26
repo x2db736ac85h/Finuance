@@ -5,10 +5,13 @@
 
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-import { API_HEADERS, signUpViaApi } from '../helpers';
+import { API_HEADERS, newAdministrator, signUpViaApi, type Administrator } from '../helpers';
 
-const ADMIN_EMAIL = process.env['E2E_ADMIN_EMAIL'] ?? 'admin@example.test';
-const ADMIN_PASSWORD = process.env['E2E_ADMIN_PASSWORD'] ?? 'e2e admin password long enough';
+// this file's own administrator (helpers.ts, newAdministrator)
+let admin: Administrator;
+test.beforeAll(async ({ request }) => {
+  admin = await newAdministrator(request);
+});
 
 async function signIn(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/login');
@@ -22,7 +25,7 @@ async function signIn(page: Page, email: string, password: string): Promise<void
 async function restore(request: APIRequestContext): Promise<void> {
   const login = await request.post('/api/v1/auth/login', {
     headers: API_HEADERS,
-    data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+    data: { email: admin.email, password: admin.password },
   });
   expect(login.ok()).toBe(true);
   const doc = (await (await request.get('/api/v1/admin/settings')).json()) as {
@@ -41,7 +44,7 @@ test("the instance's language reaches the sign-in page and a person who has not 
   page,
   browser,
 }) => {
-  await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await signIn(page, admin.email, admin.password);
   await page.goto('/admin/instance');
   const language = page.getByRole('combobox', { name: 'Language' });
   await expect(language).toHaveValue('English');
