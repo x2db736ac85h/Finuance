@@ -369,7 +369,7 @@ Four Argo CD apps in the namespace `monitoring`, none of them exposed (port-forw
 | `tempo` | −6 | Tempo 2.9.5 from `deploy/k8s/tempo` (the Helm chart is deprecated): OTLP/HTTP on 4318 only, traces kept 72 h on a 5 Gi volume, read-only as uid 10001; its NetworkPolicy admits 4318 from Alloy and 3200 from Grafana |
 | `kube-prometheus-stack` | −4 | chart 93.4.1 (Grafana 13.3.1, Prometheus 3.16.0) with `homelab/monitoring-values.yaml`: Prometheus (7 days or 8 GB on a 10 Gi volume, exemplar storage), Alertmanager, Grafana (dashboard and data source sidecars, Tempo data source), kube-state-metrics, node-exporter; k3s's built-in etcd/scheduler/controller-manager/proxy aren't scraped (nothing separate to scrape). After Sealed Secrets, because it also syncs Grafana's sealed admin login |
 | `finuance-observability` | 1 | `deploy/k8s/observability` (the six dashboards, SLO and alert rules, the e-mail receiver) with `homelab/observability-values.yaml` and the overlay's addresses (`$env/homelab/observability-values.yaml`, template `observability-values.example.yaml`), plus the sealed SMTP password. It watches production (`environment: production`); the staging instance has a release of its own, whose alerts are not mailed ([SLO.md](SLO.md#two-instances-on-one-cluster)) |
-| `telemetry` | 1 | `deploy/k8s/telemetry` with `homelab/telemetry-values.yaml` (Phase 24.6, ADR 0042): Alloy v1.22.0 (the traces of production and the staging instance on to Tempo; the logs of the namespaces `finuance`, `finuance-lab` and `finuance-sim` through the Kubernetes API, with a read-only Role in each, the last two held to 500 lines a second) and Loki 3.7.10 (single binary, 14 days on a 5 Gi volume, uid 10001), Grafana's Loki data source. The three namespaces have to exist before it syncs. See [Logs](#logs) |
+| `telemetry` | 1 | `deploy/k8s/telemetry` with `homelab/telemetry-values.yaml` (Phase 24.6, ADR 0042): Alloy v1.23.0 (the traces of production and the staging instance on to Tempo; the logs of the namespaces `finuance`, `finuance-lab` and `finuance-sim` through the Kubernetes API, with a read-only Role in each, the last two held to 500 lines a second) and Loki 3.7.11 (single binary, 14 days on a 5 Gi volume, uid 10001), Grafana's Loki data source. The three namespaces have to exist before it syncs. See [Logs](#logs) |
 
 Before pushing the apps:
 
@@ -404,7 +404,8 @@ Prometheus is on local port 19090 and Argo CD on 18443, not their usual ports: s
 
 Grafana → Explore → **Loki**: `{namespace="finuance"}` and the queries in
 [observability.md](observability.md#collected-logs). A line's `trace_id` opens its trace; a span's
-"Logs for this span" comes back. Loki and Alloy themselves:
+"Logs for this span" comes back. Loki and Alloy themselves (their alerts:
+[The collector and the log store](#the-collector-and-the-log-store)):
 
 ```sh
 kubectl -n monitoring get pods -l 'app.kubernetes.io/name in (loki,alloy)'
@@ -1248,6 +1249,39 @@ Then:
 - **Thrashing now, production slow:** restart the store, which gives its memory back: `kubectl -n s3 rollout restart deploy/rustfs`. Its data is on the volume. While it restarts, WAL archiving and a running backup fail and are tried again (`FinuanceWalArchivingFailing` pages when that lasts half an hour). Check `kubectl cnpg status finuance-db -n finuance` afterwards (WAL archiving working, no failed WAL left).
 - **Memory high, nothing slow yet:** there is time. Look at how fast the working set grows (the first query over a week) and whether a newer RustFS fixes it; a restart at a quiet hour puts it back to its start. Raising the limit (`deploy/k8s/rustfs/rustfs.yaml`, through a pull request) only moves the day it is reached.
 - **Staging's store:** the same with `finuance-lab-s3`; staging's store has a limit of 512 MiB and shares the disk with production, so a thrashing staging store slows production too.
+
+### The collector and the log store
+
+Prometheus reads Alloy's and Loki's own metrics (the telemetry chart's `metrics.podMonitor`: jobs `alloy` and `loki`, a handful of series each), and three alerts of the observability chart read them (`telemetry.alerts`, on in production's release alone: the two serve every instance on the cluster). Each is a ticket, counts over 10 minutes and waits 15, so one burst raises nothing: when Alloy starts again it reads the pods' logs from where the Kubernetes API still has them, and Loki refuses the lines it has already or finds too old.
+
+| Alert | Fires when | What it means |
+|---|---|---|
+| `FinuanceCollectorDroppingSpans` | for 15 minutes Alloy gave up on spans after its retries, had no room for them in its queue, or sent them back to the app | traces of that time are missing or have gaps; requests are not affected |
+| `FinuanceCollectorDroppingLogs` | for 15 minutes Alloy gave up on log lines (the alert names the reason) | those lines are not in Loki; a pod's own log has them while the pod lives |
+| `FinuanceLokiRefusingPushes` | for 15 minutes Loki answered pushes with something other than success (the alert names the HTTP status) | `429`: over the ingestion limit, which is one for every namespace, and a refused push is lost whole; `400`: lines too old or out of order; `5xx`: Loki itself |
+
+Look, in Prometheus:
+
+```promql
+sum by (__name__) (increase({__name__=~"otelcol_(exporter_send_failed|exporter_enqueue_failed|receiver_refused)_spans_total",job="alloy"}[1h]))
+increase(otelcol_exporter_sent_spans_total{job="alloy"}[1h])                               # what did get to Tempo
+sum by (reason) (increase(loki_write_dropped_entries_total{job="alloy"}[1h]))              # lines Alloy gave up on
+sum by (status_code) (increase(loki_request_duration_seconds_count{job="loki",route="loki_api_v1_push"}[1h]))
+sum by (reason) (increase(loki_discarded_samples_total{job="loki"}[1h]))                   # why Loki refused: rate_limited, too_far_behind, greater_than_max_sample_age, …
+sum by (reason) (increase(loki_process_dropped_lines_total{job="alloy"}[1h]))              # dropped on purpose: a limited namespace over its 500 lines a second
+up{job=~"alloy|loki"}                                                                      # 1 for each: are they scraped at all?
+```
+
+and their own logs: `kubectl -n monitoring logs deploy/alloy --tail=100` (a refused push with Loki's reason, "Exporting failed" with Tempo's) and `kubectl -n monitoring logs deploy/loki --tail=100`.
+
+Then:
+
+- **Spans, and Tempo is down or refuses:** `kubectl -n monitoring get pods -l app.kubernetes.io/name=tempo` and its log; a full volume is the usual cause (72 hours on 5 Gi). Alloy retries for five minutes and keeps 1,000 batches, then drops; nothing is kept for later.
+- **Spans sent back (`receiver_refused`):** Alloy is near its memory limit (`alloy.resources` in the telemetry values; the memory limiter refuses at 80 %). A load test on staging without sampling does that: its `otel.sampleRatio`.
+- **`429` from Loki:** something writes more than the limit (`logs.ingestion`: 4 MB a second, bursts of 8). Find who, in Grafana → Explore → Loki: `sum by (namespace) (bytes_over_time({namespace=~".+"}[5m]))`. A second instance is held back before Loki by `logs.limit.namespaces`; production is not, so a loop in production's logs is fixed in production.
+- **`400` that goes on:** a pod's clock or log is far behind (`too_far_behind`, `greater_than_max_sample_age` in `loki_discarded_samples_total`); the Alloy log names the stream.
+- **`5xx`, or Alloy's reason is not a refusal:** Loki itself: its log, its volume (`sudo du -sh /var/lib/rancher/k3s/storage/*_monitoring_loki-data` against `logs.storage.size`), its memory limit.
+- **No alert and no data** (`up` is missing or 0): the PodMonitors are off, or the network policies do not let Prometheus in (`metrics.prometheus.podSelector` must match the Prometheus pods' labels). The alerts stay quiet without data; the monitoring stack's own `TargetDown` says when a job that was scraped stops answering.
 
 ### api not ready / crash-looping
 

@@ -57,6 +57,19 @@ have no deadline), applied by itself at start. **Changed for API clients:** a go
   both). `deadline` is optional in `POST /goals` and `PATCH /goals/{id}` for the kind `earn`; a
   `PATCH` that leaves it out takes an income goal's end date away, and for the other kinds it is
   `422 validation_failed`. `fin goals` prints `-` for such a goal.
+- **For operators: the collector and the log store are watched.** The telemetry chart
+  (`deploy/k8s/telemetry`) can have Prometheus read Alloy's and Loki's own metrics
+  (`metrics.podMonitor`: a PodMonitor for each, jobs `alloy` and `loki`, and their network policies
+  let the Prometheus pods in on the metrics ports), and the observability chart gains three alerts
+  on them (`telemetry.alerts`): `FinuanceCollectorDroppingSpans` when Alloy loses spans or sends
+  them back, `FinuanceCollectorDroppingLogs` when it gives up on log lines, and
+  `FinuanceLokiRefusingPushes` when Loki answers pushes with anything but success. Each is a
+  ticket that counts over 10 minutes and waits 15 (RUNBOOK "The collector and the log store").
+  Both values are off by default and an existing install changes nothing; the reference
+  environment switches both on, and its Argo CD project `platform-manifests` allows the kind
+  `PodMonitor`. **When switching it on:** the cluster needs the Prometheus Operator's CRDs, Loki
+  has one port for its metrics and its API, so Prometheus's pods can reach both, and only one
+  release of the observability chart on a cluster sets `telemetry.alerts`.
 
 ### Changed
 

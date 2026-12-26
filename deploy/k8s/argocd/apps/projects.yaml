@@ -88,6 +88,9 @@ spec:
       kind: ServiceAccount
     - group: apps
       kind: Deployment
+    # the telemetry chart's two PodMonitors: Prometheus reads Alloy's and Loki's own metrics
+    - group: monitoring.coreos.com
+      kind: PodMonitor
     - group: networking.k8s.io
       kind: NetworkPolicy
     - group: rbac.authorization.k8s.io

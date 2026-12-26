@@ -58,6 +58,20 @@ dns:
   podSelector:
     matchLabels: { k8s-app: kube-dns }
 
+# Alloy's and Loki's own metrics for Prometheus (the Prometheus Operator's PodMonitor, a CRD that
+# kube-prometheus-stack brings): the spans Alloy could not pass on and the pushes Loki refused, which
+# the observability chart's alerts read (its telemetry.alerts). On: a PodMonitor for each (jobs
+# "alloy" and "loki", only the series named in templates/podmonitor.yaml), and their network
+# policies let the Prometheus pods of this namespace in on the metrics ports. Alloy's is its own
+# HTTP port (12345: metrics, its status page, nothing that changes it). Loki has one HTTP port for
+# everything (3100), so Prometheus's pods can then reach its push and query API too; nothing in
+# Prometheus's configuration does.
+metrics:
+  podMonitor: false
+  prometheus:
+    podSelector:
+      matchLabels: { app.kubernetes.io/name: prometheus }
+
 grafana:
   # the pods that query Loki
   podSelector:

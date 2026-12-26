@@ -728,6 +728,28 @@ elsewhere=$("$YQ" -N 'select(.metadata.namespace != null and .metadata.namespace
   { echo "check-helm: with logs off the telemetry chart still grants Alloy access to pod logs"; failures=$((failures + 1)); }
 [ "$("$YQ" -N 'select(.kind == "ServiceAccount") | .automountServiceAccountToken' "$out/telemetry-logs-off.yaml")" = false ] ||
   { echo "check-helm: with logs off Alloy still mounts a token"; failures=$((failures + 1)); }
+# Alloy's and Loki's own metrics (metrics.podMonitor): on the homelab a PodMonitor for each, on a
+# port the container has, and each one's NetworkPolicy lets Prometheus's pods in on exactly that
+# port; by default neither, and with logs off no Loki to scrape
+ingress_of() { # <render> <policy>: who may come in on which port, a line for each pair
+  "$YQ" -N "select(.kind == \"NetworkPolicy\" and .metadata.name == \"$2\") | .spec.ingress[] | .ports[].port as \$p | .from[] | (.podSelector.matchLabels | to_entries | map(.key + \"=\" + .value) | join(\",\")) + \" \" + (\$p | tostring)" "$1" | sort
+}
+[ "$("$YQ" -N 'select(.kind == "PodMonitor") | .metadata.name + " " + (.spec.selector.matchLabels["app.kubernetes.io/name"]) + " " + (.spec.podMetricsEndpoints | length | tostring) + " " + .spec.podMetricsEndpoints[0].port + " " + .spec.podMetricsEndpoints[0].relabelings[0].replacement' "$out/telemetry-homelab.yaml" | sort | xargs)" = "alloy alloy 1 http alloy loki loki 1 http loki" ] ||
+  { echo "check-helm: the homelab's telemetry does not scrape Alloy and Loki, each as a job of its name"; failures=$((failures + 1)); }
+for d in alloy:12345 loki:3100; do
+  [ "$("$YQ" -N "select(.kind == \"Deployment\" and .metadata.name == \"${d%:*}\") | .spec.template.spec.containers[0].ports[] | select(.name == \"http\") | .containerPort" "$out/telemetry-homelab.yaml")" = "${d#*:}" ] ||
+    { echo "check-helm: ${d%:*}'s port \"http\", which its PodMonitor names, is not ${d#*:}"; failures=$((failures + 1)); }
+  ingress_of "$out/telemetry-homelab.yaml" "${d%:*}" | grep -x "app.kubernetes.io/name=prometheus ${d#*:}" >/dev/null ||
+    { echo "check-helm: ${d%:*}'s NetworkPolicy does not let Prometheus in on ${d#*:}"; failures=$((failures + 1)); }
+done
+# and Prometheus gets no other port of Alloy's (not the traces' 4318)
+[ "$(ingress_of "$out/telemetry-homelab.yaml" alloy | grep -c '=prometheus ')" = 1 ] ||
+  { echo "check-helm: Alloy's NetworkPolicy lets Prometheus in on more than its metrics port"; failures=$((failures + 1)); }
+helm template telemetry "$tel" -n monitoring --kube-version "$K8S" >"$out/telemetry-default.yaml"
+{ "$YQ" -N 'select(.kind == "PodMonitor") | .metadata.name' "$out/telemetry-default.yaml"; ingress_of "$out/telemetry-default.yaml" alloy; ingress_of "$out/telemetry-default.yaml" loki; } | grep -i -E 'prometheus|^(alloy|loki)$' >/dev/null &&
+  { echo "check-helm: without metrics.podMonitor the telemetry chart still renders a PodMonitor or lets Prometheus in"; failures=$((failures + 1)); }
+[ "$(helm template telemetry "$tel" -n monitoring --kube-version "$K8S" -f "$tel/ci/logs-off-values.yaml" --set metrics.podMonitor=true | "$YQ" -N 'select(.kind == "PodMonitor") | .metadata.name' | xargs)" = alloy ] ||
+  { echo "check-helm: with logs off and metrics.podMonitor on the telemetry chart does not scrape Alloy alone"; failures=$((failures + 1)); }
 echo ok
 
 echo "== image admission policy"

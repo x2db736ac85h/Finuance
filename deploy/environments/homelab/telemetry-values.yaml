@@ -25,6 +25,11 @@ logs:
     namespaces: [finuance-lab, finuance-sim, finuance-lab-s3]
     linesPerSecond: 500
     burstLines: 2500
+# Prometheus reads Alloy's and Loki's own metrics (the cluster has kube-prometheus-stack, whose
+# Prometheus takes every PodMonitor): the observability chart's alerts about spans and lines Alloy
+# could not pass on and pushes Loki refused need them (observability-values.yaml, telemetry.alerts).
+metrics:
+  podMonitor: true
 traces:
   # the api and the worker of both instances (the simulator sends no traces)
   senders:
