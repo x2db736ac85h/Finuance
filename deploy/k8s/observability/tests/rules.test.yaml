@@ -1,5 +1,6 @@
-# promtool unit tests for templates/prometheusrule.yaml, rendered with the default values and the
-# ingress rules on (ingress.traefik.enabled)
+# promtool unit tests for templates/prometheusrule.yaml, rendered with the default values, the
+# ingress rules on (ingress.traefik.enabled) and the collector's and the log store's alerts on
+# (telemetry.alerts)
 # (tools/check-observability.sh writes the rules to rules.yaml next to this file). Every alert
 # fires on a series that should trigger it and stays quiet below its threshold.
 rule_files: [rules.yaml]
@@ -449,3 +450,83 @@ tests:
       - { eval_time: 50m, alertname: FinuanceBackupStoreThrashing, exp_alerts: [] }
       - { eval_time: 90m, alertname: FinuanceBackupStoreThrashing, exp_alerts: [] }
       - { eval_time: 90m, alertname: FinuanceBackupStoreMemoryHigh, exp_alerts: [] }
+
+  # The collector and the log store (telemetry.alerts), with the labels their PodMonitors give them.
+  # Minute 21: one burst, as when Alloy starts again and Loki refuses the old lines it reads a
+  # second time (20 pushes with 400, 1349 lines), and a full queue for a moment; no alert, the burst
+  # is over before the 15 minutes are. From minute 51 it goes on: Tempo takes nothing (the exporter's
+  # counter appears with its first failure), the receiver sends spans back, and Loki is over its
+  # limit and answers 429. A tick 15 minutes later for each. A failing query is no refused push, and
+  # a Loki in another namespace is not this cluster's log store.
+  - interval: 1m
+    input_series:
+      - series: 'otelcol_receiver_refused_spans_total{job="alloy",namespace="monitoring",pod="alloy-1",receiver="otlp/otelcol.receiver.otlp.app",transport="http"}'
+        values: '0x20 300x29 600+300x40'
+      - series: 'otelcol_exporter_send_failed_spans_total{job="alloy",namespace="monitoring",pod="alloy-1",exporter="otlp_http/otelcol.exporter.otlphttp.tempo"}'
+        values: '_x50 200+200x40'
+      - series: 'otelcol_exporter_sent_spans_total{job="alloy",namespace="monitoring",pod="alloy-1",exporter="otlp_http/otelcol.exporter.otlphttp.tempo"}'
+        values: '0+5000x50 250000x40'
+      - series: 'loki_write_dropped_entries_total{job="alloy",namespace="monitoring",pod="alloy-1",host="loki.monitoring.svc:3100",reason="ingester_error"}'
+        values: '0x20 1349x70'
+      - series: 'loki_write_dropped_entries_total{job="alloy",namespace="monitoring",pod="alloy-1",host="loki.monitoring.svc:3100",reason="rate_limited"}'
+        values: '0x50 60+60x40'
+      - series: 'loki_write_sent_entries_total{job="alloy",namespace="monitoring",pod="alloy-1",host="loki.monitoring.svc:3100"}'
+        values: '0+900x91'
+      # the lines over a namespace's own limit are dropped on purpose
+      - series: 'loki_process_dropped_lines_total{job="alloy",namespace="monitoring",pod="alloy-1",reason="ratelimit_drop_stage"}'
+        values: '0+500x91'
+      - series: 'loki_request_duration_seconds_count{job="loki",namespace="monitoring",pod="loki-1",method="POST",route="loki_api_v1_push",status_code="204",ws="false"}'
+        values: '0+60x91'
+      - series: 'loki_request_duration_seconds_count{job="loki",namespace="monitoring",pod="loki-1",method="POST",route="loki_api_v1_push",status_code="400",ws="false"}'
+        values: '0x20 20x70'
+      - series: 'loki_request_duration_seconds_count{job="loki",namespace="monitoring",pod="loki-1",method="POST",route="loki_api_v1_push",status_code="429",ws="false"}'
+        values: '_x50 12+12x40'
+      - series: 'loki_request_duration_seconds_count{job="loki",namespace="monitoring",pod="loki-1",method="GET",route="loki_api_v1_query_range",status_code="500",ws="false"}'
+        values: '0+7x91'
+      - series: 'loki_request_duration_seconds_count{job="loki",namespace="elsewhere",pod="loki-9",method="POST",route="loki_api_v1_push",status_code="500",ws="false"}'
+        values: '0+7x91'
+    alert_rule_test:
+      - { eval_time: 20m, alertname: FinuanceCollectorDroppingSpans, exp_alerts: [] }
+      - { eval_time: 20m, alertname: FinuanceCollectorDroppingLogs, exp_alerts: [] }
+      - { eval_time: 20m, alertname: FinuanceLokiRefusingPushes, exp_alerts: [] }
+      # the burst: seen for nine minutes, never for fifteen
+      - { eval_time: 29m, alertname: FinuanceCollectorDroppingSpans, exp_alerts: [] }
+      - { eval_time: 38m, alertname: FinuanceCollectorDroppingSpans, exp_alerts: [] }
+      - { eval_time: 38m, alertname: FinuanceCollectorDroppingLogs, exp_alerts: [] }
+      - { eval_time: 38m, alertname: FinuanceLokiRefusingPushes, exp_alerts: [] }
+      # going on since minute 51 (the counters that were not there, since their second value)
+      - { eval_time: 60m, alertname: FinuanceCollectorDroppingSpans, exp_alerts: [] }
+      - { eval_time: 60m, alertname: FinuanceCollectorDroppingLogs, exp_alerts: [] }
+      - { eval_time: 60m, alertname: FinuanceLokiRefusingPushes, exp_alerts: [] }
+      - eval_time: 70m
+        alertname: FinuanceCollectorDroppingSpans
+        exp_alerts:
+          - exp_labels: { severity: ticket, namespace: finuance, environment: production }
+            exp_annotations:
+              summary: Alloy lost or sent back 5k spans in 10 minutes
+              description: 'For 15 minutes the collector has not passed every span on to Tempo: it gave up after its retries, its queue was full, or it was short of memory and sent them back to the app. Traces of that time are missing or have gaps; requests are not affected. Is Tempo up, and what does kubectl -n monitoring logs deploy/alloy say? RUNBOOK "The collector and the log store".'
+      - eval_time: 70m
+        alertname: FinuanceCollectorDroppingLogs
+        exp_alerts:
+          - exp_labels: { severity: ticket, namespace: finuance, environment: production, reason: rate_limited }
+            exp_annotations:
+              summary: Alloy gave up on 600 log lines in 10 minutes (rate_limited)
+              description: 'For 15 minutes lines of the pods'' logs have not reached Loki: it refused them or could not be reached until the retries ran out. They are not in Grafana; a pod''s own log has them while the pod lives (kubectl logs). If FinuanceLokiRefusingPushes fires too, start there. RUNBOOK "The collector and the log store".'
+      - eval_time: 70m
+        alertname: FinuanceLokiRefusingPushes
+        exp_alerts:
+          - exp_labels: { severity: ticket, namespace: finuance, environment: production, status_code: "429" }
+            exp_annotations:
+              summary: Loki refused 120 pushes in 10 minutes (HTTP 429)
+              description: 'For 15 minutes Loki has refused pushes of log lines. 429: over the ingestion limit, and a refused push is lost whole, whichever namespaces its lines came from; 400: lines too old or out of order; 5xx: Loki itself, look at its log and its volume. RUNBOOK "The collector and the log store".'
+
+  # Nothing scraped at all (the PodMonitors off, or Prometheus not let in): no alert, and no error
+  # from the sum of three missing counters.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="finuance-api",namespace="finuance"}'
+        values: '1x60'
+    alert_rule_test:
+      - { eval_time: 60m, alertname: FinuanceCollectorDroppingSpans, exp_alerts: [] }
+      - { eval_time: 60m, alertname: FinuanceCollectorDroppingLogs, exp_alerts: [] }
+      - { eval_time: 60m, alertname: FinuanceLokiRefusingPushes, exp_alerts: [] }

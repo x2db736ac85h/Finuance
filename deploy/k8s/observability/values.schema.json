@@ -54,6 +54,16 @@
         }
       }
     },
+    "telemetry": {
+      "description": "alerts on Alloy's and Loki's own metrics (the telemetry chart's PodMonitors); one release per cluster",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alerts", "namespace"],
+      "properties": {
+        "alerts": { "type": "boolean" },
+        "namespace": { "type": "string", "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" }
+      }
+    },
     "ingress": {
       "type": "object",
       "additionalProperties": false,

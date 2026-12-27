@@ -280,6 +280,57 @@ spec:
               {{`{{ $labels.container }} in the namespace`}} {{ . }} {{`has had more than 50 major page faults a second for 5 minutes: it is short of memory and keeps the disk busy, so commits and WAL archiving slow down. RUNBOOK "The backup store".`}}
     {{- end }}
     {{- end }}
+    {{- /* The collector and the log store (telemetry.alerts; deploy/k8s/telemetry with its
+           metrics.podMonitor): their own counters. Each alert reads 10 minutes and waits 15, so one
+           burst is none: a collector that starts again reads the pods' logs from where the API
+           still has them, and Loki refuses the lines it already has or finds too old (20 pushes on
+           the homelab in the five days before 2026-12-26). */}}
+    {{- with .Values.telemetry }}
+    {{- if .alerts }}
+    {{- $alloy := printf `job="alloy",namespace="%s"` .namespace }}
+    - name: finuance-telemetry.alerts
+      rules:
+        # Spans that did not get to Tempo: given up on after the exporter's retries, no room in its
+        # queue, or sent back to the app by the receiver (the memory limiter). The two exporter
+        # counters exist only after a first failure, so each term counts as 0 while it is missing.
+        - alert: FinuanceCollectorDroppingSpans
+          expr: |
+            (sum(increase(otelcol_exporter_send_failed_spans_total{ {{- $alloy }}}[10m])) or vector(0))
+            + (sum(increase(otelcol_exporter_enqueue_failed_spans_total{ {{- $alloy }}}[10m])) or vector(0))
+            + (sum(increase(otelcol_receiver_refused_spans_total{ {{- $alloy }}}[10m])) or vector(0))
+            > 0
+          for: 15m
+          labels: { severity: ticket, {{ $own }} }
+          annotations:
+            summary: >-
+              {{`Alloy lost or sent back {{ $value | humanize }} spans in 10 minutes`}}
+            description: >-
+              {{`For 15 minutes the collector has not passed every span on to Tempo: it gave up after its retries, its queue was full, or it was short of memory and sent them back to the app. Traces of that time are missing or have gaps; requests are not affected. Is Tempo up, and what does`}} kubectl -n {{ .namespace }} logs deploy/alloy {{`say? RUNBOOK "The collector and the log store".`}}
+        # Log lines Alloy gave up on (not the ones over a namespace's own limit, logs.limit, which
+        # are dropped on purpose and counted in loki_process_dropped_lines_total).
+        - alert: FinuanceCollectorDroppingLogs
+          expr: sum by (reason) (increase(loki_write_dropped_entries_total{ {{- $alloy }}}[10m])) > 0
+          for: 15m
+          labels: { severity: ticket, {{ $own }} }
+          annotations:
+            summary: >-
+              {{`Alloy gave up on {{ $value | humanize }} log lines in 10 minutes ({{ $labels.reason }})`}}
+            description: >-
+              {{`For 15 minutes lines of the pods' logs have not reached Loki: it refused them or could not be reached until the retries ran out. They are not in Grafana; a pod's own log has them while the pod lives (kubectl logs). If FinuanceLokiRefusingPushes fires too, start there. RUNBOOK "The collector and the log store".`}}
+        # Pushes Loki answered with anything but success: 429 over its ingestion limit (one limit
+        # for every namespace, and a push over it is refused whole), 400 for lines it will not take
+        # (too old, out of order), 5xx when Loki itself fails.
+        - alert: FinuanceLokiRefusingPushes
+          expr: sum by (status_code) (increase(loki_request_duration_seconds_count{job="loki",namespace="{{ .namespace }}",route="loki_api_v1_push",status_code!~"2.."}[10m])) > 0
+          for: 15m
+          labels: { severity: ticket, {{ $own }} }
+          annotations:
+            summary: >-
+              {{`Loki refused {{ $value | humanize }} pushes in 10 minutes (HTTP {{ $labels.status_code }})`}}
+            description: >-
+              {{`For 15 minutes Loki has refused pushes of log lines. 429: over the ingestion limit, and a refused push is lost whole, whichever namespaces its lines came from; 400: lines too old or out of order; 5xx: Loki itself, look at its log and its volume. RUNBOOK "The collector and the log store".`}}
+    {{- end }}
+    {{- end }}
     {{- if .Values.rules.kubernetes }}
     - name: finuance-kubernetes.alerts
       rules:
