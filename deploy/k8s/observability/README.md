@@ -60,7 +60,7 @@ helm upgrade --install finuance-lab-observability deploy/k8s/observability -n mo
 | `tests/digest.test.yaml`, `tests/digest-time.test.yaml` | The digest's text on 9 days of data, and its hour across both switches of EU summer time (on the rendered expression alone) |
 | `tests/two-instances.test.yaml`, `tests/two-instances-digest.test.yaml` | Two releases' rules together (production as on the homelab, `ci/staging-values.yaml`): one instance's failures, slow requests, missing pods and errors at the ingress fire only its own alerts and move only its own series, in both directions; each digest reports its own instance |
 | `tests/routes.test.yaml`, `tests/routes-staging-mail.test.yaml` | Where an alert goes with both releases' routes in one Alertmanager (`tools/observability/alert-routes.mjs` walks them as Alertmanager does): production's to the e-mail receiver, staging's to the receiver that sends nothing, the stack's alerts about staging's namespaces to nobody; and with staging's e-mail on, nothing twice |
-| `metrics.txt`, `external-metrics.txt` | The metrics the dashboards, rules and the digest's text may use (ours from `TestMetricNames`; CloudNativePG 1.30.1, Barman Cloud plugin v0.15.1, kube-state-metrics, node-exporter, Traefik) |
+| `metrics.txt`, `external-metrics.txt` | The metrics the dashboards, rules and the digest's text may use (ours from `TestMetricNames`; CloudNativePG 1.30.2, Barman Cloud plugin v0.15.1, kube-state-metrics, node-exporter, Traefik) |
 
 `make helm-lint` runs `tools/check-observability.sh`: dashboards equal the generator's output, the
 chart renders and validates (with every file in `ci/`, a second instance's among them),
