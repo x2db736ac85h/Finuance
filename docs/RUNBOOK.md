@@ -698,8 +698,8 @@ tools/publish-public.sh [--history] main git@github.com:<owner>/<repository>.git
 Without `--history` the tree becomes a single root commit. With it, the history of the ref goes
 along with every author or committer address that is not a no-reply address replaced by the given
 one (names and messages stay; tags, other branches and pull-request refs stay behind). Either way
-the script runs the tree's own guards (and gitleaks when installed), fails on any term of the
-patterns file without printing it, and refuses a remote that has any ref. Give the new repository
+the script runs the tree's own guards and gitleaks (without gitleaks it refuses at once:
+`tools/bin-tools.sh gitleaks` installs the pinned one), fails on any term of the patterns file without printing it, and refuses a remote that has any ref. Give the new repository
 the old one's name (rename the old one first) and move Argo CD's read-only deploy key to it, and
 the applications, the module path and the image names stay as they are.
 
@@ -1206,6 +1206,8 @@ Symptoms: `kubectl -n finuance get pods -l cnpg.io/cluster=finuance-db` shows an
 
 - **"the instance is using a different image"** or **"an old bootstrap container image"** with `…@sha256:…` on the left and the same name without it on the right: the signature check (policy-controller) rewrote the image to tag@digest at admission, and CloudNativePG compares text. Both images are pinned by tag and digest for that reason: `cluster.imageName` in `deploy/k8s/db/values.yaml` and the operator chart's `image.tag` in `deploy/k8s/argocd/apps/cnpg-operator.yaml` (2026-12-03). A new one must be pinned the same way, with the registry's digest (`docker buildx imagetools inspect <image:tag>`). To stop a loop at once, `kubectl -n finuance patch cluster finuance-db --type merge -p '{"spec":{"imageName":"<image:tag@sha256:…>"}}'` matches the operand; the operator's own image goes through git (its application heals itself).
 - Anything else: the reason is CloudNativePG's own; read its release notes before changing anything.
+
+The rehearsal tries this on every run (`tools/rehearsal.sh dbrecreate`, after its `signatures` step): it installs the operator with the values of `deploy/k8s/argocd/apps/cnpg-operator.yaml`, labels the database's namespace for the signature check, deletes the standby's pod and fails unless the cluster is healthy again with one new pod, the primary's pod untouched, no pod replaced during the next 150 seconds and no `Pod rollout required` in the operator's log. A pin that lost its digest, or an operator upgrade that compares another image by text, fails there before it reaches a cluster. It does not cover an image that only the homelab's own values name.
 
 The primary keeps serving while a standby loops; the daily backup prefers a standby and waits for one (it ran from the primary once the loop stopped).
 

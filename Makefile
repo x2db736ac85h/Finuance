@@ -138,10 +138,10 @@ check-names: ## Fail on real businesses and places as example data outside the f
 	@tools/check-names-test.sh
 
 .PHONY: check-private
-check-private: ## Fail on account numbers, e-mail addresses, tailnet names, postcodes in test data, or files under testdata/private/
+check-private: $(BIN)/gitleaks ## Fail on account numbers, e-mail addresses, tailnet names, postcodes in test data, or files under testdata/private/; tools/publish-public.sh's tests (with the pinned gitleaks)
 	@tools/check-private.sh
 	@tools/check-private-test.sh
-	@tools/publish-public-test.sh
+	@tools/publish-public-test.sh $(BIN)/gitleaks
 
 .PHONY: check-no-float
 check-no-float: ## Fail on floating point in internal/money or the fingerprint path

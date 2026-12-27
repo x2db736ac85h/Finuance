@@ -70,6 +70,15 @@ have no deadline), applied by itself at start. **Changed for API clients:** a go
   `PodMonitor`. **When switching it on:** the cluster needs the Prometheus Operator's CRDs, Loki
   has one port for its metrics and its API, so Prometheus's pods can reach both, and only one
   release of the observability chart on a cluster sets `telemetry.alerts`.
+- **Docker install: `docker compose run --rm setup`** checks that your address answers through
+  Caddy and prints `Finuance … is deployed successfully and served on https://…`, or says what is
+  wrong (no answer, a certificate for another name, no administrator yet). A certificate of
+  Caddy's own (an address on your network) is not trusted by the check: it then checks the app
+  and Caddy's redirect to https, and says that it did not verify the certificate. It can also create your account: uncomment
+  `FINUANCE_ADMIN_EMAIL` and `FINUANCE_ADMIN_PASSWORD` in `.env` first; that happens only while
+  the instance has no administrator, and never changes an existing account. Take the new
+  `compose.prod.yaml` with the upgrade to get it; an existing `.env` needs no change. The backend
+  has the command as `finuance setup`.
 
 ### Changed
 

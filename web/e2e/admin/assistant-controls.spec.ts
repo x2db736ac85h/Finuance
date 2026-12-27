@@ -4,12 +4,18 @@
 // assistant panel. The connection, its controls and who picks are put back at the end.
 import { expect, test, type Page } from '@playwright/test';
 
-import { ADMIN_EMAIL, ADMIN_PASSWORD, setModelChoice, signUp } from '../helpers';
+import { newAdministrator, setModelChoice, signUp, type Administrator } from '../helpers';
+
+// this file's own administrator (helpers.ts, newAdministrator)
+let admin: Administrator;
+test.beforeAll(async ({ request }) => {
+  admin = await newAdministrator(request);
+});
 
 async function signInAdmin(page: Page): Promise<void> {
   await page.goto('/login');
-  await page.getByRole('textbox', { name: 'Email' }).fill(ADMIN_EMAIL);
-  await page.getByLabel('Password').fill(ADMIN_PASSWORD);
+  await page.getByRole('textbox', { name: 'Email' }).fill(admin.email);
+  await page.getByLabel('Password').fill(admin.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).not.toHaveURL(/\/login/);
 }

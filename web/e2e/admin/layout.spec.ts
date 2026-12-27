@@ -1,12 +1,17 @@
 // One look for every form (Phase 20, 20.15; found at the gate): on every Settings and Administration
 // page, and in their forms, inputs and selects are one height, the fields of a row line up on their
 // bottom edge, the buttons of an action row are one height, and both sections put their content in
-// the same column. Runs as the administrator (in the instance project) and changes nothing.
+// the same column. Runs as an administrator of its own (in the instance project) and changes nothing.
 
 import { expect, test, type Page } from '@playwright/test';
 
-const ADMIN_EMAIL = process.env['E2E_ADMIN_EMAIL'] ?? 'admin@example.test';
-const ADMIN_PASSWORD = process.env['E2E_ADMIN_PASSWORD'] ?? 'e2e admin password long enough';
+import { newAdministrator, type Administrator } from '../helpers';
+
+// this file's own administrator (helpers.ts, newAdministrator)
+let admin: Administrator;
+test.beforeAll(async ({ request }) => {
+  admin = await newAdministrator(request);
+});
 
 const SETTINGS = ['general', 'profile', 'security', 'activity', 'categories', 'rules', 'data'];
 const ADMIN = ['users', 'instance', 'themes', 'assistant', 'usage', 'developer'];
@@ -64,8 +69,8 @@ test('settings and administration share one layout, and their forms line up', as
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/login');
-  await page.getByRole('textbox', { name: 'Email' }).fill(ADMIN_EMAIL);
-  await page.getByLabel('Password').fill(ADMIN_PASSWORD);
+  await page.getByRole('textbox', { name: 'Email' }).fill(admin.email);
+  await page.getByLabel('Password').fill(admin.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).not.toHaveURL(/\/login/);
 

@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
 # Tests tools/publish-public.sh with throwaway repositories. Part of `make check`.
+#   tools/publish-public-test.sh [<gitleaks>]   (default: this checkout's pinned backend/bin/gitleaks)
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
 publish="$root/tools/publish-public.sh"
+gitleaks="${1:-$root/backend/bin/gitleaks}"
+case "$gitleaks" in /*) ;; *) gitleaks="$PWD/$gitleaks" ;; esac # the test works in other directories
+[ -x "$gitleaks" ] || { echo "publish-public-test: no gitleaks at $gitleaks (tools/bin-tools.sh gitleaks installs it)" >&2; exit 1; }
+# every case but the ones about the scanner itself runs the real pinned gitleaks
+export PUBLISH_GITLEAKS="$gitleaks"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 export TMPDIR="$tmp/work"
@@ -64,6 +70,38 @@ if run "$publish" HEAD "$bare" >/dev/null 2>&1; then fail "a remote with refs wa
 if run "$publish" HEAD >/dev/null 2>&1; then fail "a missing remote was not refused"; fi
 if (cd "$src" && PUBLISH_NAME=handle PUBLISH_EMAIL="handle${at}example.com" "$publish" --dry-run HEAD >/dev/null 2>&1); then fail "an address that isn't no-reply was not refused"; fi
 if run "$publish" --dry-run no-such-ref >/dev/null 2>&1; then fail "an unknown ref was not refused"; fi
+
+# refused: no gitleaks anywhere (not given, none in the checkout's backend/bin, none on PATH), before
+# anything is exported or pushed, and the message says how to get it
+nopath="$(printf '%s\n' "$PATH" | tr ':' '\n' | while IFS= read -r d; do [ -x "$d/gitleaks" ] || printf '%s:' "$d"; done)"
+nopath="${nopath%:}"
+nogl="$tmp/nogl.git"
+git init -q --bare "$nogl"
+before="$(find "$TMPDIR" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')"
+if out="$(cd "$src" && env -u PUBLISH_GITLEAKS PATH="$nopath" PUBLISH_NAME=handle PUBLISH_EMAIL="$noreply" "$publish" HEAD "$nogl" 2>&1)"; then
+  fail "a missing gitleaks was not refused"
+fi
+printf '%s\n' "$out" | grep -F 'tools/bin-tools.sh gitleaks' >/dev/null || fail "the refusal without gitleaks doesn't say how to install it: $out"
+[ -z "$(git -C "$nogl" for-each-ref)" ] || fail "a tree that was not scanned was pushed"
+[ "$(find "$TMPDIR" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')" = "$before" ] || fail "without gitleaks a tree was exported all the same"
+if (cd "$src" && env -u PUBLISH_GITLEAKS PATH="$nopath" PUBLISH_NAME=handle PUBLISH_EMAIL="$noreply" "$publish" --dry-run HEAD >/dev/null 2>&1); then
+  fail "a missing gitleaks was not refused in a dry run"
+fi
+if (cd "$src" && PUBLISH_GITLEAKS="$tmp/no-such-gitleaks" PUBLISH_NAME=handle PUBLISH_EMAIL="$noreply" "$publish" --dry-run HEAD >/dev/null 2>&1); then
+  fail "a PUBLISH_GITLEAKS that doesn't exist was not refused"
+fi
+# … a gitleaks on PATH alone is enough, and a scanner that reports a finding refuses the push
+mkdir -p "$tmp/pathbin" "$tmp/findbin"
+ln -s "$gitleaks" "$tmp/pathbin/gitleaks"
+(cd "$src" && env -u PUBLISH_GITLEAKS PATH="$tmp/pathbin:$nopath" PUBLISH_NAME=handle PUBLISH_EMAIL="$noreply" "$publish" HEAD "$nogl" >/dev/null 2>&1) || fail "a gitleaks on PATH was not used"
+[ "$(git -C "$nogl" rev-list --count --all 2>/dev/null)" = 1 ] || fail "with a gitleaks on PATH nothing was pushed"
+printf '#!/bin/sh\nexit 1\n' >"$tmp/findbin/gitleaks" && chmod +x "$tmp/findbin/gitleaks"
+found="$tmp/found.git"
+git init -q --bare "$found"
+if (cd "$src" && PUBLISH_GITLEAKS="$tmp/findbin/gitleaks" PUBLISH_NAME=handle PUBLISH_EMAIL="$noreply" "$publish" HEAD "$found" >/dev/null 2>&1); then
+  fail "a finding of the scanner was not refused"
+fi
+[ -z "$(git -C "$found" for-each-ref)" ] || fail "a tree with a finding was pushed"
 
 # refused: the tree's own private-data check fails
 echo "write to $real" >"$src/docs/contact.md"

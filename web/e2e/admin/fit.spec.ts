@@ -1,14 +1,17 @@
 // A control never leaves its card (Phase 28, 28.18): the Administration pages, as e2e/fit.spec.ts
-// does for Settings, in English, in the test-only long language and in German (30.18). Runs as the
-// administrator and changes nothing; the language is held by the browser, not set on the account,
-// which every instance spec shares.
+// does for Settings, in English, in the test-only long language and in German (30.18). Runs as an
+// administrator of its own and changes nothing on the instance; the language is held by the
+// browser, not set on the account, which this file's three tests share.
 import { expect, test } from '@playwright/test';
 
 import { FIT_LANGUAGES, fitProblems, holdTestLanguage, resetAssistant, widenAssistant } from '../fit';
-import { signInViaApi } from '../helpers';
+import { newAdministrator, signInViaApi, type Administrator } from '../helpers';
 
-const ADMIN_EMAIL = process.env['E2E_ADMIN_EMAIL'] ?? 'admin@example.test';
-const ADMIN_PASSWORD = process.env['E2E_ADMIN_PASSWORD'] ?? 'e2e admin password long enough';
+// this file's own administrator (helpers.ts, newAdministrator)
+let admin: Administrator;
+test.beforeAll(async ({ request }) => {
+  admin = await newAdministrator(request);
+});
 
 const PAGES = ['users', 'instance', 'themes', 'assistant', 'usage', 'developer'];
 
@@ -19,7 +22,7 @@ for (const language of FIT_LANGUAGES) {
     test.setTimeout(360_000);
     await holdTestLanguage(page, language.code);
     await page.setViewportSize({ width: 1280, height: 900 });
-    await signInViaApi(page.request, ADMIN_EMAIL, ADMIN_PASSWORD);
+    await signInViaApi(page.request, admin.email, admin.password);
     await page.goto('/admin/users');
     await expect(page.locator('.titlebar')).toBeVisible();
     await expect(page.locator('html'), 'the language is held').toHaveAttribute('lang', language.code || 'en');
@@ -54,7 +57,7 @@ for (const language of FIT_LANGUAGES) {
     }
     const sizer = await nav.locator('.nav-sizer').evaluate((s) => s.getBoundingClientRect().width);
     expect(Math.abs(sizer - widest)).toBeLessThanOrEqual(1);
-    // the administrator is every instance spec's: leave the panel as it was found
+    // the administrator is the next language's too: leave the panel as it was found
     await resetAssistant(page);
   });
 }

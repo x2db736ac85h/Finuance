@@ -113,9 +113,40 @@ export async function importInto(page: Page, accountId: string, ...rel: string[]
   return importIds;
 }
 
-/** The E2E administrator (created with the CLI by make test-e2e and the CI job). */
+/**
+ * The first administrator (created with the CLI by make test-e2e and the CI job). No spec works as
+ * this person: it only makes the administrators the specs work as (newAdministrator) and sets who
+ * picks the assistant's model for the specs of other people (setModelChoice).
+ */
 export const ADMIN_EMAIL = process.env['E2E_ADMIN_EMAIL'] ?? 'admin@example.test';
 export const ADMIN_PASSWORD = process.env['E2E_ADMIN_PASSWORD'] ?? 'e2e admin password long enough';
+
+export type Administrator = { email: string; password: string };
+
+/**
+ * Creates an administrator for one spec file, the way an instance gets a second one: the first
+ * administrator creates the account (Administration → Users, through its API). What a person keeps
+ * (the assistant's panel open or closed, a language, a folded side list) is then the spec's own and
+ * no other spec's. Pass a hook's `request`: it is left signed in as the first administrator and is
+ * thrown away with the hook.
+ */
+export async function newAdministrator(request: APIRequestContext): Promise<Administrator> {
+  await signInViaApi(request, ADMIN_EMAIL, ADMIN_PASSWORD);
+  const made: Administrator = {
+    email: `e2e-administrator-${String(Date.now())}-${String(Math.floor(Math.random() * 1e6))}@example.test`,
+    password: ADMIN_PASSWORD,
+  };
+  // with a password of its own choosing the account has no one-time password to replace first
+  const r = await request.post('/api/v1/admin/users', {
+    headers: API_HEADERS,
+    data: { email: made.email, password: made.password, displayName: 'Admin', admin: true },
+  });
+  expect(r.status()).toBe(201);
+  const body = (await r.json()) as { user: { isAdmin: boolean; mustChangePassword: boolean } };
+  expect(body.user.isAdmin).toBe(true);
+  expect(body.user.mustChangePassword).toBe(false);
+  return made;
+}
 
 type AssistantSettings = { modelChoice?: 'admin' | 'people'; defaultConnection?: string; instructions?: string };
 

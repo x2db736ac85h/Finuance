@@ -95,8 +95,17 @@ func Serve(ctx context.Context, cfg config.Config, b Build, log *slog.Logger) er
 	defer c.close(ctx)
 	authSvc := NewAuth(c.store, cfg)
 	if cfg.FirstAdmin != nil {
-		if err := firstAdmin(ctx, authSvc, cfg.FirstAdmin, log); err != nil {
+		made, err := firstAdmin(ctx, authSvc, cfg.FirstAdmin)
+		if err != nil {
 			return err
+		}
+		switch made.outcome {
+		case adminCreated:
+			log.InfoContext(ctx, "first administrator created from FINUANCE_ADMIN_EMAIL", "user_id", made.user.ID)
+		case adminExisted:
+			log.InfoContext(ctx, "FINUANCE_ADMIN_EMAIL left alone: the instance has an administrator")
+		case adminRaced:
+			log.InfoContext(ctx, "FINUANCE_ADMIN_EMAIL left alone: another process created an administrator")
 		}
 	}
 	led := ledger.New(c.store, platform.SystemClock{})
@@ -311,31 +320,41 @@ func serveAll(ctx context.Context, log *slog.Logger, servers ...*http.Server) er
 	return err
 }
 
+// What firstAdmin found or did.
+const (
+	adminCreated = iota + 1 // it made the administrator
+	adminExisted            // the instance had one: nothing read, nothing changed
+	adminRaced              // another process made one while this one was about to
+)
+
+type firstAdminResult struct {
+	outcome int
+	user    auth.User // the administrator it created
+}
+
 // firstAdmin creates the administrator named by FINUANCE_ADMIN_EMAIL while the instance has none
-// (task 30.23). Its password is read only then. Neither the address nor the password is logged.
-func firstAdmin(ctx context.Context, svc *auth.Service, fa *config.FirstAdmin, log *slog.Logger) error {
+// (task 30.23). Its password is read only then. The api's start and `finuance setup` both use it
+// and say what happened in their own way; neither the address nor the password is logged.
+func firstAdmin(ctx context.Context, svc *auth.Service, fa *config.FirstAdmin) (firstAdminResult, error) {
 	has, err := svc.HasAdministrator(ctx)
 	if err != nil {
-		return fmt.Errorf("first administrator: %w", err)
+		return firstAdminResult{}, fmt.Errorf("first administrator: %w", err)
 	}
 	if has {
-		log.InfoContext(ctx, "FINUANCE_ADMIN_EMAIL left alone: the instance has an administrator")
-		return nil
+		return firstAdminResult{outcome: adminExisted}, nil
 	}
 	pw, err := fa.Password()
 	if err != nil {
-		return fmt.Errorf("first administrator: %w", err)
+		return firstAdminResult{}, fmt.Errorf("first administrator: %w", err)
 	}
 	u, created, err := svc.CreateFirstAdmin(ctx, fa.Email, pw)
 	if err != nil {
-		return fmt.Errorf("first administrator from FINUANCE_ADMIN_EMAIL: %w", err)
+		return firstAdminResult{}, fmt.Errorf("first administrator from FINUANCE_ADMIN_EMAIL: %w", err)
 	}
-	if created {
-		log.InfoContext(ctx, "first administrator created from FINUANCE_ADMIN_EMAIL", "user_id", u.ID)
-	} else {
-		log.InfoContext(ctx, "FINUANCE_ADMIN_EMAIL left alone: another process created an administrator")
+	if !created {
+		return firstAdminResult{outcome: adminRaced}, nil
 	}
-	return nil
+	return firstAdminResult{outcome: adminCreated, user: u}, nil
 }
 
 // Migrate runs `finuance migrate up|down|status|version` as the owner role. What up and down did

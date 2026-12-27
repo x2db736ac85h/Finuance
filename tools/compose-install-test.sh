@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # The Docker Compose install as deploy/docker/README.md describes it, end to end: the released
 # compose.prod.yaml and .env template in a folder of their own, the secrets lines read from the
-# template and run as a person would, Caddy in front, the first administrator made with the
+# template and run as a person would, Caddy in front, the setup command (`docker compose run --rm
+# setup`: refused without an administrator, then the first administrator from .env, the address
+# checked through Caddy, create-only on a second run), an administrator made with the
 # documented commands, a sign-in over HTTPS with Caddy's own certificate for an IP address, the same
 # install on the template's default address (localhost), then switched to a proxy of your own
 # (Caddy off, FINUANCE_PUBLIC_ORIGIN) and signed in again, and with the extra origins of a proxy that
@@ -17,7 +19,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 : "${FINUANCE_VERSION:?set FINUANCE_VERSION (the image tag, e.g. 0.9.0 or ci)}"
-project=finuance-install-test
+project=${INSTALL_TEST_PROJECT:-finuance-install-test}
 host=127.0.0.1 # an IP address: browsers (and curl) send no server name, Caddy's default_sni answers
 https_port=${INSTALL_TEST_HTTPS_PORT:-28443}
 http_port=${INSTALL_TEST_HTTP_PORT:-28080}
@@ -65,7 +67,39 @@ printf '%s\n' "FINUANCE_HTTPS_PORT=$https_port" "FINUANCE_HTTP_PORT=$http_port" 
 # Start (the template's COMPOSE_FILE and COMPOSE_PROFILES make it the plain command).
 dc up -d --wait
 
-# The first administrator, as the README's quick start makes it: a password made by openssl, shown
+# The setup command. `up` did not start it; without an administrator it fails and says what to set,
+# with no word of success.
+setup_containers() { docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=setup"; }
+[ -z "$(setup_containers)" ] || fail "up started the setup service"
+if out=$(dc run --rm setup 2>&1); then fail "setup succeeded on an instance without an administrator: $out"; fi
+grep -qF 'this instance has no administrator yet' <<<"$out" || fail "setup without an administrator did not say so: $out"
+if grep -qF 'deployed successfully' <<<"$out"; then fail "setup without an administrator claimed success: $out"; fi
+
+# The administrator from .env (the template's two commented lines, filled in), the address asked
+# for through Caddy, and the line the person waits for. Neither the password nor the account's
+# address is printed.
+origin=https://$host:$https_port
+setup_email=setup@example.com
+setup_password=$(openssl rand -hex 16)
+grep -q '^# FINUANCE_ADMIN_EMAIL=' "$dir/.env" || fail "the template has no FINUANCE_ADMIN_EMAIL line to fill in"
+printf '%s\n' "FINUANCE_ADMIN_EMAIL=$setup_email" "FINUANCE_ADMIN_PASSWORD='$setup_password'" >>"$dir/.env"
+out=$(dc run --rm setup 2>&1) || fail "setup failed: ${out//$setup_password/<password>}"
+if grep -qF -e "$setup_password" -e "$setup_email" <<<"$out"; then fail "setup printed the administrator's password or address"; fi
+grep -qF 'The first administrator is created from FINUANCE_ADMIN_EMAIL' <<<"$out" || fail "setup did not say it created the administrator: $out"
+grep -qE "^Finuance [^ ]+ is deployed successfully and served on $origin\$" <<<"$out" || fail "setup did not say where Finuance is served: $out"
+# Caddy's certificate for an IP address is its own: setup does not trust it, checks the app and
+# Caddy's redirect instead, and says that it did not verify the certificate.
+grep -qF "The certificate is Caddy's own, which this check does not trust and did not verify" <<<"$out" || fail "setup did not say that Caddy's own certificate was not verified: $out"
+if grep -qF 'browsers trust.' <<<"$out"; then fail "setup called Caddy's own certificate trusted: $out"; fi
+# A second run with other values adds nobody and changes no password (the sign-in below proves it).
+sed -i.bak -e "s/^FINUANCE_ADMIN_EMAIL=.*/FINUANCE_ADMIN_EMAIL=other@example.com/" -e "s/^FINUANCE_ADMIN_PASSWORD=.*/FINUANCE_ADMIN_PASSWORD='another long password'/" "$dir/.env" && rm -f "$dir/.env.bak"
+out=$(dc run --rm setup 2>&1) || fail "the second setup failed: $out"
+grep -qF 'FINUANCE_ADMIN_EMAIL is left alone' <<<"$out" || fail "the second setup did not leave the administrator alone: $out"
+grep -qE "^Finuance [^ ]+ is deployed successfully and served on $origin\$" <<<"$out" || fail "the second setup did not say where Finuance is served: $out"
+[ -z "$(setup_containers)" ] || fail "a setup container stayed behind after run --rm"
+if docker inspect "$(dc ps -q api)" --format '{{json .Config.Env}}' | grep -F 'FINUANCE_ADMIN_' >/dev/null; then fail "the administrator's settings reached the api container"; fi
+
+# An administrator, as the README's quick start makes it: a password made by openssl, shown
 # once (here kept in a file for the sign-ins below) and piped in.
 email=admin@example.com
 (cd "$dir" && openssl rand -base64 18 | tee "$dir/password" | docker compose -p "$project" exec -T api /finuance admin create-user -email="$email" -admin -password-stdin)
@@ -80,7 +114,6 @@ for _ in $(seq 30); do
 done
 grep -q 'BEGIN CERTIFICATE' "$dir/root.crt" || fail "no root certificate from Caddy"
 
-origin=https://$host:$https_port
 https() { curl --cacert "$dir/root.crt" -sS "$@"; }
 code=000
 for _ in $(seq 30); do
@@ -97,6 +130,14 @@ code=$(https -D "$dir/headers" -o /dev/null -w '%{http_code}' -X POST "$origin/a
   -d "{\"email\":\"$email\",\"password\":\"$password\"}")
 [ "$code" = 200 ] || fail "sign-in through Caddy answered $code"
 grep -qi '^set-cookie: __Host-finuance_session=' "$dir/headers" || fail "no __Host-finuance_session cookie"
+# The administrator the setup command made signs in with the first run's password; the second
+# run's address got no account.
+login_code() { https -o /dev/null -w '%{http_code}' -X POST "$origin/api/v1/auth/login" -H 'Content-Type: application/json' \
+  -H 'X-Finuance-Client: web' -H "Origin: $origin" -d "{\"email\":\"$1\",\"password\":\"$2\"}"; }
+code=$(login_code "$setup_email" "$setup_password")
+[ "$code" = 200 ] || fail "sign-in of the setup command's administrator answered $code"
+code=$(login_code other@example.com 'another long password')
+[ "$code" = 401 ] || fail "the second setup run made an account: sign-in answered $code"
 
 # Plain http on Caddy's other port sends the browser to https.
 redirect=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "http://$host:$http_port/")
@@ -147,6 +188,10 @@ code=$(curl -sS -D "$dir/headers" -o /dev/null -w '%{http_code}' -X POST "http:/
   -d "{\"email\":\"$email\",\"password\":\"$password\"}")
 [ "$code" = 200 ] || fail "sign-in behind your own proxy answered $code"
 grep -qi '^set-cookie: __Host-finuance_session=' "$dir/headers" || fail "no __Host-finuance_session cookie behind your own proxy"
+# The setup command without Caddy: the app is checked, and it says the proxy was not.
+out=$(dc run --rm setup 2>&1) || fail "setup behind your own proxy failed: $out"
+grep -qE "^Finuance [^ ]+ is deployed successfully and served on $proxied\$" <<<"$out" || fail "setup behind your own proxy did not name $proxied: $out"
+grep -qF 'your own proxy' <<<"$out" || fail "setup behind your own proxy did not say the proxy was not checked: $out"
 
 # A proxy that rewrites the browser's Origin, as a GitHub Codespace's forwarding does (it sends
 # http:// or https://localhost:8000 in place of the codespace's address): FINUANCE_EXTRA_ORIGINS

@@ -15,7 +15,7 @@
 #   2. empties .gitleaksignore there (its fingerprints name commits that don't exist in the new
 #      repository);
 #   3. runs the exported tree's own guards on it: tools/check-private.sh and tools/check-sealed.sh,
-#      and gitleaks when it is installed;
+#      and gitleaks;
 #   4. with PUBLISH_PATTERNS=<file> (one term per line, e.g. the private patterns file that lives
 #      outside this repository), fails when any term occurs in a file or a file name, ignoring case;
 #      it prints file:line only, never the term;
@@ -27,6 +27,10 @@
 #
 # --dry-run does steps 1-5 and leaves the folder for reading; it pushes nothing and needs no remote.
 # PUBLISH_EMAIL must be a GitHub no-reply address. PUBLISH_MESSAGE replaces the commit message.
+#
+# A scan that can't run is not a pass: without gitleaks the script refuses before it does anything.
+# It takes PUBLISH_GITLEAKS (a path, for the tests), else this checkout's pinned backend/bin/gitleaks
+# (`tools/bin-tools.sh gitleaks` installs it, as `make check` does), else a gitleaks on PATH.
 set -euo pipefail
 
 dry=0 history=0
@@ -56,6 +60,18 @@ fi
 
 src="$(git rev-parse --show-toplevel)"
 commit="$(git -C "$src" rev-parse --verify --quiet "$ref^{commit}")" || die "unknown ref: $ref"
+
+# The secret scanner must be there before any work is done: a missing one is a refusal, not a note.
+if [ -n "${PUBLISH_GITLEAKS:-}" ]; then
+  [ -x "$PUBLISH_GITLEAKS" ] || die "PUBLISH_GITLEAKS is not an executable file"
+  gitleaks="$(cd "$(dirname "$PUBLISH_GITLEAKS")" && pwd)/$(basename "$PUBLISH_GITLEAKS")"
+elif [ -x "$src/backend/bin/gitleaks" ]; then
+  gitleaks="$src/backend/bin/gitleaks"
+elif gitleaks="$(command -v gitleaks 2>/dev/null)"; then
+  :
+else
+  die "gitleaks is not installed, so the secret scan can't run: nothing was exported or pushed. Install the pinned one with \`tools/bin-tools.sh gitleaks\` (it goes to backend/bin/gitleaks), then run this again"
+fi
 
 # The remote must be empty before any work is done on it.
 if [ "$dry" = 0 ]; then
@@ -118,18 +134,14 @@ tools/check-private.sh || die "the private-data check failed on the exported tre
 if [ -x tools/check-sealed.sh ]; then
   tools/check-sealed.sh || die "the sealed-secret check failed on the exported tree"
 fi
-if command -v gitleaks >/dev/null 2>&1; then
-  # the rules are in .github/ since Phase 28, where gitleaks doesn't look by itself; a tree
-  # without the file (this script's own tests) is scanned with the default rules
-  cfg=()
-  [ ! -f .github/gitleaks.toml ] || cfg=(--config .github/gitleaks.toml)
-  if [ "$history" = 1 ]; then
-    gitleaks git "${cfg[@]}" --no-banner --redact . || die "gitleaks found something in the history"
-  else
-    gitleaks dir "${cfg[@]}" --no-banner --redact . || die "gitleaks found something in the exported tree"
-  fi
+# the rules are in .github/ since Phase 28, where gitleaks doesn't look by itself; a tree
+# without the file (this script's own tests) is scanned with the default rules
+cfg=()
+[ ! -f .github/gitleaks.toml ] || cfg=(--config .github/gitleaks.toml)
+if [ "$history" = 1 ]; then
+  "$gitleaks" git "${cfg[@]}" --no-banner --redact . || die "gitleaks found something in the history"
 else
-  echo "publish-public: gitleaks is not installed; its scan was skipped" >&2
+  "$gitleaks" dir "${cfg[@]}" --no-banner --redact . || die "gitleaks found something in the exported tree"
 fi
 
 # 4. personal terms: where, never what
