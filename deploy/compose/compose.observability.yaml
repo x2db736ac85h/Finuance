@@ -7,7 +7,7 @@
 # Grafana: http://localhost:3000 (anonymous admin, local only).
 services:
   observability:
-    image: grafana/otel-lgtm:0.36.0@sha256:57c04cbd8e7022f32bb84c4ac005d79baf8b08e2c5be44facf11f5f1f9944ba2
+    image: grafana/otel-lgtm:0.44.0@sha256:9fe7517699e00adb1573b52f5c6217813b1360090629e1f115e2d9f5721a53a2
     ports:
       - "127.0.0.1:3000:3000" # Grafana
       - "127.0.0.1:9095:9090" # Prometheus (9090 is the api's admin port)
@@ -29,7 +29,7 @@ services:
   # Alloy reads the logs through the Docker socket, which is the machine's root: this profile is for a
   # development machine only. DOCKER_SOCKET names another socket (rootless Docker, Podman).
   alloy:
-    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     # as root for the socket, without capabilities: the image's own data folder is closed to it
     # a folder of its own: the image's /etc/alloy holds a default configuration Alloy would load too
     # where each container's log was read up to lives on a volume: with it on the tmpfs, a restarted
