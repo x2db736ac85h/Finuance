@@ -21,6 +21,10 @@ With `rules.backups` and `rules.kubernetes` two alerts watch the backup store in
 (`backups.storeNamespace`, default `s3`; from the kubelet's cAdvisor series and kube-state-metrics):
 `FinuanceBackupStoreMemoryHigh` and `FinuanceBackupStoreThrashing`. Set it to the store's namespace,
 or to `""` when the backups go to a store outside the cluster.
+With `telemetry.alerts` three alerts watch the collector and the log store of `deploy/k8s/telemetry`
+(its `metrics.podMonitor` scrapes them as the jobs `alloy` and `loki`):
+`FinuanceCollectorDroppingSpans`, `FinuanceCollectorDroppingLogs` and `FinuanceLokiRefusingPushes`.
+Off by default; one release per cluster switches them on.
 The homelab's values: `deploy/environments/homelab/observability-values.yaml`.
 
 ## One release for each instance

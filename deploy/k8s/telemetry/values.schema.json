@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["logs", "traces", "kubernetesAPI", "dns", "grafana", "loki", "alloy"],
+  "required": ["logs", "traces", "kubernetesAPI", "dns", "metrics", "grafana", "loki", "alloy"],
   "definitions": {
     "namespace": { "type": "string", "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" },
     "selector": { "type": "object" },
@@ -91,6 +91,21 @@
       "properties": {
         "namespaceSelector": { "$ref": "#/definitions/selector" },
         "podSelector": { "$ref": "#/definitions/selector" }
+      }
+    },
+    "metrics": {
+      "description": "Alloy's and Loki's own metrics: a PodMonitor for each, and Prometheus's pods let in by their network policies",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["podMonitor", "prometheus"],
+      "properties": {
+        "podMonitor": { "type": "boolean" },
+        "prometheus": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["podSelector"],
+          "properties": { "podSelector": { "$ref": "#/definitions/selector" } }
+        }
       }
     },
     "grafana": {

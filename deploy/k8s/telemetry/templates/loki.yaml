@@ -84,7 +84,8 @@ spec:
   ports:
     - { name: http, port: 3100, targetPort: http }
 ---
-# Pushes only from Alloy, queries only from Grafana; Loki connects nowhere (its parts talk over
+# Pushes only from Alloy, queries only from Grafana, and with metrics.podMonitor Prometheus for
+# /metrics (the same port: values.yaml, metrics); Loki connects nowhere (its parts talk over
 # 127.0.0.1 inside the one process).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -101,6 +102,9 @@ spec:
         - podSelector:
             matchLabels: { app.kubernetes.io/name: alloy }
         - podSelector: {{- toYaml .Values.grafana.podSelector | nindent 12 }}
+        {{- if .Values.metrics.podMonitor }}
+        - podSelector: {{- toYaml .Values.metrics.prometheus.podSelector | nindent 12 }}
+        {{- end }}
       ports:
         - { port: 3100, protocol: TCP }
   egress: []

@@ -108,8 +108,9 @@ spec:
   ports:
     - { name: otlp-http, port: 4318, targetPort: otlp-http }
 ---
-# Traces only from the senders (the app's api and worker); out to Tempo, and with logs on to Loki and
-# the Kubernetes API; names through the cluster's DNS.
+# Traces only from the senders (the app's api and worker), and with metrics.podMonitor Prometheus on
+# Alloy's own port; out to Tempo, and with logs on to Loki and the Kubernetes API; names through the
+# cluster's DNS.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -125,6 +126,12 @@ spec:
         {{- toYaml .Values.traces.senders | nindent 8 }}
       ports:
         - { port: 4318, protocol: TCP }
+    {{- if .Values.metrics.podMonitor }}
+    - from:
+        - podSelector: {{- toYaml .Values.metrics.prometheus.podSelector | nindent 12 }}
+      ports:
+        - { port: 12345, protocol: TCP }
+    {{- end }}
   egress:
     {{- include "telemetry.dnsEgress" . | nindent 4 }}
     - to:
