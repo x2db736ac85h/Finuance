@@ -1,0 +1,43 @@
+{{- if .Values.metrics.podMonitor }}
+# Alloy's and Loki's own metrics (values.yaml, metrics): what Alloy could not pass on and what Loki
+# refused. Only the series the alerts and a look at a refusal need: Alloy's span and log-line
+# counters, Loki's requests by route and status and what it discarded by reason. The names were read
+# from the pinned images' /metrics (deploy/k8s/observability/external-metrics.txt).
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: alloy
+  labels:
+    {{- include "telemetry.labels" . | nindent 4 }}
+spec:
+  jobLabel: ""
+  selector:
+    matchLabels: { app.kubernetes.io/name: alloy }
+  podMetricsEndpoints:
+    - port: http
+      interval: 30s
+      relabelings:
+        - { targetLabel: job, replacement: alloy }
+      metricRelabelings:
+        - { sourceLabels: [__name__], regex: "alloy_build_info|otelcol_(receiver|exporter)_[a-z_]*spans_total|loki_write_(sent|dropped)_entries_total|loki_write_batch_retries_total|loki_process_dropped_lines_total", action: keep }
+{{- if .Values.logs.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: loki
+  labels:
+    {{- include "telemetry.labels" . | nindent 4 }}
+spec:
+  jobLabel: ""
+  selector:
+    matchLabels: { app.kubernetes.io/name: loki }
+  podMetricsEndpoints:
+    - port: http
+      interval: 30s
+      relabelings:
+        - { targetLabel: job, replacement: loki }
+      metricRelabelings:
+        - { sourceLabels: [__name__], regex: "loki_build_info|loki_request_duration_seconds_count|loki_discarded_samples_total|loki_distributor_lines_received_total", action: keep }
+{{- end }}
+{{- end }}

@@ -78,6 +78,17 @@ ingress:
     selector: { app.kubernetes.io/name: traefik }
     port: metrics
 
+# The collector and the log store when they run on this cluster (deploy/k8s/telemetry: Grafana Alloy
+# and Loki, with its metrics.podMonitor on, which scrapes them as the jobs "alloy" and "loki").
+# Three alerts, each a ticket, when it goes on for 15 minutes: Alloy loses spans or sends them back,
+# Alloy gives up on log lines, Loki refuses pushes (docs/RUNBOOK.md "The collector and the log
+# store"). One release per cluster has them: the collector and the store are one for every instance,
+# and a second release would raise the same alerts again.
+telemetry:
+  alerts: false
+  # where Alloy and Loki run
+  namespace: monitoring
+
 # A daily e-mail with the last 24 hours (docs/SLO.md "Daily digest"): availability and latency
 # against the SLOs, traffic and its peak, imports, failed jobs, the assistant, the database and its
 # backups, the machine's CPU, memory and disk, restarts, the alerts that fired, and every figure far

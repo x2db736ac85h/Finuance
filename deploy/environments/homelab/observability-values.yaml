@@ -17,6 +17,10 @@ ingress:
     enabled: true
     # the app's release, and so its Ingress, is named finuance (deploy/k8s/argocd/apps/finuance.yaml)
     ingressName: finuance
+# Alloy and Loki run in `monitoring` and are scraped (telemetry-values.yaml, metrics.podMonitor):
+# their three alerts are this release's, production's, since the two serve every instance here.
+telemetry:
+  alerts: true
 alerting:
   email:
     enabled: false

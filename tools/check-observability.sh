@@ -64,7 +64,7 @@ helm template obs "$chart" -n monitoring --kube-version "$K8S" -f "$chart/ci/ema
 if [ -n "${RENDER_DIR:-}" ]; then mkdir -p "$RENDER_DIR" && cp "$work/render-all.yaml" "$RENDER_DIR/observability.yaml"; fi
 # every rule group, for the tests (the digest's test data comes every 10 minutes, like its rule evaluations)
 helm template obs "$chart" -n monitoring --kube-version "$K8S" --set ingress.traefik.enabled=true \
-  --set digest.enabled=true --set digest.evaluationSeconds=600 >"$work/render.yaml"
+  --set telemetry.alerts=true --set digest.enabled=true --set digest.evaluationSeconds=600 >"$work/render.yaml"
 "$YQ" 'select(.kind == "PrometheusRule") | .spec' "$work/render.yaml" >"$work/rules.yaml"
 cp "$chart"/tests/*.test.yaml "$work/"
 # the digest's timing is checked on its rendered expression alone (tests/digest-time.test.yaml)
@@ -91,6 +91,9 @@ promtool test rules two-instances.test.yaml two-instances-digest.test.yaml
 # the two releases share the namespace monitoring: no object of one may have the name of the other's
 same=$("$YQ" -N '.kind + "/" + .metadata.name' "$work/production.yaml" "$work/staging.yaml" | sort | uniq -d)
 [ -z "$same" ] || { echo "check-observability: both releases render $same"; exit 1; }
+# the collector and the log store are one for the cluster: their alerts are production's alone
+[ "$("$YQ" -N '.groups[] | select(.name == "finuance-telemetry.alerts") | .rules | length' "$work/rules-production.yaml" "$work/rules-staging.yaml" | xargs)" = 3 ] ||
+  { echo "check-observability: the collector's and the log store's three alerts are not in production's release alone"; exit 1; }
 # the second release brings no dashboards (they are shared) and no second scrape of Traefik
 extra=$("$YQ" -N 'select(.kind == "ConfigMap" or .kind == "PodMonitor") | .kind + "/" + .metadata.name' "$work/staging.yaml")
 [ -z "$extra" ] || { echo "check-observability: the staging release renders $extra"; exit 1; }
