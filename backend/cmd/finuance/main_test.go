@@ -46,6 +46,8 @@ func TestDispatch(t *testing.T) {
 		{[]string{"admin", "synthetic-users", "-count=3", "-seed-stdin"}, 1, "", "FINUANCE_DATABASE_URL: is required"},
 		{[]string{"admin", "synthetic-users", "-seed-env=FINUANCE_SIM_SEED"}, 1, "", "FINUANCE_DATABASE_URL: is required"},
 		{[]string{"admin", "synthetic-users", "-seed-stdin", "-seed-env=X"}, 2, "", "usage"}, // one or the other
+		{[]string{"setup", "x"}, 2, "", "usage: finuance setup"},                             // stray argument
+		{[]string{"setup"}, 1, "", "FINUANCE_PUBLIC_ORIGIN: is required"},
 		{[]string{"serve", "-nope"}, 2, "", "flag provided but not defined"},
 	} {
 		code, out, errOut := runArgs(nil, tc.args...)

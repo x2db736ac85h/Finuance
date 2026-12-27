@@ -3,7 +3,9 @@
 # .env). This fails when a copy differs from deploy/db/bootstrap.sql or deploy/db/initdb/00-bootstrap.sh.
 # Also: the file renders with Caddy (the template's default) and with a proxy of your own, and
 # refuses to render without an address; and the guides run the .env template's secrets lines with
-# the one command the template names; and the install's Compose project is not the development stack's.
+# the one command the template names; and the install's Compose project is not the development stack's;
+# and the setup command is a one-shot service that `up` never starts, which the guides name and
+# whose password reaches no lasting container; and the daily scan's pattern finds the pinned Caddy.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 f=deploy/compose/compose.prod.yaml
@@ -42,6 +44,32 @@ for want in 'COMPOSE_FILE=compose.prod.yaml' 'COMPOSE_PROFILES=caddy'; do
   grep -qxF "$want" deploy/compose/.env.prod.example || { echo "check-compose-prod: the template lost the line $want"; status=1; }
 done
 
+# The install's last step is one command, the same in the Compose file's header, the README, the
+# guide and deploying.md; the template says how the administrator's two settings are written, and
+# leaves them commented out (the guide's count of empty settings stays 0).
+setup_cmd='docker compose run --rm setup'
+for doc in "$f" README.md deploy/docker/README.md docs/deploying.md deploy/compose/.env.prod.example; do
+  grep -qF -- "$setup_cmd" "$doc" || { echo "check-compose-prod: $doc does not name the setup command: $setup_cmd"; status=1; }
+done
+for want in '# FINUANCE_ADMIN_EMAIL=' '# FINUANCE_ADMIN_PASSWORD='; do
+  grep -qF -- "$want" deploy/compose/.env.prod.example || { echo "check-compose-prod: the template lost the line $want"; status=1; }
+done
+if grep -qE '^FINUANCE_ADMIN_(EMAIL|PASSWORD)=' deploy/compose/.env.prod.example; then
+  echo "check-compose-prod: the template sets FINUANCE_ADMIN_EMAIL or FINUANCE_ADMIN_PASSWORD; they stay commented out"; status=1
+fi
+
+# The daily scan and the release notes read the third-party images out of this file with one
+# pattern (the file is the only place a pin is written). It must find Caddy and PostgreSQL: an
+# image written another way (a variable, no digest) would silently leave the scan.
+pattern='^[[:space:]]+image:[[:space:]]+[^$[:space:]]+@sha256:[0-9a-f]{64}'
+for wf in .github/workflows/daily-scan.yml .github/workflows/release.yml; do
+  grep -qF -- "grep -oE '$pattern'" "$wf" || { echo "check-compose-prod: $wf no longer reads the pinned images with the pattern this check tests"; status=1; }
+done
+pinned=$(grep -oE "$pattern" "$f" | awk '{print $2}' | sort -u)
+for image in caddy postgres; do
+  grep -qE "(^|/)$image:[^@]+@sha256:" <<<"$pinned" || { echo "check-compose-prod: the daily scan's pattern finds no pinned $image image in $f"; status=1; }
+done
+
 # Renders with Caddy, with a proxy of your own, and without an address to an origin the api refuses.
 if docker compose version >/dev/null 2>&1; then
   render() { env -i PATH="$PATH" HOME="${HOME:-/tmp}" FINUANCE_VERSION=0.0.0 POSTGRES_PASSWORD=x FINUANCE_OWNER_PASSWORD=x \
@@ -54,6 +82,23 @@ if docker compose version >/dev/null 2>&1; then
   # The extra origins reach the api (a codespace's forwarding rewrites the browser's Origin).
   out=$(render FINUANCE_PUBLIC_ORIGIN=https://finance.example FINUANCE_EXTRA_ORIGINS=https://localhost:8000,http://localhost:8000 2>&1) || { echo "check-compose-prod: does not render with extra origins: $out"; status=1; }
   grep -q 'FINUANCE_EXTRA_ORIGINS: https://localhost:8000,http://localhost:8000$' <<<"$out" || { echo "check-compose-prod: FINUANCE_EXTRA_ORIGINS does not reach the api"; status=1; }
+  # The setup command: not part of `up` (with or without Caddy), a service only under its own
+  # profile, told where Caddy listens and which profiles are on, with the address the api has.
+  # The administrator's password is in its environment and in no other service's.
+  service() { awk -v name="  $1:" '$0 == name { inside = 1; print; next } inside && /^  [a-z-]+:$/ { exit } inside && /^[a-z]/ { exit } inside { print }' <<<"$2"; }
+  out=$(render COMPOSE_PROFILES=caddy FINUANCE_HOST=192.168.1.50 FINUANCE_ADMIN_EMAIL=a@example.com FINUANCE_ADMIN_PASSWORD=check-compose-prod-marker 2>&1) || { echo "check-compose-prod: does not render with the administrator's settings: $out"; status=1; }
+  if grep -q '^  setup:$' <<<"$out"; then echo "check-compose-prod: the setup service is part of a plain up"; status=1; fi
+  if grep -q 'check-compose-prod-marker' <<<"$out"; then echo "check-compose-prod: FINUANCE_ADMIN_PASSWORD reaches a service that keeps running"; status=1; fi
+  out=$(render COMPOSE_PROFILES=caddy,setup FINUANCE_HOST=192.168.1.50 FINUANCE_HTTPS_PORT=8443 FINUANCE_ADMIN_EMAIL=a@example.com FINUANCE_ADMIN_PASSWORD=check-compose-prod-marker 2>&1) || { echo "check-compose-prod: does not render with the setup profile: $out"; status=1; }
+  setup=$(service setup "$out")
+  for want in '- setup$' '- -profiles=caddy,setup$' '- -caddy=caddy:8443$' '- -caddy-http=caddy:80$' 'FINUANCE_PUBLIC_ORIGIN: https://192.168.1.50:8443$' \
+    'FINUANCE_ADMIN_EMAIL: a@example.com$' 'FINUANCE_ADMIN_PASSWORD: check-compose-prod-marker$' 'restart: "no"$' 'read_only: true$'; do
+    grep -q -- "$want" <<<"$setup" || { echo "check-compose-prod: the setup service lacks '$want'"; status=1; }
+  done
+  [ "$(grep -c 'check-compose-prod-marker' <<<"$out")" = 1 ] || { echo "check-compose-prod: FINUANCE_ADMIN_PASSWORD is not in the setup service alone"; status=1; }
+  # With a proxy of your own the setup service renders too (Caddy is an optional dependency).
+  out=$(render COMPOSE_PROFILES=setup FINUANCE_PUBLIC_ORIGIN=https://finance.example 2>&1) || { echo "check-compose-prod: the setup service does not render without Caddy: $out"; status=1; }
+  grep -q -- '- -profiles=setup$' <<<"$(service setup "$out")" || { echo "check-compose-prod: without Caddy the setup service is not told the profiles"; status=1; }
   # Without an address the origin has no host; the api refuses it at start and names FINUANCE_HOST
   # (config.TestOriginWithoutAHost), and Caddy's entrypoint does too.
   out=$(render 2>&1) || { echo "check-compose-prod: does not render without an address: $out"; status=1; }

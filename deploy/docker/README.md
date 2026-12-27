@@ -131,12 +131,22 @@ It answers `created administrator you@example.com (…)`. Then let the terminal 
 unset PW
 ```
 
-**Step 9. Open Finuance** in a browser: `https://` followed by your address, for example `https://192.168.1.50` (or `https://localhost` on this computer).
+Prefer to write the account into the settings file? Skip steps 7 and 8: in `.env`, take the `# ` off the lines `FINUANCE_ADMIN_EMAIL` and `FINUANCE_ADMIN_PASSWORD`, fill them in (the password in single quotes, at least 12 characters), and the next step creates the account. Delete the password line from `.env` once you have signed in and changed the password.
+
+**Step 9. Check that Finuance is served.**
+
+```bash
+docker compose run --rm setup
+```
+
+It asks for your address the way a browser does and answers `Finuance … is deployed successfully and served on https://…` with the address to open. With `localhost` or an address on your network it adds that the certificate is Caddy's own and that it did not verify it: that is expected, and step 10 says what the browser does about it. It can take up to a minute the first time, and you can run it again whenever you want to check. If it ends with an error instead, the error says what to look at; see also [When something goes wrong](#when-something-goes-wrong).
+
+**Step 10. Open Finuance** in a browser: `https://` followed by your address, for example `https://192.168.1.50` (or `https://localhost` on this computer).
 
 - **With a domain** there's no warning: Caddy got a certificate from Let's Encrypt.
 - **With `localhost` or an address on your network** the browser shows a security warning, because the certificate was made by your own computer and not by a public company. The connection is encrypted either way. Click **Advanced**, then **Proceed** or **Accept the risk** (the words depend on the browser). The browser remembers that click only for the certificate it was shown, and Caddy makes a new one every few hours, so **the warning comes back several times a day** until the device trusts your computer's certificate. That takes a few minutes per device, once: [Stop the certificate warning](#stop-the-certificate-warning).
 
-**Step 10. Sign in** with the e-mail and password from steps 7 and 8. You're done.
+**Step 11. Sign in** with the e-mail and password from steps 7 and 8. You're done.
 
 Keep a copy of the `.env` file somewhere safe, for example on a USB stick or in a password manager: it holds the passwords your data is locked with.
 
@@ -171,6 +181,7 @@ Run these in the `finuance` folder:
 | See whether it runs | `docker compose ps` |
 | Stop Finuance | `docker compose stop` |
 | Start it again | `docker compose start` |
+| Check that the address answers | `docker compose run --rm setup` |
 | Read what it logged | `docker compose logs api` (or `caddy`, `web`, `db`) |
 | Add another person | `docker compose exec -T api /finuance admin create-user -email=… -password-stdin` (as steps 7 and 8, without `-admin`) |
 
@@ -296,4 +307,6 @@ Start with `docker compose ps` (what runs) and `docker compose logs api` (or `ca
 | The browser warns about the certificate again and again | Expected for `localhost` or an address on your network until the device trusts it: [Stop the certificate warning](#stop-the-certificate-warning). |
 | It works on `http://localhost:8000` but not on `https://` | Caddy didn't start: run `docker compose` in the folder without `-f`, and check the line `COMPOSE_PROFILES=caddy` in `.env`. |
 | `api` stops with `set FINUANCE_HOST (or FINUANCE_PUBLIC_ORIGIN) in .env` | The address is empty: step 5, or step 2 of the proxy section. |
+| `docker compose run --rm setup` says the address *does not answer through Caddy* | `docker compose logs caddy`. With a domain, Let's Encrypt must reach ports 80 and 443 of this computer from the internet before Caddy has a certificate. |
+| `docker compose run --rm setup` says *this instance has no administrator yet* | Create your account (steps 7 and 8), or name it in `.env` as the note after step 8 says, and run it again. |
 | Anything else | [Troubleshooting](../../docs/deploying.md#troubleshooting). |
