@@ -224,8 +224,10 @@ telemetry() {
   for ns in $("$YQ" '.logs.namespaces[]' deploy/environments/homelab/telemetry-values.yaml); do
     kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f -
   done
+  # metrics.podMonitor is off here: this cluster has no Prometheus Operator, so the kind PodMonitor
+  # does not exist (the homelab's values switch it on, and helm refuses the release without the CRD)
   helm upgrade --install telemetry deploy/k8s/telemetry -n monitoring -f deploy/environments/homelab/telemetry-values.yaml \
-    --set logs.storage.storageClassName=standard --wait --timeout 5m
+    --set logs.storage.storageClassName=standard --set metrics.podMonitor=false --wait --timeout 5m
   kubectl -n monitoring rollout status deploy/tempo --timeout=180s
 }
 
