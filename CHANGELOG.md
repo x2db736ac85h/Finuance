@@ -92,6 +92,12 @@ have no deadline), applied by itself at start. **Changed for API clients:** a go
   commit wrote again the link of every earlier row of the payments you had decided on in *Duplicate
   review*, one by one (tens of thousands in a large account); now only the rows whose link changes
   are written.
+- **The table right after a large first import.** Until the database had gathered its statistics
+  on a person's new rows (about a minute), each page of the table, the assistant's row lookups and
+  a rule's preview compared every row of the person with every row of the page: a third of a
+  second for a page at 5,000 rows and over a second at 20,000. A page now takes a few
+  milliseconds in that minute too, and pages of an account the statistics know are as fast as
+  before or faster. One case is left: a table filtered by category in that first minute.
 
 ### Security
 
