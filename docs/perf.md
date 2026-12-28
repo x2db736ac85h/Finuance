@@ -379,6 +379,25 @@ first import of a new user. The window is now a `MATERIALIZED` CTE that runs onc
 recreates the stale statistics (analyze, then a new user imports) and checks that the window
 runs once; it fails on the old statement. The query rows above are measured with the CTE.
 
+**The lookup after the window, with the same stale statistics (2026-12-28).** The window ran once,
+but the page's rows were still joined with its ids (`t.id IN (SELECT id FROM w)`), and for a person
+estimated at one row the planner ran that join as a nested loop: every row of the person compared
+with every id of the page. Measured on a loaded development machine (a page of 200 without
+totals, median of 31 calls): 350 ms at 5,400 rows and 1.4 to 2.0 s at 22,000, against 6 to 12 ms
+once analysed. The ids are now one array (`t.id = ANY (ARRAY(SELECT id FROM w))`): a filter on a
+single scan, so the worst plan reads the person's rows once (4 to 15 ms at those sizes), and with
+statistics it is one primary-key scan for the whole page (64 buffers for the first page of a
+108,000-row person, 840 before). An array of unknown length is estimated at ten ids, so the lookup
+is estimated at one or two rows even with statistics, and the planner then scanned `categories`
+once per row of the page; the person's accounts, categories and groups are therefore read once
+each, as CTEs, and joined from memory. With both, no measured page is slower than before and the
+analysed pages of a mid-sized person are faster (4 ms against 6 to 12). Tried and left: a lookup
+by `ctid` (the window loses its index-only scan: a deep page of the large person took 270 ms
+against 63), a lateral lookup by id and an index on `(user_id, id)` (the planner kept the person's
+other index in both). `TestWindowLookupBeforeAutoanalyze` fails on the old statement. Not fixed by
+this: a window filtered by category for a person the statistics don't know still joins
+`categories` once per row of theirs (0.5 s at 22,000 rows).
+
 ## Phase 15: recurring cadences (task 15.4)
 
 Weekly and yearly payments need their own candidates (the legacy monthly prefilter drops most of

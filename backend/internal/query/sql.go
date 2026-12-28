@@ -471,9 +471,26 @@ func pageSQL(r *resolved, stat string, o order, offset, limit int) (totals, rows
 // columns. Written as "t.id IN (SELECT … LIMIT …)", the planner may run the window once per row
 // when its statistics predate the user (estimate: 1 row), which made a 917-row account's filtered
 // window take seconds until autoanalyze caught up (found by the Phase 14 E2E on a fresh database).
+//
+// The same stale statistics decide two more things about the lookup:
+//   - the ids reach it as one array, "t.id = ANY (ARRAY(SELECT id FROM w))", not as a join with
+//     w. A join was planned as a nested loop that compared every row of the person with every id
+//     of the page: 0.4 s for a page at 5,000 rows and 1.5 s at 20,000 until autoanalyze passed.
+//     An array is a filter on one scan, so the worst plan reads the person's rows once (4 to 15
+//     ms at those sizes), and with statistics it is one primary-key scan for the whole page;
+//   - the names come from the person's accounts, categories and groups read once each (the CTEs
+//     a, c and g, named as the aliases the columns and the order use). The lookup is estimated
+//     at one or two rows even with statistics (an array of unknown length counts as ten ids),
+//     and joined to the tables themselves the planner then scanned a table once per row of the
+//     page, with the row-security check on each of its rows.
 func windowFirst(window, columns, orderBy string) string {
-	return "WITH w AS MATERIALIZED (SELECT t.id FROM " + window + ") SELECT " + columns + " FROM " + from +
-		" WHERE t.id IN (SELECT id FROM w) ORDER BY " + orderBy
+	return "WITH w AS MATERIALIZED (SELECT t.id FROM " + window + ")," +
+		" a AS MATERIALIZED (SELECT * FROM accounts)," +
+		" c AS MATERIALIZED (SELECT * FROM categories)," +
+		" g AS MATERIALIZED (SELECT * FROM groups)" +
+		" SELECT " + columns + " FROM transactions t JOIN a ON a.id = t.account_id" +
+		" LEFT JOIN c ON c.id = t.category_id LEFT JOIN g ON g.id = t.group_id" +
+		" WHERE t.id = ANY (ARRAY(SELECT id FROM w)) ORDER BY " + orderBy
 }
 
 // Explain runs EXPLAIN (ANALYZE, BUFFERS) on the statements of a page request, read-only, and

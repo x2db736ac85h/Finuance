@@ -275,6 +275,12 @@ rebuilds the arm64 image with the fix.
 
 ### Fixed
 
+- **The table right after a large first import.** Until the database had gathered its statistics
+  on a person's new rows (about a minute), each page of the table, the assistant's row lookups and
+  a rule's preview compared every row of the person with every row of the page: a third of a
+  second for a page at 5,000 rows and over a second at 20,000. A page now takes a few
+  milliseconds in that minute too, and pages of an account the statistics know are as fast as
+  before or faster. One case is left: a table filtered by category in that first minute.
 - **For operators: the SLOs count a pod's first request on a route.** A request series was created
   by its first request, with the value 1, and Prometheus's `rate()` and `increase()` see no step in
   a series that starts above zero: the first request of every route and status class on every new
