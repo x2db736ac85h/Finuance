@@ -72,7 +72,8 @@ func (l *Ledger) Rematerialize(ctx context.Context, userID, accountID uuid.UUID,
 //  2. compute the desired set {(occurrence, scope) → source row};
 //  3. delete transactions no longer desired (annotations stay — they are keyed by identity);
 //  4. insert the missing ones and re-point the kept ones at their source;
-//  5. relink the staged rows and re-apply annotations to the inserted transactions.
+//  5. relink the staged rows whose link changed and re-apply annotations to the inserted
+//     transactions.
 //
 // It returns the number of transactions it inserted.
 func rematerialize(ctx context.Context, q *db.Queries, userID, accountID uuid.UUID, fp []byte, now time.Time) (int, error) {
@@ -159,13 +160,20 @@ func rematerialize(ctx context.Context, q *db.Queries, userID, accountID uuid.UU
 		inserted = append(inserted, id)
 	}
 
-	// 5. Relink every staged row of the fingerprint (setting its scope) and re-apply annotations.
+	// 5. Relink the staged rows of the fingerprint whose scope or transaction changes, and re-apply
+	// annotations. Most rows of a fingerprint keep their link (an account with many imports has
+	// thousands of them), so a row that already has it is not written again. rows was read before
+	// step 3: a row of a deleted transaction still shows that transaction here, which is never the
+	// one it gets.
 	for i, r := range rows {
 		if r.Occurrence == nil {
 			continue
 		}
 		s := rowSlot[i]
 		id := txOf[s]
+		if r.SplitScope == s.scope && r.TransactionID != nil && *r.TransactionID == id {
+			continue
+		}
 		if err := q.LinkImportRow(ctx, db.LinkImportRowParams{UserID: userID, ImportID: r.ImportID, RowIndex: r.RowIndex,
 			SplitScope: s.scope, TransactionID: &id}); err != nil {
 			return 0, err

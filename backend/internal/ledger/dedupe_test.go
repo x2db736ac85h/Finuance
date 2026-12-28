@@ -221,3 +221,164 @@ func TestReprocessKeepsManualEdits(t *testing.T) {
 		t.Errorf("import after reprocess = %s, committed %v (was %v)", again.Status, again.CommittedAt, imp.CommittedAt)
 	}
 }
+
+// rowLink is one staged row's link to its transaction, with the row version that holds it: xmin is
+// the database transaction that last wrote the row, so it changes whenever the row is updated.
+type rowLink struct {
+	Import  uuid.UUID
+	Row     int32
+	Version string
+	Scope   uuid.UUID
+	Tx      uuid.UUID
+	TxScope uuid.UUID
+}
+
+// rowLinks returns the staged rows of a fingerprint with their links (test-only SQL). A row
+// without a transaction, or with one of another user, fails the test.
+func (e *env) rowLinks(u uuid.UUID, fp []byte) []rowLink {
+	e.t.Helper()
+	var out []rowLink
+	if err := e.st.WithUser(e.ctx, u, func(_ *db.Queries, tx pgx.Tx) error {
+		rows, err := tx.Query(e.ctx, `SELECT ir.import_id, ir.row_index, ir.xmin::text, ir.split_scope, t.id, t.split_scope
+			FROM import_rows ir LEFT JOIN transactions t ON t.id = ir.transaction_id AND t.user_id = ir.user_id
+			WHERE ir.user_id = $1 AND ir.fingerprint = $2 ORDER BY ir.import_id, ir.row_index`, u, fp)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (rowLink, error) {
+			var l rowLink
+			var id, scope *uuid.UUID
+			if err := r.Scan(&l.Import, &l.Row, &l.Version, &l.Scope, &id, &scope); err != nil {
+				return l, err
+			}
+			if id == nil {
+				e.t.Errorf("row %s/%d has no transaction", l.Import, l.Row)
+				return l, nil
+			}
+			l.Tx, l.TxScope = *id, *scope
+			return l, nil
+		})
+		return err
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+	return out
+}
+
+// TestRematerializeRelinksOnlyChangedRows: a staged row whose scope and transaction stay the same
+// is not written again (an account with many imports has thousands of them per commit), and a row
+// whose link changes still gets its new one.
+func TestRematerializeRelinksOnlyChangedRows(t *testing.T) {
+	e := newEnv(t)
+	u := e.user()
+	a := e.account(u, "Lipa")
+	e.importFile(u, a.ID, v1)
+	imp2, _ := e.importFile(u, a.ID, v2)
+	alfa := e.txByRef(u, a.ID, alfaRef)
+	if len(alfa) != 1 {
+		t.Fatalf("want one merged transaction, got %+v", alfa)
+	}
+	fp := e.fingerprintOf(u, alfa[0].ID)
+	start := e.rowLinks(u, fp)
+	if len(start) != 2 || start[0].Import == start[1].Import || start[0].Tx != alfa[0].ID || start[1].Tx != alfa[0].ID {
+		t.Fatalf("want one row per import, both linked to the transaction: %+v", start)
+	}
+	unchanged := func(step string, before []rowLink) {
+		t.Helper()
+		after := e.rowLinks(u, fp)
+		if len(after) != len(before) {
+			t.Fatalf("%s: %d rows, want %d", step, len(after), len(before))
+		}
+		for i := range after {
+			if after[i] != before[i] {
+				t.Errorf("%s: a row with the same link was written again or changed:\n was %+v\n now %+v", step, before[i], after[i])
+			}
+		}
+	}
+	rewritten := func(step string, before []rowLink) []rowLink {
+		t.Helper()
+		after := e.rowLinks(u, fp)
+		if len(after) != len(before) {
+			t.Fatalf("%s: %d rows, want %d", step, len(after), len(before))
+		}
+		for i := range after {
+			if after[i].Version == before[i].Version {
+				t.Errorf("%s: row %s/%d was not relinked", step, after[i].Import, after[i].Row)
+			}
+			if after[i].Scope != after[i].TxScope {
+				t.Errorf("%s: row %s/%d has scope %s, its transaction %s", step, after[i].Import, after[i].Row, after[i].Scope, after[i].TxScope)
+			}
+		}
+		return after
+	}
+
+	// Nothing to change: no row is written.
+	if err := e.l.Rematerialize(e.ctx, u, a.ID, fp); err != nil {
+		t.Fatal(err)
+	}
+	unchanged("rematerialize", start)
+
+	// "Use this version" changes the transaction's values, not which transaction the rows belong to.
+	if err := e.l.SetOverride(e.ctx, u, a.ID, fp, ledger.OverridePrefer, &imp2.ID); err != nil {
+		t.Fatal(err)
+	}
+	unchanged("prefer", start)
+	if alfa = e.txByRef(u, a.ID, alfaRef); len(alfa) != 1 || *alfa[0].SourceImportID != imp2.ID {
+		t.Errorf("prefer: %+v", alfa)
+	}
+
+	// "Keep both": every row gets its import's scope and a transaction of that scope.
+	if err := e.l.SetOverride(e.ctx, u, a.ID, fp, ledger.OverrideKeepBoth, nil); err != nil {
+		t.Fatal(err)
+	}
+	both := rewritten("keep both", start)
+	if both[0].Tx == both[1].Tx || both[0].Scope == both[1].Scope || both[0].Scope == uuid.Nil || both[1].Scope == uuid.Nil {
+		t.Errorf("keep both: want two scopes and two transactions: %+v", both)
+	}
+	if err := e.l.Rematerialize(e.ctx, u, a.ID, fp); err != nil {
+		t.Fatal(err)
+	}
+	unchanged("rematerialize after keep both", both)
+
+	// A third import of the fingerprint: its row is linked, the two others are left as they are.
+	// (v2 with one more line end: another file to the duplicate check, the same rows)
+	imp3, err := e.l.CreateImport(e.ctx, u, staged(t, "v3.csv", append(fixture(t, v2), '\n'), &a.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.l.CommitImport(e.ctx, u, imp3.ID); err != nil {
+		t.Fatal(err)
+	}
+	three := e.rowLinks(u, fp)
+	if len(three) != 3 {
+		t.Fatalf("third import: %d rows, want 3", len(three))
+	}
+	seen := 0
+	for _, r := range three {
+		if r.Scope != r.TxScope {
+			t.Errorf("third import: row %s/%d has scope %s, its transaction %s", r.Import, r.Row, r.Scope, r.TxScope)
+		}
+		for _, b := range both {
+			if b.Import == r.Import && b.Row == r.Row {
+				seen++
+				if r != b {
+					t.Errorf("third import: an earlier row was written again or changed:\n was %+v\n now %+v", b, r)
+				}
+			}
+		}
+	}
+	if seen != 2 {
+		t.Errorf("third import: found %d of the 2 earlier rows", seen)
+	}
+
+	// "Merge again": every row goes back to the one merged transaction.
+	if err := e.l.ClearOverride(e.ctx, u, a.ID, fp); err != nil {
+		t.Fatal(err)
+	}
+	merged := e.rowLinks(u, fp)
+	for i, r := range merged {
+		if r.Scope != uuid.Nil || r.TxScope != uuid.Nil || r.Tx != merged[0].Tx || r.Version == three[i].Version {
+			t.Errorf("merge again: row not relinked to the merged transaction: %+v", r)
+		}
+	}
+}

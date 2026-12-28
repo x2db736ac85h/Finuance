@@ -7,7 +7,9 @@ SELECT * FROM dedupe_overrides WHERE user_id = @user_id AND account_id = @accoun
 -- name: FingerprintRows :many
 -- The non-errored staged rows of one fingerprint in the account's committed imports, earliest
 -- committed import first: the default value source is the first row of each occurrence here.
-SELECT ir.import_id, ir.row_index, ir.occurrence, i.sha256
+-- split_scope and transaction_id are the row's link as it is now, so that the caller rewrites
+-- only the rows whose link changes.
+SELECT ir.import_id, ir.row_index, ir.occurrence, i.sha256, ir.split_scope, ir.transaction_id
 FROM import_rows ir
 JOIN imports i ON i.id = ir.import_id
 WHERE ir.user_id = @user_id AND i.user_id = @user_id AND i.account_id = @account_id AND i.status = 'committed'

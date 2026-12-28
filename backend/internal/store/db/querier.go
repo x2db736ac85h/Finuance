@@ -257,6 +257,8 @@ type Querier interface {
 	FindImportBySHA(ctx context.Context, arg FindImportBySHAParams) (uuid.UUID, error)
 	// The non-errored staged rows of one fingerprint in the account's committed imports, earliest
 	// committed import first: the default value source is the first row of each occurrence here.
+	// split_scope and transaction_id are the row's link as it is now, so that the caller rewrites
+	// only the rows whose link changes.
 	FingerprintRows(ctx context.Context, arg FingerprintRowsParams) ([]FingerprintRowsRow, error)
 	FingerprintTransactions(ctx context.Context, arg FingerprintTransactionsParams) ([]FingerprintTransactionsRow, error)
 	// Fingerprints whose transactions take their values from this import (delete / reprocess must move

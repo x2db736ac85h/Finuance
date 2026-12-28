@@ -210,7 +210,7 @@ func (q *Queries) DuplicatesSkipped(ctx context.Context, arg DuplicatesSkippedPa
 }
 
 const fingerprintRows = `-- name: FingerprintRows :many
-SELECT ir.import_id, ir.row_index, ir.occurrence, i.sha256
+SELECT ir.import_id, ir.row_index, ir.occurrence, i.sha256, ir.split_scope, ir.transaction_id
 FROM import_rows ir
 JOIN imports i ON i.id = ir.import_id
 WHERE ir.user_id = $1 AND i.user_id = $1 AND i.account_id = $2 AND i.status = 'committed'
@@ -225,14 +225,18 @@ type FingerprintRowsParams struct {
 }
 
 type FingerprintRowsRow struct {
-	ImportID   uuid.UUID
-	RowIndex   int32
-	Occurrence *int32
-	Sha256     []byte
+	ImportID      uuid.UUID
+	RowIndex      int32
+	Occurrence    *int32
+	Sha256        []byte
+	SplitScope    uuid.UUID
+	TransactionID *uuid.UUID
 }
 
 // The non-errored staged rows of one fingerprint in the account's committed imports, earliest
 // committed import first: the default value source is the first row of each occurrence here.
+// split_scope and transaction_id are the row's link as it is now, so that the caller rewrites
+// only the rows whose link changes.
 func (q *Queries) FingerprintRows(ctx context.Context, arg FingerprintRowsParams) ([]FingerprintRowsRow, error) {
 	rows, err := q.db.Query(ctx, fingerprintRows, arg.UserID, arg.AccountID, arg.Fingerprint)
 	if err != nil {
@@ -247,6 +251,8 @@ func (q *Queries) FingerprintRows(ctx context.Context, arg FingerprintRowsParams
 			&i.RowIndex,
 			&i.Occurrence,
 			&i.Sha256,
+			&i.SplitScope,
+			&i.TransactionID,
 		); err != nil {
 			return nil, err
 		}
