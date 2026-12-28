@@ -86,6 +86,13 @@ have no deadline), applied by itself at start. **Changed for API clients:** a go
   running simulator's `/healthz`, and the image's `HEALTHCHECK` uses it, as the api image does, so
   `docker ps` and `make sim-up` show the simulator as healthy or not. Kubernetes keeps its own probes.
 
+### Fixed
+
+- **Committing an import into an account with many earlier imports no longer times out.** Each
+  commit wrote again the link of every earlier row of the payments you had decided on in *Duplicate
+  review*, one by one (tens of thousands in a large account); now only the rows whose link changes
+  are written.
+
 ### Security
 
 - **`parse5` 8.1.1**, a tool used only by the web interface's tests (through `jsdom`), not a part of
