@@ -254,6 +254,14 @@ describe('the import window in the long language', () => {
     fireEvent.change(within(dlg).getByRole('combobox', { name: /Áccóúnt/ }), { target: { value: SAVINGS } });
     await within(dlg).findByText(/76 néw/);
     expect(untranslated(dlg, data)).toEqual([]);
+    // The choice goes to the server after the editor's pause, while the steps below run. The test
+    // waits until the server has it: a request still on its way when the test ended was answered
+    // during the next one, whose first import then had this account and showed the list instead
+    // of the new account's name.
+    await waitFor(() => {
+      expect(cur.import.accountId).toBe(SAVINGS);
+    });
+    expect(cur.import.options.currencyFallback ?? '').toBe('');
 
     fireEvent.click(within(dlg).getByRole('button', { name: /Opis/ }));
     const menu = await screen.findByRole('menu', { name: /Méáníng óf Opis/ });
