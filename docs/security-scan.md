@@ -87,6 +87,15 @@ task of `v0.10.2`). **Removed on 2026-12-21:** Alpine's aarch64 index of that da
 BusyBox 1.37.0-r35, `v0.10.2` rebuilds the image, and its release scan runs with `.trivyignore`
 empty again.
 
+**osv-scanner's one accepted finding (2026-12-31, the maintainer's choice; until 2027-01-31):**
+GHSA-fjhj-hvgg-j937 for `go.opentelemetry.io/otel/exporters/otlp/otlptrace`. The advisory says that
+base module was affected from 1.0.0-RC1 to 1.2.0; OSV's record of it has no upper bound, so every
+version is reported and none can fix it. The exporter that is affected (`otlptracehttp`) moved to the
+fixed 1.48.0 the same day. osv-scanner has its own list, `backend/osv-scanner.toml`, under
+`.trivyignore`'s rule: a reason and an expiry (`effectiveUntil`), after which the scan fails again
+(tried with a past date: it does); the daily scan warns a week before, as for `.trivyignore`. The
+entry is removed when OSV's record has its bound.
+
 **Scan at the start of Phase 22: 2026-11-19** (PLAN task 22.0), on `main` at `76b7d7a`; both images
 built from it (`make images`), Trivy 0.76.2 with that day's database at every severity, govulncheck,
 `npm audit` in `web/` and `tools/legacy-oracle/`, gitleaks 8.30.1 over the history (297 commits). The
