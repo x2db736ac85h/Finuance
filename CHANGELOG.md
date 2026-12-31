@@ -104,6 +104,14 @@ have no deadline), applied by itself at start. **Changed for API clients:** a go
 - **`parse5` 8.1.1**, a tool used only by the web interface's tests (through `jsdom`), not a part of
   what the images serve: a denial of service on crafted HTML (CVE-2026-133245, GHSA-wp8c-jm64-5g84,
   high; found by CI's scan on 2026-12-21). Its own dependency `entities` moves to 9.0.0 with it.
+- **OpenTelemetry 1.48.0** in the api and the worker, for three advisories in the trace exporter
+  (GHSA-49pp-h3pg-v763, GHSA-fjhj-hvgg-j937, GHSA-g3pw-h497-xqr9; medium; found by the daily scan on
+  2026-12-30): each needs a collector, or someone on the path to it, that answers with crafted
+  responses. In the web interface's build tools, not in what the images serve: **`js-yaml` 4.3.3**
+  (GHSA-2xrw-5p2q-h55j, high) and **`minimatch` 11.0.31** (three advisories, moderate).
+- **The images are built on newer bases:** Node 26.15.1 and a newer build of Go 1.27.5's image; the
+  Docker install's PostgreSQL 18.7 image is a newer build too, and release signatures are made with
+  cosign 3.1.7.
 
 ## [0.10.2] - 2026-12-21
 
