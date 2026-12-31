@@ -110,7 +110,7 @@ audit's table of 2026-11-16, row by row, with the newest release on the day:
 Nothing new: web image 0 findings; api image only GO-2026-5932; repository only `minimatch` and
 GO-2026-5932, and the misconfigurations documented below (the same files and checks); `npm audit
 --omit=dev` 0; `tools/legacy-oracle` 0; govulncheck 0 reachable; gitleaks no leaks. The cluster's
-CloudNativePG (1.30.1, its Barman Cloud plugin 0.15.1), Sealed Secrets (0.40.0), cert-manager,
+CloudNativePG (1.30.2, its Barman Cloud plugin 0.15.1), Sealed Secrets (0.40.0), cert-manager,
 Traefik and Argo CD have no advisory on OSV for the versions running; their updates are routine and
 belong with the machine's maintenance.
 
