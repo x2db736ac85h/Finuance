@@ -183,11 +183,42 @@ for f in "$compose"/*.alloy; do
 done
 echo ok
 
-# echoed <folder of Alloy files> <lines to wait for>: Alloy runs the files on the sample lines under
-# tests/ and its loki.echo writes what would reach Loki; prints that, sorted.
+# echoed <folder of Alloy files> <lines to wait for> [<custom component> <folder under tests/>]:
+# Alloy runs the files on the sample lines under tests/ and its loki.echo writes what would reach
+# Loki; prints that, sorted.
+# With a custom component named, the lines of that folder are written only once the component has
+# settled: Alloy starts with the folder's files empty and the lines are appended to them afterwards,
+# as a container's log grows. Alloy evaluates a custom component twice at its start (when the
+# configuration is loaded, and again when the component begins to run), and the second evaluation
+# builds its loki.process anew, with full rate limiters. Lines read between the two were counted by
+# limiters that are then thrown away, so a limit let up to twice its burst through, now and then.
 echoed() {
+  local late=() src=""
+  if [ $# -ge 4 ]; then
+    src=$PWD/$tel/tests/$4
+    rm -rf "$work/late"
+    mkdir -p "$work/late"
+    for f in "$src"/*.log; do : >"$work/late/${f##*/}"; done
+    late=(-v "$work/late:/tests/$4:ro")
+  fi
   docker run -d --name "$stages_container" --network none --user "$(id -u):$(id -g)" --tmpfs /data \
-    -v "$1:/conf:ro" -v "$PWD/$tel/tests:/tests:ro" "$ALLOY_IMAGE" run /conf --storage.path=/data >/dev/null
+    -v "$1:/conf:ro" -v "$PWD/$tel/tests:/tests:ro" "${late[@]}" "$ALLOY_IMAGE" run /conf --storage.path=/data >/dev/null
+  if [ -n "$src" ]; then
+    # both evaluations of the component are over; without them no line is written, and the check fails
+    local settled=0
+    for _ in $(seq 1 120); do
+      settled=$(docker logs "$stages_container" 2>&1 | grep -c "msg=\"finished complete graph evaluation\".* controller_id=$3 " || true)
+      [ "$settled" -ge 2 ] && break
+      sleep 0.25
+    done
+    if [ "$settled" -lt 2 ]; then
+      docker logs "$stages_container" >&2 || true
+      docker rm -f "$stages_container" >/dev/null
+      echo "check-observability: Alloy did not evaluate $3 twice at its start (it logged $settled evaluations); the wait in echoed() needs another sign that the component has settled" >&2
+      return 1
+    fi
+    for f in "$src"/*.log; do cat "$f" >>"$work/late/${f##*/}"; done
+  fi
   # as many lines as expected, then a moment for any line too many
   for _ in $(seq 1 60); do
     [ "$(docker logs "$stages_container" 2>&1 | grep -c 'component_id=loki.echo.out labels=')" -ge "$2" ] && break
@@ -222,7 +253,8 @@ mkdir -p "$work/limits"
 cp "$tel/files/limits.alloy" "$tel/tests/limits_test.alloy" "$work/limits/"
 lines=$(grep -c . "$tel/tests/limits.expected" || true)
 [ "${UPDATE:-}" = 1 ] && lines=$(cat "$tel"/tests/limits/*.log | grep -c .)
-echoed "$work/limits" "$lines" >"$work/limits.out"
+# the lines arrive once the limit's component has settled (see echoed)
+echoed "$work/limits" "$lines" finuance_log_limit.test limits >"$work/limits.out"
 if [ "${UPDATE:-}" = 1 ]; then cp "$work/limits.out" "$tel/tests/limits.expected"; fi
 diff "$tel/tests/limits.expected" "$work/limits.out" || { echo "check-observability: the log limit changed (UPDATE=1 after checking the diff)"; exit 1; }
 # whatever the expectation says: no line of a namespace without a limit is lost
