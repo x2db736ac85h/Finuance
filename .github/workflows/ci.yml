@@ -323,7 +323,8 @@ jobs:
       # (151 alerts); this fails if a later version does so again (docs/security-scan.md).
       - name: The manifest scan judges an object by the checks of its own kind
         run: tools/check-scan-kinds.sh
-      # A second database (OSV) over the three lockfiles; any finding fails, there is no ignore list.
+      # A second database (OSV) over the lockfiles; any finding fails, except one accepted with a
+      # reason and an expiry in backend/osv-scanner.toml (docs/security-scan.md).
       - name: osv-scanner
         run: |
           tools/bin-tools.sh osv-scanner

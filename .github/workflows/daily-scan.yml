@@ -149,8 +149,11 @@ jobs:
           soon="$(date -u -d '+7 days' +%F)"
           late="$(grep -oE '^[^#[:space:]]+[[:space:]]+exp:[0-9]{4}-[0-9]{2}-[0-9]{2}' .trivyignore \
             | awk -v soon="$soon" '{ split($2, e, ":"); if (e[2] <= soon) print $1 " expires " e[2] }' || true)"
+          # osv-scanner's own list: one `id = "…"` line followed by `effectiveUntil = YYYY-MM-DD`
+          osv="$(awk -v soon="$soon" -F'"' '/^id = /{ id = $2 } /^effectiveUntil = /{ split($0, e, " = "); if (e[2] <= soon) print id " expires " e[2] }' backend/osv-scanner.toml 2>/dev/null || true)"
+          late="${late}${late:+${osv:+$'\n'}}${osv}"
           if [ -n "$late" ]; then
-            while read -r line; do echo "::error title=.trivyignore::$line"; done <<<"$late"
+            while read -r line; do echo "::error title=accepted finding::$line"; done <<<"$late"
             exit 1
           fi
           echo "no accepted finding expires before $soon"
