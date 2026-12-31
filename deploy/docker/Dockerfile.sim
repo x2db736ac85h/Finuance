@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # The traffic simulator's image (PLAN 25.7, ADR 0043): finuance-sim with its tuning page embedded.
 # It is its own image, so the production api image never carries the simulator.
 # Build from the repository root:  make images   (or docker build -f deploy/docker/Dockerfile.sim .)
@@ -6,7 +6,7 @@
 
 # The page, built once on the build machine's platform. A web/dist-sim built on the host is used as
 # is (offline builds, as for the web image); CI checkouts have none and build it here.
-FROM --platform=$BUILDPLATFORM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS page
+FROM --platform=$BUILDPLATFORM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS page
 WORKDIR /web
 COPY web/ ./
 RUN --mount=type=cache,target=/root/.npm \

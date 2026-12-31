@@ -1,10 +1,10 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # Web image (PLAN task 8.11): the Vite build of web/ served by unprivileged nginx, which also proxies
 # /api/ to the API. Build from the repository root:  make images
 # Build context: deploy/docker/Dockerfile.web.dockerignore (web/ only, without node_modules).
 
 # The app is built once on the build machine's platform; only nginx is per platform.
-FROM --platform=$BUILDPLATFORM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+FROM --platform=$BUILDPLATFORM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /web
 COPY web/ ./
 # A web/dist built on the host is used as is (offline builds, like backend/vendor); otherwise the
