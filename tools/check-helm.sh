@@ -13,7 +13,7 @@ mkdir -p "$out"
 # The catalog at one commit, not its moving main: what the checks validate against changes only
 # when this line does. Renovate proposes its newest commit once a month (.github/renovate.json);
 # bump it by hand sooner when a chart brings a newer CRD version.
-CRDS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/784ec895547a36e548e6810b41f27baade3a0890/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+CRDS='https://raw.githubusercontent.com/datreeio/CRDs-catalog/30883252474b5f2f5eba6a187d7bdc40da0678da/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 
 validate() {
   kubeconform -strict -summary -kubernetes-version "$K8S" -schema-location default -schema-location "$CRDS" "$@"
