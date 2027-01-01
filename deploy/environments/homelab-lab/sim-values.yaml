@@ -9,10 +9,10 @@ image:
   # check). A bump of staging (tools/bump-staging-tag.sh) writes this block with values.yaml's: the tag, `sim` and `mock`
   # (ghcr.io/x2db736ac85h/finuance-sim and finuance-llmmock; the release's notes list both under
   # "For a lab").
-  tag: "0.10.3-rc.2"
+  tag: "0.10.3-rc.3"
   digests:
-    sim: "sha256:92e03d78a6704a08018554b5560da78d56dd2e30a0291b90bf32f688791daa60"
-    mock: "sha256:5ff65144394a83a5bc7bcf6a82d45695a82c479f6f299cdfdaf2122e46117c15"
+    sim: "sha256:96a556c8a7896067c65914803c1cc48f7efe617db5683f3a851f88ebe1d29728"
+    mock: "sha256:26f5c15296dbb8f297d06c5df79a7a1f83a880edcdfc5c2532bc985c2c4578dc"
 
 # below production (platform/priority.yaml)
 priorityClassName: finuance-staging
