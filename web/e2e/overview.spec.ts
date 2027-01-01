@@ -264,7 +264,9 @@ test('an income goal without an end date: made with the deadline left empty, giv
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toBeHidden();
   };
-  await change(`${String(new Date().getUTCFullYear() + 2)}-12-31`);
+  // the end of next year: 365 to 730 days away on any day. Two years ahead was 1,095 days on 1 January,
+  // which the card writes with a thousands separator, and this line failed on that one day of the year.
+  await change(`${String(new Date().getUTCFullYear() + 1)}-12-31`);
   await expect(row.locator('.gd-t')).toHaveText(/^from all income · \d+ days left$/);
   await change('');
   await expect(row.locator('.gd-t')).toHaveText('from all income · no end date');
